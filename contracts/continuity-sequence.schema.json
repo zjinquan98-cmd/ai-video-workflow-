@@ -62,7 +62,8 @@
               "prop_transfer",
               "prop_state_change",
               "prop_relocation",
-              "prop_presence_change"
+              "prop_presence_change",
+              "appearance_revision_change"
             ]
           },
           "shot_id": {
