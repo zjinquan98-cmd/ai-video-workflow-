@@ -30,7 +30,7 @@ AI Video Workflow is a structured production system for original cinematic short
 
 ## Executable continuity validation
 
-The repository includes `tools/continuity_engine.py`, which validates ordered multi-shot JSON sequences. It checks:
+The repository includes `tools/continuity_engine.py`, which validates ordered multi-shot JSON sequences, and `tools/merge_continuity_sequence.py`, which deterministically combines M02 character-state data with M03 spatial-shot data. It checks:
 
 - Character identity references and per-character state lineage.
 - Event-backed changes to costume, accessories, physical condition, action, scene, position, and orientation.
@@ -40,7 +40,7 @@ The repository includes `tools/continuity_engine.py`, which validates ordered mu
 - Camera path endpoints and average speed, camera-position joins, action-cut blocking, lighting changes, and lens changes.
 - Explicit coverage reporting, including PARTIAL/NOT RUN for missing layers and NOT RUN for generated-media visual inspection.
 
-Run the documented two-character/two-shot example:
+Merge M02 and M03 outputs into the combined sequence:
 
 ```bash
 python -m tools.continuity_engine --input examples/continuity-sequence.example.json --require-complete
@@ -52,7 +52,7 @@ Validate your own sequence:
 python -m tools.continuity_engine --input path/to/continuity-sequence.json
 ```
 
-The engine validates authored structured data. It does not inspect generated video frames, authenticate the referenced evidence files, or prove that a video model followed the plan.
+The merger requires exact project and shot-order agreement, validates each shot spec and context, and writes the combined artifact only after validation. The engine validates authored structured data. It does not inspect generated video frames, authenticate the referenced evidence files, or prove that a video model followed the plan.
 
 ## Project structure
 
@@ -73,7 +73,7 @@ ai-video-workflow/
 │   ├── workflow_engine.py
 │   └── continuity_engine.py
 ├── examples/
-│   └── continuity-sequence.example.json
+│   ├── continuity-sequence.example.json\n│   └── shot-spatial-sequence.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -108,7 +108,7 @@ python -m unittest discover -s tests/unit -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #124](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958): **93 unit tests passed**, and the scale test validated 200 shots, 20 characters, 4,000 character-state records, and 12,000 prop snapshots in 0.951 seconds.
+The latest verified CI run is [Run #154](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963): **109 unit tests passed**, and the scale test validated 200 shots, 20 characters, 4,000 character-state records, and 12,000 prop snapshots in 0.951 seconds.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
