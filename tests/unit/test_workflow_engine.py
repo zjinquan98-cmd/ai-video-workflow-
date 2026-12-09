@@ -80,13 +80,7 @@ class WorkflowEngineTests(unittest.TestCase):
 
     def test_undeclared_edge_is_rejected(self):
         with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
-            self.engine.check_handoff(producer_envelope(), "M07") if not any(
-                edge["from"] == "M01" and edge["to"] == "M07"
-                for edge in self.engine.catalog["handoffs"]
-            ) else self.engine.check_handoff(
-                producer_envelope(artifact_types=["narrative_outline", "scene_breakdown", "causal_chain"]),
-                "M07"
-            )
+            self.engine.check_handoff(producer_envelope(), "M06")
 
 
 if __name__ == "__main__":
