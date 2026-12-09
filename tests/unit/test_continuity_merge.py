@@ -93,6 +93,11 @@ class ContinuityMergeTests(unittest.TestCase):
             second = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(second.returncode, 2)
             self.assertIn("output already exists", json.loads(second.stdout)["message"])
+            overwrite = subprocess.run(
+                command + ["--overwrite"], cwd=ROOT, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(overwrite.returncode, 0, overwrite.stdout + overwrite.stderr)
+            self.assertEqual(json.loads(overwrite.stdout)["status"], "PASS")
 
 
 if __name__ == "__main__":
