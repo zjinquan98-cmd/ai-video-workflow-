@@ -72,6 +72,17 @@ class SkillLayoutTests(unittest.TestCase):
                 project_copy = read_skill(ROOT / ".agents" / "skills" / name / "SKILL.md")
                 self.assertEqual(source, project_copy)
 
+    def test_module_map_documents_all_seven_source_and_discovery_paths(self) -> None:
+        module_map = (ROOT / "docs" / "module-map.md").read_text(encoding="utf-8")
+        for name in SKILLS:
+            with self.subTest(skill=name):
+                self.assertIn(f"`skills/{name}/SKILL.md`", module_map)
+                self.assertIn(f"`.agents/skills/{name}/SKILL.md`", module_map)
+
+    def test_module_map_has_no_obsolete_audio_directory(self) -> None:
+        module_map = (ROOT / "docs" / "module-map.md").read_text(encoding="utf-8")
+        self.assertNotIn("skills/audio/", module_map)
+
 
 if __name__ == "__main__":
     unittest.main()
