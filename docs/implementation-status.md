@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest recorded CI verification:** [Run #48421601541](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421601541)  
-**Verified commit:** `c2da5c5655b40ffde7f1b265ac9f170ffc184dcc`
+**Latest recorded contract CI verification:** [Run #48422746512](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48422746512)  
+**Verified commit:** `dcc8f71b848d39f2d4a3e2c43db82f0603788799`
 
 ## Completed
 
@@ -13,9 +13,14 @@
 - Read back all seven source/copy pairs and confirmed identical content and expected frontmatter.
 - Corrected the audio module path to `skills/audio-engineering/`.
 - Preserved the former nested duplicate module map at `docs/archive/module-map-legacy-duplicate.md`; the nested duplicate path now points to the canonical document.
-- Added `docs/skill-installation.md`, integration/stress test plans, and repository implementation status documentation.
+- Added `docs/skill-installation.md`, `docs/module-interface-contracts.md`, integration/stress test plans, and repository implementation status documentation.
+- Added the versioned JSON Schema `contracts/module-envelope.schema.json` and machine-readable seven-module registry `contracts/module-catalog.json`.
+- Defined typed producer-to-consumer handoffs, including evidence handoffs from all six production modules into Validation.
+- Updated all seven canonical skill specifications and their seven `.agents/skills/` copies to declare their module IDs and follow contract version 1.0.0.
 - Added GitHub Actions workflow `.github/workflows/skill-layout-tests.yml` to run unit tests on pushes to `main`, pull requests, and manual dispatch.
 - Expanded `tests/unit/test_skill_layout.py` to check all seven source and project copies, frontmatter, byte-for-byte text equality, all seven documented path mappings, and absence of the obsolete audio path.
+- Added `tests/unit/test_module_contracts.py` to check schema/catalog structure, seven unique module IDs, valid handoff endpoints, producer-declared artifact types, direct typed validation handoffs, and skill-to-module ID/copy consistency.
+- Added an integration handoff test matrix; live handoff cases remain NOT RUN.
 - Updated README and architecture documentation to describe the seven modules and the distinction between repository files and Codex runtime discovery.
 
 ## Executed verification
@@ -27,9 +32,12 @@
 | Seven source/copy pairs are identical | PASS | GitHub read-back and CI |
 | Module map documents all seven source and discovery paths | PASS | CI run |
 | Canonical module map has no obsolete `skills/audio/` path | PASS | CI run |
-| GitHub Actions workflow executes the unit suite | PASS | [Run #48421601541](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421601541) |
+| GitHub Actions workflow executes skill and contract unit suites | PASS | [Run #48422746512](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48422746512) |
+| Seven-module catalog and typed handoffs are internally consistent | PASS | CI run #48422746512 |
+| Seven skills declare correct module IDs and match project copies | PASS | CI run #48422746512 |
+| Common exchange JSON Schema parses and declares required envelope fields | PASS | CI run #48422746512 (static structure checks only) |
 
-The recorded CI run used Python 3.12 and completed successfully on commit `c2da5c5655b40ffde7f1b265ac9f170ffc184dcc`. The workflow's test step and job both reported success.
+The recorded CI run used Python 3.12 and completed successfully on commit `dcc8f71b848d39f2d4a3e2c43db82f0603788799`. The workflow's test step and job both reported success.
 
 ## Not yet executed or verified
 
@@ -39,6 +47,7 @@ The recorded CI run used Python 3.12 and completed successfully on commit `c2da5
 | Codex runtime scans `.agents/skills/` | NOT RUN |
 | Codex discovers all seven skills | NOT RUN |
 | Invoke each skill in a real Codex task | NOT RUN |
+| Validate arbitrary payload instances with a full JSON Schema validator | NOT RUN |
 | Execute real module-to-module integration tests | NOT RUN |
 | Execute stress tests | NOT RUN |
 | Generate and inspect actual video/audio assets | NOT RUN |
