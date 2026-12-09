@@ -168,6 +168,7 @@ class ContinuityEngineTests(unittest.TestCase):
 def shot_spec(shot_id, *, start=None, end=None, scene_id="SC01"):
     start = start or {"x": 0, "y": 0, "z": 0}
     end = end or {"x": 1, "y": 0, "z": 0}
+    distance = sum((start[axis] - end[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
     return {
         "project_id": "continuity-demo", "scene_id": scene_id, "shot_id": shot_id,
         "duration_seconds": 3, "frame_rate_fps": 24,
@@ -176,7 +177,7 @@ def shot_spec(shot_id, *, start=None, end=None, scene_id="SC01"):
         "camera": {"camera_id": "CAM-A", "lens": {"focal_length_mm": 35},
                    "movement": {"type": "tracking", "start_position_m": start,
                                 "end_position_m": end, "path_m": [start, end],
-                                "speed_mps": 0.3, "duration_seconds": 3}},
+                                "speed_mps": distance / 3, "duration_seconds": 3}},
         "lighting": {"key_light_direction": "window left", "continuity_notes": "daylight"},
         "blocking": [{"subject_id": "C01", "start_position_m": {"x": 0, "y": 0, "z": 0},
                       "end_position_m": {"x": 1, "y": 0, "z": 0},
@@ -283,6 +284,58 @@ class SpatialContinuityTests(unittest.TestCase):
         report = self.engine.coverage_report(self.payload(contexts, specs))
         self.assertEqual(report["shot_spec_schema_validation"], "PASS")
         self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "PASS")
+
+    def test_camera_path_endpoints_must_match_declared_positions(self):
+        spec = shot_spec("SH01")
+        spec["camera"]["movement"]["path_m"][0] = {"x": 4, "y": 0, "z": 0}
+        errors = self.engine.validate_sequence(self.payload([], [spec])) if False else self.engine.validate_sequence({
+            **sequence([self.base_states[0], self.base_states[1]]),
+            "shot_specs": [spec],
+        })
+        self.assertTrue(any("does not begin at start_position_m" in error for error in errors))
+
+    def test_static_camera_cannot_have_motion_path(self):
+        spec = shot_spec("SH01")
+        spec["camera"]["movement"]["type"] = "static"
+        payload = {**sequence([self.base_states[0], self.base_states[1]]), "shot_specs": [spec]}
+        errors = self.engine.validate_sequence(payload)
+        self.assertTrue(any("static camera has a moving path" in error for error in errors))
+
+    def test_action_cut_requires_subject_position_continuity(self):
+        first = shot_spec("SH01", end={"x": 1, "y": 0, "z": 0})
+        second = shot_spec("SH02", start={"x": 3, "y": 0, "z": 0}, end={"x": 4, "y": 0, "z": 0})
+        second["blocking"][0]["start_position_m"] = {"x": 3, "y": 0, "z": 0}
+        contexts = [context("SH01"), context("SH02", transition=transition("action_cut"))]
+        errors = self.engine.validate_sequence(self.payload(contexts, [first, second]))
+        self.assertTrue(any("action_cut blocking gap" in error for error in errors))
+
+    def test_lighting_change_requires_evidence(self):
+        first, second = shot_spec("SH01"), shot_spec("SH02")
+        second["lighting"]["key_light_direction"] = "window right"
+        payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_specs": [first, second],
+                   "shot_contexts": [context("SH01"), context("SH02")]}
+        errors = self.engine.validate_sequence(payload)
+        self.assertTrue(any("lighting state changed" in error for error in errors))
+
+    def test_documented_lighting_change_passes(self):
+        first, second = shot_spec("SH01"), shot_spec("SH02")
+        second["lighting"]["key_light_direction"] = "window right"
+        current = context("SH02")
+        current["lighting_change_evidence_ref"] = "lighting/sun-position-change"
+        payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_specs": [first, second],
+                   "shot_contexts": [context("SH01"), current]}
+        self.assertEqual(self.engine.validate_sequence(payload), [])
+
+    def test_lens_change_requires_note(self):
+        first, second = shot_spec("SH01"), shot_spec("SH02")
+        second["camera"]["lens"]["focal_length_mm"] = 50
+        payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_specs": [first, second],
+                   "shot_contexts": [context("SH01"), context("SH02")]}
+        errors = self.engine.validate_sequence(payload)
+        self.assertTrue(any("lens configuration changed" in error for error in errors))
 
     def test_malformed_shot_spec_returns_validation_error_not_exception(self):
         contexts = [context("SH01"), context("SH02")]
