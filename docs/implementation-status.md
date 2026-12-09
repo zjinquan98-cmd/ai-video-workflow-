@@ -2,40 +2,38 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Scope:** GitHub repository inspection and file-level changes performed through the connected GitHub integration.
+**Latest verified commit:** `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`
 
-## Completed in this pass
+## Completed
 
 - Added Codex YAML frontmatter (`name` and `description`) to the five original skill source files.
-- Added the Editing and Validation skill specifications, completing the seven-module set.
+- Added Editing and Validation skill specifications, completing the seven-module set.
 - Created seven project-level skill copies under `.agents/skills/<name>/SKILL.md`.
-- Read back all seven source/copy pairs and confirmed that each pair is identical and contains the expected frontmatter.
-- Corrected the audio module path in both module-map documents before consolidating the duplicate.
-- Preserved the former nested duplicate module map at `docs/archive/module-map-legacy-duplicate.md`.
-- Replaced `docs/docs/module-map.md` with a notice pointing to the canonical `docs/module-map.md` and the archived historical copy. No historical content was discarded.
-- Added `docs/skill-installation.md`.
-- Added a Python unit test for skill file presence, frontmatter, and source/copy equality.
-- Added integration and stress test plans.
-- Updated README and architecture documentation to describe the seven modules, project-level skill copies, and verification limits.
+- Read back all seven source/copy pairs and confirmed identical content and expected frontmatter.
+- Corrected the audio module path to `skills/audio-engineering/`.
+- Preserved the former nested duplicate module map at `docs/archive/module-map-legacy-duplicate.md`; the nested duplicate path now points to the canonical document.
+- Added `docs/skill-installation.md`, integration/stress test plans, and repository implementation status documentation.
+- Added GitHub Actions workflow `.github/workflows/skill-layout-tests.yml` to run unit tests on pushes to `main`, pull requests, and manual dispatch.
+- Expanded `tests/unit/test_skill_layout.py` to check all seven source and project copies, frontmatter, byte-for-byte text equality, all seven documented path mappings, and absence of the obsolete audio path.
+- Updated README and architecture documentation to describe the seven modules and the distinction between repository files and Codex runtime discovery.
 
-## File-level verification performed
+## Executed verification
 
-| Check | Result |
-|---|---|
-| Seven canonical source files read from GitHub | PASS |
-| Seven project-level copies read from GitHub | PASS |
-| Seven source/copy pairs have identical content | PASS |
-| Seven source/copy pairs have expected `name` and non-empty `description` frontmatter | PASS |
-| Duplicate module-map content preserved in archive | PASS |
-| Nested duplicate path now points to canonical documentation | PASS |
-| README and architecture documentation updated | PASS |
-| Unit-test script committed | PASS (file creation only) |
+| Check | Result | Evidence |
+|---|---|---|
+| Seven source skill files and seven project copies exist | PASS | GitHub read-back |
+| All 14 skill files have expected name and non-empty description frontmatter | PASS | GitHub read-back and CI |
+| Seven source/copy pairs are identical | PASS | GitHub read-back and CI |
+| Module map documents all seven source and discovery paths | PASS | CI run |
+| Canonical module map has no obsolete `skills/audio/` path | PASS | CI run |
+| GitHub Actions workflow executes the unit suite | PASS | [Run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984) |
 
-## Not yet executed
+The latest CI run used Python 3.12 and completed successfully on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`. The workflow's test step and job both reported success.
+
+## Not yet executed or verified
 
 | Check | Status |
 |---|---|
-| Run `python -m unittest discover -s tests/unit -v` in a Python runtime | NOT RUN |
 | Codex opens this repository as its active project | BLOCKED |
 | Codex runtime scans `.agents/skills/` | NOT RUN |
 | Codex discovers all seven skills | NOT RUN |
@@ -48,6 +46,6 @@
 
 ## Important boundary
 
-The GitHub project-level skill files are prepared and verified as repository contents. This is not proof that a Codex runtime has installed, discovered, or invoked them. The GitHub connector cannot access the phone file manager or independently operate a separate Codex task environment.
+The GitHub project-level skill files are present and statically verified. The successful CI run proves only the checks implemented in the repository unit suite. It does not prove that a Codex runtime has mounted the repository, discovered or invoked the skills, generated media, edited a video, or achieved audiovisual synchronization.
 
-No claim of runtime installation, skill invocation, media generation, or audiovisual acceptance is made in this report.
+The connected GitHub integration cannot access the phone file manager or independently operate a separate Codex task environment. No claim of runtime discovery, media generation, or audiovisual acceptance is made.
