@@ -191,6 +191,16 @@
       "to_state_id": "C02-SH02",
       "description": "C02 receives the key",
       "evidence_ref": "evidence/SH02-c02-action"
+    },
+    {
+      "event_id": "EV-PROP-002",
+      "event_type": "prop_relocation",
+      "shot_id": "SH02",
+      "entity_id": "KEY-01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "The key moves from C01's hand to C02's hand during the pass",
+      "evidence_ref": "evidence/SH02-key-position"
     }
   ],
   "shot_specs": [
