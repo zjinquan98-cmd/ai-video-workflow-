@@ -158,6 +158,18 @@ To Quality Validation, provide the final sequence or edit decision record, sourc
 
 Preserve narrative intent, temporal accuracy, audiovisual continuity, and traceability. Never label an edit, mix, export, or synchronization check PASS without executing the relevant check and recording evidence.
 
+## Cross-shot Continuity Preservation
+
+M06 must consume M04's `cross_shot_continuity_sequence` together with the approved timed shot instructions. Preserve the authoritative shot IDs, shot order, character/prop state references, transition evidence, axis context, screen direction, eyelines, and fixed spatial anchors while constructing the edit timeline.
+
+If an edit removes, reorders, duplicates, or splits shots, update the combined sequence and its state lineage/transition evidence explicitly; do not silently reuse stale adjacency links. Before handing off to M07, run:
+
+```bash
+python -m tools.continuity_engine --input path/to/cross-shot-continuity-sequence.json --require-complete
+```
+
+The structured gate checks the revised plan, not the rendered edit. M07 must independently inspect the actual assembled video and audio.
+
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M06` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
