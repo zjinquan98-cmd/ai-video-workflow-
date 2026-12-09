@@ -115,12 +115,38 @@ class ContinuityEngineTests(unittest.TestCase):
         errors = self.engine.validate_sequence(sequence([self.s1, disappeared]))
         self.assertTrue(any("prop_presence_change event" in error for error in errors))
 
+    def test_prop_reentry_requires_presence_event(self):
+        absent = state("ST02", "SH02", previous="ST01",
+                       position={"x": 0, "y": 0, "z": 0})
+        absent["props"] = []
+        returned = state("ST03", "SH03", previous="ST02",
+                         position={"x": 0, "y": 0, "z": 0})
+        errors = self.engine.validate_sequence(sequence([self.s1, absent, returned]))
+        self.assertTrue(any("prop_presence_change event" in error for error in errors))
+
+    def test_documented_prop_reentry_passes(self):
+        absent = state("ST02", "SH02", previous="ST01",
+                       position={"x": 0, "y": 0, "z": 0})
+        absent["props"] = []
+        returned = state("ST03", "SH03", previous="ST02",
+                         position={"x": 0, "y": 0, "z": 0})
+        leave = event("EV01", "prop_presence_change", "SH02", "KEY-01", "ST01", "ST02")
+        reenter = event("EV02", "prop_presence_change", "SH03", "KEY-01", "ST02", "ST03")
+        self.assertEqual(self.engine.validate_sequence(sequence([self.s1, absent, returned], [leave, reenter])), [])
+
     def test_documented_prop_disappearance_passes(self):
         disappeared = state("ST02", "SH02", previous="ST01",
                              position={"x": 0, "y": 0, "z": 0})
         disappeared["props"] = []
         evidence = event("EV01", "prop_presence_change", "SH02", "KEY-01", "ST01", "ST02")
         self.assertEqual(self.engine.validate_sequence(sequence([self.s1, disappeared], [evidence])), [])
+
+    def test_documented_character_orientation_change_passes(self):
+        changed = state("ST02", "SH02", previous="ST01",
+                        position={"x": 0, "y": 0, "z": 0})
+        changed["orientation_degrees"] = 90
+        evidence = event("EV01", "character_reposition", "SH02", "C01", "ST01", "ST02")
+        self.assertEqual(self.engine.validate_sequence(sequence([self.s1, changed], [evidence])), [])
 
     def test_character_orientation_change_requires_spatial_event(self):
         changed = state("ST02", "SH02", previous="ST01",
