@@ -53,7 +53,7 @@ A source file and its installed copy that differ must be treated as a synchroniz
 | Each skill can be invoked | Actual invocation output for each skill | NOT RUN |
 | Cross-skill handoffs work | Executed integration cases and artifacts | NOT RUN |
 
-Repository-level PASS results are supported by GitHub file reads and the successful automated run [#48421601541](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421180397), on commit `c2da5c5655b40ffde7f1b265ac9f170ffc184dcc`. They do not prove runtime discovery or successful invocation.
+Repository-level PASS results are supported by GitHub file reads and the successful automated run [#48421601541](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421601541), on commit `c2da5c5655b40ffde7f1b265ac9f170ffc184dcc`. They do not prove runtime discovery or successful invocation.
 
 ## 6. Safe Cleanup of Earlier Copies
 
