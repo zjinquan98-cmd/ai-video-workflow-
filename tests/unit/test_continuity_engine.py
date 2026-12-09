@@ -131,6 +131,7 @@ class ContinuityEngineTests(unittest.TestCase):
     def test_duplicate_prop_snapshots_in_one_shot_must_agree(self):
         second_character = dict(self.s1)
         second_character["character_id"] = "C02"
+        second_character["state_id"] = "ST03"
         second_character["props"] = [{
             "prop_id": "KEY-01", "owner_character_id": "C02",
             "position_m": {"x": 1, "y": 0, "z": 0}, "state": "closed",
