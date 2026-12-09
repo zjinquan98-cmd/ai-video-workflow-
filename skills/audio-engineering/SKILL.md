@@ -1,3 +1,8 @@
+---
+name: audio-engineering
+description: "Design and validate dialogue, character voice consistency, ambience, Foley, sound effects, music, audio-video synchronization, mixing, and audio delivery for AI video projects."
+---
+
 Audio Engineering Skill
 
 1. Purpose
