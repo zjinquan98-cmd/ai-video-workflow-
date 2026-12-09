@@ -43,7 +43,7 @@ The repository includes `tools/continuity_engine.py`, which validates ordered mu
 Run the documented two-character/two-shot example:
 
 ```bash
-python -m tools.continuity_engine --input examples/continuity-sequence.example.json
+python -m tools.continuity_engine --input examples/continuity-sequence.example.json --require-complete
 ```
 
 Validate your own sequence:
@@ -108,7 +108,7 @@ python -m unittest discover -s tests/unit -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #105](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010): **77 unit tests passed**, and the scale test validated 200 shots, 20 characters, 4,000 character-state records, and 12,000 prop snapshots in 0.951 seconds.
+The latest verified CI run is [Run #124](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958): **93 unit tests passed**, and the scale test validated 200 shots, 20 characters, 4,000 character-state records, and 12,000 prop snapshots in 0.951 seconds.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
