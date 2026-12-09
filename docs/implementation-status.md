@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #154](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963)  
-**Verified commit:** `f486f047971e4742707aa1c0168d240701325c30`
+**Latest verified CI run:** [Run #158](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429866639)  
+**Verified commit:** `de7700352833510471cfb4ffe1164f8bdb6d0c85`
 
 ## Implemented
 
@@ -41,15 +41,15 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #154 |
-| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #154 |
-| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #154 |
-| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #154 |
-| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #154 |
-| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #154 |
-| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #154 |
-| Complete unit suite | PASS — 109 tests | [Run #48429559963](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.962 seconds | [Run #48429559963](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963) |
+| Seven canonical skills and seven project copies match | PASS | Run #158 |
+| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #158 |
+| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #158 |
+| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #158 |
+| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #158 |
+| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #158 |
+| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #158 |
+| Complete unit suite | PASS — 110 tests | [Run #48429866639](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429866639) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.915 seconds | [Run #48429866639](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429866639) |
 
 The scale test uses synthetic structured JSON. It is a real execution/performance test of the validator, not a live creative-module or generated-media test.
 
