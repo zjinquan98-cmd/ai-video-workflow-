@@ -11,7 +11,7 @@ The project aims to transform creative ideas into production-ready video workflo
 Core Objectives
 
 - Develop complete and logically consistent original stories.
-- Maintain character identity and visual continuity.
+- Maintain character identity, prop state, spatial continuity, and event-backed cross-shot state transitions.
 - Design physically plausible cinematography and camera movement.
 - Generate detailed, executable video prompts.
 - Integrate dialogue, sound effects, music, and audio-video synchronization.
@@ -95,11 +95,11 @@ The project distinguishes four test states:
 - "BLOCKED": Cannot execute because of a documented blocker.
 - "NOT RUN": Has not been executed.
 
-Architectural documentation does not imply implementation or successful testing.
+Architectural documentation does not imply implementation or successful testing. The latest verified CI run (#104) executed 77 unit tests and a 200-shot/20-character continuity scale test (4,000 state records and 12,000 prop snapshots) successfully. See `docs/implementation-status.md` for exact evidence and remaining NOT RUN/NOT IMPLEMENTED boundaries.
 
 Module Interface Contracts
 
-The common module exchange envelope is defined in `contracts/module-envelope.schema.json`; `contracts/module-catalog.json` registers the seven modules, typed handoffs, and domain schema mappings. Dedicated payload schemas cover shot/camera plans, character/prop continuity, audio cues/synchronization, and edit timelines. See `docs/module-interface-contracts.md` for provenance, versioning, status semantics, and remaining semantic-validation work. Static checks do not prove runtime execution or actual media quality.
+The common module exchange envelope is defined in `contracts/module-envelope.schema.json`; `contracts/module-catalog.json` registers the seven modules, typed handoffs, and domain schema mappings. Dedicated payload schemas cover shot/camera plans, character/prop continuity, ordered cross-shot continuity sequences, audio cues/synchronization, and edit timelines. `tools/continuity_engine.py` checks state lineage, event-backed changes, axis/screen direction/eyelines, anchors, camera paths, blocking, lighting, and lens continuity. See `docs/continuity-engine.md` and `docs/module-interface-contracts.md` for the executable contract and its media-inspection limits. Static checks do not prove runtime execution or actual media quality.
 
 Development Approach
 
@@ -124,3 +124,11 @@ Implementation, testing, and validation status will be documented separately. No
 Codex Skill Installation
 
 The project-level Codex skill copies are stored in `.agents/skills/<skill-name>/SKILL.md`. The maintained source specifications are stored in `skills/<skill-name>/SKILL.md`. Keep each source file and its corresponding project-level copy synchronized when making future changes. Codex must open this repository as its project workspace and discover project skills before runtime recognition can be confirmed.
+
+
+Continuity sequence validation:
+
+```bash
+python -m tools.continuity_engine --input examples/continuity-sequence.example.json
+python tests/stress/test_continuity_scale.py
+```
