@@ -120,3 +120,8 @@ Cross-field semantic checks remain necessary in addition to JSON Schema validati
 The unit tests verify registry consistency, unique module identifiers, valid handoff endpoints, producer-declared artifacts, skill-to-module ID consistency, and the presence and required-field structure of the registered domain schemas. They do not yet run a full JSON Schema validator against representative payload instances, execute cross-field semantic checks, execute the seven creative skills, or prove runtime Codex discovery.
 
 The next implementation increment should add domain-specific schemas for the highest-risk payloads in this order: shot timing and camera movement, character/prop continuity, audio cue and synchronization events, then edit timeline and delivery manifest.
+
+
+## Cross-shot Character Continuity Sequence
+
+Module M02 may publish the additional typed artifact `character_continuity_sequence`, defined by `contracts/continuity-sequence.schema.json`. It contains the authoritative `shot_order`, per-character state snapshots validated against `character-continuity.schema.json`, and event-backed state transitions. The deterministic validator is `python -m tools.continuity_engine --input <sequence.json>`. The M02 handoffs to M04 and M07 require this artifact alongside the existing character bible, continuity sheet, and prop ledger. A PASS validates structured records and traceability only; it does not prove visual continuity in generated footage.
