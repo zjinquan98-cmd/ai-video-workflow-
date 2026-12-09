@@ -98,6 +98,8 @@ class ContinuityEngine:
             elif shot_index.get(state_by_id[event["to_state_id"]]["shot_id"], -1) != shot_index.get(event["shot_id"], -2):
                 errors.append(f"event {event['event_id']}: shot_id must match its to_state_id shot")
 
+        used_event_ids: set[str] = set()
+
         def require_event(event_type: str, entity_id: str, previous: dict[str, Any],
                           current: dict[str, Any], label: str) -> None:
             key = (event_type, entity_id, previous["state_id"], current["state_id"])
@@ -107,6 +109,8 @@ class ContinuityEngine:
                     f"{label} changed between {previous['state_id']} and {current['state_id']} "
                     f"without {event_type} event"
                 )
+            else:
+                used_event_ids.update(event["event_id"] for event in matching)
 
         by_character: dict[str, list[dict[str, Any]]] = defaultdict(list)
         by_shot_prop: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
@@ -136,6 +140,12 @@ class ContinuityEngine:
                     errors.append(f"character {character_id!r} has multiple states in shot {state['shot_id']!r}")
                 seen_shots.add(state["shot_id"])
 
+            if timeline and timeline[0].get("previous_state_id"):
+                errors.append(
+                    f"character {character_id!r}: first state {timeline[0]['state_id']} "
+                    "must not claim an unprovided previous_state_id"
+                )
+
             for previous, current in zip(timeline, timeline[1:]):
                 if current.get("previous_state_id") != previous["state_id"]:
                     errors.append(
@@ -162,6 +172,13 @@ class ContinuityEngine:
                             event_type, prop_id, previous_state, current_state,
                             f"prop {prop_id!r} field {field}",
                         )
+
+        for event in events:
+            if event["event_id"] not in used_event_ids:
+                errors.append(
+                    f"event {event['event_id']!r} is orphaned: it does not correspond "
+                    "to a detected state transition"
+                )
 
         return errors
 
