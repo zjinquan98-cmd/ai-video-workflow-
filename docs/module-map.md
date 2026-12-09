@@ -117,6 +117,7 @@ Outputs:
 - Prop ownership and state records
 - Character continuity sheets
 - Scene-specific character states
+- Ordered `character_continuity_sequence` with event-backed cross-shot state transitions
 
 Acceptance criteria:
 
@@ -671,3 +672,8 @@ Those claims require implementation records and actual test evidence.
 ---
 
 End of Document
+
+
+## Executable Cross-shot Continuity Gate
+
+The M02-to-M04 and M02-to-M07 handoffs include `character_continuity_sequence`. Its ordered state snapshots and required transition events are validated by `tools/continuity_engine.py`; see `docs/continuity-engine.md` for the executable contract and limitations.
