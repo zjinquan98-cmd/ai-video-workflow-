@@ -33,7 +33,7 @@ Project Structure
 
 ai-video-workflow/
 ├── .agents/
-│   └── skills/                 # Project-level Codex skill discovery directory
+│   └── skills/
 │       ├── story/SKILL.md
 │       ├── character/SKILL.md
 │       ├── cinematography/SKILL.md
@@ -49,20 +49,21 @@ ai-video-workflow/
 │   ├── skill-installation.md
 │   └── archive/
 │       └── module-map-legacy-duplicate.md
-├── skills/                     # Maintained source specifications for the seven modules
-│   ├── story/
-│   ├── character/
-│   ├── cinematography/
-│   ├── video-prompt/
-│   ├── audio-engineering/
-│   ├── editing/
-│   └── validation/
+├── skills/                     # Canonical source specifications
+│   ├── story/SKILL.md
+│   ├── character/SKILL.md
+│   ├── cinematography/SKILL.md
+│   ├── video-prompt/SKILL.md
+│   ├── audio-engineering/SKILL.md
+│   ├── editing/SKILL.md
+│   └── validation/SKILL.md
 ├── tests/
 │   ├── unit/
-│   ├── integration/
-│   ├── stress/
-│   ├── unit/
 │   │   └── test_skill_layout.py
+│   ├── integration/
+│   │   └── README.md
+│   ├── stress/
+│   │   └── README.md
 │   └── README.md
 └── reports/
 
