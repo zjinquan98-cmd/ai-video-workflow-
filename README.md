@@ -122,7 +122,7 @@ python -m unittest discover -s tests/unit -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #158](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429866639): **110 unit tests passed**. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.915 seconds**.
+The latest verified CI run is [Run #159](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429975081): **110 unit tests passed**. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **0.970 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
