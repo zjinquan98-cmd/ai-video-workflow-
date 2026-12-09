@@ -22,7 +22,7 @@ M01| Story Design| "skills/story/"| Narrative structure and causal consistency
 M02| Character Design| "skills/character/"| Character identity and visual continuity
 M03| Cinematography Design| "skills/cinematography/"| Camera, lighting, composition, and spatial continuity
 M04| Video Prompt Engineering| "skills/video-prompt/"| Executable video-generation prompts
-M05| Audio Design| "skills/audio/"| Dialogue, sound effects, music, and synchronization
+M05| Audio Design| "skills/audio-engineering/"| Dialogue, sound effects, music, and synchronization
 M06| Editing and Assembly| "skills/editing/"| Shot assembly, pacing, transitions, and delivery
 M07| Quality Validation| "skills/validation/"| Testing, evidence, defect tracking, and release gates
 
@@ -195,7 +195,7 @@ Acceptance criteria:
 
 M05 — Audio Design
 
-Directory: "skills/audio/"
+Directory: "skills/audio-engineering/"
 
 Responsibilities:
 
