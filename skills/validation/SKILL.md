@@ -176,3 +176,7 @@ Provide:
 14. Final Operating Rule
 
 Validation is an evidence-producing activity, not a declaration of confidence. Report what was actually inspected or executed, identify what remains unknown, and never convert an untested capability into PASS.
+
+## Machine-Readable Module Exchange Contract
+
+This skill uses module ID `M07` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
