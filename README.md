@@ -32,12 +32,21 @@ Quality Validation| Unit, integration, stress, and end-to-end testing
 Project Structure
 
 ai-video-workflow/
+├── .agents/
+│   └── skills/                 # Project-level Codex skill discovery directory
+│       ├── story/SKILL.md
+│       ├── character/SKILL.md
+│       ├── cinematography/SKILL.md
+│       ├── video-prompt/SKILL.md
+│       ├── audio-engineering/SKILL.md
+│       ├── editing/SKILL.md
+│       └── validation/SKILL.md
 ├── README.md
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
 │   └── module-map.md
-├── skills/
+├── skills/                     # Maintained source specifications for the seven modules
 │   ├── story/
 │   ├── character/
 │   ├── cinematography/
@@ -91,3 +100,8 @@ Project Status
 This repository is under active development.
 
 Implementation, testing, and validation status will be documented separately. No capability will be considered verified without appropriate execution evidence.
+
+
+Codex Skill Installation
+
+The project-level Codex skill copies are stored in `.agents/skills/<skill-name>/SKILL.md`. The maintained source specifications are stored in `skills/<skill-name>/SKILL.md`. Keep each source file and its corresponding project-level copy synchronized when making future changes. Codex must open this repository as its project workspace and discover project skills before runtime recognition can be confirmed.
