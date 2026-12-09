@@ -677,3 +677,11 @@ End of Document
 ## Executable Cross-shot Continuity Gate
 
 The M02-to-M04 and M02-to-M07 handoffs include `character_continuity_sequence`. Its ordered state snapshots and required transition events are validated by `tools/continuity_engine.py`; see `docs/continuity-engine.md` for the executable contract and limitations.
+
+
+## Cross-shot Continuity Artifact Flow
+
+1. M02 emits `character_continuity_sequence`: character identity, appearance revisions, costume/accessory/body states, prop ledger snapshots, state lineage, and evidence-backed events.
+2. M03 emits `shot_spatial_sequence`: ordered shot specs plus axis/camera-side, screen direction, eyelines, fixed anchors, and transition contexts.
+3. M04 must merge the two inputs only when `project_id` and the exact `shot_order` match, emit `cross_shot_continuity_sequence`, and run the continuity engine with `--require-complete`.
+4. M06 and M07 receive the validated combined sequence. M07 still performs separate frame/media inspection; the structured validator cannot establish what is actually visible in generated footage.
