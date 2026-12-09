@@ -1,0 +1,187 @@
+{
+  "contract_version": "1.0.0",
+  "schema_path": "contracts/module-envelope.schema.json",
+  "modules": [
+    {
+      "module_id": "M01",
+      "slug": "story",
+      "name": "Story Design",
+      "produces": [
+        "story_concept",
+        "narrative_outline",
+        "scene_breakdown",
+        "character_motivation_map",
+        "dialogue_script",
+        "causal_chain",
+        "narrative_constraints"
+      ]
+    },
+    {
+      "module_id": "M02",
+      "slug": "character",
+      "name": "Character Design",
+      "produces": [
+        "character_bible",
+        "character_continuity_sheet",
+        "prop_state_ledger",
+        "voice_identity_spec"
+      ]
+    },
+    {
+      "module_id": "M03",
+      "slug": "cinematography",
+      "name": "Cinematography Design",
+      "produces": [
+        "shot_list",
+        "camera_plan",
+        "lighting_plan",
+        "spatial_continuity_map"
+      ]
+    },
+    {
+      "module_id": "M04",
+      "slug": "video-prompt",
+      "name": "Video Prompt Engineering",
+      "produces": [
+        "video_prompt_package",
+        "timed_shot_instruction",
+        "generation_constraints",
+        "model_compatibility_report"
+      ]
+    },
+    {
+      "module_id": "M05",
+      "slug": "audio-engineering",
+      "name": "Audio Design",
+      "produces": [
+        "dialogue_track_plan",
+        "audio_cue_sheet",
+        "audio_asset",
+        "sync_reference_set",
+        "audio_mix_spec"
+      ]
+    },
+    {
+      "module_id": "M06",
+      "slug": "editing",
+      "name": "Editing and Assembly",
+      "produces": [
+        "edit_decision_list",
+        "edit_timeline",
+        "edited_video",
+        "audio_mix",
+        "sync_report",
+        "export_manifest"
+      ]
+    },
+    {
+      "module_id": "M07",
+      "slug": "validation",
+      "name": "Quality Validation",
+      "produces": [
+        "test_report",
+        "defect_record",
+        "evidence_bundle",
+        "release_decision"
+      ]
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "M01",
+      "to": "M02",
+      "required_artifact_types": [
+        "character_motivation_map",
+        "scene_breakdown",
+        "narrative_constraints"
+      ]
+    },
+    {
+      "from": "M01",
+      "to": "M03",
+      "required_artifact_types": [
+        "narrative_outline",
+        "scene_breakdown",
+        "narrative_constraints"
+      ]
+    },
+    {
+      "from": "M02",
+      "to": "M04",
+      "required_artifact_types": [
+        "character_bible",
+        "character_continuity_sheet",
+        "prop_state_ledger"
+      ]
+    },
+    {
+      "from": "M03",
+      "to": "M04",
+      "required_artifact_types": [
+        "shot_list",
+        "camera_plan",
+        "lighting_plan",
+        "spatial_continuity_map"
+      ]
+    },
+    {
+      "from": "M01",
+      "to": "M05",
+      "required_artifact_types": [
+        "dialogue_script",
+        "narrative_constraints"
+      ]
+    },
+    {
+      "from": "M02",
+      "to": "M05",
+      "required_artifact_types": [
+        "voice_identity_spec"
+      ]
+    },
+    {
+      "from": "M04",
+      "to": "M05",
+      "required_artifact_types": [
+        "timed_shot_instruction",
+        "generation_constraints"
+      ]
+    },
+    {
+      "from": "M04",
+      "to": "M06",
+      "required_artifact_types": [
+        "video_prompt_package",
+        "timed_shot_instruction"
+      ]
+    },
+    {
+      "from": "M05",
+      "to": "M06",
+      "required_artifact_types": [
+        "audio_cue_sheet",
+        "audio_asset",
+        "sync_reference_set",
+        "audio_mix_spec"
+      ]
+    },
+    {
+      "from": "M06",
+      "to": "M07",
+      "required_artifact_types": [
+        "edit_timeline",
+        "edited_video",
+        "sync_report",
+        "export_manifest"
+      ]
+    }
+  ],
+  "rules": {
+    "source_of_truth": "The approved upstream artifact remains authoritative; downstream modules may propose changes but must record decisions and affected modules.",
+    "traceability": "Every artifact reference carries artifact_id, artifact_type, version, source_module_id, source_task_id, and content_ref.",
+    "status": "PASS requires actual execution and evidence; FAIL requires execution; BLOCKED records a blocker; NOT RUN means no execution occurred.",
+    "unknown_fields": "Envelope and nested records reject undocumented fields. Extend the schema with a versioned compatibility review rather than silently accepting them.",
+    "timebase": "Time values in media-specific artifacts must declare an explicit unit or timebase; frame-based values must identify frame rate.",
+    "synchronization": "Synchronization offsets must declare sign convention, unit, measurement method, and tolerance. Never infer measured values from a prompt."
+  }
+}
