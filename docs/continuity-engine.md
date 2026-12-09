@@ -67,3 +67,9 @@ These checks validate declared geometry and editorial intent. They do not infer 
 Every supplied shot spec is checked for camera-path endpoint agreement (0.05 m tolerance), declared average path speed (15% or 0.05 m/s tolerance, whichever is larger), and static-camera path consistency. Duplicate blocking subject IDs and conflicts between blocking screen direction and the shot context are rejected.
 
 Across adjacent shots in one scene, a documented `action_cut` requires matching subjects' previous end and next start positions to be within 0.5 m. Changes to key-light direction, intensity, or color temperature require `lighting_change_evidence_ref`; lens configuration changes require a `lens_change_note`. These are structured planning checks, not pixel-based measurements of lighting, lens metadata, or actual subject trajectories.
+
+## Prop presence and character orientation
+
+A tracked prop that enters or leaves the shot-level state inventory between adjacent shots requires a `prop_presence_change` event. This distinguishes a documented exit/entry from an unexplained disappearance. The event is anchored to representative character state records in both adjacent shots. If a shot has no state record, the engine reports that the transition cannot be anchored.
+
+Character `orientation_degrees` changes are treated as spatial repositioning and require a `character_reposition` event. This checks declared state records; it does not determine whether the prop or character is actually visible in generated frames.
