@@ -76,7 +76,8 @@
             "y": 0,
             "z": 0
           },
-          "state": "held"
+          "state": "held",
+          "transfer_event_id": "EV-PROP-001"
         }
       ],
       "physical_condition": "healthy",
@@ -148,7 +149,8 @@
             "y": 0,
             "z": 0
           },
-          "state": "held"
+          "state": "held",
+          "transfer_event_id": "EV-PROP-001"
         }
       ],
       "physical_condition": "healthy",
