@@ -73,3 +73,5 @@ Across adjacent shots in one scene, a documented `action_cut` requires matching 
 A tracked prop that enters or leaves the shot-level state inventory between adjacent shots requires a `prop_presence_change` event. This distinguishes a documented exit/entry from an unexplained disappearance. The event is anchored to representative character state records in both adjacent shots. If a shot has no state record, the engine reports that the transition cannot be anchored.
 
 Character `orientation_degrees` changes are treated as spatial repositioning and require a `character_reposition` event. This checks declared state records; it does not determine whether the prop or character is actually visible in generated frames.
+
+A neutral-axis transition is itself explicit: moving from side A/B into a neutral shot requires `neutral_establishing`, and leaving that neutral shot for the opposite side requires that neutral-establishing transition to be recorded on the neutral shot. A neutral first shot may establish the axis without a preceding transition.
