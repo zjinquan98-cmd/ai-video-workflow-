@@ -542,6 +542,10 @@ def _read_input(path: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Ordered continuity sequence JSON")
+    parser.add_argument(
+        "--require-complete", action="store_true",
+        help="Fail unless every ordered shot has a valid shot spec and complete spatial context",
+    )
     args = parser.parse_args()
     try:
         payload = _read_input(args.input)
@@ -559,6 +563,14 @@ def main() -> int:
         and coverage["spatial_axis_screen_direction_eyeline"] == "PASS"
         else "PARTIAL_STRUCTURED"
     )
+    if args.require_complete and coverage_status != "COMPLETE_STRUCTURED":
+        print(json.dumps({
+            "status": "INCOMPLETE",
+            "coverage_status": coverage_status,
+            "coverage": coverage,
+            "message": "Complete structured acceptance requires shot_specs and explicit screen_direction, eyelines, and anchors fields for every ordered shot.",
+        }, indent=2))
+        return 1
     print(json.dumps({
         "status": "PASS",
         "coverage_status": coverage_status,
