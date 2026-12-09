@@ -1,0 +1,49 @@
+# Cross-shot Continuity Engine
+
+## Purpose
+
+`tools/continuity_engine.py` validates an ordered set of character/prop state snapshots against the existing `character-continuity.schema.json` and requires traceable transition events whenever tracked state changes.
+
+## Input contract
+
+The sequence wrapper is defined in `contracts/continuity-sequence.schema.json`:
+
+- `project_id`: one project identifier shared by every state.
+- `shot_order`: authoritative ordered list of shot IDs; duplicates are rejected by the schema.
+- `states`: one character state snapshot per character per shot, each independently validated against the existing character continuity schema.
+- `events`: documented transitions with unique IDs, event type, entity ID, source and destination state IDs, description, and evidence reference.
+
+Each character's `previous_state_id` must point to that character's immediately preceding snapshot in the declared shot order. A character's `identity_ref` is immutable across the sequence; an event cannot legitimize identity drift.
+
+## Change gates
+
+| State change | Required event |
+|---|---|
+| Costume | `costume_change` |
+| Accessories | `accessory_change` |
+| Physical condition | `physical_condition_change` |
+| Character position | `character_reposition` |
+| Action | `action_transition` |
+| Scene | `scene_transition` |
+| Prop owner | `prop_transfer` |
+| Prop state | `prop_state_change` |
+| Prop position | `prop_relocation` |
+
+Events must reference existing state IDs and their target shot must match the destination state. Evidence references are traceability identifiers supplied by the producer; the engine checks their presence, not the underlying media or external evidence file's truth.
+
+When the same prop is included in multiple character snapshots for one shot, its owner, position, and state must agree. Prop changes are compared between consecutive observations of that prop.
+
+## Run
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m tools.continuity_engine --input path/to/continuity-sequence.json
+```
+
+Exit codes: `0` PASS, `1` FAIL, `2` malformed/unreadable input.
+
+## Scope and limitations
+
+This is deterministic structured-data validation, not computer vision. It does not inspect generated frames, infer whether an event actually happened, estimate physical trajectories, validate 180-degree-line geometry, identify a face, or prove that a video model followed the state sheet. A non-empty `evidence_ref` establishes a traceability pointer only. Media-level continuity acceptance requires actual generated footage and independent inspection.
+
+A PASS means only that the submitted structured states are schema-valid, correctly linked, and all detected changes have matching event records.
