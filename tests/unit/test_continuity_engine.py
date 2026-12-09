@@ -164,5 +164,117 @@ class ContinuityEngineTests(unittest.TestCase):
         self.assertTrue(any("scene_transition event" in error for error in errors))
 
 
+
+def shot_spec(shot_id, *, start=None, end=None, scene_id="SC01"):
+    start = start or {"x": 0, "y": 0, "z": 0}
+    end = end or {"x": 1, "y": 0, "z": 0}
+    return {
+        "project_id": "continuity-demo", "scene_id": scene_id, "shot_id": shot_id,
+        "duration_seconds": 3, "frame_rate_fps": 24,
+        "framing": {"shot_size": "medium", "angle": "eye level",
+                    "start_frame": "character centered", "end_frame": "character exits frame"},
+        "camera": {"camera_id": "CAM-A", "lens": {"focal_length_mm": 35},
+                   "movement": {"type": "tracking", "start_position_m": start,
+                                "end_position_m": end, "path_m": [start, end],
+                                "speed_mps": 0.3, "duration_seconds": 3}},
+        "lighting": {"key_light_direction": "window left", "continuity_notes": "daylight"},
+        "blocking": [{"subject_id": "C01", "start_position_m": {"x": 0, "y": 0, "z": 0},
+                      "end_position_m": {"x": 1, "y": 0, "z": 0},
+                      "action": "walks", "screen_direction": "left_to_right"}],
+        "continuity_constraints": ["Preserve screen direction"],
+    }
+
+
+def context(shot_id, *, side="A", axis="AXIS-01", direction="left_to_right",
+            anchor_x=0, transition=None):
+    value = {
+        "shot_id": shot_id, "scene_id": "SC01", "axis_id": axis, "camera_side": side,
+        "screen_direction": {"C01": direction},
+        "anchors": [{"anchor_id": "DOOR-01", "position_m": {"x": anchor_x, "y": 0, "z": 0}}],
+        "eyelines": [{"subject_id": "C01", "target_id": "C02", "relation": "screen_right"}],
+    }
+    if transition:
+        value["transition_from_previous"] = transition
+    return value
+
+
+def transition(kind):
+    return {"type": kind, "description": "Documented transition", "evidence_ref": "evidence/transition.json"}
+
+
+class SpatialContinuityTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = ContinuityEngine()
+        self.base_states = [
+            state("ST01", "SH01", position={"x": 0, "y": 0, "z": 0}),
+            state("ST02", "SH02", previous="ST01", position={"x": 0, "y": 0, "z": 0}),
+        ]
+
+    def payload(self, contexts, specs=None):
+        value = sequence(self.base_states)
+        value["shot_contexts"] = contexts
+        if specs is not None:
+            value["shot_specs"] = specs
+        return value
+
+    def test_stable_axis_and_anchor_pass(self):
+        contexts = [context("SH01"), context("SH02")]
+        specs = [shot_spec("SH01"), shot_spec("SH02")]
+        self.assertEqual(self.engine.validate_sequence(self.payload(contexts, specs)), [])
+
+    def test_180_degree_axis_crossing_requires_motivation(self):
+        contexts = [context("SH01", side="A"), context("SH02", side="B")]
+        errors = self.engine.validate_sequence(self.payload(contexts))
+        self.assertTrue(any("crossed the 180-degree axis" in error for error in errors))
+
+    def test_documented_axis_crossing_passes(self):
+        contexts = [context("SH01", side="A"),
+                    context("SH02", side="B", transition=transition("motivated_axis_crossing"))]
+        self.assertEqual(self.engine.validate_sequence(self.payload(contexts)), [])
+
+    def test_axis_redefinition_requires_neutral_establishing(self):
+        contexts = [context("SH01", axis="AXIS-01"),
+                    context("SH02", axis="AXIS-02", transition=transition("neutral_establishing"))]
+        self.assertEqual(self.engine.validate_sequence(self.payload(contexts)), [])
+
+    def test_fixed_environment_anchor_cannot_teleport(self):
+        contexts = [context("SH01", anchor_x=0), context("SH02", anchor_x=0.5)]
+        errors = self.engine.validate_sequence(self.payload(contexts))
+        self.assertTrue(any("fixed anchor" in error for error in errors))
+
+    def test_screen_direction_change_requires_evidence(self):
+        contexts = [context("SH01", direction="left_to_right"),
+                    context("SH02", direction="right_to_left")]
+        errors = self.engine.validate_sequence(self.payload(contexts))
+        self.assertTrue(any("screen direction changed" in error for error in errors))
+
+    def test_documented_screen_direction_change_passes(self):
+        current = context("SH02", direction="right_to_left")
+        current["screen_direction_change_evidence"] = [{
+            "subject_id": "C01", "evidence_ref": "evidence/reverse-movement.json"
+        }]
+        self.assertEqual(self.engine.validate_sequence(self.payload([context("SH01"), current])), [])
+
+    def test_eyeline_change_requires_evidence(self):
+        first = context("SH01")
+        current = context("SH02")
+        current["eyelines"][0]["relation"] = "screen_left"
+        errors = self.engine.validate_sequence(self.payload([first, current]))
+        self.assertTrue(any("eyeline changed" in error for error in errors))
+
+    def test_continuous_camera_move_requires_matching_camera_positions(self):
+        contexts = [context("SH01"), context("SH02", transition=transition("continuous_camera_move"))]
+        specs = [shot_spec("SH01", end={"x": 1, "y": 0, "z": 0}),
+                 shot_spec("SH02", start={"x": 3, "y": 0, "z": 0})]
+        errors = self.engine.validate_sequence(self.payload(contexts, specs))
+        self.assertTrue(any("position gap" in error for error in errors))
+
+    def test_continuous_camera_move_with_joined_positions_passes(self):
+        contexts = [context("SH01"), context("SH02", transition=transition("continuous_camera_move"))]
+        specs = [shot_spec("SH01", end={"x": 1, "y": 0, "z": 0}),
+                 shot_spec("SH02", start={"x": 1.1, "y": 0, "z": 0})]
+        self.assertEqual(self.engine.validate_sequence(self.payload(contexts, specs)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
