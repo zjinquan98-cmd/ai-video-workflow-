@@ -547,6 +547,27 @@ class SpatialContinuityTests(unittest.TestCase):
         errors = self.engine.validate_sequence(payload)
         self.assertTrue(any("lens configuration changed" in error for error in errors))
 
+    def test_cli_require_complete_rejects_partial_coverage(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        payload = json.loads((root / "examples" / "continuity-sequence.example.json").read_text(encoding="utf-8"))
+        payload.pop("shot_specs")
+        payload.pop("shot_contexts")
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "partial-sequence.json"
+            input_path.write_text(json.dumps(payload), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "tools.continuity_engine", "--input",
+                 str(input_path), "--require-complete"],
+                cwd=root, capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["status"], "INCOMPLETE")
+
     def test_cli_returns_fail_for_unexplained_state_change(self):
         import json
         import subprocess
