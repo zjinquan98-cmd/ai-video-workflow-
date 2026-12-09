@@ -54,10 +54,10 @@ def merge_sequences(
     spec_ids = [item.get("shot_id") for item in specs]
     context_ids = [item.get("shot_id") for item in contexts]
 
-    if len(spec_ids) != len(set(spec_ids)) or set(spec_ids) != expected_set:
-        errors.append("M03 shot_specs must contain exactly one spec for every shot_order entry")
-    if len(context_ids) != len(set(context_ids)) or set(context_ids) != expected_set:
-        errors.append("M03 shot_contexts must contain exactly one context for every shot_order entry")
+    if len(spec_ids) != len(set(spec_ids)) or spec_ids != expected_shots:
+        errors.append("M03 shot_specs must contain exactly one spec per shot, in exact shot_order")
+    if len(context_ids) != len(set(context_ids)) or context_ids != expected_shots:
+        errors.append("M03 shot_contexts must contain exactly one context per shot, in exact shot_order")
 
     for index, spec in enumerate(specs):
         errors.extend(f"shot_specs[{index}]: {message}" for message in validate("shot_spec", spec))
