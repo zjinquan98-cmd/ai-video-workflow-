@@ -40,6 +40,10 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def _distance3(left: dict[str, float], right: dict[str, float]) -> float:
+    return sum((left[axis] - right[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
+
+
 class ContinuityEngine:
     """Validate state lineage and event-backed changes across an ordered shot list."""
 
@@ -225,14 +229,11 @@ class ContinuityEngine:
             path = movement["path_m"]
             start = movement["start_position_m"]
             end = movement["end_position_m"]
-            distance = lambda left, right: sum(
-                (left[axis] - right[axis]) ** 2 for axis in ("x", "y", "z")
-            ) ** 0.5
-            if distance(path[0], start) > 0.05:
+            if _distance3(path[0], start) > 0.05:
                 errors.append(f"shot_specs[{index}]: camera path does not begin at start_position_m")
-            if distance(path[-1], end) > 0.05:
+            if _distance3(path[-1], end) > 0.05:
                 errors.append(f"shot_specs[{index}]: camera path does not end at end_position_m")
-            path_length = sum(distance(left, right) for left, right in zip(path, path[1:]))
+            path_length = sum(_distance3(left, right) for left, right in zip(path, path[1:]))
             average_speed = path_length / movement["duration_seconds"]
             speed_tolerance = max(0.05, average_speed * 0.15)
             if abs(average_speed - movement["speed_mps"]) > speed_tolerance:
@@ -289,10 +290,10 @@ class ContinuityEngine:
                 position = anchor["position_m"]
                 if key in anchor_positions:
                     prior = anchor_positions[key]
-                    distance = sum((position[axis] - prior[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
-                    if distance > 0.05:
+                    anchor_delta = _distance3(position, prior)
+                    if anchor_delta > 0.05:
                         errors.append(
-                            f"fixed anchor {anchor['anchor_id']!r} moved {distance:.3f}m "
+                            f"fixed anchor {anchor['anchor_id']!r} moved {anchor_delta:.3f}m "
                             f"within scene {scene_id!r} (tolerance 0.05m)"
                         )
                 else:
@@ -355,7 +356,7 @@ class ContinuityEngine:
                     prior_blocks = {item["subject_id"]: item for item in prior_spec["blocking"]}
                     next_blocks = {item["subject_id"]: item for item in next_spec["blocking"]}
                     for subject_id in set(prior_blocks) & set(next_blocks):
-                        gap = distance(
+                        gap = _distance3(
                             prior_blocks[subject_id]["end_position_m"],
                             next_blocks[subject_id]["start_position_m"],
                         )
@@ -381,11 +382,11 @@ class ContinuityEngine:
                         )
                     end = prior_camera["movement"]["end_position_m"]
                     start = next_camera["movement"]["start_position_m"]
-                    distance = sum((end[axis] - start[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
-                    if distance > 0.25:
+                    camera_gap = _distance3(end, start)
+                    if camera_gap > 0.25:
                         errors.append(
                             f"shot {current_shot!r}: continuous camera join has a "
-                            f"{distance:.3f}m position gap (tolerance 0.25m)"
+                            f"{camera_gap:.3f}m position gap (tolerance 0.25m)"
                         )
 
             prior_directions = previous.get("screen_direction", {})
