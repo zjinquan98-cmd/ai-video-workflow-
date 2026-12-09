@@ -42,10 +42,14 @@ ai-video-workflow/
 │       ├── editing/SKILL.md
 │       └── validation/SKILL.md
 ├── README.md
+├── contracts/
+│   ├── module-envelope.schema.json
+│   └── module-catalog.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
 │   ├── module-map.md
+│   ├── module-interface-contracts.md
 │   ├── skill-installation.md
 │   └── archive/
 │       └── module-map-legacy-duplicate.md
@@ -87,6 +91,10 @@ The project distinguishes four test states:
 - "NOT RUN": Has not been executed.
 
 Architectural documentation does not imply implementation or successful testing.
+
+Module Interface Contracts
+
+The common module exchange envelope is defined in `contracts/module-envelope.schema.json`. The seven-module registry and typed producer-to-consumer handoffs are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for artifact provenance, versioning, status semantics, and handoff rules. Static tests check catalog consistency; they do not yet validate every domain-specific payload or prove runtime execution.
 
 Development Approach
 
