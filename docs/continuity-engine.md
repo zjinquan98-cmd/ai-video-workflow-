@@ -47,3 +47,17 @@ Exit codes: `0` PASS, `1` FAIL, `2` malformed/unreadable input.
 This is deterministic structured-data validation, not computer vision. It does not inspect generated frames, infer whether an event actually happened, estimate physical trajectories, validate 180-degree-line geometry, identify a face, or prove that a video model followed the state sheet. A non-empty `evidence_ref` establishes a traceability pointer only. Media-level continuity acceptance requires actual generated footage and independent inspection.
 
 A PASS means only that the submitted structured states are schema-valid, correctly linked, and all detected changes have matching event records.
+
+## Spatial and camera continuity
+
+The sequence may additionally include `shot_specs` and `shot_contexts`. Every supplied shot specification is validated against the existing shot/camera schema. When contexts are supplied, there must be exactly one for every ordered shot.
+
+A shot context records the scene's interaction-axis ID, the camera side (`A`, `B`, or `NEUTRAL`), per-subject screen direction, fixed environmental anchors, and subject-to-target eyelines. Within one scene:
+
+- A camera-side change requires a documented `continuous_camera_move`, `neutral_establishing`, or `motivated_axis_crossing` transition.
+- Changing the interaction-axis ID requires `axis_reestablished` or `neutral_establishing`.
+- A changed subject screen direction or eyeline relation requires evidence in the destination shot context.
+- A repeated fixed anchor may not move more than 0.05 m.
+- A continuous camera move requires shot specs on both sides, the same camera ID, and a previous-end to next-start camera-position gap no greater than 0.25 m.
+
+These checks validate declared geometry and editorial intent. They do not infer the true 180-degree axis from footage, calculate occlusion, or verify screen direction from pixels. The axis IDs and camera-side labels must be authored against a consistent scene coordinate system.
