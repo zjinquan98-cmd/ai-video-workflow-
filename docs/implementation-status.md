@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #105](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010)  
-**Verified commit:** `1985456f16b0839e9c578ab426ca914436c02065`
+**Latest verified CI run:** [Run #124](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958)  
+**Verified commit:** `433f674a943967d746257b45e7365d0ef9a6feb3`
 
 ## Implemented
 
@@ -19,7 +19,7 @@
 - Executable cross-shot continuity engine: `tools/continuity_engine.py`.
   - Validates every character state against `character-continuity.schema.json`.
   - Enforces unique state IDs, per-character state lineage, stable `identity_ref`, and documented state transitions.
-  - Requires traceable events for costume, accessory, physical-condition, action, scene, character position/orientation, prop owner/state/location, and prop presence changes.
+  - Requires exactly one traceable event for costume, appearance revision, accessory, physical-condition, action, scene, character position/orientation, prop owner/state/location, and prop presence changes. Prop owner changes must bind to the destination snapshot's exact `transfer_event_id`.
   - Rejects conflicting prop snapshots within one shot and unrecorded prop disappearance/re-entry.
   - Validates optional shot specs against `shot-spec.schema.json`.
   - Checks camera path endpoints and average speed, static camera paths, duplicate blocking subjects, and blocking/context screen-direction agreement.
@@ -34,15 +34,15 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #105 |
-| Module catalog, schemas, and typed handoff consistency | PASS | Run #105 |
-| Character and prop state lineage and event gates | PASS | Run #105 |
-| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #105 |
-| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #105 |
-| CLI validates the documented two-shot example and reports coverage | PASS | Run #105 |
-| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #105 |
-| Complete unit suite | PASS — 77 tests | [Run #48427987010](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 0.951 seconds | [Run #48427987010](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010) |
+| Seven canonical skills and seven project copies match | PASS | Run #124 |
+| Module catalog, schemas, and typed handoff consistency | PASS | Run #124 |
+| Character and prop state lineage and event gates | PASS | Run #124 |
+| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #124 |
+| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #124 |
+| CLI validates the documented two-shot example and reports coverage | PASS | Run #124 |
+| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #124 |
+| Complete unit suite | PASS — 93 tests | [Run #48428816958](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 0.951 seconds | [Run #48428816958](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958) |
 
 The scale test uses deterministic synthetic JSON fixtures. It is a real execution/performance test of the structured validator, not a live creative-module or media test.
 
