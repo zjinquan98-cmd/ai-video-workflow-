@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #104](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026)  
-**Verified commit:** `55a1f2de6d1425d16833bfd454d12a90dcdc8efc`
+**Latest verified CI run:** [Run #105](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010)  
+**Verified commit:** `1985456f16b0839e9c578ab426ca914436c02065`
 
 ## Implemented
 
@@ -34,15 +34,15 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #104 |
-| Module catalog, schemas, and typed handoff consistency | PASS | Run #104 |
-| Character and prop state lineage and event gates | PASS | Run #104 |
-| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #104 |
-| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #104 |
-| CLI validates the documented two-shot example and reports coverage | PASS | Run #104 |
-| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #104 |
-| Complete unit suite | PASS — 77 tests | [Run #48427972026](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 1.034 seconds | [Run #48427972026](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026) |
+| Seven canonical skills and seven project copies match | PASS | Run #105 |
+| Module catalog, schemas, and typed handoff consistency | PASS | Run #105 |
+| Character and prop state lineage and event gates | PASS | Run #105 |
+| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #105 |
+| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #105 |
+| CLI validates the documented two-shot example and reports coverage | PASS | Run #105 |
+| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #105 |
+| Complete unit suite | PASS — 77 tests | [Run #48427987010](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 0.951 seconds | [Run #48427987010](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427987010) |
 
 The scale test uses deterministic synthetic JSON fixtures. It is a real execution/performance test of the structured validator, not a live creative-module or media test.
 
