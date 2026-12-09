@@ -4,23 +4,31 @@ This directory contains executable repository checks and plans for higher-level 
 
 ## Current executable checks
 
-- `unit/test_skill_layout.py`: verifies that all seven canonical skill files and project-level Codex copies exist, have the expected YAML frontmatter, and are identical. It also checks all seven documented source/discovery path pairs and rejects the obsolete `skills/audio/` path.
-- `unit/test_module_contracts.py`: checks the common envelope and four domain payload schema structures, all seven unique module IDs, producer-declared artifact types, valid handoff endpoints, direct typed validation handoffs, explicit frame-rate requirements, and skill-to-module ID/copy consistency.
-- `.github/workflows/skill-layout-tests.yml`: runs the unit suite on pushes to `main`, pull requests, and manual dispatch.
+- `unit/test_skill_layout.py`: verifies all seven canonical skill files and Codex project copies, frontmatter, byte-for-byte equality, and documented paths.
+- `unit/test_module_contracts.py`: checks schema/catalog structure, module IDs, typed handoffs, and skill-to-module consistency.
+- `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
+- `tools/validate_artifact.py`: command-line validator for `module_envelope`, `shot_spec`, `character_continuity`, `audio_cue`, and `edit_timeline` artifacts.
+- `.github/workflows/skill-layout-tests.yml`: installs the pinned-range development dependency and runs the unit suite on pushes to `main`, pull requests, and manual dispatch.
 
-Run locally from the repository root:
+Install the development dependency and run tests from the repository root:
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests/unit -v
 ```
 
-The latest GitHub Actions execution passed on commit `a7858c3ce811b1834b6fcfa155c6a20cbc910853`: [workflow run #48424106968](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48424106968).
+Validate an artifact:
 
-A passing repository-layout and contract-catalog test proves only the tested repository structure and static schema/catalog invariants. It does not yet execute a full JSON Schema validator against representative payload instances, perform cross-field semantic checks, or execute live module handoffs. It does not prove Codex runtime discovery, skill invocation, model generation, editing, or audiovisual synchronization.
+```bash
+python tools/validate_artifact.py --schema audio_cue --input path/to/audio-cue.json
+python tools/validate_artifact.py --schema edit_timeline --input path/to/edit-timeline.json
+```
+
+The validator checks JSON structure and defined cross-field invariants. It does not inspect media files, generate video/audio, measure synchronization from waveforms, or prove Codex runtime skill discovery. A supplied `measured_offset` is treated as input evidence; the tool checks its declared tolerance but cannot independently establish that the measurement was performed correctly.
 
 ## Test levels
 
-- `unit/`: deterministic checks of repository artifacts and individual validation logic.
+- `unit/`: deterministic checks of repository artifacts and validation logic.
 - `integration/`: real handoff checks between modules; each test must record inputs, outputs, and evidence.
 - `stress/`: high-complexity and high-volume scenarios; record workload and environment.
 
