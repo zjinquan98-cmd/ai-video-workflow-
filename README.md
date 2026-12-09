@@ -45,7 +45,10 @@ ai-video-workflow/
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
-│   └── module-map.md
+│   ├── module-map.md
+│   ├── skill-installation.md
+│   └── archive/
+│       └── module-map-legacy-duplicate.md
 ├── skills/                     # Maintained source specifications for the seven modules
 │   ├── story/
 │   ├── character/
@@ -58,6 +61,8 @@ ai-video-workflow/
 │   ├── unit/
 │   ├── integration/
 │   ├── stress/
+│   ├── unit/
+│   │   └── test_skill_layout.py
 │   └── README.md
 └── reports/
 
