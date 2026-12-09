@@ -75,3 +75,5 @@ A tracked prop that enters or leaves the shot-level state inventory between adja
 Character `orientation_degrees` changes are treated as spatial repositioning and require a `character_reposition` event. This checks declared state records; it does not determine whether the prop or character is actually visible in generated frames.
 
 A neutral-axis transition is itself explicit: moving from side A/B into a neutral shot requires `neutral_establishing`, and leaving that neutral shot for the opposite side requires that neutral-establishing transition to be recorded on the neutral shot. A neutral first shot may establish the axis without a preceding transition.
+
+Character `appearance_revision` changes require an `appearance_revision_change` event, while the core `identity_ref` remains immutable. Garment, accessory, and prop identifiers must be unique within each character state. Every prop `owner_character_id` must resolve to a character registered somewhere in the sequence.
