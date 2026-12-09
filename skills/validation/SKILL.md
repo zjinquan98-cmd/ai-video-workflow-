@@ -177,6 +177,18 @@ Provide:
 
 Validation is an evidence-producing activity, not a declaration of confidence. Report what was actually inspected or executed, identify what remains unknown, and never convert an untested capability into PASS.
 
+## Mandatory Cross-shot Continuity Acceptance
+
+For every project that reaches M07, require M04's `cross_shot_continuity_sequence`. Execute:
+
+```bash
+python -m tools.continuity_engine --input path/to/cross-shot-continuity-sequence.json --require-complete
+```
+
+A structured continuity gate passes only when the CLI returns `status: PASS` and `coverage_status: COMPLETE_STRUCTURED`. Record the report as evidence. If the artifact is absent, malformed, FAIL, or INCOMPLETE, record BLOCKED/FAIL as appropriate; do not waive missing camera/spatial context.
+
+This gate validates authored structured data only. Independently inspect generated video frames for identity, wardrobe, props, positions, eyelines, screen direction, lighting, and camera continuity. If actual media is unavailable or not inspected, media-level continuity is NOT RUN and must not be reported as PASS.
+
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M07` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
