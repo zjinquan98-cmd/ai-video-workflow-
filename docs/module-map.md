@@ -415,7 +415,7 @@ Interface Rules
 7. Output artifacts must be traceable to source inputs.
 8. A module must not report successful execution if it did not execute.
 
-These are conceptual interface requirements. Executable schemas must be implemented and tested separately.
+These requirements are now formalized in `contracts/module-envelope.schema.json` (common exchange envelope) and `contracts/module-catalog.json` (seven module IDs, declared output artifact types, and typed handoff edges). The implementation and compatibility rules are documented in `docs/module-interface-contracts.md`. Domain-specific payload schemas remain a follow-up implementation task.
 
 6. Continuity Data Model
 
