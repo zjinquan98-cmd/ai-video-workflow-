@@ -1,0 +1,91 @@
+"""Executable schema and cross-field validation tests."""
+import unittest
+
+from tools.validate_artifact import validate
+
+
+class SemanticValidationTests(unittest.TestCase):
+    def test_valid_audio_sync_measurement_passes(self):
+        payload = {
+            "project_id": "demo",
+            "scene_id": "S01",
+            "shot_id": "SH01",
+            "cue_id": "A01",
+            "cue_type": "foley",
+            "source_ref": "asset://audio/footstep.wav",
+            "timebase": {"unit": "seconds"},
+            "start_time": 1.0,
+            "end_time": 1.3,
+            "visual_event_id": "V01",
+            "synchronization": {
+                "offset_convention": "audio_event_time - visual_event_time",
+                "expected_relationship": "simultaneous",
+                "expected_offset": 0.0,
+                "measured_offset": 0.02,
+                "tolerance": 0.04,
+                "measurement_unit": "seconds",
+                "measurement_method": "waveform_analysis",
+                "verification_status": "PASS",
+            },
+        }
+        self.assertEqual(validate("audio_cue", payload), [])
+
+    def test_audio_sync_outside_tolerance_fails(self):
+        payload = {
+            "project_id": "demo", "scene_id": "S01", "shot_id": "SH01",
+            "cue_id": "A01", "cue_type": "foley", "source_ref": "asset://a.wav",
+            "timebase": {"unit": "seconds"}, "start_time": 1, "end_time": 2,
+            "synchronization": {
+                "offset_convention": "audio_event_time - visual_event_time",
+                "expected_relationship": "simultaneous", "expected_offset": 0,
+                "measured_offset": 0.12, "tolerance": 0.04,
+                "measurement_unit": "seconds", "measurement_method": "waveform_analysis",
+                "verification_status": "PASS",
+            },
+        }
+        errors = validate("audio_cue", payload)
+        self.assertTrue(any("exceeds tolerance" in error for error in errors))
+
+    def test_frame_based_audio_requires_frame_rate(self):
+        payload = {
+            "project_id": "demo", "scene_id": "S01", "shot_id": "SH01",
+            "cue_id": "A01", "cue_type": "dialogue", "source_ref": "asset://voice.wav",
+            "timebase": {"unit": "frames"}, "start_time": 10, "end_time": 20,
+        }
+        errors = validate("audio_cue", payload)
+        self.assertTrue(any("frame_rate_fps" in error for error in errors))
+
+    def test_pass_envelope_requires_evidence(self):
+        payload = {
+            "schema_version": "1.0.0", "project_id": "demo", "task_id": "task-1",
+            "module_id": "M07", "status": "PASS", "contract_version": "1.0.0",
+            "module_version": "0.1.0", "input_artifacts": [], "artifacts": [],
+            "decisions": [], "warnings": [], "errors": [],
+            "validation_results": [{
+                "check_id": "CHK-1", "status": "PASS", "method": "STATIC",
+                "summary": "static check passed",
+            }],
+        }
+        errors = validate("module_envelope", payload)
+        self.assertTrue(any("evidence_refs" in error for error in errors))
+
+    def test_timeline_rejects_non_positive_clip_ranges(self):
+        payload = {
+            "project_id": "demo", "timeline_id": "TL1", "timeline_version": "1",
+            "timebase": {"unit": "seconds"},
+            "tracks": [{
+                "track_id": "V1", "track_type": "video",
+                "clips": [{
+                    "clip_id": "C1", "source_asset_id": "asset-1",
+                    "source_asset_version": "1", "source_in": 3, "source_out": 2,
+                    "timeline_start": 4, "timeline_end": 4,
+                }],
+            }],
+        }
+        errors = validate("edit_timeline", payload)
+        self.assertTrue(any("source_out must be greater" in error for error in errors))
+        self.assertTrue(any("timeline_end must be greater" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
