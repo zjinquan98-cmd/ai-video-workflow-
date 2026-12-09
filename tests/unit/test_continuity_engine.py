@@ -108,6 +108,27 @@ class ContinuityEngineTests(unittest.TestCase):
         evidence = event("EV01", "prop_transfer", "SH02", "KEY-01", "ST01", "ST02")
         self.assertEqual(self.engine.validate_sequence(sequence([self.s1, changed], [evidence])), [])
 
+    def test_prop_disappearance_requires_presence_event(self):
+        disappeared = state("ST02", "SH02", previous="ST01",
+                             position={"x": 0, "y": 0, "z": 0})
+        disappeared["props"] = []
+        errors = self.engine.validate_sequence(sequence([self.s1, disappeared]))
+        self.assertTrue(any("prop_presence_change event" in error for error in errors))
+
+    def test_documented_prop_disappearance_passes(self):
+        disappeared = state("ST02", "SH02", previous="ST01",
+                             position={"x": 0, "y": 0, "z": 0})
+        disappeared["props"] = []
+        evidence = event("EV01", "prop_presence_change", "SH02", "KEY-01", "ST01", "ST02")
+        self.assertEqual(self.engine.validate_sequence(sequence([self.s1, disappeared], [evidence])), [])
+
+    def test_character_orientation_change_requires_spatial_event(self):
+        changed = state("ST02", "SH02", previous="ST01",
+                        position={"x": 0, "y": 0, "z": 0})
+        changed["orientation_degrees"] = 90
+        errors = self.engine.validate_sequence(sequence([self.s1, changed]))
+        self.assertTrue(any("character_reposition event" in error for error in errors))
+
     def test_prop_relocation_requires_evidence(self):
         changed = state("ST02", "SH02", previous="ST01",
                         prop_position={"x": 3, "y": 0, "z": 0},
