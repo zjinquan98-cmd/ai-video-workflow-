@@ -270,6 +270,20 @@ class SpatialContinuityTests(unittest.TestCase):
         payload = json.loads((root / "examples" / "continuity-sequence.example.json").read_text(encoding="utf-8"))
         self.assertEqual(self.engine.validate_sequence(payload), [])
 
+    def test_coverage_report_marks_unprovided_spatial_layers_not_run(self):
+        report = self.engine.coverage_report(sequence([self.base_states[0], self.base_states[1]]))
+        self.assertEqual(report["character_prop_state_lineage"], "PASS")
+        self.assertEqual(report["shot_spec_schema_validation"], "NOT RUN")
+        self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "NOT RUN")
+        self.assertEqual(report["generated_media_visual_inspection"], "NOT RUN")
+
+    def test_coverage_report_marks_full_structured_layers(self):
+        contexts = [context("SH01"), context("SH02")]
+        specs = [shot_spec("SH01"), shot_spec("SH02")]
+        report = self.engine.coverage_report(self.payload(contexts, specs))
+        self.assertEqual(report["shot_spec_schema_validation"], "PASS")
+        self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "PASS")
+
     def test_malformed_shot_spec_returns_validation_error_not_exception(self):
         contexts = [context("SH01"), context("SH02")]
         errors = self.engine.validate_sequence(self.payload(contexts, [{"shot_id": "SH01"}]))
