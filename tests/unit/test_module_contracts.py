@@ -43,6 +43,8 @@ class ModuleContractTests(unittest.TestCase):
             "audio_cue_sheet": ("audio-cue.schema.json", {"project_id", "cue_id", "timebase", "start_time", "end_time"}),
             "edit_timeline": ("edit-timeline.schema.json", {"project_id", "timeline_id", "timebase", "tracks"}),
             "character_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
+            "shot_spatial_sequence": ("shot-spatial-sequence.schema.json", {"project_id", "shot_order", "shot_specs", "shot_contexts"}),
+            "cross_shot_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -144,6 +146,8 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(self.catalog["schema_path"], "contracts/module-envelope.schema.json")
         self.assertTrue(self.catalog["rules"].get("continuity"))
         self.assertIn("character_continuity_sequence", self.catalog["modules"][1]["produces"])
+        self.assertIn("shot_spatial_sequence", self.catalog["modules"][2]["produces"])
+        self.assertIn("cross_shot_continuity_sequence", self.catalog["modules"][3]["produces"])
         for key in ("source_of_truth", "traceability", "status", "unknown_fields", "timebase", "synchronization"):
             with self.subTest(rule=key):
                 self.assertTrue(self.catalog["rules"].get(key))
