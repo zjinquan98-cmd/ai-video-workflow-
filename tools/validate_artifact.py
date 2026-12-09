@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -106,15 +107,22 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
     return errors
 
 
+@lru_cache(maxsize=None)
+def _schema_validator(schema_name: str) -> Draft202012Validator:
+    if schema_name not in SCHEMAS:
+        raise ValueError(f"unknown schema {schema_name!r}")
+    schema = json.loads(SCHEMAS[schema_name].read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
 def validate(schema_name: str, data: Any) -> list[str]:
     if schema_name not in SCHEMAS:
         return [f"unknown schema {schema_name!r}; choose from: {', '.join(sorted(SCHEMAS))}"]
     if not isinstance(data, dict):
         return ["artifact root must be a JSON object"]
 
-    schema = json.loads(SCHEMAS[schema_name].read_text(encoding="utf-8"))
-    Draft202012Validator.check_schema(schema)
-    validator = Draft202012Validator(schema)
+    validator = _schema_validator(schema_name)
     errors = [
         f"schema{_pointer(error.absolute_path)}: {error.message}"
         for error in sorted(validator.iter_errors(data), key=lambda item: list(map(str, item.absolute_path)))
