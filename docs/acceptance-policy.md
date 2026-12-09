@@ -1,0 +1,174 @@
+Acceptance and Testing Policy
+
+1. Purpose
+
+This policy defines how the AI Video Workflow project verifies correctness, compatibility, reliability, and production quality.
+
+The objective is to ensure that every reported result is supported by actual execution evidence.
+
+2. Non-Negotiable Rules
+
+1. Never claim that an unexecuted test has passed.
+2. Never present simulated results as real service integration results.
+3. Never hide failures, warnings, or unresolved defects.
+4. Never mark a feature as production-ready solely because its documentation exists.
+5. Every acceptance result must identify its test scope and evidence.
+6. A failed test must be recorded before corrective work begins.
+7. After a correction, rerun the relevant test instead of assuming the defect is resolved.
+
+3. Test Status Definitions
+
+Status| Definition| Acceptance
+PASS| Test executed successfully with evidence| Eligible
+FAIL| Test executed and failed| Not accepted
+BLOCKED| Execution prevented by an external or technical blocker| Not accepted
+NOT RUN| Test has not been executed| Not accepted
+
+BLOCKED and NOT RUN must never be counted as successful tests.
+
+4. Test Levels
+
+4.1 Unit Testing
+
+Verify individual functions and modules independently.
+
+Examples:
+
+- Input validation
+- Output structure validation
+- Prompt formatting
+- Timeline calculations
+- Metadata handling
+
+4.2 Integration Testing
+
+Verify actual communication between connected modules.
+
+Examples:
+
+- Story output consumed by Character module
+- Character constraints consumed by Video Prompt module
+- Audio timeline consumed by Editing module
+- Validation module correctly interpreting upstream outputs
+
+A manually assembled example is not sufficient evidence of automated integration.
+
+4.3 Stress Testing
+
+Evaluate behavior under complex workloads.
+
+Examples:
+
+- Long multi-scene narratives
+- Large character and prop inventories
+- Numerous simultaneous continuity constraints
+- Long audio and video timelines
+- Missing, malformed, or conflicting inputs
+
+Record workload, environment, execution method, observed failures, and recovery behavior.
+
+4.4 End-to-End Testing
+
+Verify the complete workflow from initial story input to final deliverable.
+
+A complete end-to-end test must identify:
+
+- Input materials
+- Module versions
+- External services used
+- Execution records
+- Generated outputs
+- Validation results
+
+If an external generation service is unavailable, report the test as BLOCKED rather than PASS.
+
+5. Audiovisual Synchronization Acceptance
+
+Audio and video synchronization must be evaluated using measurable evidence.
+
+Required checks include:
+
+- Dialogue onset alignment
+- Lip movement and phoneme correspondence
+- Sound effect synchronization
+- Music and scene transition alignment
+- Audio continuity across cuts
+- Missing or duplicated audio events
+- Timeline drift over longer sequences
+
+Where measurable timestamps are available, record the observed offset in milliseconds.
+
+Do not invent synchronization measurements when source timestamps or suitable analysis tools are unavailable.
+
+6. Evidence Requirements
+
+Each test record should include:
+
+- Test ID
+- Test name
+- Test level
+- Tested module or interface
+- Software and dependency versions
+- Input data or fixture
+- Execution command or procedure
+- Expected result
+- Actual result
+- Evidence location
+- Final status
+- Date of execution
+
+Screenshots, logs, generated files, and machine-readable reports may be used as evidence.
+
+7. Defect Management
+
+Every confirmed defect should include:
+
+- Unique defect ID
+- Severity
+- Affected module
+- Reproduction steps
+- Expected behavior
+- Actual behavior
+- Root cause, if known
+- Corrective action
+- Retest result
+
+Severity levels:
+
+- Critical: prevents core workflow execution or causes serious data corruption.
+- High: breaks a major production capability.
+- Medium: causes a limited functional or quality defect.
+- Low: minor issue with a workaround.
+
+8. Release Gates
+
+A release cannot be accepted until:
+
+1. Required unit tests have passed.
+2. Required integration tests have passed.
+3. Critical and high-severity defects are resolved.
+4. Required audiovisual checks have actual evidence.
+5. Compatibility changes have been reviewed.
+6. The acceptance report is complete.
+
+Any exception must be explicitly documented and must not be described as a full acceptance.
+
+9. Reporting Format
+
+Every acceptance report must contain:
+
+- Scope
+- Environment
+- Test coverage
+- PASS count
+- FAIL count
+- BLOCKED count
+- NOT RUN count
+- Defect summary
+- Evidence references
+- Outstanding risks
+- Final acceptance decision
+
+10. Current Policy Status
+
+This document establishes the acceptance rules. It does not claim that any test has already been executed or passed.
