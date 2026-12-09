@@ -44,7 +44,11 @@ ai-video-workflow/
 ├── README.md
 ├── contracts/
 │   ├── module-envelope.schema.json
-│   └── module-catalog.json
+│   ├── module-catalog.json
+│   ├── shot-spec.schema.json
+│   ├── character-continuity.schema.json
+│   ├── audio-cue.schema.json
+│   └── edit-timeline.schema.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -95,7 +99,7 @@ Architectural documentation does not imply implementation or successful testing.
 
 Module Interface Contracts
 
-The common module exchange envelope is defined in `contracts/module-envelope.schema.json`. The seven-module registry and typed producer-to-consumer handoffs are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for artifact provenance, versioning, status semantics, and handoff rules. Static tests check catalog consistency; they do not yet validate every domain-specific payload or prove runtime execution.
+The common module exchange envelope is defined in `contracts/module-envelope.schema.json`; `contracts/module-catalog.json` registers the seven modules, typed handoffs, and domain schema mappings. Dedicated payload schemas cover shot/camera plans, character/prop continuity, audio cues/synchronization, and edit timelines. See `docs/module-interface-contracts.md` for provenance, versioning, status semantics, and remaining semantic-validation work. Static checks do not prove runtime execution or actual media quality.
 
 Development Approach
 
