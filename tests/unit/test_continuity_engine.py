@@ -547,6 +547,41 @@ class SpatialContinuityTests(unittest.TestCase):
         errors = self.engine.validate_sequence(payload)
         self.assertTrue(any("lens configuration changed" in error for error in errors))
 
+    def test_cli_returns_fail_for_unexplained_state_change(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        payload = json.loads((root / "examples" / "continuity-sequence.example.json").read_text(encoding="utf-8"))
+        payload["states"][1]["costume"]["garments"][0]["state"] = "wet"
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "invalid-sequence.json"
+            input_path.write_text(json.dumps(payload), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "tools.continuity_engine", "--input", str(input_path)],
+                cwd=root, capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["status"], "FAIL")
+
+    def test_cli_returns_error_for_malformed_json(self):
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "broken.json"
+            input_path.write_text("{not json", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "tools.continuity_engine", "--input", str(input_path)],
+                cwd=root, capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout)["status"], "ERROR")
+
     def test_malformed_shot_spec_returns_validation_error_not_exception(self):
         contexts = [context("SH01"), context("SH02")]
         errors = self.engine.validate_sequence(self.payload(contexts, [{"shot_id": "SH01"}]))
