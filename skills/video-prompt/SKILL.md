@@ -1,3 +1,8 @@
+---
+name: video-prompt
+description: "Convert approved stories, character designs, cinematography, continuity, and audio requirements into precise, timecoded, model-ready AI video generation prompts."
+---
+
 Video Prompt Engineering Skill
 
 1. Purpose
