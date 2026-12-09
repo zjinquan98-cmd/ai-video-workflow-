@@ -84,6 +84,33 @@ class ContinuityEngineTests(unittest.TestCase):
         errors = self.engine.validate_sequence(sequence([self.s1, changed], [evidence]))
         self.assertTrue(any("identity_ref changed" in error for error in errors))
 
+    def test_appearance_revision_change_requires_event(self):
+        changed = state("ST02", "SH02", previous="ST01",
+                        position={"x": 0, "y": 0, "z": 0})
+        changed["appearance_revision"] = "appearance-v2"
+        errors = self.engine.validate_sequence(sequence([self.s1, changed]))
+        self.assertTrue(any("appearance_revision_change event" in error for error in errors))
+
+    def test_documented_appearance_revision_change_passes(self):
+        changed = state("ST02", "SH02", previous="ST01",
+                        position={"x": 0, "y": 0, "z": 0})
+        changed["appearance_revision"] = "appearance-v2"
+        evidence = event("EV01", "appearance_revision_change", "SH02", "C01", "ST01", "ST02")
+        self.assertEqual(self.engine.validate_sequence(sequence([self.s1, changed], [evidence])), [])
+
+    def test_duplicate_garment_ids_within_state_fail(self):
+        duplicated = dict(self.s1)
+        duplicated["costume"] = dict(self.s1["costume"])
+        duplicated["costume"]["garments"] = list(self.s1["costume"]["garments"]) * 2
+        errors = self.engine.validate_sequence(sequence([duplicated]))
+        self.assertTrue(any("duplicate garment item_id" in error for error in errors))
+
+    def test_prop_owner_must_reference_registered_character(self):
+        changed = state("ST02", "SH02", previous="ST01", prop_owner="UNKNOWN",
+                        position={"x": 0, "y": 0, "z": 0})
+        errors = self.engine.validate_sequence(sequence([self.s1, changed]))
+        self.assertTrue(any("is not a registered character_id" in error for error in errors))
+
     def test_physical_condition_change_requires_evidence(self):
         changed = state("ST02", "SH02", previous="ST01", condition="left hand injured",
                         position={"x": 0, "y": 0, "z": 0})
@@ -106,7 +133,17 @@ class ContinuityEngineTests(unittest.TestCase):
         changed = state("ST02", "SH02", previous="ST01", prop_owner="C02",
                         position={"x": 0, "y": 0, "z": 0})
         evidence = event("EV01", "prop_transfer", "SH02", "KEY-01", "ST01", "ST02")
-        self.assertEqual(self.engine.validate_sequence(sequence([self.s1, changed], [evidence])), [])
+        c02_first = dict(self.s1)
+        c02_first["state_id"] = "C02-SH01"
+        c02_first["character_id"] = "C02"
+        c02_second = dict(changed)
+        c02_second["state_id"] = "C02-SH02"
+        c02_second["previous_state_id"] = "C02-SH01"
+        c02_second["character_id"] = "C02"
+        self.assertEqual(
+            self.engine.validate_sequence(sequence([self.s1, changed, c02_first, c02_second], [evidence])),
+            [],
+        )
 
     def test_prop_disappearance_requires_presence_event(self):
         disappeared = state("ST02", "SH02", previous="ST01",
