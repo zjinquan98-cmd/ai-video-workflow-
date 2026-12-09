@@ -162,6 +162,23 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertIn("shot_spatial_sequence", result["required_artifact_types"])
 
+    def test_complete_cinematography_to_validation_handoff_passes(self):
+        result = self.engine.check_handoff(cinematography_envelope(), "M07")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("shot_spatial_sequence", result["required_artifact_types"])
+
+    def test_video_prompt_to_editing_handoff_requires_combined_sequence(self):
+        envelope = video_prompt_envelope([
+            "video_prompt_package", "timed_shot_instruction"
+        ])
+        with self.assertRaisesRegex(WorkflowError, "cross_shot_continuity_sequence"):
+            self.engine.check_handoff(envelope, "M06")
+
+    def test_complete_video_prompt_to_editing_handoff_passes(self):
+        result = self.engine.check_handoff(video_prompt_envelope(), "M06")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("cross_shot_continuity_sequence", result["required_artifact_types"])
+
     def test_video_prompt_to_validation_handoff_requires_combined_sequence(self):
         envelope = video_prompt_envelope([
             "video_prompt_package", "timed_shot_instruction", "generation_constraints"
