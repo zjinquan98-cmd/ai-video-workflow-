@@ -263,6 +263,11 @@ class SpatialContinuityTests(unittest.TestCase):
         errors = self.engine.validate_sequence(self.payload([first, current]))
         self.assertTrue(any("eyeline changed" in error for error in errors))
 
+    def test_malformed_shot_spec_returns_validation_error_not_exception(self):
+        contexts = [context("SH01"), context("SH02")]
+        errors = self.engine.validate_sequence(self.payload(contexts, [{"shot_id": "SH01"}]))
+        self.assertTrue(any("shot_specs[0]" in error for error in errors))
+
     def test_continuous_camera_move_requires_matching_camera_positions(self):
         contexts = [context("SH01"), context("SH02", transition=transition("continuous_camera_move"))]
         specs = [shot_spec("SH01", end={"x": 1, "y": 0, "z": 0}),
