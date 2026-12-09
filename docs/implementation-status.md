@@ -2,52 +2,64 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #48425748059](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48425748059)  
-**Verified commit:** `4738d29acd777dbcdab358d269e94827f4ddcf7e`
+**Latest verified CI run:** [Run #104](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026)  
+**Verified commit:** `55a1f2de6d1425d16833bfd454d12a90dcdc8efc`
 
 ## Implemented
 
 - Seven canonical skill specifications and seven matching `.agents/skills/` project copies.
-- Versioned common module exchange envelope and seven-module catalog with typed handoff edges.
-- Domain JSON Schemas for shot/camera, character/prop continuity, audio cues/synchronization, and edit timelines.
-- Executable JSON Schema and semantic validator: `tools/validate_artifact.py`.
+- Versioned module exchange envelope and seven-module catalog with typed handoff edges.
+- Domain JSON Schemas for shot/camera, character/prop continuity, ordered cross-shot continuity sequences, audio cues/synchronization, and edit timelines.
+- Executable artifact validator: `tools/validate_artifact.py`.
+  - Uses cached JSON Schema validators for repeated artifact checks.
+  - Enforces the existing cross-field rules for module envelopes, audio cues, and edit timelines.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
-  - Lists the seven registered modules and their declared output types.
-  - Validates a module exchange envelope against the common schema.
-  - Rejects output artifact types not declared by the producing module.
-  - Checks artifact provenance against the envelope's module ID.
-  - Checks producer status and catalog-required artifact types before accepting a handoff.
-  - Returns structured PASS/BLOCKED results and non-zero exit codes.
-- Unit tests for skill layout, catalog/contracts, semantic artifact validation, and workflow routing.
-- GitHub Actions installs the JSON Schema dependency and runs the unit suite on relevant pushes and pull requests.
+  - Validates module envelopes, declared output types, provenance, producer status, and required handoff artifacts.
+  - M02-to-M04 requires the typed `character_continuity_sequence` artifact.
+- Executable cross-shot continuity engine: `tools/continuity_engine.py`.
+  - Validates every character state against `character-continuity.schema.json`.
+  - Enforces unique state IDs, per-character state lineage, stable `identity_ref`, and documented state transitions.
+  - Requires traceable events for costume, accessory, physical-condition, action, scene, character position/orientation, prop owner/state/location, and prop presence changes.
+  - Rejects conflicting prop snapshots within one shot and unrecorded prop disappearance/re-entry.
+  - Validates optional shot specs against `shot-spec.schema.json`.
+  - Checks camera path endpoints and average speed, static camera paths, duplicate blocking subjects, and blocking/context screen-direction agreement.
+  - Checks 180-degree axis changes, explicit neutral establishing shots, screen direction, eyelines, fixed environmental anchors, camera-position joins, action-cut blocking, lighting changes, and lens changes.
+  - Reports validation coverage explicitly; absent spatial layers are PARTIAL/NOT RUN, and generated-media inspection is always NOT RUN.
+- Runnable two-character/two-shot example: `examples/continuity-sequence.example.json`.
+- Unit tests for skills, schemas, workflow routing, semantic validation, character/prop continuity, and camera/spatial continuity.
+- Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`.
+- GitHub Actions runs the unit suite and continuity scale test on relevant pushes and pull requests.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies exist and match | PASS | CI run #56 |
-| Catalog and module contract consistency | PASS | CI run #56 |
-| JSON Schema and semantic validation cases | PASS | CI run #56 |
-| Workflow router: complete declared handoff | PASS | CI run #56 |
-| Workflow router: missing artifacts are blocked | PASS | CI run #56 |
-| Workflow router: non-PASS producer is blocked | PASS | CI run #56 |
-| Workflow router: undeclared output and mismatched provenance are rejected | PASS | CI run #56 |
-| Complete repository unit suite | PASS — 28 tests | [Run #48425748059](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48425748059) |
+| Seven canonical skills and seven project copies match | PASS | Run #104 |
+| Module catalog, schemas, and typed handoff consistency | PASS | Run #104 |
+| Character and prop state lineage and event gates | PASS | Run #104 |
+| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #104 |
+| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #104 |
+| CLI validates the documented two-shot example and reports coverage | PASS | Run #104 |
+| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #104 |
+| Complete unit suite | PASS — 77 tests | [Run #48427972026](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 1.034 seconds | [Run #48427972026](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48427972026) |
 
-The latest recorded run completed successfully on commit `4738d29acd777dbcdab358d269e94827f4ddcf7e`. The GitHub Actions log reports 28 tests run and `OK`.
+The scale test uses deterministic synthetic JSON fixtures. It is a real execution/performance test of the structured validator, not a live creative-module or media test.
 
 ## Not yet implemented or verified
 
 | Capability | Status |
 |---|---|
-| Runtime discovery and invocation of skills in a real Codex project | NOT RUN |
+| Runtime discovery and invocation of skills in an actual Codex project | NOT RUN |
 | AI/model-backed execution of the seven creative modules | NOT IMPLEMENTED |
-| Automatic creation and persistence of module artifacts from model outputs | NOT IMPLEMENTED |
+| Automatic merge of live M02/M03 model outputs into a continuity sequence | NOT IMPLEMENTED |
+| Automatic persistence of model-generated module artifacts | NOT IMPLEMENTED |
 | Live module-to-module integration using actual creative outputs | NOT RUN |
-| Full character/prop state-transition and spatial-continuity semantic engine | NOT IMPLEMENTED |
-| Media-file inspection, video rendering, audio mixing, and export | NOT IMPLEMENTED |
+| Visual identity, costume, accessory, prop, eyeline, and spatial verification from generated video frames | NOT IMPLEMENTED |
+| Independent detection of the real 180-degree axis and camera movement from footage | NOT IMPLEMENTED |
+| Video rendering, media inspection, audio mixing, and export | NOT IMPLEMENTED |
 | Independent waveform/frame-based A/V offset measurement from actual media | NOT IMPLEMENTED |
-| Stress and end-to-end media acceptance tests | NOT RUN |
+| End-to-end generated-media acceptance | NOT RUN |
 
 ## How to run
 
@@ -57,36 +69,41 @@ Install dependencies:
 python -m pip install -r requirements-dev.txt
 ```
 
-Run tests:
+Run unit tests and scale test:
 
 ```bash
 python -m unittest discover -s tests/unit -v
+python tests/stress/test_continuity_scale.py
 ```
 
-List modules:
+Validate the complete example sequence:
+
+```bash
+python -m tools.continuity_engine --input examples/continuity-sequence.example.json
+```
+
+Validate a custom continuity sequence:
+
+```bash
+python -m tools.continuity_engine --input path/to/continuity-sequence.json
+```
+
+List modules and inspect a handoff:
 
 ```bash
 python -m tools.workflow_engine list-modules
+python -m tools.workflow_engine check-handoff --producer-envelope path/to/producer-envelope.json --consumer M04
 ```
 
-Validate an envelope:
+Validate an individual artifact:
 
 ```bash
-python -m tools.workflow_engine validate-envelope --input path/to/envelope.json
+python tools/validate_artifact.py --schema character_continuity --input path/to/character-state.json
+python tools/validate_artifact.py --schema shot_spec --input path/to/shot-spec.json
 ```
 
-Check a declared handoff:
+## Important acceptance boundary
 
-```bash
-python -m tools.workflow_engine check-handoff --producer-envelope path/to/producer-envelope.json --consumer M02
-```
+A continuity-engine PASS means that the submitted structured records satisfy the implemented schemas and semantic rules. A `COMPLETE_STRUCTURED` coverage result means shot specs and spatial contexts were supplied for the ordered shots. Neither result proves that generated footage visually matches the records.
 
-Validate a domain artifact:
-
-```bash
-python tools/validate_artifact.py --schema audio_cue --input path/to/audio-cue.json
-```
-
-## Important boundary
-
-The repository now contains executable contract validation and deterministic handoff routing. These are real code paths tested in GitHub Actions. The router does not itself invoke creative skills or AI models, generate missing artifacts, edit media, or measure synchronization from actual audio/video files. A passing handoff test uses a controlled fixture and is not a live creative-module integration test. No runtime or media capability is marked PASS without target-environment evidence.
+An `evidence_ref` is checked for presence and traceability format only; the engine does not fetch or authenticate the referenced evidence asset. Generated-media inspection, live module execution, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
