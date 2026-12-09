@@ -234,6 +234,8 @@ Version compatibility
 
 No module should silently reinterpret or discard required fields from another module.
 
+The common exchange envelope is defined in `contracts/module-envelope.schema.json`; module IDs, declared output artifact types, and typed handoff requirements are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for contract version 1.0.0, artifact provenance, status semantics, and handoff rules. Domain-specific payload schemas are not yet complete.
+
 6. Continuity Requirements
 
 The workflow must track:
@@ -307,10 +309,10 @@ The repository includes a Python unit test at `tests/unit/test_skill_layout.py` 
 python -m unittest discover -s tests/unit -v
 ```
 
-The current test suite checks all seven source files and project-level copies, required frontmatter fields, source/copy equality, module-map path mappings, and removal of the obsolete audio directory. The latest GitHub Actions run passed on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338` (Python 3.12; [run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984)). It does not test Codex runtime discovery, skill invocation, external generation services, actual media editing, or audiovisual synchronization.
+The current test suite checks all seven source files and project-level copies, required frontmatter fields, source/copy equality, module-map path mappings, module IDs, contract registry integrity, handoff endpoints, and declared producer artifact types. GitHub Actions runs the suite on relevant pushes and pull requests. A successful static contract test does not test Codex runtime discovery, skill invocation, external generation services, actual media editing, or audiovisual synchronization.
 
 13. Current Implementation Status
 
-The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. The repository-level static test suite has executed successfully through GitHub Actions; see the linked run above for the exact commit and job result.
+The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. A versioned module envelope, module catalog, typed handoff registry, and static contract consistency tests have been added. Their latest CI result must be taken from the current GitHub Actions run for the latest commit.
 
 Codex runtime discovery, skill invocation, real cross-module integration, media generation, editing, and audiovisual synchronization remain unverified until executed with the relevant runtime, tools, and assets.
