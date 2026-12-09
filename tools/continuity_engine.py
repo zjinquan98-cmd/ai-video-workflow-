@@ -115,7 +115,7 @@ class ContinuityEngine:
         used_event_ids: set[str] = set()
 
         def require_event(event_type: str, entity_id: str, previous: dict[str, Any],
-                          current: dict[str, Any], label: str) -> None:
+                          current: dict[str, Any], label: str) -> list[dict[str, Any]]:
             key = (event_type, entity_id, previous["state_id"], current["state_id"])
             matching = events_by_key.get(key, [])
             if not matching:
@@ -123,8 +123,9 @@ class ContinuityEngine:
                     f"{label} changed between {previous['state_id']} and {current['state_id']} "
                     f"without {event_type} event"
                 )
-            else:
-                used_event_ids.update(event["event_id"] for event in matching)
+                return []
+            used_event_ids.update(event["event_id"] for event in matching)
+            return matching
 
         by_character: dict[str, list[dict[str, Any]]] = defaultdict(list)
         by_shot_prop: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
