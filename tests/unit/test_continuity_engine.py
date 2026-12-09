@@ -115,6 +115,17 @@ class ContinuityEngineTests(unittest.TestCase):
         errors = self.engine.validate_sequence(sequence([self.s1, changed]))
         self.assertTrue(any("prop_relocation event" in error for error in errors))
 
+    def test_first_state_cannot_claim_unprovided_predecessor(self):
+        initial = state("ST00", "SH01", previous="UNKNOWN",
+                        position={"x": 0, "y": 0, "z": 0})
+        errors = self.engine.validate_sequence(sequence([initial]))
+        self.assertTrue(any("must not claim an unprovided previous_state_id" in error for error in errors))
+
+    def test_orphaned_event_is_rejected(self):
+        unused = event("EV99", "costume_change", "SH02", "C01", "ST01", "ST02")
+        errors = self.engine.validate_sequence(sequence([self.s1, self.s2], [unused]))
+        self.assertTrue(any("is orphaned" in error for error in errors))
+
     def test_state_lineage_must_reference_immediate_predecessor(self):
         changed = state("ST02", "SH02", previous="NOT-ST01",
                         position={"x": 0, "y": 0, "z": 0})
