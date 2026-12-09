@@ -8,6 +8,8 @@ on:
       - ".agents/skills/**"
       - "skills/**"
       - "tests/**"
+      - "contracts/**"
+      - "docs/module-interface-contracts.md"
       - "docs/module-map.md"
       - ".github/workflows/**"
   pull_request:
