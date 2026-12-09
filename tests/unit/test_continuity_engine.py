@@ -132,6 +132,7 @@ class ContinuityEngineTests(unittest.TestCase):
     def test_documented_prop_transfer_passes(self):
         changed = state("ST02", "SH02", previous="ST01", prop_owner="C02",
                         position={"x": 0, "y": 0, "z": 0})
+        changed["props"][0]["transfer_event_id"] = "EV01"
         evidence = event("EV01", "prop_transfer", "SH02", "KEY-01", "ST01", "ST02")
         c02_first = dict(self.s1)
         c02_first["state_id"] = "C02-SH01"
@@ -191,6 +192,21 @@ class ContinuityEngineTests(unittest.TestCase):
         changed["orientation_degrees"] = 90
         errors = self.engine.validate_sequence(sequence([self.s1, changed]))
         self.assertTrue(any("character_reposition event" in error for error in errors))
+
+    def test_prop_transfer_requires_matching_transfer_event_id(self):
+        changed = state("ST02", "SH02", previous="ST01", prop_owner="C02",
+                        position={"x": 0, "y": 0, "z": 0})
+        evidence = event("EV01", "prop_transfer", "SH02", "KEY-01", "ST01", "ST02")
+        errors = self.engine.validate_sequence(sequence([self.s1, changed], [evidence]))
+        self.assertTrue(any("transfer_event_id" in error for error in errors))
+
+    def test_prop_transfer_rejects_wrong_transfer_event_id(self):
+        changed = state("ST02", "SH02", previous="ST01", prop_owner="C02",
+                        position={"x": 0, "y": 0, "z": 0})
+        changed["props"][0]["transfer_event_id"] = "EV-WRONG"
+        evidence = event("EV01", "prop_transfer", "SH02", "KEY-01", "ST01", "ST02")
+        errors = self.engine.validate_sequence(sequence([self.s1, changed], [evidence]))
+        self.assertTrue(any("transfer_event_id" in error for error in errors))
 
     def test_prop_relocation_requires_evidence(self):
         changed = state("ST02", "SH02", previous="ST01",
