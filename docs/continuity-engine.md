@@ -77,3 +77,5 @@ Character `orientation_degrees` changes are treated as spatial repositioning and
 A neutral-axis transition is itself explicit: moving from side A/B into a neutral shot requires `neutral_establishing`, and leaving that neutral shot for the opposite side requires that neutral-establishing transition to be recorded on the neutral shot. A neutral first shot may establish the axis without a preceding transition.
 
 Character `appearance_revision` changes require an `appearance_revision_change` event, while the core `identity_ref` remains immutable. Garment, accessory, and prop identifiers must be unique within each character state. Every prop `owner_character_id` must resolve to a character registered somewhere in the sequence.
+
+For an ownership transfer, the destination prop snapshot must set `transfer_event_id` to the exact `event_id` of its matching `prop_transfer` event. This binds the prop ledger row to the documented transfer rather than merely requiring an unrelated event with the right type.
