@@ -26,7 +26,27 @@ M05| Audio Design| "skills/audio-engineering/"| Dialogue, sound effects, music, 
 M06| Editing and Assembly| "skills/editing/"| Shot assembly, pacing, transitions, and delivery
 M07| Quality Validation| "skills/validation/"| Testing, evidence, defect tracking, and release gates
 
-3. Module Specifications
+3. Skill Source and Codex Discovery Paths
+
+The canonical source specification for each module is stored under `skills/<module-name>/SKILL.md`.
+
+The project-level Codex discovery copy is stored under `.agents/skills/<module-name>/SKILL.md`.
+
+The seven source-to-discovery mappings are:
+
+| Module | Canonical source | Project-level Codex copy |
+|---|---|---|
+| Story Design | `skills/story/SKILL.md` | `.agents/skills/story/SKILL.md` |
+| Character Design | `skills/character/SKILL.md` | `.agents/skills/character/SKILL.md` |
+| Cinematography Design | `skills/cinematography/SKILL.md` | `.agents/skills/cinematography/SKILL.md` |
+| Video Prompt Engineering | `skills/video-prompt/SKILL.md` | `.agents/skills/video-prompt/SKILL.md` |
+| Audio Design | `skills/audio-engineering/SKILL.md` | `.agents/skills/audio-engineering/SKILL.md` |
+| Editing and Assembly | `skills/editing/SKILL.md` | `.agents/skills/editing/SKILL.md` |
+| Quality Validation | `skills/validation/SKILL.md` | `.agents/skills/validation/SKILL.md` |
+
+The source and project-level copy must remain identical. Repository presence does not prove that a Codex runtime has discovered or invoked a skill. See `docs/skill-installation.md` for runtime verification steps.
+
+4. Module Specifications
 
 M01 — Story Design
 
