@@ -288,10 +288,8 @@ class SpatialContinuityTests(unittest.TestCase):
     def test_camera_path_endpoints_must_match_declared_positions(self):
         spec = shot_spec("SH01")
         spec["camera"]["movement"]["path_m"][0] = {"x": 4, "y": 0, "z": 0}
-        errors = self.engine.validate_sequence(self.payload([], [spec])) if False else self.engine.validate_sequence({
-            **sequence([self.base_states[0], self.base_states[1]]),
-            "shot_specs": [spec],
-        })
+        payload = {**sequence([self.base_states[0], self.base_states[1]]), "shot_specs": [spec]}
+        errors = self.engine.validate_sequence(payload)
         self.assertTrue(any("does not begin at start_position_m" in error for error in errors))
 
     def test_static_camera_cannot_have_motion_path(self):
