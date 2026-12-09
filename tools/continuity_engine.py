@@ -183,6 +183,20 @@ class ContinuityEngine:
         errors.extend(self._validate_spatial_contexts(payload, shot_index))
         return errors
 
+    def coverage_report(self, payload: dict[str, Any]) -> dict[str, str]:
+        """Report which structured validation layers were actually supplied."""
+        shot_count = len(payload.get("shot_order", []))
+        context_count = len(payload.get("shot_contexts", []))
+        spec_count = len(payload.get("shot_specs", []))
+        return {
+            "character_prop_state_lineage": "PASS" if payload.get("states") else "NOT RUN",
+            "shot_spec_schema_validation": "PASS" if spec_count else "NOT RUN",
+            "spatial_axis_screen_direction_eyeline": (
+                "PASS" if shot_count and context_count == shot_count else "NOT RUN"
+            ),
+            "generated_media_visual_inspection": "NOT RUN",
+        }
+
     def _validate_spatial_contexts(
         self, payload: dict[str, Any], shot_index: dict[str, int]
     ) -> list[str]:
@@ -378,13 +392,22 @@ def main() -> int:
     if errors:
         print(json.dumps({"status": "FAIL", "error_count": len(errors), "errors": errors}, indent=2))
         return 1
+    coverage = ContinuityEngine().coverage_report(payload)
+    coverage_status = (
+        "COMPLETE_STRUCTURED"
+        if coverage["shot_spec_schema_validation"] == "PASS"
+        and coverage["spatial_axis_screen_direction_eyeline"] == "PASS"
+        else "PARTIAL_STRUCTURED"
+    )
     print(json.dumps({
         "status": "PASS",
+        "coverage_status": coverage_status,
         "project_id": payload["project_id"],
         "shot_count": len(payload["shot_order"]),
         "character_state_count": len(payload["states"]),
         "event_count": len(payload["events"]),
-        "scope": "Structured state lineage and event-backed transitions only; generated media is not inspected.",
+        "coverage": coverage,
+        "scope": "Structured JSON validation only. Generated media visual inspection is NOT RUN.",
     }, indent=2))
     return 0
 
