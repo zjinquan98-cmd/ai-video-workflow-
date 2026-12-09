@@ -472,7 +472,7 @@ class SpatialContinuityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         result = subprocess.run(
             [sys.executable, "-m", "tools.continuity_engine", "--input",
-             str(root / "examples" / "continuity-sequence.example.json")],
+             str(root / "examples" / "continuity-sequence.example.json"), "--require-complete"],
             cwd=root, capture_output=True, text=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
