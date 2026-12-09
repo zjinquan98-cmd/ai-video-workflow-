@@ -805,3 +805,7 @@ Prioritize:
 10. Verified acceptance.
 
 Never mark audio as PASS based only on a prompt, a generation plan, or an assumed result. Verify the actual audio and its relationship to the final video.
+
+## Machine-Readable Module Exchange Contract
+
+This skill uses module ID `M05` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
