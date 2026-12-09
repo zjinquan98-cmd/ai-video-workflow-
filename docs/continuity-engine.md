@@ -61,3 +61,9 @@ A shot context records the scene's interaction-axis ID, the camera side (`A`, `B
 - A continuous camera move requires shot specs on both sides, the same camera ID, and a previous-end to next-start camera-position gap no greater than 0.25 m.
 
 These checks validate declared geometry and editorial intent. They do not infer the true 180-degree axis from footage, calculate occlusion, or verify screen direction from pixels. The axis IDs and camera-side labels must be authored against a consistent scene coordinate system.
+
+## Camera-path, blocking, lighting, and lens checks
+
+Every supplied shot spec is checked for camera-path endpoint agreement (0.05 m tolerance), declared average path speed (15% or 0.05 m/s tolerance, whichever is larger), and static-camera path consistency. Duplicate blocking subject IDs and conflicts between blocking screen direction and the shot context are rejected.
+
+Across adjacent shots in one scene, a documented `action_cut` requires matching subjects' previous end and next start positions to be within 0.5 m. Changes to key-light direction, intensity, or color temperature require `lighting_change_evidence_ref`; lens configuration changes require a `lens_change_note`. These are structured planning checks, not pixel-based measurements of lighting, lens metadata, or actual subject trajectories.
