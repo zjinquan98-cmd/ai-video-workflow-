@@ -125,3 +125,13 @@ The next implementation increment should add domain-specific schemas for the hig
 ## Cross-shot Character Continuity Sequence
 
 Module M02 may publish the additional typed artifact `character_continuity_sequence`, defined by `contracts/continuity-sequence.schema.json`. It contains the authoritative `shot_order`, per-character state snapshots validated against `character-continuity.schema.json`, and event-backed state transitions. The deterministic validator is `python -m tools.continuity_engine --input <sequence.json>`. The M02 handoffs to M04 and M07 require this artifact alongside the existing character bible, continuity sheet, and prop ledger. A PASS validates structured records and traceability only; it does not prove visual continuity in generated footage.
+
+
+## Staged Cross-shot Continuity Artifacts
+
+The continuity handoff is deliberately split by module ownership:
+
+- M02 produces `character_continuity_sequence` (`contracts/continuity-sequence.schema.json`) containing ordered character/prop states and transition events.
+- M03 produces `shot_spatial_sequence` (`contracts/shot-spatial-sequence.schema.json`) containing the ordered shot specs and per-shot spatial contexts. Every shot must carry explicit `screen_direction`, `eyelines`, and `anchors` fields; empty values are permitted when not applicable.
+- M04 consumes both artifacts, requires identical `project_id` and `shot_order`, assembles `cross_shot_continuity_sequence` using `contracts/continuity-sequence.schema.json`, and runs `python -m tools.continuity_engine --input <combined-sequence.json> --require-complete` before declaring its structured continuity gate complete.
+- M06 and M07 require the combined sequence from M04. M07 must still inspect actual generated media separately; structured-data PASS is not visual media PASS.
