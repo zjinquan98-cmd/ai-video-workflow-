@@ -83,6 +83,14 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("contracts/module-catalog.json", doc)
 
 
+
+    def test_every_production_module_has_a_typed_validation_handoff(self):
+        handoffs = {(h["from"], h["to"]): h for h in self.catalog["handoffs"]}
+        for module_id in ("M01", "M02", "M03", "M04", "M05", "M06"):
+            with self.subTest(module=module_id):
+                handoff = handoffs[(module_id, "M07")]
+                self.assertTrue(handoff["required_artifact_types"])
+
     def test_each_skill_declares_its_module_id_and_synced_copy(self):
         for module_id, slug in EXPECTED.items():
             source_path = ROOT / "skills" / slug / "SKILL.md"
