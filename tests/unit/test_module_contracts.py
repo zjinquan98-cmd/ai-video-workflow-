@@ -42,6 +42,7 @@ class ModuleContractTests(unittest.TestCase):
             "character_continuity_sheet": ("character-continuity.schema.json", {"project_id", "character_id", "costume", "props"}),
             "audio_cue_sheet": ("audio-cue.schema.json", {"project_id", "cue_id", "timebase", "start_time", "end_time"}),
             "edit_timeline": ("edit-timeline.schema.json", {"project_id", "timeline_id", "timebase", "tracks"}),
+            "character_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -133,6 +134,8 @@ class ModuleContractTests(unittest.TestCase):
 
     def test_catalog_declares_schema_and_contract_rules(self):
         self.assertEqual(self.catalog["schema_path"], "contracts/module-envelope.schema.json")
+        self.assertTrue(self.catalog["rules"].get("continuity"))
+        self.assertIn("character_continuity_sequence", self.catalog["modules"][1]["produces"])
         for key in ("source_of_truth", "traceability", "status", "unknown_fields", "timebase", "synchronization"):
             with self.subTest(rule=key):
                 self.assertTrue(self.catalog["rules"].get(key))
