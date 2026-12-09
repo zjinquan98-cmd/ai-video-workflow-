@@ -234,7 +234,7 @@ Version compatibility
 
 No module should silently reinterpret or discard required fields from another module.
 
-The common exchange envelope is defined in `contracts/module-envelope.schema.json`; module IDs, declared output artifact types, and typed handoff requirements are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for contract version 1.0.0, artifact provenance, status semantics, and handoff rules. Domain-specific payload schemas are not yet complete.
+The common exchange envelope is defined in `contracts/module-envelope.schema.json`; module IDs, declared output artifact types, and typed handoff requirements are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for contract version 1.0.0, artifact provenance, status semantics, and handoff rules. Dedicated payload schemas now cover shot/camera plans, character/prop continuity, audio cues and synchronization events, and edit timelines. Cross-field semantic validation and full payload-instance validation remain to be implemented.
 
 6. Continuity Requirements
 
@@ -313,6 +313,6 @@ The current test suite checks all seven source files and project-level copies, r
 
 13. Current Implementation Status
 
-The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. A versioned module envelope, module catalog, typed handoff registry, and static contract consistency tests have been added. The latest recorded contract and skill-layout CI run is #48423118959 on commit `c205d21f43192ed7b341c06338d195dee2fcecf0`.
+The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. A versioned module envelope, module catalog, typed handoff registry, and static contract consistency tests have been added. The latest recorded contract and skill-layout CI run is #48423981623 on commit `0a17ba818ed14069ed760c62ed15e0a83615d5f1`.
 
 Codex runtime discovery, skill invocation, real cross-module integration, media generation, editing, and audiovisual synchronization remain unverified until executed with the relevant runtime, tools, and assets.
