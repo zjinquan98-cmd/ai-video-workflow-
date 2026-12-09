@@ -124,6 +124,10 @@ class ContinuityEngine:
                     f"without {event_type} event"
                 )
                 return []
+            if len(matching) > 1:
+                errors.append(
+                    f"{label} transition has {len(matching)} matching events; exactly one is required"
+                )
             used_event_ids.update(event["event_id"] for event in matching)
             return matching
 
@@ -191,7 +195,7 @@ class ContinuityEngine:
 
         for prop_id, observations in prop_observations.items():
             observations.sort(key=lambda item: item[0])
-            observed_shots = {shot_id for (shot_id, candidate_id) in by_shot_prop if candidate_id == prop_id}
+            observed_shots = {state["shot_id"] for _, state, _ in observations}
             for shot_position in range(1, len(shot_order)):
                 previous_shot_id = shot_order[shot_position - 1]
                 current_shot_id = shot_order[shot_position]
@@ -207,9 +211,13 @@ class ContinuityEngine:
                             "to anchor the transition"
                         )
                     else:
+                        previous_prop_records = by_shot_prop.get((previous_shot_id, prop_id), [])
+                        current_prop_records = by_shot_prop.get((current_shot_id, prop_id), [])
+                        previous_anchor = previous_prop_records[0][0] if was_present else previous_candidates[0]
+                        current_anchor = current_prop_records[0][0] if is_present else current_candidates[0]
                         require_event(
                             "prop_presence_change", prop_id,
-                            previous_candidates[0], current_candidates[0],
+                            previous_anchor, current_anchor,
                             f"prop {prop_id!r} presence",
                         )
 
