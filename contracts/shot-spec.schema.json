@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/shot-spec.schema.json",
+  "title": "Shot and Camera Specification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "scene_id",
+    "shot_id",
+    "duration_seconds",
+    "frame_rate_fps",
+    "framing",
+    "camera",
+    "lighting",
+    "blocking",
+    "continuity_constraints"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scene_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duration_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "frame_rate_fps": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "framing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shot_size",
+        "angle",
+        "start_frame",
+        "end_frame"
+      ],
+      "properties": {
+        "shot_size": {
+          "enum": [
+            "extreme_wide",
+            "wide",
+            "full",
+            "medium",
+            "close_up",
+            "extreme_close_up",
+            "insert"
+          ]
+        },
+        "angle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "end_frame": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "camera_id",
+        "lens",
+        "movement"
+      ],
+      "properties": {
+        "camera_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lens": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "focal_length_mm"
+          ],
+          "properties": {
+            "focal_length_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "focus_distance_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "sensor_format": {
+              "type": "string"
+            }
+          }
+        },
+        "movement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "start_position_m",
+            "end_position_m",
+            "path_m",
+            "speed_mps",
+            "duration_seconds"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "static",
+                "pan",
+                "tilt",
+                "dolly",
+                "tracking",
+                "handheld",
+                "crane",
+                "zoom",
+                "orbit",
+                "truck",
+                "pedestal",
+                "combination"
+              ]
+            },
+            "start_position_m": {
+              "$ref": "#/$defs/vector3"
+            },
+            "end_position_m": {
+              "$ref": "#/$defs/vector3"
+            },
+            "path_m": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/vector3"
+              }
+            },
+            "speed_mps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "duration_seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "easing": {
+              "enum": [
+                "constant",
+                "ease_in",
+                "ease_out",
+                "ease_in_out",
+                "documented_custom"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key_light_direction",
+        "continuity_notes"
+      ],
+      "properties": {
+        "key_light_direction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_light_intensity_lux": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color_temperature_k": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 20000
+        },
+        "continuity_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "blocking": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject_id",
+          "start_position_m",
+          "end_position_m",
+          "action"
+        ],
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_position_m": {
+            "$ref": "#/$defs/vector3"
+          },
+          "end_position_m": {
+            "$ref": "#/$defs/vector3"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "screen_direction": {
+            "enum": [
+              "left_to_right",
+              "right_to_left",
+              "toward_camera",
+              "away_from_camera",
+              "static",
+              "other"
+            ]
+          }
+        }
+      }
+    },
+    "continuity_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "vector3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}
