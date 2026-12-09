@@ -685,3 +685,8 @@ The M02-to-M04 and M02-to-M07 handoffs include `character_continuity_sequence`. 
 2. M03 emits `shot_spatial_sequence`: ordered shot specs plus axis/camera-side, screen direction, eyelines, fixed anchors, and transition contexts.
 3. M04 must merge the two inputs only when `project_id` and the exact `shot_order` match, emit `cross_shot_continuity_sequence`, and run the continuity engine with `--require-complete`.
 4. M06 and M07 receive the validated combined sequence. M07 still performs separate frame/media inspection; the structured validator cannot establish what is actually visible in generated footage.
+
+
+## Deterministic Continuity Merge Tool
+
+M04 assembles the M02 and M03 artifacts with `tools/merge_continuity_sequence.py`. The tool rejects project/shot-order mismatches, incomplete per-shot specs/contexts, invalid transitions, and invalid character/prop state chains. It writes only a fully validated combined sequence, then the strict continuity CLI is run as a separate acceptance gate.
