@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest recorded contract CI verification:** [Run #48423118959](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423118959)  
-**Verified commit:** `c205d21f43192ed7b341c06338d195dee2fcecf0`
+**Latest recorded contract CI verification:** [Run #48423981623](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423981623)  
+**Verified commit:** `0a17ba818ed14069ed760c62ed15e0a83615d5f1`
 
 ## Completed
 
@@ -15,11 +15,13 @@
 - Preserved the former nested duplicate module map at `docs/archive/module-map-legacy-duplicate.md`; the nested duplicate path now points to the canonical document.
 - Added `docs/skill-installation.md`, `docs/module-interface-contracts.md`, integration/stress test plans, and repository implementation status documentation.
 - Added the versioned JSON Schema `contracts/module-envelope.schema.json` and machine-readable seven-module registry `contracts/module-catalog.json`.
+- Added domain payload schemas for shot/camera plans, character/prop continuity, audio cues and synchronization events, and edit timelines.
+- Registered eight high-risk artifact-to-schema mappings in the module catalog.
 - Defined typed producer-to-consumer handoffs, including evidence handoffs from all six production modules into Validation.
 - Updated all seven canonical skill specifications and their seven `.agents/skills/` copies to declare their module IDs and follow contract version 1.0.0.
 - Added GitHub Actions workflow `.github/workflows/skill-layout-tests.yml` to run unit tests on pushes to `main`, pull requests, and manual dispatch.
 - Expanded `tests/unit/test_skill_layout.py` to check all seven source and project copies, frontmatter, byte-for-byte text equality, all seven documented path mappings, and absence of the obsolete audio path.
-- Added `tests/unit/test_module_contracts.py` to check schema/catalog structure, seven unique module IDs, valid handoff endpoints, producer-declared artifact types, direct typed validation handoffs, and skill-to-module ID/copy consistency.
+- Added `tests/unit/test_module_contracts.py` to check schema/catalog structure, seven unique module IDs, valid handoff endpoints, producer-declared artifact types, direct typed validation handoffs, skill-to-module ID/copy consistency, domain schema required fields, and frame-rate requirements.
 - Added an integration handoff test matrix; live handoff cases remain NOT RUN.
 - Updated README and architecture documentation to describe the seven modules and the distinction between repository files and Codex runtime discovery.
 
@@ -32,12 +34,12 @@
 | Seven source/copy pairs are identical | PASS | GitHub read-back and CI |
 | Module map documents all seven source and discovery paths | PASS | CI run |
 | Canonical module map has no obsolete `skills/audio/` path | PASS | CI run |
-| GitHub Actions workflow executes skill and contract unit suites | PASS | [Run #48423118959](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423118959) |
-| Seven-module catalog and typed handoffs are internally consistent | PASS | CI run #48423118959 |
-| Seven skills declare correct module IDs and match project copies | PASS | CI run #48423118959 |
-| Common exchange JSON Schema parses and declares required envelope fields and module IDs match catalog | PASS | CI run #48423118959 (static structure checks only) |
+| GitHub Actions workflow executes skill and contract unit suites | PASS | [Run #48423981623](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423981623) |
+| Seven-module catalog and typed handoffs are internally consistent | PASS | CI run #48423981623 |
+| Seven skills declare correct module IDs and match project copies | PASS | CI run #48423981623 |
+| Common exchange JSON Schema parses and declares required envelope fields and module IDs match catalog | PASS | CI run #48423981623 (static structure checks only) |
 
-The recorded CI run used Python 3.12 and completed successfully on commit `c205d21f43192ed7b341c06338d195dee2fcecf0`. The workflow's test step and job both reported success.
+The recorded CI run used Python 3.12 and completed successfully on commit `0a17ba818ed14069ed760c62ed15e0a83615d5f1`. The workflow's test step and job both reported success.
 
 ## Not yet executed or verified
 
@@ -47,7 +49,8 @@ The recorded CI run used Python 3.12 and completed successfully on commit `c205d
 | Codex runtime scans `.agents/skills/` | NOT RUN |
 | Codex discovers all seven skills | NOT RUN |
 | Invoke each skill in a real Codex task | NOT RUN |
-| Validate arbitrary payload instances with a full JSON Schema validator | NOT RUN |
+| Validate representative payload instances with a full JSON Schema validator | NOT RUN |
+| Execute cross-field semantic checks (timeline ordering, movement/time consistency, prop transfers, measured sync tolerance) | NOT RUN |
 | Execute real module-to-module integration tests | NOT RUN |
 | Execute stress tests | NOT RUN |
 | Generate and inspect actual video/audio assets | NOT RUN |
