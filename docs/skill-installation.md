@@ -42,18 +42,18 @@ A source file and its installed copy that differ must be treated as a synchroniz
 
 ## 5. Acceptance Checklist
 
-| Check | Required evidence | Status until executed |
+| Check | Required evidence | Status |
 |---|---|---|
-| Repository contains all seven source skills | Git tree and file reads | NOT RUN |
-| All seven project-level copies exist | Git tree and file reads | NOT RUN |
-| Each file has valid YAML frontmatter | Parse or inspect each file | NOT RUN |
-| Source and project copy are identical | Content comparison for each pair | NOT RUN |
-| Codex opens this repository as the active project | Codex runtime/workspace evidence | NOT RUN |
+| Repository contains all seven source skills | Git tree and file reads | PASS |
+| All seven project-level copies exist | Git tree and file reads | PASS |
+| Each file has the required YAML frontmatter | Static unit test and GitHub read-back | PASS |
+| Source and project copy are identical | Static unit test and GitHub read-back | PASS |
+| Codex opens this repository as the active project | Codex runtime/workspace evidence | BLOCKED |
 | Codex discovers all seven skills | Actual skill discovery output | NOT RUN |
 | Each skill can be invoked | Actual invocation output for each skill | NOT RUN |
 | Cross-skill handoffs work | Executed integration cases and artifacts | NOT RUN |
 
-Repository file presence and metadata checks do not prove runtime discovery or successful invocation.
+Repository-level PASS results are supported by GitHub file reads and the successful automated run [#48421180397](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421180397), on commit `30395410aaf616961331eed4588ae31e9d869717`. They do not prove runtime discovery or successful invocation.
 
 ## 6. Safe Cleanup of Earlier Copies
 
