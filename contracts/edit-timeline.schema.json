@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/edit-timeline.schema.json",
+  "title": "Edit Timeline and Delivery Sequence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "timeline_id",
+    "timeline_version",
+    "timebase",
+    "tracks"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timebase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit"
+      ],
+      "properties": {
+        "unit": {
+          "enum": [
+            "seconds",
+            "milliseconds",
+            "frames"
+          ]
+        },
+        "frame_rate_fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_id",
+          "track_type",
+          "clips"
+        ],
+        "properties": {
+          "track_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "track_type": {
+            "enum": [
+              "video",
+              "dialogue",
+              "foley",
+              "ambience",
+              "music",
+              "effects"
+            ]
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "clip_id",
+                "source_asset_id",
+                "source_asset_version",
+                "source_in",
+                "source_out",
+                "timeline_start",
+                "timeline_end"
+              ],
+              "properties": {
+                "clip_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_asset_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_asset_version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_in": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "source_out": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "timeline_start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "timeline_end": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "transition_in": {
+                  "type": "string"
+                },
+                "transition_out": {
+                  "type": "string"
+                },
+                "audio_cue_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sync_event_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "continuity_review_status": {
+                  "enum": [
+                    "PASS",
+                    "FAIL",
+                    "BLOCKED",
+                    "NOT RUN"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "video_codec": {
+          "type": "string"
+        },
+        "audio_codec": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "frame_rate_fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "audio_sample_rate_hz": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "channel_count": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "known_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timebase": {
+            "properties": {
+              "unit": {
+                "const": "frames"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "timebase": {
+            "required": [
+              "frame_rate_fps"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
