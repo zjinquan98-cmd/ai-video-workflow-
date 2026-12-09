@@ -586,6 +586,12 @@ The final plan must be sufficiently precise for downstream prompt generation and
 
 End of Skill Specification
 
+## Structured Spatial Sequence Deliverable
+
+M03 must produce one ordered `shot_spatial_sequence` artifact defined by `contracts/shot-spatial-sequence.schema.json`. Its `shot_order` is authoritative and must match the shot specs exactly. Include one `shot_context` for every shot with `shot_id`, `scene_id`, `axis_id`, and `camera_side`. Also include explicit `screen_direction`, `eyelines`, and `anchors` fields for every shot; use empty maps/arrays when no entry applies rather than omitting the category.
+
+Record axis crossings, neutral establishing shots, camera-side changes, screen-direction reversals, eyeline changes, fixed environmental anchors, lighting changes, and lens changes with their required transition or evidence references. The downstream M04 module merges this artifact with M02's character/prop state sequence and validates the combined result.
+
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M03` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
