@@ -26,6 +26,7 @@ CHARACTER_EVENTS = {
     "accessories": "accessory_change",
     "physical_condition": "physical_condition_change",
     "position_m": "character_reposition",
+    "orientation_degrees": "character_reposition",
     "action": "action_transition",
     "scene_id": "scene_transition",
 }
@@ -165,8 +166,34 @@ class ContinuityEngine:
                     if _canonical(previous.get(field)) != _canonical(current.get(field)):
                         require_event(event_type, character_id, previous, current, f"character {character_id!r} field {field}")
 
+        states_by_shot: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for state in valid_states:
+            states_by_shot[state["shot_id"]].append(state)
+
         for prop_id, observations in prop_observations.items():
             observations.sort(key=lambda item: item[0])
+            observed_shots = {shot_id for (shot_id, candidate_id) in by_shot_prop if candidate_id == prop_id}
+            for shot_position in range(1, len(shot_order)):
+                previous_shot_id = shot_order[shot_position - 1]
+                current_shot_id = shot_order[shot_position]
+                was_present = previous_shot_id in observed_shots
+                is_present = current_shot_id in observed_shots
+                if was_present != is_present:
+                    previous_candidates = states_by_shot.get(previous_shot_id, [])
+                    current_candidates = states_by_shot.get(current_shot_id, [])
+                    if not previous_candidates or not current_candidates:
+                        errors.append(
+                            f"prop {prop_id!r} presence changed between {previous_shot_id!r} "
+                            f"and {current_shot_id!r}, but both shots need state records "
+                            "to anchor the transition"
+                        )
+                    else:
+                        require_event(
+                            "prop_presence_change", prop_id,
+                            previous_candidates[0], current_candidates[0],
+                            f"prop {prop_id!r} presence",
+                        )
+
             for (_, previous_state, previous_prop), (_, current_state, current_prop) in zip(observations, observations[1:]):
                 if previous_state["state_id"] == current_state["state_id"]:
                     continue
