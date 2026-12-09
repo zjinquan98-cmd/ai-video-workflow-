@@ -1,0 +1,208 @@
+{
+  "project_id": "continuity-demo",
+  "shot_order": [
+    "SH01",
+    "SH02"
+  ],
+  "states": [
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH01",
+      "state_id": "C01-SH01",
+      "character_id": "C01",
+      "identity_ref": "references/C01.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C01",
+        "garments": [
+          {
+            "item_id": "JACKET-C01",
+            "description": "Blue jacket",
+            "color": "blue",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C01",
+          "position_m": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "holds key",
+      "position_m": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 0
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH02",
+      "state_id": "C01-SH02",
+      "previous_state_id": "C01-SH01",
+      "character_id": "C01",
+      "identity_ref": "references/C01.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C01",
+        "garments": [
+          {
+            "item_id": "JACKET-C01",
+            "description": "Blue jacket",
+            "color": "blue",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C02",
+          "position_m": {
+            "x": 1.2,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held",
+          "transfer_event_id": "EV-PROP-001"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "hands key to C02",
+      "position_m": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 0
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH01",
+      "state_id": "C02-SH01",
+      "character_id": "C02",
+      "identity_ref": "references/C02.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C02",
+        "garments": [
+          {
+            "item_id": "SHIRT-C02",
+            "description": "White shirt",
+            "color": "white",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [],
+      "physical_condition": "healthy",
+      "action": "stands beside C01",
+      "position_m": {
+        "x": 2,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 180
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH02",
+      "state_id": "C02-SH02",
+      "previous_state_id": "C02-SH01",
+      "character_id": "C02",
+      "identity_ref": "references/C02.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C02",
+        "garments": [
+          {
+            "item_id": "SHIRT-C02",
+            "description": "White shirt",
+            "color": "white",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C02",
+          "position_m": {
+            "x": 1.2,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held",
+          "transfer_event_id": "EV-PROP-001"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "receives key from C01",
+      "position_m": {
+        "x": 2,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 180
+    }
+  ],
+  "events": [
+    {
+      "event_id": "EV-PROP-001",
+      "event_type": "prop_transfer",
+      "shot_id": "SH02",
+      "entity_id": "KEY-01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "C01 visibly passes the key to C02",
+      "evidence_ref": "evidence/SH02-key-transfer"
+    },
+    {
+      "event_id": "EV-ACTION-001",
+      "event_type": "action_transition",
+      "shot_id": "SH02",
+      "entity_id": "C01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "C01 changes from holding to handing over the key",
+      "evidence_ref": "evidence/SH02-c01-action"
+    },
+    {
+      "event_id": "EV-ACTION-002",
+      "event_type": "action_transition",
+      "shot_id": "SH02",
+      "entity_id": "C02",
+      "from_state_id": "C02-SH01",
+      "to_state_id": "C02-SH02",
+      "description": "C02 receives the key",
+      "evidence_ref": "evidence/SH02-c02-action"
+    },
+    {
+      "event_id": "EV-PROP-002",
+      "event_type": "prop_relocation",
+      "shot_id": "SH02",
+      "entity_id": "KEY-01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "The key moves from C01's hand to C02's hand during the pass",
+      "evidence_ref": "evidence/SH02-key-position"
+    }
+  ]
+}
