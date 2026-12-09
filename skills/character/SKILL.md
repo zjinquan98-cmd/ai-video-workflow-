@@ -1,3 +1,8 @@
+---
+name: character
+description: "Create production-ready character profiles and maintain identity, appearance, costume, accessories, props, physical state, and continuity across AI-generated scenes and shots."
+---
+
 Character Design Skill
 
 1. Purpose
