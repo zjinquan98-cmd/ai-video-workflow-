@@ -81,3 +81,18 @@ Character `appearance_revision` changes require an `appearance_revision_change` 
 For an ownership transfer, the destination prop snapshot must set `transfer_event_id` to the exact `event_id` of its matching `prop_transfer` event. This binds the prop ledger row to the documented transfer rather than merely requiring an unrelated event with the right type.
 
 Use `--require-complete` when the sequence is an acceptance gate rather than an intermediate M02 character-state artifact. This mode exits with code 1 and status `INCOMPLETE` unless every ordered shot has a validated shot spec and an explicit spatial context containing `screen_direction`, `eyelines`, and `anchors` (empty values are allowed when not applicable).
+
+
+## Deterministic M02/M03 artifact merge
+
+Run the merger after M02 and M03 have each produced their typed sequence artifact:
+
+```bash
+python -m tools.merge_continuity_sequence \\
+  --character-input path/to/character-continuity-sequence.json \\
+  --spatial-input path/to/shot-spatial-sequence.json \\
+  --output path/to/cross-shot-continuity-sequence.json
+python -m tools.continuity_engine --input path/to/cross-shot-continuity-sequence.json --require-complete
+```
+
+The merger validates both input contracts, requires identical project IDs and exact shot order, checks one shot spec/context per ordered shot, invokes the continuity engine, atomically writes the combined artifact, and re-validates the persisted file. It refuses to overwrite an existing output unless `--overwrite` is passed. A merger PASS is still structured-data validation, not visual inspection of generated media.
