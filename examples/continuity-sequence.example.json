@@ -1,0 +1,429 @@
+{
+  "project_id": "continuity-demo",
+  "shot_order": [
+    "SH01",
+    "SH02"
+  ],
+  "states": [
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH01",
+      "state_id": "C01-SH01",
+      "character_id": "C01",
+      "identity_ref": "references/C01.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C01",
+        "garments": [
+          {
+            "item_id": "JACKET-C01",
+            "description": "Blue jacket",
+            "color": "blue",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C01",
+          "position_m": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "holds key",
+      "position_m": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 0
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH02",
+      "state_id": "C01-SH02",
+      "previous_state_id": "C01-SH01",
+      "character_id": "C01",
+      "identity_ref": "references/C01.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C01",
+        "garments": [
+          {
+            "item_id": "JACKET-C01",
+            "description": "Blue jacket",
+            "color": "blue",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C02",
+          "position_m": {
+            "x": 1.2,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "hands key to C02",
+      "position_m": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 0
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH01",
+      "state_id": "C02-SH01",
+      "character_id": "C02",
+      "identity_ref": "references/C02.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C02",
+        "garments": [
+          {
+            "item_id": "SHIRT-C02",
+            "description": "White shirt",
+            "color": "white",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [],
+      "physical_condition": "healthy",
+      "action": "stands beside C01",
+      "position_m": {
+        "x": 2,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 180
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH02",
+      "state_id": "C02-SH02",
+      "previous_state_id": "C02-SH01",
+      "character_id": "C02",
+      "identity_ref": "references/C02.png",
+      "appearance_revision": "v1",
+      "costume": {
+        "outfit_id": "OUTFIT-C02",
+        "garments": [
+          {
+            "item_id": "SHIRT-C02",
+            "description": "White shirt",
+            "color": "white",
+            "state": "dry"
+          }
+        ]
+      },
+      "accessories": [],
+      "props": [
+        {
+          "prop_id": "KEY-01",
+          "owner_character_id": "C02",
+          "position_m": {
+            "x": 1.2,
+            "y": 0,
+            "z": 0
+          },
+          "state": "held"
+        }
+      ],
+      "physical_condition": "healthy",
+      "action": "receives key from C01",
+      "position_m": {
+        "x": 2,
+        "y": 0,
+        "z": 0
+      },
+      "orientation_degrees": 180
+    }
+  ],
+  "events": [
+    {
+      "event_id": "EV-PROP-001",
+      "event_type": "prop_transfer",
+      "shot_id": "SH02",
+      "entity_id": "KEY-01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "C01 visibly passes the key to C02",
+      "evidence_ref": "evidence/SH02-key-transfer"
+    },
+    {
+      "event_id": "EV-ACTION-001",
+      "event_type": "action_transition",
+      "shot_id": "SH02",
+      "entity_id": "C01",
+      "from_state_id": "C01-SH01",
+      "to_state_id": "C01-SH02",
+      "description": "C01 changes from holding to handing over the key",
+      "evidence_ref": "evidence/SH02-c01-action"
+    },
+    {
+      "event_id": "EV-ACTION-002",
+      "event_type": "action_transition",
+      "shot_id": "SH02",
+      "entity_id": "C02",
+      "from_state_id": "C02-SH01",
+      "to_state_id": "C02-SH02",
+      "description": "C02 receives the key",
+      "evidence_ref": "evidence/SH02-c02-action"
+    }
+  ],
+  "shot_specs": [
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH01",
+      "duration_seconds": 3,
+      "frame_rate_fps": 24,
+      "framing": {
+        "shot_size": "medium",
+        "angle": "eye level",
+        "start_frame": "C01 and C02 in frame",
+        "end_frame": "C01 and C02 in frame"
+      },
+      "camera": {
+        "camera_id": "CAM-A",
+        "lens": {
+          "focal_length_mm": 35
+        },
+        "movement": {
+          "type": "static",
+          "start_position_m": {
+            "x": 0,
+            "y": 1.5,
+            "z": -4
+          },
+          "end_position_m": {
+            "x": 0,
+            "y": 1.5,
+            "z": -4
+          },
+          "path_m": [
+            {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            }
+          ],
+          "speed_mps": 0,
+          "duration_seconds": 3
+        }
+      },
+      "lighting": {
+        "key_light_direction": "window left",
+        "continuity_notes": "Stable daylight"
+      },
+      "blocking": [
+        {
+          "subject_id": "C01",
+          "start_position_m": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "end_position_m": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "action": "holds key",
+          "screen_direction": "static"
+        },
+        {
+          "subject_id": "C02",
+          "start_position_m": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "end_position_m": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "action": "waits",
+          "screen_direction": "static"
+        }
+      ],
+      "continuity_constraints": [
+        "Preserve character positions and key ownership"
+      ]
+    },
+    {
+      "project_id": "continuity-demo",
+      "scene_id": "SC01",
+      "shot_id": "SH02",
+      "duration_seconds": 3,
+      "frame_rate_fps": 24,
+      "framing": {
+        "shot_size": "medium",
+        "angle": "eye level",
+        "start_frame": "C01 and C02 in frame",
+        "end_frame": "C02 holds key"
+      },
+      "camera": {
+        "camera_id": "CAM-A",
+        "lens": {
+          "focal_length_mm": 35
+        },
+        "movement": {
+          "type": "static",
+          "start_position_m": {
+            "x": 0,
+            "y": 1.5,
+            "z": -4
+          },
+          "end_position_m": {
+            "x": 0,
+            "y": 1.5,
+            "z": -4
+          },
+          "path_m": [
+            {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            }
+          ],
+          "speed_mps": 0,
+          "duration_seconds": 3
+        }
+      },
+      "lighting": {
+        "key_light_direction": "window left",
+        "continuity_notes": "Stable daylight"
+      },
+      "blocking": [
+        {
+          "subject_id": "C01",
+          "start_position_m": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "end_position_m": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "action": "hands key to C02",
+          "screen_direction": "static"
+        },
+        {
+          "subject_id": "C02",
+          "start_position_m": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "end_position_m": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "action": "receives key",
+          "screen_direction": "static"
+        }
+      ],
+      "continuity_constraints": [
+        "Key transfer must be visible and ownership must update"
+      ]
+    }
+  ],
+  "shot_contexts": [
+    {
+      "shot_id": "SH01",
+      "scene_id": "SC01",
+      "axis_id": "AXIS-01",
+      "camera_side": "A",
+      "screen_direction": {
+        "C01": "static",
+        "C02": "static"
+      },
+      "anchors": [
+        {
+          "anchor_id": "DOOR-01",
+          "position_m": {
+            "x": 4,
+            "y": 0,
+            "z": 0
+          }
+        }
+      ],
+      "eyelines": [
+        {
+          "subject_id": "C01",
+          "target_id": "C02",
+          "relation": "screen_right"
+        }
+      ]
+    },
+    {
+      "shot_id": "SH02",
+      "scene_id": "SC01",
+      "axis_id": "AXIS-01",
+      "camera_side": "A",
+      "screen_direction": {
+        "C01": "static",
+        "C02": "static"
+      },
+      "anchors": [
+        {
+          "anchor_id": "DOOR-01",
+          "position_m": {
+            "x": 4,
+            "y": 0,
+            "z": 0
+          }
+        }
+      ],
+      "eyelines": [
+        {
+          "subject_id": "C01",
+          "target_id": "C02",
+          "relation": "screen_right"
+        }
+      ],
+      "transition_from_previous": {
+        "type": "hard_cut",
+        "description": "Cut on the handover action",
+        "evidence_ref": "edit/SH01-to-SH02"
+      }
+    }
+  ]
+}
