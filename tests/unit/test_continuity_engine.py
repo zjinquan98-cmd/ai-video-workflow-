@@ -259,7 +259,21 @@ class SpatialContinuityTests(unittest.TestCase):
         ]
 
     def payload(self, contexts, specs=None):
-        value = sequence(self.base_states)
+        states = list(self.base_states)
+        existing_shots = {item["shot_id"] for item in states}
+        previous = states[-1]
+        for context_item in contexts:
+            if context_item["shot_id"] not in existing_shots:
+                next_index = len(states) + 1
+                next_state = state(
+                    f"ST{next_index:02d}", context_item["shot_id"],
+                    previous=previous["state_id"],
+                    position={"x": 0, "y": 0, "z": 0},
+                )
+                states.append(next_state)
+                existing_shots.add(context_item["shot_id"])
+                previous = next_state
+        value = sequence(states)
         value["shot_order"] = [item["shot_id"] for item in contexts]
         value["shot_contexts"] = contexts
         if specs is not None:
@@ -275,6 +289,24 @@ class SpatialContinuityTests(unittest.TestCase):
         contexts = [context("SH01", side="A"), context("SH02", side="B")]
         errors = self.engine.validate_sequence(self.payload(contexts))
         self.assertTrue(any("crossed the 180-degree axis" in error for error in errors))
+
+    def test_neutral_establishing_shot_must_be_declared(self):
+        contexts = [
+            context("SH01", side="A"),
+            context("SH02", side="NEUTRAL"),
+            context("SH03", side="B"),
+        ]
+        errors = self.engine.validate_sequence(self.payload(contexts))
+        self.assertTrue(any("entering a neutral camera axis" in error for error in errors))
+        self.assertTrue(any("preceding neutral shot" in error for error in errors))
+
+    def test_documented_neutral_establishing_allows_axis_change(self):
+        contexts = [
+            context("SH01", side="A"),
+            context("SH02", side="NEUTRAL", transition=transition("neutral_establishing")),
+            context("SH03", side="B"),
+        ]
+        self.assertEqual(self.engine.validate_sequence(self.payload(contexts)), [])
 
     def test_documented_axis_crossing_passes(self):
         contexts = [context("SH01", side="A"),
