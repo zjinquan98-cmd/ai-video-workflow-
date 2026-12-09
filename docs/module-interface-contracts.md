@@ -99,8 +99,24 @@ M07 receives a typed evidence handoff from every production module, in addition 
 
 A module may return a BLOCKED or NOT RUN envelope with empty output artifacts. It must not fabricate successful artifacts to satisfy a handoff.
 
-## 8. Validation and implementation boundary
 
-The unit tests verify registry consistency, unique module identifiers, valid handoff endpoints, and that every handoff requires artifacts declared by its producer. They do not yet validate arbitrary payloads against the JSON Schema with a third-party validator, execute the seven creative skills, or prove runtime Codex discovery.
+## 9. Domain payload schemas
+
+The following high-risk payloads now have dedicated JSON Schemas and are registered in `contracts/module-catalog.json`:
+
+| Payload family | Schema | Core checks |
+|---|---|---|
+| Shot and camera specification | `contracts/shot-spec.schema.json` | Shot identity, duration, frame rate, framing, lens, camera path, movement speed, lighting, blocking, continuity constraints |
+| Character and prop continuity | `contracts/character-continuity.schema.json` | Stable character/state IDs, appearance revision, costume, accessories, prop ownership/state, physical condition, action |
+| Audio cue and synchronization event | `contracts/audio-cue.schema.json` | Cue identity/type, explicit timebase, cue boundaries, synchronization convention, tolerance, measurement evidence fields |
+| Edit timeline and delivery sequence | `contracts/edit-timeline.schema.json` | Timeline identity/version, explicit timebase, track and clip identity, source/timeline ranges, sync references, delivery metadata |
+
+Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
+
+Cross-field semantic checks remain necessary in addition to JSON Schema validation. Examples include end time being later than start time, source out-points exceeding source in-points, timeline clips not overlapping unintentionally, movement duration matching shot constraints, prop ownership transitions being causally valid, and audio/video event offsets falling within the declared tolerance. These checks must be implemented and executed before those behaviors can be marked PASS.
+
+## 10. Validation and implementation boundary
+
+The unit tests verify registry consistency, unique module identifiers, valid handoff endpoints, producer-declared artifacts, skill-to-module ID consistency, and the presence and required-field structure of the registered domain schemas. They do not yet run a full JSON Schema validator against representative payload instances, execute cross-field semantic checks, execute the seven creative skills, or prove runtime Codex discovery.
 
 The next implementation increment should add domain-specific schemas for the highest-risk payloads in this order: shot timing and camera movement, character/prop continuity, audio cue and synchronization events, then edit timeline and delivery manifest.
