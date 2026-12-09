@@ -263,6 +263,13 @@ class SpatialContinuityTests(unittest.TestCase):
         errors = self.engine.validate_sequence(self.payload([first, current]))
         self.assertTrue(any("eyeline changed" in error for error in errors))
 
+    def test_documented_example_sequence_passes(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        payload = json.loads((root / "examples" / "continuity-sequence.example.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.engine.validate_sequence(payload), [])
+
     def test_malformed_shot_spec_returns_validation_error_not_exception(self):
         contexts = [context("SH01"), context("SH02")]
         errors = self.engine.validate_sequence(self.payload(contexts, [{"shot_id": "SH01"}]))
