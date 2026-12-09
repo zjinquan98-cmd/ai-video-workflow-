@@ -221,6 +221,41 @@ class ContinuityEngine:
                 errors.append(f"shot_specs contains duplicate shot_id {shot_id!r}")
             else:
                 specs[shot_id] = spec
+            movement = spec["camera"]["movement"]
+            path = movement["path_m"]
+            start = movement["start_position_m"]
+            end = movement["end_position_m"]
+            distance = lambda left, right: sum(
+                (left[axis] - right[axis]) ** 2 for axis in ("x", "y", "z")
+            ) ** 0.5
+            if distance(path[0], start) > 0.05:
+                errors.append(f"shot_specs[{index}]: camera path does not begin at start_position_m")
+            if distance(path[-1], end) > 0.05:
+                errors.append(f"shot_specs[{index}]: camera path does not end at end_position_m")
+            path_length = sum(distance(left, right) for left, right in zip(path, path[1:]))
+            average_speed = path_length / movement["duration_seconds"]
+            speed_tolerance = max(0.05, average_speed * 0.15)
+            if abs(average_speed - movement["speed_mps"]) > speed_tolerance:
+                errors.append(
+                    f"shot_specs[{index}]: declared speed_mps differs from average path speed "
+                    f"({movement['speed_mps']:.3f} vs {average_speed:.3f} m/s)"
+                )
+            if movement["type"] == "static" and path_length > 0.05:
+                errors.append(f"shot_specs[{index}]: static camera has a moving path")
+            blocking_ids = [item["subject_id"] for item in spec["blocking"]]
+            if len(blocking_ids) != len(set(blocking_ids)):
+                errors.append(f"shot_specs[{index}]: duplicate blocking subject_id")
+            context = next((item for item in contexts if item.get("shot_id") == shot_id), None)
+            if context:
+                declared_directions = context.get("screen_direction", {})
+                for block in spec["blocking"]:
+                    direction = block.get("screen_direction")
+                    if direction and block["subject_id"] in declared_directions:
+                        if direction != declared_directions[block["subject_id"]]:
+                            errors.append(
+                                f"shot {shot_id!r}: blocking screen_direction for "
+                                f"{block['subject_id']!r} contradicts shot_context"
+                            )
 
         if not contexts:
             return errors
@@ -290,6 +325,45 @@ class ContinuityEngine:
                     f"shot {current_shot!r}: camera crossed the 180-degree axis without "
                     "a continuous move, neutral establishing shot, or motivated crossing"
                 )
+
+            prior_spec, next_spec = specs.get(previous_shot), specs.get(current_shot)
+            if prior_spec and next_spec:
+                prior_lighting = prior_spec["lighting"]
+                next_lighting = next_spec["lighting"]
+                lighting_fields = ("key_light_direction", "key_light_intensity_lux", "color_temperature_k")
+                lighting_changed = any(
+                    prior_lighting.get(field) != next_lighting.get(field)
+                    for field in lighting_fields
+                )
+                if lighting_changed and not current.get("lighting_change_evidence_ref"):
+                    errors.append(
+                        f"shot {current_shot!r}: lighting state changed without lighting_change_evidence_ref"
+                    )
+                prior_lens = prior_spec["camera"]["lens"]
+                next_lens = next_spec["camera"]["lens"]
+                if _canonical(prior_lens) != _canonical(next_lens) and not current.get("lens_change_note"):
+                    errors.append(
+                        f"shot {current_shot!r}: lens configuration changed without lens_change_note"
+                    )
+
+            if transition_type == "action_cut":
+                if not prior_spec or not next_spec:
+                    errors.append(
+                        f"shot {current_shot!r}: action_cut requires shot_specs for both adjacent shots"
+                    )
+                else:
+                    prior_blocks = {item["subject_id"]: item for item in prior_spec["blocking"]}
+                    next_blocks = {item["subject_id"]: item for item in next_spec["blocking"]}
+                    for subject_id in set(prior_blocks) & set(next_blocks):
+                        gap = distance(
+                            prior_blocks[subject_id]["end_position_m"],
+                            next_blocks[subject_id]["start_position_m"],
+                        )
+                        if gap > 0.5:
+                            errors.append(
+                                f"shot {current_shot!r}: action_cut blocking gap for "
+                                f"{subject_id!r} is {gap:.3f}m (tolerance 0.5m)"
+                            )
 
             if transition_type == "continuous_camera_move":
                 prior_spec, next_spec = specs.get(previous_shot), specs.get(current_shot)
