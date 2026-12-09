@@ -23,6 +23,7 @@ SEQUENCE_SCHEMA = ROOT / "contracts/continuity-sequence.schema.json"
 
 CHARACTER_EVENTS = {
     "costume": "costume_change",
+    "appearance_revision": "appearance_revision_change",
     "accessories": "accessory_change",
     "physical_condition": "physical_condition_change",
     "position_m": "character_reposition",
@@ -81,6 +82,14 @@ class ContinuityEngine:
             errors.extend(f"{prefix}: {message}" for message in state_errors)
             if state.get("project_id") != project_id:
                 errors.append(f"{prefix}: project_id does not match sequence project_id")
+            if not state_errors:
+                for label, identifiers in (
+                    ("garment item_id", [item["item_id"] for item in state["costume"]["garments"]]),
+                    ("accessory item_id", [item["item_id"] for item in state["accessories"]]),
+                    ("prop_id", [item["prop_id"] for item in state["props"]]),
+                ):
+                    if len(identifiers) != len(set(identifiers)):
+                        errors.append(f"{prefix}: duplicate {label} within one character state")
             if state.get("shot_id") not in shot_index:
                 errors.append(f"{prefix}: shot_id {state.get('shot_id')!r} is absent from shot_order")
             else:
@@ -136,6 +145,15 @@ class ContinuityEngine:
                 errors.append(f"prop {prop_id!r} has conflicting snapshots within shot {shot_id!r}")
             state, prop = records[0]
             prop_observations[prop_id].append((shot_index[shot_id], state, prop))
+
+        known_character_ids = set(by_character)
+        for state in valid_states:
+            for prop in state["props"]:
+                if prop["owner_character_id"] not in known_character_ids:
+                    errors.append(
+                        f"state {state['state_id']!r}: prop {prop['prop_id']!r} owner "
+                        f"{prop['owner_character_id']!r} is not a registered character_id"
+                    )
 
         for character_id, timeline in by_character.items():
             timeline.sort(key=lambda item: shot_index[item["shot_id"]])
