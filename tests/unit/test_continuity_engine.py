@@ -50,7 +50,7 @@ def event(event_id, event_type, shot_id, entity_id, from_state, to_state):
 def sequence(states, events=None):
     return {
         "project_id": "continuity-demo",
-        "shot_order": ["SH01", "SH02", "SH03"],
+        "shot_order": list(dict.fromkeys(item["shot_id"] for item in states)),
         "states": states,
         "events": events or [],
     }
