@@ -83,5 +83,22 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("contracts/module-catalog.json", doc)
 
 
+    def test_each_skill_declares_its_module_id_and_synced_copy(self):
+        for module_id, slug in EXPECTED.items():
+            source_path = ROOT / "skills" / slug / "SKILL.md"
+            copy_path = ROOT / ".agents" / "skills" / slug / "SKILL.md"
+            source = source_path.read_text(encoding="utf-8")
+            project_copy = copy_path.read_text(encoding="utf-8")
+            with self.subTest(module=module_id):
+                self.assertIn(f"This skill uses module ID `{module_id}`", source)
+                self.assertEqual(source, project_copy)
+
+    def test_catalog_declares_schema_and_contract_rules(self):
+        self.assertEqual(self.catalog["schema_path"], "contracts/module-envelope.schema.json")
+        for key in ("source_of_truth", "traceability", "status", "unknown_fields", "timebase", "synchronization"):
+            with self.subTest(rule=key):
+                self.assertTrue(self.catalog["rules"].get(key))
+
+
 if __name__ == "__main__":
     unittest.main()
