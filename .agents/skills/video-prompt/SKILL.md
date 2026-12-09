@@ -869,6 +869,21 @@ When requirements conflict, identify the conflict and resolve it before generati
 
 Never disguise uncertainty as precision, never treat an untested prompt as a successful generation, and never mark unverified results as PASS.
 
+## Mandatory Cross-shot Continuity Assembly
+
+Before finalizing a prompt package, consume both upstream typed artifacts:
+
+- M02 `character_continuity_sequence`: ordered character/prop states and event records.
+- M03 `shot_spatial_sequence`: ordered shot specs and spatial contexts.
+
+Require exact equality of `project_id` and `shot_order`; do not reorder, silently drop, or infer missing shots. Assemble a `cross_shot_continuity_sequence` conforming to `contracts/continuity-sequence.schema.json`, preserving all source state IDs, events, shot specs, context evidence references, and provenance. Run:
+
+```bash
+python -m tools.continuity_engine --input path/to/cross-shot-continuity-sequence.json --require-complete
+```
+
+If validation returns FAIL or INCOMPLETE, stop the handoff and repair the source artifact or documented transition. The combined sequence is a declared M04 output and is required by M06 and M07. This structured gate does not prove generated frames visually match the prompt.
+
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M04` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
