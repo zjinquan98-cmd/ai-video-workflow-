@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/shot-spatial-sequence.schema.json",
+  "title": "Ordered Shot Spatial Context Sequence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "shot_order",
+    "shot_specs",
+    "shot_contexts"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shot_order": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "shot_specs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "scene_id",
+          "shot_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "shot_contexts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/shot_context"
+      }
+    }
+  },
+  "$defs": {
+    "vector3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    },
+    "shot_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shot_id",
+        "scene_id",
+        "axis_id",
+        "camera_side"
+      ],
+      "properties": {
+        "shot_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scene_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "axis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "camera_side": {
+          "enum": [
+            "A",
+            "B",
+            "NEUTRAL"
+          ]
+        },
+        "screen_direction": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "left_to_right",
+              "right_to_left",
+              "toward_camera",
+              "away_from_camera",
+              "static",
+              "other"
+            ]
+          }
+        },
+        "screen_direction_change_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subject_id",
+              "evidence_ref"
+            ],
+            "properties": {
+              "subject_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence_ref": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "anchor_id",
+              "position_m"
+            ],
+            "properties": {
+              "anchor_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "position_m": {
+                "$ref": "#/$defs/vector3"
+              }
+            }
+          }
+        },
+        "eyelines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subject_id",
+              "target_id",
+              "relation"
+            ],
+            "properties": {
+              "subject_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relation": {
+                "enum": [
+                  "screen_left",
+                  "screen_right",
+                  "up",
+                  "down",
+                  "toward_camera",
+                  "away_from_camera",
+                  "on_axis"
+                ]
+              }
+            }
+          }
+        },
+        "eyeline_change_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subject_id",
+              "target_id",
+              "evidence_ref"
+            ],
+            "properties": {
+              "subject_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence_ref": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "transition_from_previous": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "description",
+            "evidence_ref"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "continuous_camera_move",
+                "hard_cut",
+                "match_cut",
+                "action_cut",
+                "neutral_establishing",
+                "motivated_axis_crossing",
+                "axis_reestablished"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "lighting_change_evidence_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lens_change_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
