@@ -53,6 +53,14 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
 
+    def test_continuity_sequence_schema_declares_spatial_contract(self):
+        schema = json.loads((ROOT / "contracts" / "continuity-sequence.schema.json").read_text(encoding="utf-8"))
+        self.assertFalse(schema["additionalProperties"])
+        self.assertTrue({"project_id", "shot_order", "states", "events"}.issubset(set(schema["required"])))
+        self.assertIn("shot_contexts", schema["properties"])
+        self.assertIn("shot_specs", schema["properties"])
+        self.assertIn("vector3", schema["$defs"])
+
     def test_frame_based_audio_and_timeline_require_frame_rate(self):
         audio = json.loads((ROOT / "contracts" / "audio-cue.schema.json").read_text(encoding="utf-8"))
         timeline = json.loads((ROOT / "contracts" / "edit-timeline.schema.json").read_text(encoding="utf-8"))
