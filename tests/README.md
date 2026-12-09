@@ -4,15 +4,18 @@ This directory contains executable repository checks and plans for higher-level 
 
 ## Current executable checks
 
-- `unit/test_skill_layout.py`: verifies that all seven canonical skills and project-level Codex copies exist, contain the required frontmatter fields, and have identical contents.
+- `unit/test_skill_layout.py`: verifies that all seven canonical skill files and project-level Codex copies exist, have the expected YAML frontmatter, and are identical. It also checks all seven documented source/discovery path pairs and rejects the obsolete `skills/audio/` path.
+- `.github/workflows/skill-layout-tests.yml`: runs the unit suite on pushes to `main`, pull requests, and manual dispatch.
 
-Run from the repository root:
+Run locally from the repository root:
 
 ```bash
 python -m unittest discover -s tests/unit -v
 ```
 
-A passing repository-layout test proves only the tested file-layout and content invariants. It does not prove that Codex runtime discovery, skill invocation, model generation, editing, or audiovisual synchronization works.
+The latest GitHub Actions execution passed on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`: [workflow run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984).
+
+A passing repository-layout test proves only the tested repository structure and documentation invariants. It does not prove Codex runtime discovery, skill invocation, model generation, editing, or audiovisual synchronization.
 
 ## Test levels
 
