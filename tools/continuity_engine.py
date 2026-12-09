@@ -194,8 +194,10 @@ class ContinuityEngine:
         specs: dict[str, dict[str, Any]] = {}
 
         for index, spec in enumerate(raw_specs):
-            for message in validate("shot_spec", spec):
-                errors.append(f"shot_specs[{index}]: {message}")
+            spec_errors = validate("shot_spec", spec)
+            errors.extend(f"shot_specs[{index}]: {message}" for message in spec_errors)
+            if spec_errors:
+                continue
             shot_id = spec.get("shot_id")
             if spec.get("project_id") != project_id:
                 errors.append(f"shot_specs[{index}]: project_id does not match sequence")
