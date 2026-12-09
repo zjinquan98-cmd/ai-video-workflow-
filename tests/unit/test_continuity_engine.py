@@ -389,6 +389,31 @@ class SpatialContinuityTests(unittest.TestCase):
         }]
         self.assertEqual(self.engine.validate_sequence(self.payload([context("SH01"), current])), [])
 
+    def test_documented_eyeline_change_passes(self):
+        first = context("SH01")
+        current = context("SH02")
+        current["eyelines"][0]["relation"] = "screen_left"
+        current["eyeline_change_evidence"] = [{
+            "subject_id": "C01", "target_id": "C02", "evidence_ref": "evidence/eyeline-reversal"
+        }]
+        self.assertEqual(self.engine.validate_sequence(self.payload([first, current])), [])
+
+    def test_orphaned_eyeline_evidence_fails(self):
+        first = context("SH01")
+        current = context("SH02")
+        current["eyeline_change_evidence"] = [{
+            "subject_id": "C01", "target_id": "C02", "evidence_ref": "evidence/no-change"
+        }]
+        errors = self.engine.validate_sequence(self.payload([first, current]))
+        self.assertTrue(any("orphaned eyeline evidence" in error for error in errors))
+
+    def test_shot_spec_blocking_direction_must_match_context(self):
+        contexts = [context("SH01"), context("SH02")]
+        specs = [shot_spec("SH01"), shot_spec("SH02")]
+        specs[0]["blocking"][0]["screen_direction"] = "right_to_left"
+        errors = self.engine.validate_sequence(self.payload(contexts, specs))
+        self.assertTrue(any("contradicts shot_context" in error for error in errors))
+
     def test_eyeline_change_requires_evidence(self):
         first = context("SH01")
         current = context("SH02")
