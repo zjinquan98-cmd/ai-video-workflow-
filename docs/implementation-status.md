@@ -31,6 +31,7 @@
 - Typed artifact flow: M02 character states -> M03 spatial shot plan -> M04 combined sequence -> M06/M07.
 - Runnable examples:
   - `examples/continuity-sequence.example.json`
+  - `examples/character-continuity-sequence.example.json`
   - `examples/shot-spatial-sequence.example.json`
 - Unit tests for skill synchronization, schemas, module routing, artifact semantics, continuity engine, and M02/M03 merge behavior.
 - Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`, including event-backed state transitions.
