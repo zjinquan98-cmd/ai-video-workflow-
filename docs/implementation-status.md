@@ -2,49 +2,55 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #124](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958)  
-**Verified commit:** `433f674a943967d746257b45e7365d0ef9a6feb3`
+**Latest verified CI run:** [Run #154](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963)  
+**Verified commit:** `f486f047971e4742707aa1c0168d240701325c30`
 
 ## Implemented
 
 - Seven canonical skill specifications and seven matching `.agents/skills/` project copies.
 - Versioned module exchange envelope and seven-module catalog with typed handoff edges.
-- Domain JSON Schemas for shot/camera, character/prop continuity, ordered cross-shot continuity sequences, audio cues/synchronization, and edit timelines.
-- Executable artifact validator: `tools/validate_artifact.py`.
-  - Uses cached JSON Schema validators for repeated artifact checks.
-  - Enforces the existing cross-field rules for module envelopes, audio cues, and edit timelines.
+- Domain schemas for shot/camera plans, character/prop continuity, ordered character sequences, ordered spatial shot sequences, audio cues/synchronization, and edit timelines.
+- Executable artifact validator: `tools/validate_artifact.py`, with cached JSON Schema validators for repeated state validation.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
-  - Validates module envelopes, declared output types, provenance, producer status, and required handoff artifacts.
-  - M02-to-M04 requires the typed `character_continuity_sequence` artifact.
+  - Validates module envelopes, declared output types, artifact provenance, producer status, and required handoff artifacts.
+  - M02-to-M04 requires `character_continuity_sequence`.
+  - M03-to-M04 requires `shot_spatial_sequence`.
+  - M04-to-M06 and M04-to-M07 require `cross_shot_continuity_sequence`.
 - Executable cross-shot continuity engine: `tools/continuity_engine.py`.
-  - Validates every character state against `character-continuity.schema.json`.
-  - Enforces unique state IDs, per-character state lineage, stable `identity_ref`, and documented state transitions.
-  - Requires exactly one traceable event for costume, appearance revision, accessory, physical-condition, action, scene, character position/orientation, prop owner/state/location, and prop presence changes. Prop owner changes must bind to the destination snapshot's exact `transfer_event_id`.
-  - Rejects conflicting prop snapshots within one shot and unrecorded prop disappearance/re-entry.
-  - Validates optional shot specs against `shot-spec.schema.json`.
-  - Checks camera path endpoints and average speed, static camera paths, duplicate blocking subjects, and blocking/context screen-direction agreement.
-  - Checks 180-degree axis changes, explicit neutral establishing shots, screen direction, eyelines, fixed environmental anchors, camera-position joins, action-cut blocking, lighting changes, and lens changes.
-  - Reports validation coverage explicitly; absent spatial layers are PARTIAL/NOT RUN, and generated-media inspection is always NOT RUN.
-- Runnable two-character/two-shot example: `examples/continuity-sequence.example.json`.
-- Unit tests for skills, schemas, workflow routing, semantic validation, character/prop continuity, and camera/spatial continuity.
-- Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`.
-- GitHub Actions runs the unit suite and continuity scale test on relevant pushes and pull requests.
+  - Validates per-shot character state schemas, unique state IDs, per-character state lineage, immutable core identity references, and appearance revision changes.
+  - Requires exactly one traceable event for costume, appearance revision, accessory, physical condition, action, scene, character position/orientation, prop ownership/state/location, and prop presence changes.
+  - Validates registered prop owners, unique garment/accessory/prop identifiers, exact `transfer_event_id` linkage, and no conflicting prop snapshots.
+  - Checks 180-degree axis transitions, explicit neutral establishing shots, screen direction, eyelines, fixed anchors, camera paths/endpoints/speed, camera joins, action-cut blocking, lighting changes, and lens changes.
+  - Reports PASS/PARTIAL/NOT RUN coverage. `--require-complete` blocks incomplete structured acceptance. Generated-media visual inspection always remains NOT RUN for this tool.
+- Deterministic M02/M03 sequence merger: `tools/merge_continuity_sequence.py`.
+  - Validates the M02 and M03 source schemas.
+  - Requires matching project IDs and exact shot order.
+  - Requires one shot spec and one spatial context per ordered shot, in the exact order.
+  - Runs the full continuity engine before writing, atomically persists the combined JSON, then reads it back and validates it again.
+  - Protects an existing output unless `--overwrite` is explicitly supplied.
+- Typed artifact flow: M02 character states -> M03 spatial shot plan -> M04 combined sequence -> M06/M07.
+- Runnable examples:
+  - `examples/continuity-sequence.example.json`
+  - `examples/shot-spatial-sequence.example.json`
+- Unit tests for skill synchronization, schemas, module routing, artifact semantics, continuity engine, and M02/M03 merge behavior.
+- Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`, including event-backed state transitions.
+- GitHub Actions runs the unit suite and scale test on relevant pushes and pull requests.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #124 |
-| Module catalog, schemas, and typed handoff consistency | PASS | Run #124 |
-| Character and prop state lineage and event gates | PASS | Run #124 |
-| 180-degree axis, neutral establishing, screen direction, and eyeline gates | PASS | Run #124 |
-| Camera path, blocking, lighting, lens, and fixed-anchor checks | PASS | Run #124 |
-| CLI validates the documented two-shot example and reports coverage | PASS | Run #124 |
-| M02-to-M04 handoff blocks a missing continuity sequence and accepts a complete fixture | PASS | Run #124 |
-| Complete unit suite | PASS — 93 tests | [Run #48428816958](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots in 0.951 seconds | [Run #48428816958](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48428816958) |
+| Seven canonical skills and seven project copies match | PASS | Run #154 |
+| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #154 |
+| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #154 |
+| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #154 |
+| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #154 |
+| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #154 |
+| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #154 |
+| Complete unit suite | PASS — 109 tests | [Run #48429559963](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.962 seconds | [Run #48429559963](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963) |
 
-The scale test uses deterministic synthetic JSON fixtures. It is a real execution/performance test of the structured validator, not a live creative-module or media test.
+The scale test uses synthetic structured JSON. It is a real execution/performance test of the validator, not a live creative-module or generated-media test.
 
 ## Not yet implemented or verified
 
@@ -52,11 +58,11 @@ The scale test uses deterministic synthetic JSON fixtures. It is a real executio
 |---|---|
 | Runtime discovery and invocation of skills in an actual Codex project | NOT RUN |
 | AI/model-backed execution of the seven creative modules | NOT IMPLEMENTED |
-| Automatic merge of live M02/M03 model outputs into a continuity sequence | NOT IMPLEMENTED |
+| Automatic retrieval of M02/M03 artifacts from live model/agent runs | NOT IMPLEMENTED |
 | Automatic persistence of model-generated module artifacts | NOT IMPLEMENTED |
 | Live module-to-module integration using actual creative outputs | NOT RUN |
-| Visual identity, costume, accessory, prop, eyeline, and spatial verification from generated video frames | NOT IMPLEMENTED |
-| Independent detection of the real 180-degree axis and camera movement from footage | NOT IMPLEMENTED |
+| Visual identity, costume, accessory, prop, eyeline, screen direction, and spatial verification from generated video frames | NOT IMPLEMENTED |
+| Independent detection of the actual 180-degree axis and camera movement from footage | NOT IMPLEMENTED |
 | Video rendering, media inspection, audio mixing, and export | NOT IMPLEMENTED |
 | Independent waveform/frame-based A/V offset measurement from actual media | NOT IMPLEMENTED |
 | End-to-end generated-media acceptance | NOT RUN |
@@ -69,41 +75,39 @@ Install dependencies:
 python -m pip install -r requirements-dev.txt
 ```
 
-Run unit tests and scale test:
+Run unit tests and the scale test:
 
 ```bash
 python -m unittest discover -s tests/unit -v
 python tests/stress/test_continuity_scale.py
 ```
 
-Validate the complete example sequence:
+Merge M02 and M03 JSON artifacts:
 
 ```bash
-python -m tools.continuity_engine --input examples/continuity-sequence.example.json
+python -m tools.merge_continuity_sequence \
+  --character-input path/to/character-continuity-sequence.json \
+  --spatial-input path/to/shot-spatial-sequence.json \
+  --output path/to/cross-shot-continuity-sequence.json
 ```
 
-Validate a custom continuity sequence:
+Run strict structured continuity acceptance:
 
 ```bash
-python -m tools.continuity_engine --input path/to/continuity-sequence.json
+python -m tools.continuity_engine \
+  --input path/to/cross-shot-continuity-sequence.json \
+  --require-complete
 ```
 
-List modules and inspect a handoff:
+Run the module router:
 
 ```bash
 python -m tools.workflow_engine list-modules
 python -m tools.workflow_engine check-handoff --producer-envelope path/to/producer-envelope.json --consumer M04
 ```
 
-Validate an individual artifact:
-
-```bash
-python tools/validate_artifact.py --schema character_continuity --input path/to/character-state.json
-python tools/validate_artifact.py --schema shot_spec --input path/to/shot-spec.json
-```
-
 ## Important acceptance boundary
 
-A continuity-engine PASS means that the submitted structured records satisfy the implemented schemas and semantic rules. A `COMPLETE_STRUCTURED` coverage result means shot specs and spatial contexts were supplied for the ordered shots. Neither result proves that generated footage visually matches the records.
+A merger or continuity-engine PASS means that the submitted JSON records satisfy the implemented schemas and semantic rules. `COMPLETE_STRUCTURED` means shot specs and explicit spatial context categories were supplied for every ordered shot. Neither result proves that generated footage visually matches the records.
 
-An `evidence_ref` is checked for presence and traceability format only; the engine does not fetch or authenticate the referenced evidence asset. Generated-media inspection, live module execution, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
+An `evidence_ref` is checked for presence and linkage only; the engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, visual media inspection, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
