@@ -42,7 +42,7 @@ ai-video-workflow/
 │   ├── character/
 │   ├── cinematography/
 │   ├── video-prompt/
-│   ├── audio/
+│   ├── audio-engineering/
 │   ├── editing/
 │   └── validation/
 ├── tests/
