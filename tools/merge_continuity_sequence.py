@@ -125,20 +125,37 @@ def main() -> int:
         print(json.dumps({"status": "FAIL", "error_count": len(errors), "errors": errors}, indent=2))
         return 1
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = output_path.with_name(output_path.name + ".tmp")
-    temporary_path.write_text(json.dumps(combined, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary_path.replace(output_path)
+    try:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = output_path.with_name(output_path.name + ".tmp")
+        temporary_path.write_text(
+            json.dumps(combined, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(output_path)
+        persisted = _read_json(output_path)
+        persistence_errors = ContinuityEngine().validate_sequence(persisted)
+        if persistence_errors:
+            output_path.unlink(missing_ok=True)
+            print(json.dumps({
+                "status": "FAIL",
+                "message": "written artifact failed read-back validation",
+                "errors": persistence_errors,
+            }, indent=2))
+            return 1
+    except OSError as exc:
+        print(json.dumps({"status": "ERROR", "message": f"cannot persist output: {exc}"}, indent=2))
+        return 2
 
-    coverage = ContinuityEngine().coverage_report(combined)
+    coverage = ContinuityEngine().coverage_report(persisted)
     print(json.dumps({
         "status": "PASS",
         "coverage_status": "COMPLETE_STRUCTURED",
         "output": str(output_path),
-        "project_id": combined["project_id"],
-        "shot_count": len(combined["shot_order"]),
-        "character_state_count": len(combined["states"]),
-        "event_count": len(combined["events"]),
+        "project_id": persisted["project_id"],
+        "shot_count": len(persisted["shot_order"]),
+        "character_state_count": len(persisted["states"]),
+        "event_count": len(persisted["events"]),
         "coverage": coverage,
         "next_gate": "Run tools.continuity_engine with --require-complete; generated-media inspection remains separate.",
     }, indent=2))
