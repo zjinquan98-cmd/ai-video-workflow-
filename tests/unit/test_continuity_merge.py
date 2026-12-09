@@ -13,19 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def sample_inputs():
-    combined = json.loads((ROOT / "examples" / "continuity-sequence.example.json").read_text(encoding="utf-8"))
-    character = {
-        "project_id": combined["project_id"],
-        "shot_order": combined["shot_order"],
-        "states": combined["states"],
-        "events": combined["events"],
-    }
-    spatial = {
-        "project_id": combined["project_id"],
-        "shot_order": combined["shot_order"],
-        "shot_specs": combined["shot_specs"],
-        "shot_contexts": combined["shot_contexts"],
-    }
+    character = json.loads((ROOT / "examples" / "character-continuity-sequence.example.json").read_text(encoding="utf-8"))
+    spatial = json.loads((ROOT / "examples" / "shot-spatial-sequence.example.json").read_text(encoding="utf-8"))
     return character, spatial
 
 
