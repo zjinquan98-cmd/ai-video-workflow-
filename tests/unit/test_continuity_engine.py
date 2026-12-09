@@ -458,6 +458,12 @@ class SpatialContinuityTests(unittest.TestCase):
         self.assertEqual(report["coverage_status"], "COMPLETE_STRUCTURED")
         self.assertEqual(report["coverage"]["generated_media_visual_inspection"], "NOT RUN")
 
+    def test_coverage_report_requires_explicit_empty_spatial_fields(self):
+        contexts = [context("SH01"), context("SH02")]
+        del contexts[0]["eyelines"]
+        report = self.engine.coverage_report(self.payload(contexts, [shot_spec("SH01"), shot_spec("SH02")]))
+        self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "PARTIAL")
+
     def test_coverage_report_marks_full_structured_layers(self):
         contexts = [context("SH01"), context("SH02")]
         specs = [shot_spec("SH01"), shot_spec("SH02")]
