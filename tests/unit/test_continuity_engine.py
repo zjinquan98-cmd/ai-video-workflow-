@@ -311,6 +311,7 @@ class SpatialContinuityTests(unittest.TestCase):
         first, second = shot_spec("SH01"), shot_spec("SH02")
         second["lighting"]["key_light_direction"] = "window right"
         payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_order": ["SH01", "SH02"],
                    "shot_specs": [first, second],
                    "shot_contexts": [context("SH01"), context("SH02")]}
         errors = self.engine.validate_sequence(payload)
@@ -322,6 +323,7 @@ class SpatialContinuityTests(unittest.TestCase):
         current = context("SH02")
         current["lighting_change_evidence_ref"] = "lighting/sun-position-change"
         payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_order": ["SH01", "SH02"],
                    "shot_specs": [first, second],
                    "shot_contexts": [context("SH01"), current]}
         self.assertEqual(self.engine.validate_sequence(payload), [])
@@ -330,6 +332,7 @@ class SpatialContinuityTests(unittest.TestCase):
         first, second = shot_spec("SH01"), shot_spec("SH02")
         second["camera"]["lens"]["focal_length_mm"] = 50
         payload = {**sequence([self.base_states[0], self.base_states[1]]),
+                   "shot_order": ["SH01", "SH02"],
                    "shot_specs": [first, second],
                    "shot_contexts": [context("SH01"), context("SH02")]}
         errors = self.engine.validate_sequence(payload)
