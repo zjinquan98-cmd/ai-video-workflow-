@@ -347,6 +347,21 @@ class ContinuityEngine:
                     "or neutral_establishing transition"
                 )
 
+            if previous["camera_side"] != "NEUTRAL" and current["camera_side"] == "NEUTRAL":
+                if transition_type != "neutral_establishing":
+                    errors.append(
+                        f"shot {current_shot!r}: entering a neutral camera axis requires "
+                        "a neutral_establishing transition"
+                    )
+
+            if previous["camera_side"] == "NEUTRAL" and current["camera_side"] != "NEUTRAL":
+                prior_transition = previous.get("transition_from_previous", {}).get("type")
+                if shot_index[previous_shot] > 0 and prior_transition != "neutral_establishing":
+                    errors.append(
+                        f"shot {current_shot!r}: leaving a neutral camera axis requires "
+                        "the preceding neutral shot to be documented as neutral_establishing"
+                    )
+
             if (previous["camera_side"] != "NEUTRAL"
                     and current["camera_side"] != "NEUTRAL"
                     and previous["camera_side"] != current["camera_side"]
