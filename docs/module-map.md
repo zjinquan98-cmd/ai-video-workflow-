@@ -365,10 +365,16 @@ Character Design| Video Prompt Engineering| Character identity and continuity sp
 Cinematography Design| Video Prompt Engineering| Shot, lens, camera, lighting, and movement specifications
 Story Design| Audio Design| Dialogue context and narrative sound requirements
 Character Design| Audio Design| Speaker identity and voice requirements
+Video Prompt Engineering| Audio Design| Timed shot instructions and generation constraints
 Video Prompt Engineering| Editing and Assembly| Shot generation specifications and expected timing
 Audio Design| Editing and Assembly| Audio assets, timing, and synchronization requirements
 Editing and Assembly| Quality Validation| Edited media, timeline, and technical delivery records
-All Modules| Quality Validation| Module outputs, acceptance evidence, and known limitations
+Story Design| Quality Validation| Narrative outline, scene breakdown, and causal chain
+Character Design| Quality Validation| Character bible, continuity sheet, and prop-state ledger
+Cinematography Design| Quality Validation| Shot list, camera plan, and spatial continuity map
+Video Prompt Engineering| Quality Validation| Prompt package, timed shot instructions, and generation constraints
+Audio Design| Quality Validation| Audio cue sheet, synchronization references, and mix specification
+Editing and Assembly| Quality Validation| Edited media, edit timeline, synchronization report, and export manifest
 
 Downstream modules must not silently overwrite upstream decisions. Changes must be documented and communicated to affected modules.
 
