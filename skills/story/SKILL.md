@@ -1,3 +1,8 @@
+---
+name: story
+description: "Develop original stories, characters, motivations, conflicts, causal structure, scenes, and shot-level narrative requirements for cinematic AI video projects."
+---
+
 Story Design Skill
 
 1. Purpose
