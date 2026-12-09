@@ -35,6 +35,30 @@ class ModuleContractTests(unittest.TestCase):
         }.issubset(required))
 
 
+
+    def test_domain_payload_schemas_exist_and_parse(self):
+        expected = {
+            "shot_list": ("shot-spec.schema.json", {"project_id", "scene_id", "shot_id", "camera", "lighting"}),
+            "character_continuity_sheet": ("character-continuity.schema.json", {"project_id", "character_id", "costume", "props"}),
+            "audio_cue_sheet": ("audio-cue.schema.json", {"project_id", "cue_id", "timebase", "start_time", "end_time"}),
+            "edit_timeline": ("edit-timeline.schema.json", {"project_id", "timeline_id", "timebase", "tracks"}),
+        }
+        for artifact_type, (filename, required_fields) in expected.items():
+            with self.subTest(artifact_type=artifact_type):
+                schema_path = ROOT / "contracts" / filename
+                payload_schema = json.loads(schema_path.read_text(encoding="utf-8"))
+                self.assertEqual(payload_schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+                self.assertFalse(payload_schema["additionalProperties"])
+                self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
+                self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
+    def test_frame_based_audio_and_timeline_require_frame_rate(self):
+        audio = json.loads((ROOT / "contracts" / "audio-cue.schema.json").read_text(encoding="utf-8"))
+        timeline = json.loads((ROOT / "contracts" / "edit-timeline.schema.json").read_text(encoding="utf-8"))
+        for schema in (audio, timeline):
+            with self.subTest(schema=schema["title"]):
+                self.assertTrue(any("frame_rate_fps" in str(rule) for rule in schema["allOf"]))
+
     def test_schema_module_identifiers_match_catalog(self):
         self.assertNotIn("example.invalid", self.schema["$id"])
         schema_ids = self.schema["properties"]["module_id"]["enum"]
