@@ -63,7 +63,8 @@ ai-video-workflow/
 │   └── validation/SKILL.md
 ├── tests/
 │   ├── unit/
-│   │   └── test_skill_layout.py
+│   │   ├── test_skill_layout.py
+│   │   └── test_module_contracts.py
 │   ├── integration/
 │   │   └── README.md
 │   ├── stress/
