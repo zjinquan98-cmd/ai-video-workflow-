@@ -45,6 +45,30 @@ def producer_envelope(status="PASS", artifact_types=None):
     }
 
 
+def character_envelope(artifact_types=None):
+    artifact_types = artifact_types or [
+        "character_bible", "character_continuity_sheet",
+        "prop_state_ledger", "character_continuity_sequence",
+    ]
+    envelope = producer_envelope()
+    envelope["module_id"] = "M02"
+    envelope["task_id"] = "character-task-001"
+    envelope["artifacts"] = [
+        {
+            "artifact_id": f"character-artifact-{index}",
+            "artifact_type": artifact_type,
+            "title": artifact_type.replace("_", " ").title(),
+            "version": "1.0.0",
+            "source_module_id": "M02",
+            "source_task_id": "character-task-001",
+            "content_ref": f"artifacts/{artifact_type}.json",
+            "media_type": "application/json",
+        }
+        for index, artifact_type in enumerate(artifact_types)
+    ]
+    return envelope
+
+
 class WorkflowEngineTests(unittest.TestCase):
     def setUp(self):
         self.engine = WorkflowEngine()
@@ -77,6 +101,18 @@ class WorkflowEngineTests(unittest.TestCase):
         envelope["artifacts"][0]["source_module_id"] = "M02"
         errors = self.engine.validate_envelope(envelope)
         self.assertTrue(any("source_module_id must match" in error for error in errors))
+
+    def test_character_to_video_prompt_handoff_requires_continuity_sequence(self):
+        envelope = character_envelope([
+            "character_bible", "character_continuity_sheet", "prop_state_ledger"
+        ])
+        with self.assertRaisesRegex(WorkflowError, "character_continuity_sequence"):
+            self.engine.check_handoff(envelope, "M04")
+
+    def test_complete_character_to_video_prompt_handoff_passes(self):
+        result = self.engine.check_handoff(character_envelope(), "M04")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("character_continuity_sequence", result["required_artifact_types"])
 
     def test_undeclared_edge_is_rejected(self):
         with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
