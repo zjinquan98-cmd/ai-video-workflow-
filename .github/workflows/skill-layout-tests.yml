@@ -49,3 +49,6 @@ jobs:
 
       - name: Run unit and artifact validation tests
         run: python -m unittest discover -s tests/unit -v
+
+      - name: Run continuity scale stress test
+        run: python tests/stress/test_continuity_scale.py
