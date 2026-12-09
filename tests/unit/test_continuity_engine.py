@@ -105,6 +105,21 @@ class ContinuityEngineTests(unittest.TestCase):
         errors = self.engine.validate_sequence(sequence([duplicated]))
         self.assertTrue(any("duplicate garment item_id" in error for error in errors))
 
+    def test_duplicate_accessory_ids_within_state_fail(self):
+        duplicated = dict(self.s1)
+        duplicated["accessories"] = [
+            {"item_id": "WATCH-01", "description": "Watch", "state": "worn"},
+            {"item_id": "WATCH-01", "description": "Watch", "state": "worn"},
+        ]
+        errors = self.engine.validate_sequence(sequence([duplicated]))
+        self.assertTrue(any("duplicate accessory item_id" in error for error in errors))
+
+    def test_duplicate_prop_ids_within_state_fail(self):
+        duplicated = dict(self.s1)
+        duplicated["props"] = list(self.s1["props"]) * 2
+        errors = self.engine.validate_sequence(sequence([duplicated]))
+        self.assertTrue(any("duplicate prop_id" in error for error in errors))
+
     def test_prop_owner_must_reference_registered_character(self):
         changed = state("ST02", "SH02", previous="ST01", prop_owner="UNKNOWN",
                         position={"x": 0, "y": 0, "z": 0})
