@@ -243,8 +243,13 @@ class ContinuityEngine:
     def coverage_report(self, payload: dict[str, Any]) -> dict[str, str]:
         """Report which structured validation layers were actually supplied."""
         shot_count = len(payload.get("shot_order", []))
-        context_count = len(payload.get("shot_contexts", []))
+        contexts = payload.get("shot_contexts", [])
+        context_count = len(contexts)
         spec_count = len(payload.get("shot_specs", []))
+        spatial_fields_present = bool(contexts) and all(
+            all(field in context for field in ("screen_direction", "eyelines", "anchors"))
+            for context in contexts
+        )
         return {
             "character_prop_state_lineage": "PASS" if payload.get("states") and shot_count else "NOT RUN",
             "shot_spec_schema_validation": (
@@ -252,7 +257,7 @@ class ContinuityEngine:
                 else "PARTIAL" if spec_count else "NOT RUN"
             ),
             "spatial_axis_screen_direction_eyeline": (
-                "PASS" if shot_count and context_count == shot_count
+                "PASS" if shot_count and context_count == shot_count and spatial_fields_present
                 else "PARTIAL" if context_count else "NOT RUN"
             ),
             "generated_media_visual_inspection": "NOT RUN",
