@@ -278,6 +278,29 @@ class SpatialContinuityTests(unittest.TestCase):
         self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "NOT RUN")
         self.assertEqual(report["generated_media_visual_inspection"], "NOT RUN")
 
+    def test_coverage_report_marks_partial_shot_spec_coverage(self):
+        contexts = [context("SH01"), context("SH02")]
+        report = self.engine.coverage_report(self.payload(contexts, [shot_spec("SH01")]))
+        self.assertEqual(report["shot_spec_schema_validation"], "PARTIAL")
+        self.assertEqual(report["spatial_axis_screen_direction_eyeline"], "PASS")
+
+    def test_cli_runs_documented_example_and_reports_coverage(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        result = subprocess.run(
+            [sys.executable, "-m", "tools.continuity_engine", "--input",
+             str(root / "examples" / "continuity-sequence.example.json")],
+            cwd=root, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["coverage_status"], "COMPLETE_STRUCTURED")
+        self.assertEqual(report["coverage"]["generated_media_visual_inspection"], "NOT RUN")
+
     def test_coverage_report_marks_full_structured_layers(self):
         contexts = [context("SH01"), context("SH02")]
         specs = [shot_spec("SH01"), shot_spec("SH02")]
