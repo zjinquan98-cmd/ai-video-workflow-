@@ -301,16 +301,16 @@ Runtime discovery and invocation require separate tests in an actual Codex task.
 
 12. Repository-Level Verification
 
-The repository includes a Python unit test at `tests/unit/test_skill_layout.py`. Run it from the repository root with:
+The repository includes a Python unit test at `tests/unit/test_skill_layout.py` and a GitHub Actions workflow at `.github/workflows/skill-layout-tests.yml`. The workflow runs on pushes to `main`, pull requests, and manual dispatch. Run the test locally from the repository root with:
 
 ```bash
 python -m unittest discover -s tests/unit -v
 ```
 
-This test checks source files, project-level copies, required frontmatter fields, and source/copy equality. It does not test Codex runtime discovery, skill invocation, external generation services, actual media editing, or audiovisual synchronization.
+The current test suite checks all seven source files and project-level copies, required frontmatter fields, source/copy equality, module-map path mappings, and removal of the obsolete audio directory. The latest GitHub Actions run passed on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338` (Python 3.12; [run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984)). It does not test Codex runtime discovery, skill invocation, external generation services, actual media editing, or audiovisual synchronization.
 
 13. Current Implementation Status
 
-The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. The repository-level static test has been authored but has not yet been executed in a Python runtime in this task.
+The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. The repository-level static test suite has executed successfully through GitHub Actions; see the linked run above for the exact commit and job result.
 
 Codex runtime discovery, skill invocation, real cross-module integration, media generation, editing, and audiovisual synchronization remain unverified until executed with the relevant runtime, tools, and assets.
