@@ -1,0 +1,93 @@
+"""Tests for catalog-driven module routing and handoff gates."""
+import unittest
+
+from tools.workflow_engine import WorkflowEngine, WorkflowError
+
+
+def producer_envelope(status="PASS", artifact_types=None):
+    artifact_types = artifact_types or [
+        "character_motivation_map", "scene_breakdown", "narrative_constraints"
+    ]
+    return {
+        "schema_version": "1.0.0",
+        "project_id": "test-project",
+        "task_id": "story-task-001",
+        "module_id": "M01",
+        "status": status,
+        "contract_version": "1.0.0",
+        "module_version": "0.1.0",
+        "input_artifacts": [],
+        "artifacts": [
+            {
+                "artifact_id": f"artifact-{index}",
+                "artifact_type": artifact_type,
+                "title": artifact_type.replace("_", " ").title(),
+                "version": "1.0.0",
+                "source_module_id": "M01",
+                "source_task_id": "story-task-001",
+                "content_ref": f"artifacts/{artifact_type}.json",
+                "media_type": "application/json",
+            }
+            for index, artifact_type in enumerate(artifact_types)
+        ],
+        "decisions": [],
+        "warnings": [],
+        "errors": [],
+        "validation_results": [
+            {
+                "check_id": "STORY-STRUCTURE-001",
+                "status": "PASS",
+                "method": "TOOL_EXECUTION",
+                "summary": "Fixture envelope passed its declared check.",
+                "evidence_refs": ["evidence/story-check.json"],
+            }
+        ] if status == "PASS" else [],
+    }
+
+
+class WorkflowEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = WorkflowEngine()
+
+    def test_catalog_exposes_seven_modules(self):
+        self.assertEqual(len(self.engine.module_summary()), 7)
+
+    def test_complete_story_to_character_handoff_passes(self):
+        result = self.engine.check_handoff(producer_envelope(), "M02")
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(result["required_artifact_types"]), 3)
+
+    def test_missing_required_artifact_blocks_handoff(self):
+        envelope = producer_envelope(artifact_types=["scene_breakdown"])
+        with self.assertRaisesRegex(WorkflowError, "missing required artifact types"):
+            self.engine.check_handoff(envelope, "M02")
+
+    def test_non_pass_producer_cannot_handoff(self):
+        envelope = producer_envelope(status="NOT RUN")
+        with self.assertRaisesRegex(WorkflowError, "producer status is NOT RUN"):
+            self.engine.check_handoff(envelope, "M02")
+
+    def test_undeclared_output_type_is_rejected(self):
+        envelope = producer_envelope(artifact_types=["made_up_artifact"])
+        errors = self.engine.validate_envelope(envelope)
+        self.assertTrue(any("not declared as an output" in error for error in errors))
+
+    def test_artifact_origin_must_match_envelope_module(self):
+        envelope = producer_envelope()
+        envelope["artifacts"][0]["source_module_id"] = "M02"
+        errors = self.engine.validate_envelope(envelope)
+        self.assertTrue(any("source_module_id must match" in error for error in errors))
+
+    def test_undeclared_edge_is_rejected(self):
+        with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
+            self.engine.check_handoff(producer_envelope(), "M07") if not any(
+                edge["from"] == "M01" and edge["to"] == "M07"
+                for edge in self.engine.catalog["handoffs"]
+            ) else self.engine.check_handoff(
+                producer_envelope(artifact_types=["narrative_outline", "scene_breakdown", "causal_chain"]),
+                "M07"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
