@@ -218,10 +218,17 @@ class ContinuityEngine:
                     continue
                 for field, event_type in PROP_EVENTS.items():
                     if _canonical(previous_prop[field]) != _canonical(current_prop[field]):
-                        require_event(
+                        matching_events = require_event(
                             event_type, prop_id, previous_state, current_state,
                             f"prop {prop_id!r} field {field}",
                         )
+                        if field == "owner_character_id" and matching_events:
+                            valid_transfer_ids = {item["event_id"] for item in matching_events}
+                            if current_prop.get("transfer_event_id") not in valid_transfer_ids:
+                                errors.append(
+                                    f"prop {prop_id!r}: owner change requires transfer_event_id "
+                                    "to reference the matching prop_transfer event"
+                                )
 
         for event in events:
             if event["event_id"] not in used_event_ids:
