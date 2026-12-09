@@ -24,7 +24,8 @@
         "character_bible",
         "character_continuity_sheet",
         "prop_state_ledger",
-        "voice_identity_spec"
+        "voice_identity_spec",
+        "character_continuity_sequence"
       ]
     },
     {
@@ -111,7 +112,8 @@
       "required_artifact_types": [
         "character_bible",
         "character_continuity_sheet",
-        "prop_state_ledger"
+        "prop_state_ledger",
+        "character_continuity_sequence"
       ]
     },
     {
@@ -190,7 +192,8 @@
       "required_artifact_types": [
         "character_bible",
         "character_continuity_sheet",
-        "prop_state_ledger"
+        "prop_state_ledger",
+        "character_continuity_sequence"
       ]
     },
     {
@@ -227,7 +230,8 @@
     "status": "PASS requires actual execution and evidence; FAIL requires execution; BLOCKED records a blocker; NOT RUN means no execution occurred.",
     "unknown_fields": "Envelope and nested records reject undocumented fields. Extend the schema with a versioned compatibility review rather than silently accepting them.",
     "timebase": "Time values in media-specific artifacts must declare an explicit unit or timebase; frame-based values must identify frame rate.",
-    "synchronization": "Synchronization offsets must declare sign convention, unit, measurement method, and tolerance. Never infer measured values from a prompt."
+    "synchronization": "Synchronization offsets must declare sign convention, unit, measurement method, and tolerance. Never infer measured values from a prompt.",
+    "continuity": "Character state snapshots are ordered by shot_order; every detected state transition requires a matching event with traceable evidence_ref. Core identity_ref cannot drift within a character sequence."
   },
   "artifact_schemas": {
     "shot_list": "contracts/shot-spec.schema.json",
@@ -237,6 +241,7 @@
     "prop_state_ledger": "contracts/character-continuity.schema.json",
     "audio_cue_sheet": "contracts/audio-cue.schema.json",
     "sync_reference_set": "contracts/audio-cue.schema.json",
-    "edit_timeline": "contracts/edit-timeline.schema.json"
+    "edit_timeline": "contracts/edit-timeline.schema.json",
+    "character_continuity_sequence": "contracts/continuity-sequence.schema.json"
   }
 }
