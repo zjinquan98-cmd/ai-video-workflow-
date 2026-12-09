@@ -79,3 +79,5 @@ A neutral-axis transition is itself explicit: moving from side A/B into a neutra
 Character `appearance_revision` changes require an `appearance_revision_change` event, while the core `identity_ref` remains immutable. Garment, accessory, and prop identifiers must be unique within each character state. Every prop `owner_character_id` must resolve to a character registered somewhere in the sequence.
 
 For an ownership transfer, the destination prop snapshot must set `transfer_event_id` to the exact `event_id` of its matching `prop_transfer` event. This binds the prop ledger row to the documented transfer rather than merely requiring an unrelated event with the right type.
+
+Use `--require-complete` when the sequence is an acceptance gate rather than an intermediate M02 character-state artifact. This mode exits with code 1 and status `INCOMPLETE` unless every ordered shot has a validated shot spec and an explicit spatial context containing `screen_direction`, `eyelines`, and `anchors` (empty values are allowed when not applicable).
