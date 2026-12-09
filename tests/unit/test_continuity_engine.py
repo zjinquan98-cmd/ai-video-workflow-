@@ -146,6 +146,14 @@ class ContinuityEngineTests(unittest.TestCase):
             [],
         )
 
+    def test_duplicate_transition_events_are_rejected(self):
+        changed = state("ST02", "SH02", previous="ST01", costume_state="wet",
+                        position={"x": 0, "y": 0, "z": 0})
+        first = event("EV01", "costume_change", "SH02", "C01", "ST01", "ST02")
+        second = event("EV02", "costume_change", "SH02", "C01", "ST01", "ST02")
+        errors = self.engine.validate_sequence(sequence([self.s1, changed], [first, second]))
+        self.assertTrue(any("exactly one is required" in error for error in errors))
+
     def test_prop_disappearance_requires_presence_event(self):
         disappeared = state("ST02", "SH02", previous="ST01",
                              position={"x": 0, "y": 0, "z": 0})
