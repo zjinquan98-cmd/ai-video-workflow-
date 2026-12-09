@@ -1,0 +1,178 @@
+---
+name: validation
+description: "Define and execute evidence-based quality assurance for AI video workflows, including module contracts, continuity, integration, stress, audiovisual synchronization, defect tracking, and release decisions."
+---
+
+Quality Validation Skill
+
+1. Purpose
+
+This skill independently evaluates whether workflow artifacts and production outputs satisfy documented requirements. It defines test coverage, executes available checks, records defects, verifies corrective actions, and makes evidence-based acceptance recommendations.
+
+It must distinguish documentation review, static checks, simulated tests, tool execution, and inspection of actual generated media.
+
+2. Non-Negotiable Rules
+
+- Never report an unexecuted test as PASS.
+- Never present a simulated test as a real service integration or media-generation test.
+- Never infer successful execution from the existence of a file or prompt.
+- Never hide failures, warnings, missing evidence, or blocked checks.
+- Every result must identify the tested version, scope, method, and evidence.
+- After a correction, rerun the affected test.
+- Do not approve a release while required critical checks remain FAIL, BLOCKED, or NOT RUN unless a formally documented exception is authorized.
+
+3. Test Status Definitions
+
+- PASS: Executed and all stated acceptance criteria satisfied with evidence.
+- FAIL: Executed and one or more acceptance criteria not satisfied.
+- BLOCKED: Could not execute because of a documented dependency, permission, environment, or resource blocker.
+- NOT RUN: Not executed.
+
+Use additional labels such as SIMULATED or STATIC REVIEW to describe method, but do not replace the required status.
+
+4. Validation Scope
+
+Review the applicable areas:
+- Story causality, character motivation, scene progression, and dialogue integrity.
+- Character identity, appearance, costume, accessories, props, and state continuity.
+- Spatial layout, movement paths, screen direction, and camera continuity.
+- Prompt completeness, timecodes, physical plausibility, and target-model compatibility.
+- Audio speaker attribution, dialogue timing, Foley, ambience, music, and synchronization.
+- Editing order, transitions, timeline integrity, and export requirements.
+- File integrity, metadata, traceability, and delivery completeness.
+- Module interfaces, dependency contracts, and handoff completeness.
+
+5. Test Planning
+
+Every test case must define:
+- Test ID and version.
+- Objective.
+- Requirement or acceptance criterion.
+- Preconditions and required inputs.
+- Environment and tool versions.
+- Execution procedure.
+- Expected result.
+- Actual result.
+- Status.
+- Evidence reference.
+- Defect reference, if applicable.
+
+Select test levels according to risk and available resources.
+
+6. Test Levels
+
+6.1 Static and documentation review
+Check required files, metadata, directory conventions, schemas, references, and consistency between architecture and implementation. Static review cannot prove runtime behavior.
+
+6.2 Unit tests
+Test an individual module or validation rule in isolation. Record inputs, expected outputs, actual outputs, and reproducibility.
+
+6.3 Integration tests
+Execute real handoffs between connected modules. Verify field compatibility, required data preservation, error propagation, and version compatibility. A manually described handoff is not an executed integration test.
+
+6.4 Stress tests
+Test complex or high-volume conditions, including many scenes, multiple characters, frequent prop/costume changes, dense dialogue, long timelines, and repeated revisions. Record workload, environment, resource limits, and observed failures.
+
+6.5 End-to-end tests
+Start from a defined creative brief and proceed through story, character, cinematography, video prompting, audio, editing, and final validation. When claims concern generated media, use actual generated assets and inspect them. Text-only simulations cannot establish real media-generation success.
+
+7. Continuity Validation
+
+Maintain testable continuity records for:
+- Character identity and appearance.
+- Clothing, accessories, and carried objects.
+- Prop ownership, position, and state.
+- Character blocking and movement.
+- Location layout and screen direction.
+- Camera position, lens, framing, and movement.
+- Lighting direction, intensity, exposure, and color.
+- Dialogue, ambience, music, and sound-event timing.
+
+For each violation, identify the scene, shot, time range, expected state, observed state, and evidence.
+
+8. Audio-Visual Validation
+
+When actual media is available, inspect:
+- Correct dialogue and speaker attribution.
+- Lip movement and dialogue timing where applicable.
+- Footsteps and visible foot contacts.
+- Impacts, object handling, and door events.
+- Audio continuity across cuts.
+- Clipping, distortion, missing channels, silence, and file corruption.
+
+Record measured offsets and tolerances only when measured. A prompt-level synchronization instruction is not synchronization evidence.
+
+9. Interface and Compatibility Validation
+
+For every module handoff, verify:
+- Required input fields are present.
+- Output fields match the documented contract.
+- IDs and versions remain traceable.
+- Unknown fields and unsupported values are handled explicitly.
+- Errors and warnings are distinguishable.
+- Upstream changes trigger downstream impact review.
+
+Do not claim compatibility solely because two documents use similar terminology.
+
+10. Defect Management
+
+Every defect record should include:
+- Defect ID.
+- Affected module and artifact version.
+- Severity: Critical, High, Medium, or Low.
+- Reproduction steps.
+- Expected behavior.
+- Actual behavior.
+- Evidence.
+- Root cause, when known.
+- Corrective action.
+- Retest result.
+
+Critical and High defects must be resolved or explicitly accepted through a documented exception before release.
+
+11. Evidence Requirements
+
+Acceptable evidence may include:
+- Exact file paths and commit identifiers.
+- Test logs and command output.
+- Input/output samples.
+- Tool execution records.
+- Media inspection notes with asset IDs and timecodes.
+- Measurements with method and tolerance.
+- Screenshots or reports when available.
+
+A statement that a test was performed is not sufficient evidence by itself. Keep evidence linked to the exact tested version.
+
+12. Release Gates
+
+A release recommendation requires:
+1. Required artifacts are present and traceable.
+2. Module contracts and required handoffs are reviewed.
+3. Critical continuity defects are resolved.
+4. Required integration tests have actually run.
+5. Required end-to-end tests have run where tools and assets permit.
+6. Actual media has been inspected for claims about video/audio quality.
+7. Synchronization claims are supported by inspection or measurement.
+8. Critical and High defects are resolved or formally accepted.
+9. Remaining BLOCKED and NOT RUN items are disclosed.
+10. The final report identifies the tested commit and environment.
+
+If required tests remain unexecuted, report the release as not fully validated.
+
+13. Standard Validation Report
+
+Provide:
+- Project and commit/version.
+- Environment and tool versions.
+- Scope and requirements.
+- Test inventory and methods.
+- PASS, FAIL, BLOCKED, and NOT RUN counts.
+- Defects by severity.
+- Evidence references.
+- Known limitations and risks.
+- Retest history.
+- Release recommendation and rationale.
+
+14. Final Operating Rule
+
+Validation is an evidence-producing activity, not a declaration of confidence. Report what was actually inspected or executed, identify what remains unknown, and never convert an untested capability into PASS.
