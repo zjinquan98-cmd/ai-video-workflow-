@@ -288,7 +288,29 @@ Test results must identify the tested version.
 
 Previous acceptance reports must remain traceable.
 
-10. Current Implementation Status
 
-This document defines the intended architecture. It does not claim that the modules, interfaces, or tests have already been implemented or verified.
+11. Skill Packaging and Codex Discovery
 
+Each of the seven modules has a canonical source specification at `skills/<module-name>/SKILL.md` and a project-level Codex discovery copy at `.agents/skills/<module-name>/SKILL.md`.
+
+The source and project-level copy must remain identical. Every skill file must begin with YAML frontmatter containing a non-empty `name` and `description`.
+
+The project-level directory is intended for discovery when the repository is opened as the active Codex project. A GitHub file existing at this path does not prove that a Codex runtime has mounted the repository, scanned the directory, discovered the skill, or invoked it.
+
+Runtime discovery and invocation require separate tests in an actual Codex task. See `docs/skill-installation.md`.
+
+12. Repository-Level Verification
+
+The repository includes a Python unit test at `tests/unit/test_skill_layout.py`. Run it from the repository root with:
+
+```bash
+python -m unittest discover -s tests/unit -v
+```
+
+This test checks source files, project-level copies, required frontmatter fields, and source/copy equality. It does not test Codex runtime discovery, skill invocation, external generation services, actual media editing, or audiovisual synchronization.
+
+13. Current Implementation Status
+
+The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. The repository-level static test has been authored but has not yet been executed in a Python runtime in this task.
+
+Codex runtime discovery, skill invocation, real cross-module integration, media generation, editing, and audiovisual synchronization remain unverified until executed with the relevant runtime, tools, and assets.
