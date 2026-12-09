@@ -4,7 +4,19 @@ on:
   push:
     branches:
       - main
+    paths:
+      - ".agents/skills/**"
+      - "skills/**"
+      - "tests/**"
+      - "docs/module-map.md"
+      - ".github/workflows/**"
   pull_request:
+    paths:
+      - ".agents/skills/**"
+      - "skills/**"
+      - "tests/**"
+      - "docs/module-map.md"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
