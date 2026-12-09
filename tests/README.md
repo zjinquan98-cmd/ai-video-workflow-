@@ -13,7 +13,7 @@ Run locally from the repository root:
 python -m unittest discover -s tests/unit -v
 ```
 
-The latest GitHub Actions execution passed on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`: [workflow run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984).
+The latest GitHub Actions execution passed on commit `9e68935c7eb92a540d1464fe6145a7c411607868`: [workflow run #48421536613](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984).
 
 A passing repository-layout test proves only the tested repository structure and documentation invariants. It does not prove Codex runtime discovery, skill invocation, model generation, editing, or audiovisual synchronization.
 
