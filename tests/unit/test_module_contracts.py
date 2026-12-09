@@ -55,6 +55,13 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
 
+    def test_character_sequence_example_validates_against_contract(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / "contracts" / "continuity-sequence.schema.json").read_text(encoding="utf-8"))
+        example = json.loads((ROOT / "examples" / "character-continuity-sequence.example.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        self.assertEqual(list(Draft202012Validator(schema).iter_errors(example)), [])
+
     def test_spatial_sequence_schema_and_example_validate(self):
         from jsonschema import Draft202012Validator
         schema = json.loads((ROOT / "contracts" / "shot-spatial-sequence.schema.json").read_text(encoding="utf-8"))
