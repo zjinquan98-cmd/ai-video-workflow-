@@ -1,0 +1,101 @@
+# Module Interface Contracts
+
+**Contract version:** 1.0.0  
+**Machine-readable definitions:** `contracts/module-envelope.schema.json` and `contracts/module-catalog.json`
+
+## 1. Purpose and scope
+
+This document turns the conceptual interfaces in `docs/module-map.md` into a versioned exchange contract. It defines a common envelope, artifact traceability, module output types, and mandatory handoff dependencies.
+
+The contract standardizes the outer exchange structure. It does not pretend that every creative artifact has one universal internal schema: storyboards, character bibles, camera plans, audio cues, and edit timelines retain domain-specific payloads and must be versioned separately when formalized.
+
+## 2. Common module envelope
+
+Every module exchange uses the JSON Schema at `contracts/module-envelope.schema.json`.
+
+Required top-level fields:
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Envelope schema version; currently `1.0.0`. |
+| `project_id`, `task_id` | Stable project and execution identifiers. |
+| `module_id` | One of M01–M07. |
+| `status` | PASS, FAIL, BLOCKED, or NOT RUN. |
+| `contract_version`, `module_version` | Interface and producing-module versions. |
+| `input_artifacts` | Traceable references to consumed upstream artifacts. |
+| `artifacts` | Artifacts produced by this module. |
+| `decisions` | Explicit decisions and rationale, including downstream impact. |
+| `warnings`, `errors` | Separate non-blocking and blocking/failed conditions. |
+| `validation_results` | Check ID, result, method, summary, and evidence references. |
+
+Unknown envelope and nested-record fields are rejected. Add a versioned schema change instead of relying on undocumented fields.
+
+## 3. Artifact identity and provenance
+
+Each artifact reference must identify:
+
+- `artifact_id`: immutable logical identifier within the project.
+- `artifact_type`: machine-readable type from the module catalog.
+- `version`: artifact revision.
+- `source_module_id` and `source_task_id`: origin.
+- `content_ref`: repository path, managed file reference, or other resolvable location.
+- `media_type`, where known.
+
+Produced artifacts additionally carry a human-readable `title`. A SHA-256 digest may be supplied when the underlying bytes are available. Never invent a digest for a remote or unavailable asset.
+
+## 4. Seven-module artifact registry
+
+| ID | Module | Canonical output types |
+|---|---|---|
+| M01 | Story | story_concept, narrative_outline, scene_breakdown, character_motivation_map, dialogue_script, causal_chain, narrative_constraints |
+| M02 | Character | character_bible, character_continuity_sheet, prop_state_ledger, voice_identity_spec |
+| M03 | Cinematography | shot_list, camera_plan, lighting_plan, spatial_continuity_map |
+| M04 | Video Prompt | video_prompt_package, timed_shot_instruction, generation_constraints, model_compatibility_report |
+| M05 | Audio | dialogue_track_plan, audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
+| M06 | Editing | edit_decision_list, edit_timeline, edited_video, audio_mix, sync_report, export_manifest |
+| M07 | Validation | test_report, defect_record, evidence_bundle, release_decision |
+
+The registry in `contracts/module-catalog.json` is authoritative for machine-readable module IDs, slugs, output types, and typed handoff requirements.
+
+## 5. Required handoffs
+
+| Producer | Consumer | Required artifact types |
+|---|---|---|
+| M01 Story | M02 Character | character_motivation_map, scene_breakdown, narrative_constraints |
+| M01 Story | M03 Cinematography | narrative_outline, scene_breakdown, narrative_constraints |
+| M02 Character | M04 Video Prompt | character_bible, character_continuity_sheet, prop_state_ledger |
+| M03 Cinematography | M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map |
+| M01 Story | M05 Audio | dialogue_script, narrative_constraints |
+| M02 Character | M05 Audio | voice_identity_spec |
+| M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints |
+| M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction |
+| M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
+| M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
+
+M07 may additionally consume any upstream module envelope, test case, source asset, execution log, and evidence artifact. The validation module must preserve provenance rather than flattening away source versions.
+
+## 6. Interface rules
+
+1. **Upstream authority:** downstream modules may recommend changes but may not silently overwrite approved upstream decisions.
+2. **Change propagation:** a changed artifact must increment its version and identify affected downstream modules and regression tests.
+3. **No silent field loss:** required inputs must be preserved or reported as unsupported/missing.
+4. **Explicit timebase:** time values must declare seconds, milliseconds, or frame units; frame values require an explicit frame rate.
+5. **Synchronization evidence:** offsets use `audio_event_time - visual_event_time`; record unit, tolerance, and method. A numeric offset requires actual measurement.
+6. **Status honesty:** a prompt or plan is not a generated asset; an edit plan is not a rendered edit; static validation is not runtime integration.
+7. **Resolvable references:** consumers must be able to resolve every required `content_ref` or return a structured error.
+8. **Version compatibility:** consumers must state supported contract versions and reject unsupported breaking versions.
+
+## 7. Status semantics
+
+- **PASS:** executed; all stated acceptance criteria passed with evidence.
+- **FAIL:** executed; one or more acceptance criteria failed.
+- **BLOCKED:** execution could not proceed; the blocker is recorded.
+- **NOT RUN:** not executed.
+
+A module may return a BLOCKED or NOT RUN envelope with empty output artifacts. It must not fabricate successful artifacts to satisfy a handoff.
+
+## 8. Validation and implementation boundary
+
+The unit tests verify registry consistency, unique module identifiers, valid handoff endpoints, and that every handoff requires artifacts declared by its producer. They do not yet validate arbitrary payloads against the JSON Schema with a third-party validator, execute the seven creative skills, or prove runtime Codex discovery.
+
+The next implementation increment should add domain-specific schemas for the highest-risk payloads in this order: shot timing and camera movement, character/prop continuity, audio cue and synchronization events, then edit timeline and delivery manifest.
