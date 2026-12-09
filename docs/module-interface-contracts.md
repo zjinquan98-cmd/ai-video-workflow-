@@ -135,3 +135,8 @@ The continuity handoff is deliberately split by module ownership:
 - M03 produces `shot_spatial_sequence` (`contracts/shot-spatial-sequence.schema.json`) containing the ordered shot specs and per-shot spatial contexts. Every shot must carry explicit `screen_direction`, `eyelines`, and `anchors` fields; empty values are permitted when not applicable.
 - M04 consumes both artifacts, requires identical `project_id` and `shot_order`, assembles `cross_shot_continuity_sequence` using `contracts/continuity-sequence.schema.json`, and runs `python -m tools.continuity_engine --input <combined-sequence.json> --require-complete` before declaring its structured continuity gate complete.
 - M06 and M07 require the combined sequence from M04. M07 must still inspect actual generated media separately; structured-data PASS is not visual media PASS.
+
+
+## Deterministic M02/M03 Merge
+
+M04 uses `python -m tools.merge_continuity_sequence --character-input <M02.json> --spatial-input <M03.json> --output <combined.json>` to create `cross_shot_continuity_sequence`. The merger checks source schemas, project ID equality, exact ordered shot ID equality, one shot spec and one context per shot, then runs the full continuity engine before atomically writing and re-reading the result. Existing outputs are protected unless `--overwrite` is supplied. M04 then runs the final `--require-complete` gate.
