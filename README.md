@@ -28,31 +28,41 @@ AI Video Workflow is a structured production system for original cinematic short
 | Editing and Assembly | Shot assembly, pacing, transitions, mixing, and export |
 | Quality Validation | Unit, integration, stress, and end-to-end testing |
 
-## Executable continuity validation
+## Executable continuity pipeline
 
-The repository includes `tools/continuity_engine.py`, which validates ordered multi-shot JSON sequences, and `tools/merge_continuity_sequence.py`, which deterministically combines M02 character-state data with M03 spatial-shot data. It checks:
+The repository includes:
 
-- Character identity references and per-character state lineage.
+- `tools/continuity_engine.py`: validates character/prop state lineage, event-backed changes, camera/spatial continuity, and strict coverage.
+- `tools/merge_continuity_sequence.py`: deterministically merges M02 character/prop states with M03 shot specs and spatial contexts.
+
+M02 and M03 produce separate typed JSON artifacts. Merge them:
+
+```bash
+python -m tools.merge_continuity_sequence \
+  --character-input path/to/character-continuity-sequence.json \
+  --spatial-input examples/shot-spatial-sequence.example.json \
+  --output cross-shot-continuity-sequence.json
+```
+
+Then run strict structured acceptance:
+
+```bash
+python -m tools.continuity_engine \
+  --input cross-shot-continuity-sequence.json \
+  --require-complete
+```
+
+The engine checks:
+
+- Character identity references, appearance revisions, and per-character state lineage.
 - Event-backed changes to costume, accessories, physical condition, action, scene, position, and orientation.
-- Prop ownership, state, location, disappearance, and re-entry.
+- Prop ownership, state, location, disappearance, re-entry, and transfer-event provenance.
 - 180-degree axis crossings and explicit neutral establishing shots.
 - Screen direction, eyelines, fixed environmental anchors, and camera-side consistency.
 - Camera path endpoints and average speed, camera-position joins, action-cut blocking, lighting changes, and lens changes.
-- Explicit coverage reporting, including PARTIAL/NOT RUN for missing layers and NOT RUN for generated-media visual inspection.
+- Explicit PASS/PARTIAL/NOT RUN coverage, with generated-media visual inspection always NOT RUN.
 
-Merge M02 and M03 outputs into the combined sequence:
-
-```bash
-python -m tools.continuity_engine --input examples/continuity-sequence.example.json --require-complete
-```
-
-Validate your own sequence:
-
-```bash
-python -m tools.continuity_engine --input path/to/continuity-sequence.json
-```
-
-The merger requires exact project and shot-order agreement, validates each shot spec and context, and writes the combined artifact only after validation. The engine validates authored structured data. It does not inspect generated video frames, authenticate the referenced evidence files, or prove that a video model followed the plan.
+The merger requires exact project ID and shot-order agreement, one shot spec and one spatial context per ordered shot, validates the combined data, writes atomically, and validates the persisted output again. A structured PASS does not prove that generated footage visually matches the records.
 
 ## Project structure
 
@@ -66,14 +76,17 @@ ai-video-workflow/
 │   ├── shot-spec.schema.json
 │   ├── character-continuity.schema.json
 │   ├── continuity-sequence.schema.json
+│   ├── shot-spatial-sequence.schema.json
 │   ├── audio-cue.schema.json
 │   └── edit-timeline.schema.json
 ├── tools/
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
-│   └── continuity_engine.py
+│   ├── continuity_engine.py
+│   └── merge_continuity_sequence.py
 ├── examples/
-│   ├── continuity-sequence.example.json\n│   └── shot-spatial-sequence.example.json
+│   ├── continuity-sequence.example.json
+│   └── shot-spatial-sequence.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -108,7 +121,7 @@ python -m unittest discover -s tests/unit -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #154](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963): **109 unit tests passed**, and the scale test validated 200 shots, 20 characters, 4,000 character-state records, and 12,000 prop snapshots in 0.951 seconds.
+The latest verified CI run is [Run #154](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429559963): **109 unit tests passed**. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.962 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
@@ -121,7 +134,7 @@ Test results use four explicit states:
 - **BLOCKED** — execution was prevented by a documented blocker.
 - **NOT RUN** — not executed.
 
-Runtime discovery and invocation of skills in a real Codex project, AI/model-backed module execution, live artifact merging/persistence, generated-video visual inspection, rendering, audio mixing, and independent A/V measurement remain unimplemented or unverified. See [Implementation Status](docs/implementation-status.md) for the exact evidence and outstanding boundaries.
+Runtime discovery and invocation of skills in a real Codex project, AI/model-backed module execution, automatic retrieval/persistence of live module artifacts, generated-video visual inspection, rendering, audio mixing, and independent A/V measurement remain unimplemented or unverified. See [Implementation Status](docs/implementation-status.md) for exact evidence and outstanding boundaries.
 
 ## Codex skill installation
 
