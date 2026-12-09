@@ -212,6 +212,7 @@ class SpatialContinuityTests(unittest.TestCase):
 
     def payload(self, contexts, specs=None):
         value = sequence(self.base_states)
+        value["shot_order"] = [item["shot_id"] for item in contexts]
         value["shot_contexts"] = contexts
         if specs is not None:
             value["shot_specs"] = specs
