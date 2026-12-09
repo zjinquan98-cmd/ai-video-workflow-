@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest recorded contract CI verification:** [Run #48423981623](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423981623)  
-**Verified commit:** `0a17ba818ed14069ed760c62ed15e0a83615d5f1`
+**Latest recorded contract CI verification:** [Run #48424106968](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48424106968)  
+**Verified commit:** `a7858c3ce811b1834b6fcfa155c6a20cbc910853`
 
 ## Completed
 
@@ -34,12 +34,12 @@
 | Seven source/copy pairs are identical | PASS | GitHub read-back and CI |
 | Module map documents all seven source and discovery paths | PASS | CI run |
 | Canonical module map has no obsolete `skills/audio/` path | PASS | CI run |
-| GitHub Actions workflow executes skill and contract unit suites | PASS | [Run #48423981623](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48423981623) |
-| Seven-module catalog and typed handoffs are internally consistent | PASS | CI run #48423981623 |
-| Seven skills declare correct module IDs and match project copies | PASS | CI run #48423981623 |
-| Common exchange JSON Schema parses and declares required envelope fields and module IDs match catalog | PASS | CI run #48423981623 (static structure checks only) |
+| GitHub Actions workflow executes skill and contract unit suites | PASS | [Run #48424106968](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48424106968) |
+| Seven-module catalog and typed handoffs are internally consistent | PASS | CI run #48424106968 |
+| Seven skills declare correct module IDs and match project copies | PASS | CI run #48424106968 |
+| Common exchange JSON Schema parses and declares required envelope fields and module IDs match catalog | PASS | CI run #48424106968 (static structure checks only) |
 
-The recorded CI run used Python 3.12 and completed successfully on commit `0a17ba818ed14069ed760c62ed15e0a83615d5f1`. The workflow's test step and job both reported success.
+The recorded CI run used Python 3.12 and completed successfully on commit `a7858c3ce811b1834b6fcfa155c6a20cbc910853`. The workflow's test step and job both reported success.
 
 ## Not yet executed or verified
 
