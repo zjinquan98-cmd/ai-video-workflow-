@@ -83,5 +83,5 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("contracts/module-catalog.json", doc)
 
 
-if __[i] == "__main__":
+if __name__ == "__main__":
     unittest.main()
