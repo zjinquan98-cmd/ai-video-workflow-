@@ -36,7 +36,8 @@
         "shot_list",
         "camera_plan",
         "lighting_plan",
-        "spatial_continuity_map"
+        "spatial_continuity_map",
+        "shot_spatial_sequence"
       ]
     },
     {
@@ -47,7 +48,8 @@
         "video_prompt_package",
         "timed_shot_instruction",
         "generation_constraints",
-        "model_compatibility_report"
+        "model_compatibility_report",
+        "cross_shot_continuity_sequence"
       ]
     },
     {
@@ -123,7 +125,8 @@
         "shot_list",
         "camera_plan",
         "lighting_plan",
-        "spatial_continuity_map"
+        "spatial_continuity_map",
+        "shot_spatial_sequence"
       ]
     },
     {
@@ -154,7 +157,8 @@
       "to": "M06",
       "required_artifact_types": [
         "video_prompt_package",
-        "timed_shot_instruction"
+        "timed_shot_instruction",
+        "cross_shot_continuity_sequence"
       ]
     },
     {
@@ -202,7 +206,8 @@
       "required_artifact_types": [
         "shot_list",
         "camera_plan",
-        "spatial_continuity_map"
+        "spatial_continuity_map",
+        "shot_spatial_sequence"
       ]
     },
     {
@@ -211,7 +216,8 @@
       "required_artifact_types": [
         "video_prompt_package",
         "timed_shot_instruction",
-        "generation_constraints"
+        "generation_constraints",
+        "cross_shot_continuity_sequence"
       ]
     },
     {
@@ -231,7 +237,7 @@
     "unknown_fields": "Envelope and nested records reject undocumented fields. Extend the schema with a versioned compatibility review rather than silently accepting them.",
     "timebase": "Time values in media-specific artifacts must declare an explicit unit or timebase; frame-based values must identify frame rate.",
     "synchronization": "Synchronization offsets must declare sign convention, unit, measurement method, and tolerance. Never infer measured values from a prompt.",
-    "continuity": "Character state snapshots are ordered by shot_order; every detected state transition requires a matching event with traceable evidence_ref. Core identity_ref cannot drift within a character sequence."
+    "continuity": "M02 supplies character/prop state lineage; M03 supplies ordered shot specs and spatial contexts; M04 assembles them into cross_shot_continuity_sequence and validates it with --require-complete. Each detected transition requires exactly one matching event; prop ownership transfers bind to transfer_event_id. Structured PASS does not establish visual media continuity."
   },
   "artifact_schemas": {
     "shot_list": "contracts/shot-spec.schema.json",
@@ -242,6 +248,8 @@
     "audio_cue_sheet": "contracts/audio-cue.schema.json",
     "sync_reference_set": "contracts/audio-cue.schema.json",
     "edit_timeline": "contracts/edit-timeline.schema.json",
-    "character_continuity_sequence": "contracts/continuity-sequence.schema.json"
+    "character_continuity_sequence": "contracts/continuity-sequence.schema.json",
+    "shot_spatial_sequence": "contracts/shot-spatial-sequence.schema.json",
+    "cross_shot_continuity_sequence": "contracts/continuity-sequence.schema.json"
   }
 }
