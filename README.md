@@ -39,7 +39,7 @@ M02 and M03 produce separate typed JSON artifacts. Merge them:
 
 ```bash
 python -m tools.merge_continuity_sequence \
-  --character-input path/to/character-continuity-sequence.json \
+  --character-input examples/character-continuity-sequence.example.json \
   --spatial-input examples/shot-spatial-sequence.example.json \
   --output cross-shot-continuity-sequence.json
 ```
@@ -86,6 +86,7 @@ ai-video-workflow/
 │   └── merge_continuity_sequence.py
 ├── examples/
 │   ├── continuity-sequence.example.json
+│   ├── character-continuity-sequence.example.json
 │   └── shot-spatial-sequence.example.json
 ├── docs/
 │   ├── architecture.md
