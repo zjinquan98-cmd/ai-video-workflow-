@@ -54,6 +54,13 @@ class ContinuityMergeTests(unittest.TestCase):
         self.assertIsNone(combined)
         self.assertTrue(any("shot_order mismatch" in error for error in errors))
 
+    def test_spatial_arrays_must_follow_exact_shot_order(self):
+        character, spatial = sample_inputs()
+        spatial["shot_contexts"] = list(reversed(spatial["shot_contexts"]))
+        combined, errors = merge_sequences(character, spatial)
+        self.assertIsNone(combined)
+        self.assertTrue(any("exact shot_order" in error for error in errors))
+
     def test_missing_spatial_shot_spec_blocks_merge(self):
         character, spatial = sample_inputs()
         spatial["shot_specs"].pop()
