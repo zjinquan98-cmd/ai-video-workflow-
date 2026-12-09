@@ -71,8 +71,13 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 | M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction |
 | M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
 | M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
+| M01 Story | M07 Validation | narrative_outline, scene_breakdown, causal_chain |
+| M02 Character | M07 Validation | character_bible, character_continuity_sheet, prop_state_ledger |
+| M03 Cinematography | M07 Validation | shot_list, camera_plan, spatial_continuity_map |
+| M04 Video Prompt | M07 Validation | video_prompt_package, timed_shot_instruction, generation_constraints |
+| M05 Audio | M07 Validation | audio_cue_sheet, sync_reference_set, audio_mix_spec |
 
-M07 may additionally consume any upstream module envelope, test case, source asset, execution log, and evidence artifact. The validation module must preserve provenance rather than flattening away source versions.
+M07 receives a typed evidence handoff from every production module, in addition to test cases, source assets, execution logs, and supporting evidence. The validation module must preserve provenance rather than flattening away source versions.
 
 ## 6. Interface rules
 
