@@ -2,7 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified commit:** `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`
+**Latest recorded CI verification:** [Run #48421367931](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421367931)  
+**Verified commit:** `26d6bd95a9256c4d3ed583e5f68ef98d032196e6`
 
 ## Completed
 
@@ -26,9 +27,9 @@
 | Seven source/copy pairs are identical | PASS | GitHub read-back and CI |
 | Module map documents all seven source and discovery paths | PASS | CI run |
 | Canonical module map has no obsolete `skills/audio/` path | PASS | CI run |
-| GitHub Actions workflow executes the unit suite | PASS | [Run #48420977984](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48420977984) |
+| GitHub Actions workflow executes the unit suite | PASS | [Run #48421367931](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48421367931) |
 
-The latest CI run used Python 3.12 and completed successfully on commit `bdc34e88ec58c75ef34325da18ae3ed10ed4a338`. The workflow's test step and job both reported success.
+The recorded CI run used Python 3.12 and completed successfully on commit `26d6bd95a9256c4d3ed583e5f68ef98d032196e6`. The workflow's test step and job both reported success.
 
 ## Not yet executed or verified
 
