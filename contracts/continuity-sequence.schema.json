@@ -270,6 +270,14 @@
                 "minLength": 1
               }
             }
+          },
+          "lighting_change_evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lens_change_note": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
