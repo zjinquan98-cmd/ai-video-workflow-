@@ -567,6 +567,7 @@ class SpatialContinuityTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["status"], "FAIL")
 
     def test_cli_returns_error_for_malformed_json(self):
+        import json
         import subprocess
         import sys
         import tempfile
