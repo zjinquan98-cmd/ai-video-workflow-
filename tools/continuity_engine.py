@@ -180,6 +180,176 @@ class ContinuityEngine:
                     "to a detected state transition"
                 )
 
+        errors.extend(self._validate_spatial_contexts(payload, shot_index))
+        return errors
+
+    def _validate_spatial_contexts(
+        self, payload: dict[str, Any], shot_index: dict[str, int]
+    ) -> list[str]:
+        """Validate axis, screen direction, eyeline, anchors, and camera joins."""
+        errors: list[str] = []
+        raw_specs = payload.get("shot_specs", [])
+        contexts = payload.get("shot_contexts", [])
+        project_id = payload["project_id"]
+        specs: dict[str, dict[str, Any]] = {}
+
+        for index, spec in enumerate(raw_specs):
+            for message in validate("shot_spec", spec):
+                errors.append(f"shot_specs[{index}]: {message}")
+            shot_id = spec.get("shot_id")
+            if spec.get("project_id") != project_id:
+                errors.append(f"shot_specs[{index}]: project_id does not match sequence")
+            if shot_id not in shot_index:
+                errors.append(f"shot_specs[{index}]: shot_id is absent from shot_order")
+            elif shot_id in specs:
+                errors.append(f"shot_specs contains duplicate shot_id {shot_id!r}")
+            else:
+                specs[shot_id] = spec
+
+        if not contexts:
+            return errors
+        context_by_shot: dict[str, dict[str, Any]] = {}
+        for index, context in enumerate(contexts):
+            shot_id = context["shot_id"]
+            if shot_id not in shot_index:
+                errors.append(f"shot_contexts[{index}]: shot_id is absent from shot_order")
+            elif shot_id in context_by_shot:
+                errors.append(f"shot_contexts contains duplicate shot_id {shot_id!r}")
+            else:
+                context_by_shot[shot_id] = context
+            spec = specs.get(shot_id)
+            if spec and spec["scene_id"] != context["scene_id"]:
+                errors.append(f"shot_contexts[{index}]: scene_id disagrees with shot_spec")
+
+        missing_contexts = sorted(set(shot_index) - set(context_by_shot), key=shot_index.get)
+        if missing_contexts:
+            errors.append("shot_contexts missing shots: " + ", ".join(missing_contexts))
+            return errors
+
+        ordered = sorted(context_by_shot.values(), key=lambda item: shot_index[item["shot_id"]])
+        anchor_positions: dict[tuple[str, str], dict[str, float]] = {}
+        consumed_direction_evidence: set[tuple[str, str]] = set()
+        consumed_eyeline_evidence: set[tuple[str, str, str]] = set()
+
+        for context in ordered:
+            scene_id = context["scene_id"]
+            for anchor in context.get("anchors", []):
+                key = (scene_id, anchor["anchor_id"])
+                position = anchor["position_m"]
+                if key in anchor_positions:
+                    prior = anchor_positions[key]
+                    distance = sum((position[axis] - prior[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
+                    if distance > 0.05:
+                        errors.append(
+                            f"fixed anchor {anchor['anchor_id']!r} moved {distance:.3f}m "
+                            f"within scene {scene_id!r} (tolerance 0.05m)"
+                        )
+                else:
+                    anchor_positions[key] = position
+
+        for previous, current in zip(ordered, ordered[1:]):
+            if previous["scene_id"] != current["scene_id"]:
+                continue
+            previous_shot = previous["shot_id"]
+            current_shot = current["shot_id"]
+            transition = current.get("transition_from_previous", {})
+            transition_type = transition.get("type")
+
+            if previous["axis_id"] != current["axis_id"] and transition_type not in {
+                "axis_reestablished", "neutral_establishing"
+            }:
+                errors.append(
+                    f"scene {current['scene_id']!r}: axis_id changed from "
+                    f"{previous['axis_id']!r} to {current['axis_id']!r} without axis_reestablished "
+                    "or neutral_establishing transition"
+                )
+
+            if (previous["camera_side"] != "NEUTRAL"
+                    and current["camera_side"] != "NEUTRAL"
+                    and previous["camera_side"] != current["camera_side"]
+                    and transition_type not in {
+                        "continuous_camera_move", "neutral_establishing", "motivated_axis_crossing"
+                    }):
+                errors.append(
+                    f"shot {current_shot!r}: camera crossed the 180-degree axis without "
+                    "a continuous move, neutral establishing shot, or motivated crossing"
+                )
+
+            if transition_type == "continuous_camera_move":
+                prior_spec, next_spec = specs.get(previous_shot), specs.get(current_shot)
+                if not prior_spec or not next_spec:
+                    errors.append(
+                        f"shot {current_shot!r}: continuous_camera_move requires shot_specs "
+                        "for both adjacent shots"
+                    )
+                else:
+                    prior_camera = prior_spec["camera"]
+                    next_camera = next_spec["camera"]
+                    if prior_camera["camera_id"] != next_camera["camera_id"]:
+                        errors.append(
+                            f"shot {current_shot!r}: continuous camera move changes camera_id"
+                        )
+                    end = prior_camera["movement"]["end_position_m"]
+                    start = next_camera["movement"]["start_position_m"]
+                    distance = sum((end[axis] - start[axis]) ** 2 for axis in ("x", "y", "z")) ** 0.5
+                    if distance > 0.25:
+                        errors.append(
+                            f"shot {current_shot!r}: continuous camera join has a "
+                            f"{distance:.3f}m position gap (tolerance 0.25m)"
+                        )
+
+            prior_directions = previous.get("screen_direction", {})
+            current_directions = current.get("screen_direction", {})
+            direction_evidence = {
+                item["subject_id"]: item["evidence_ref"]
+                for item in current.get("screen_direction_change_evidence", [])
+            }
+            for subject_id in set(prior_directions) & set(current_directions):
+                if prior_directions[subject_id] != current_directions[subject_id]:
+                    if not direction_evidence.get(subject_id):
+                        errors.append(
+                            f"shot {current_shot!r}: screen direction changed for "
+                            f"{subject_id!r} without screen_direction_change_evidence"
+                        )
+                    else:
+                        consumed_direction_evidence.add((current_shot, subject_id))
+
+            prior_eyelines = {
+                (item["subject_id"], item["target_id"]): item["relation"]
+                for item in previous.get("eyelines", [])
+            }
+            current_eyelines = {
+                (item["subject_id"], item["target_id"]): item["relation"]
+                for item in current.get("eyelines", [])
+            }
+            eyeline_evidence = {
+                (item["subject_id"], item["target_id"]): item["evidence_ref"]
+                for item in current.get("eyeline_change_evidence", [])
+            }
+            for pair in set(prior_eyelines) & set(current_eyelines):
+                if prior_eyelines[pair] != current_eyelines[pair]:
+                    if not eyeline_evidence.get(pair):
+                        errors.append(
+                            f"shot {current_shot!r}: eyeline changed for "
+                            f"{pair[0]!r}->{pair[1]!r} without eyeline_change_evidence"
+                        )
+                    else:
+                        consumed_eyeline_evidence.add((current_shot, pair[0], pair[1]))
+
+        for context in ordered:
+            shot_id = context["shot_id"]
+            for item in context.get("screen_direction_change_evidence", []):
+                if (shot_id, item["subject_id"]) not in consumed_direction_evidence:
+                    errors.append(
+                        f"shot {shot_id!r}: orphaned screen-direction evidence for {item['subject_id']!r}"
+                    )
+            for item in context.get("eyeline_change_evidence", []):
+                key = (shot_id, item["subject_id"], item["target_id"])
+                if key not in consumed_eyeline_evidence:
+                    errors.append(
+                        f"shot {shot_id!r}: orphaned eyeline evidence for "
+                        f"{item['subject_id']!r}->{item['target_id']!r}"
+                    )
         return errors
 
 
