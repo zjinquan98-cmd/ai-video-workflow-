@@ -1,3 +1,8 @@
+---
+name: cinematography
+description: "Design shot composition, camera position, lens and focal length, camera movement, lighting, exposure, spatial orientation, and visual continuity for AI video production."
+---
+
 Cinematography Design Skill
 
 1. Purpose
