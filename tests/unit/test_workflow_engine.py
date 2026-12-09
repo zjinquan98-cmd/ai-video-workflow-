@@ -69,6 +69,54 @@ def character_envelope(artifact_types=None):
     return envelope
 
 
+def cinematography_envelope(artifact_types=None):
+    artifact_types = artifact_types or [
+        "shot_list", "camera_plan", "lighting_plan",
+        "spatial_continuity_map", "shot_spatial_sequence",
+    ]
+    envelope = producer_envelope()
+    envelope["module_id"] = "M03"
+    envelope["task_id"] = "cinematography-task-001"
+    envelope["artifacts"] = [
+        {
+            "artifact_id": f"cinematography-artifact-{index}",
+            "artifact_type": artifact_type,
+            "title": artifact_type.replace("_", " ").title(),
+            "version": "1.0.0",
+            "source_module_id": "M03",
+            "source_task_id": "cinematography-task-001",
+            "content_ref": f"artifacts/{artifact_type}.json",
+            "media_type": "application/json",
+        }
+        for index, artifact_type in enumerate(artifact_types)
+    ]
+    return envelope
+
+
+def video_prompt_envelope(artifact_types=None):
+    artifact_types = artifact_types or [
+        "video_prompt_package", "timed_shot_instruction",
+        "generation_constraints", "cross_shot_continuity_sequence",
+    ]
+    envelope = producer_envelope()
+    envelope["module_id"] = "M04"
+    envelope["task_id"] = "video-prompt-task-001"
+    envelope["artifacts"] = [
+        {
+            "artifact_id": f"video-prompt-artifact-{index}",
+            "artifact_type": artifact_type,
+            "title": artifact_type.replace("_", " ").title(),
+            "version": "1.0.0",
+            "source_module_id": "M04",
+            "source_task_id": "video-prompt-task-001",
+            "content_ref": f"artifacts/{artifact_type}.json",
+            "media_type": "application/json",
+        }
+        for index, artifact_type in enumerate(artifact_types)
+    ]
+    return envelope
+
+
 class WorkflowEngineTests(unittest.TestCase):
     def setUp(self):
         self.engine = WorkflowEngine()
@@ -101,6 +149,30 @@ class WorkflowEngineTests(unittest.TestCase):
         envelope["artifacts"][0]["source_module_id"] = "M02"
         errors = self.engine.validate_envelope(envelope)
         self.assertTrue(any("source_module_id must match" in error for error in errors))
+
+    def test_cinematography_to_video_prompt_handoff_requires_spatial_sequence(self):
+        envelope = cinematography_envelope([
+            "shot_list", "camera_plan", "lighting_plan", "spatial_continuity_map"
+        ])
+        with self.assertRaisesRegex(WorkflowError, "shot_spatial_sequence"):
+            self.engine.check_handoff(envelope, "M04")
+
+    def test_complete_cinematography_to_video_prompt_handoff_passes(self):
+        result = self.engine.check_handoff(cinematography_envelope(), "M04")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("shot_spatial_sequence", result["required_artifact_types"])
+
+    def test_video_prompt_to_validation_handoff_requires_combined_sequence(self):
+        envelope = video_prompt_envelope([
+            "video_prompt_package", "timed_shot_instruction", "generation_constraints"
+        ])
+        with self.assertRaisesRegex(WorkflowError, "cross_shot_continuity_sequence"):
+            self.engine.check_handoff(envelope, "M07")
+
+    def test_complete_video_prompt_to_validation_handoff_passes(self):
+        result = self.engine.check_handoff(video_prompt_envelope(), "M07")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("cross_shot_continuity_sequence", result["required_artifact_types"])
 
     def test_character_to_video_prompt_handoff_requires_continuity_sequence(self):
         envelope = character_envelope([
