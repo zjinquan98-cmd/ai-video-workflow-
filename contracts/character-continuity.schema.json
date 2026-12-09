@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/character-continuity.schema.json",
+  "title": "Character and Prop Continuity State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "scene_id",
+    "shot_id",
+    "state_id",
+    "character_id",
+    "identity_ref",
+    "appearance_revision",
+    "costume",
+    "accessories",
+    "props",
+    "physical_condition",
+    "action"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scene_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "previous_state_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "character_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "identity_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "appearance_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "costume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outfit_id",
+        "garments"
+      ],
+      "properties": {
+        "outfit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "garments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item_id",
+              "description",
+              "state"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "color": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "continuity_note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "accessories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "description",
+          "state"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prop_id",
+          "owner_character_id",
+          "position_m",
+          "state"
+        ],
+        "properties": {
+          "prop_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_character_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position_m": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transfer_event_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "physical_condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "position_m": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    },
+    "orientation_degrees": {
+      "type": "number"
+    },
+    "continuity_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
