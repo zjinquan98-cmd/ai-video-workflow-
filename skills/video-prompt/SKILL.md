@@ -876,7 +876,16 @@ Before finalizing a prompt package, consume both upstream typed artifacts:
 - M02 `character_continuity_sequence`: ordered character/prop states and event records.
 - M03 `shot_spatial_sequence`: ordered shot specs and spatial contexts.
 
-Require exact equality of `project_id` and `shot_order`; do not reorder, silently drop, or infer missing shots. Assemble a `cross_shot_continuity_sequence` conforming to `contracts/continuity-sequence.schema.json`, preserving all source state IDs, events, shot specs, context evidence references, and provenance. Run:
+Require exact equality of `project_id` and `shot_order`; do not reorder, silently drop, or infer missing shots. Use the deterministic merger to assemble a `cross_shot_continuity_sequence` conforming to `contracts/continuity-sequence.schema.json`:
+
+```bash
+python -m tools.merge_continuity_sequence \
+  --character-input path/to/character-continuity-sequence.json \
+  --spatial-input path/to/shot-spatial-sequence.json \
+  --output path/to/cross-shot-continuity-sequence.json
+```
+
+The merger requires identical project IDs and exact shot order, validates both source schemas, validates every shot spec and continuity transition, writes atomically, and re-reads the persisted output. Then run the strict acceptance gate:
 
 ```bash
 python -m tools.continuity_engine --input path/to/cross-shot-continuity-sequence.json --require-complete
