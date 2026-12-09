@@ -868,3 +868,7 @@ Prioritize:
 When requirements conflict, identify the conflict and resolve it before generation.
 
 Never disguise uncertainty as precision, never treat an untested prompt as a successful generation, and never mark unverified results as PASS.
+
+## Machine-Readable Module Exchange Contract
+
+This skill uses module ID `M04` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
