@@ -61,7 +61,8 @@
               "scene_transition",
               "prop_transfer",
               "prop_state_change",
-              "prop_relocation"
+              "prop_relocation",
+              "prop_presence_change"
             ]
           },
           "shot_id": {
