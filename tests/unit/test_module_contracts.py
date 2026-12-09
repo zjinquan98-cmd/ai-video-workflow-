@@ -34,6 +34,12 @@ class ModuleContractTests(unittest.TestCase):
             "warnings", "errors", "validation_results",
         }.issubset(required))
 
+
+    def test_schema_module_identifiers_match_catalog(self):
+        self.assertNotIn("example.invalid", self.schema["$id"])
+        schema_ids = self.schema["properties"]["module_id"]["enum"]
+        self.assertEqual(set(schema_ids), set(EXPECTED))
+
     def test_catalog_contains_exactly_seven_unique_modules(self):
         modules = self.catalog["modules"]
         self.assertEqual(len(modules), 7)
