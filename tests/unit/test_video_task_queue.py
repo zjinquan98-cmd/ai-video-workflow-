@@ -1,4 +1,5 @@
 """State-machine tests for the per-shot video task queue; no provider calls."""
+import json
 import tempfile
 import threading
 import unittest
