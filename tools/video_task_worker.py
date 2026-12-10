@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from tools.video_task_queue import QueueError, _read, transition_task
+from tools.video_task_queue import QueueError, _queue_lock, _read, transition_task
 from tools.video_generation_router import dispatch_request
 from tools.media_archive import archive_video
 from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
@@ -158,7 +158,7 @@ def poll_queued_task(
             "acceptance_report": str(acceptance_path)}
 
 
-def complete_manual_task(
+def _complete_manual_task_unlocked(
     queue_path: Path,
     task_id: str,
     video_path: Path,
@@ -189,6 +189,18 @@ def complete_manual_task(
             "acceptance": acceptance, "acceptance_report": str(acceptance_path),
             "provider_task_id": None, "provider_api_call_performed": False}
 
+
+def complete_manual_task(
+    queue_path: Path,
+    task_id: str,
+    video_path: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    """Serialize archive and completion for one manual-handoff task."""
+    token = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+    lock_target = queue_path.with_name(queue_path.name + f".{token}.manual-import")
+    with _queue_lock(lock_target):
+        return _complete_manual_task_unlocked(queue_path, task_id, video_path, archive_root)
 
 
 def _sha256_path(path: Path) -> str:
@@ -299,7 +311,7 @@ def _archive_or_reuse_manual_asset(
     return {**archived, "reused_existing": False}
 
 
-def _complete_manual_task_assets(
+def _complete_manual_task_assets_unlocked(
     queue_path: Path,
     task_id: str,
     assets: list[dict[str, Any]],
@@ -361,6 +373,19 @@ def _complete_manual_task_assets(
         "provider_task_id": None,
         "provider_api_call_performed": False,
     }
+
+
+def _complete_manual_task_assets(
+    queue_path: Path,
+    task_id: str,
+    assets: list[dict[str, Any]],
+    archive_root: Path,
+) -> dict[str, Any]:
+    """Serialize multi-asset archive and completion for one manual-handoff task."""
+    token = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+    lock_target = queue_path.with_name(queue_path.name + f".{token}.manual-import")
+    with _queue_lock(lock_target):
+        return _complete_manual_task_assets_unlocked(queue_path, task_id, assets, archive_root)
 
 
 def complete_manual_batch(
