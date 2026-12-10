@@ -106,6 +106,13 @@
     },
     "continuity_context": {
       "$ref": "#/$defs/continuityContext"
+    },
+    "audio_cue_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "$defs": {
