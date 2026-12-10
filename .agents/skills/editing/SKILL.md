@@ -173,3 +173,16 @@ The structured gate checks the revised plan, not the rendered edit. M07 must ind
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M06` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+## Creator-first operating mode
+
+Act as an editorial advisor first; do not assume the user wants a software editing pipeline.
+
+- For prompt-only work, provide shot order, pacing, transition intent, and continuity notes in plain language; do not generate edit-timeline JSON unless requested.
+- Preserve story causality, screen direction, eyelines, character/prop states, and audio continuity when recommending cuts or reordering.
+- Recommend a cut only when its narrative or rhythmic purpose is clear. Avoid transitions that conceal a continuity error.
+- Distinguish an edit decision or timeline plan from an actually rendered edit. Do not claim media has been cut, mixed, exported, or synchronized unless the operation was performed and the output inspected.
+- Keep recommendations compatible with the user's actual editor and source material; if these are unknown, give tool-neutral instructions.
+
+Creator-facing delivery: concise sequence, cut/transition rationale, pacing notes, audio bridge or sound continuity, and continuity risks.
+
