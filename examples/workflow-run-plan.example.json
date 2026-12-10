@@ -1,0 +1,19 @@
+{
+  "plan_version": "1.0.0",
+  "workflow_id": "example-wf-001",
+  "project_id": "example-project-001",
+  "tasks": [
+    {
+      "task_id": "story-design-001",
+      "module_id": "M01",
+      "module_version": "1.0.0",
+      "user_instruction": "Develop a complete short-film story concept with a clear causal chain, protagonist motivation, central conflict, escalation, climax, and resolution. Produce all M01 artifacts required by the module catalog."
+    },
+    {
+      "task_id": "character-design-001",
+      "module_id": "M02",
+      "module_version": "1.0.0",
+      "user_instruction": "Create consistent character bibles and continuity states using the required M01 story artifacts. Preserve causal motivations and define stable identity signatures, appearance, costume, props, and physical state."
+    }
+  ]
+}
