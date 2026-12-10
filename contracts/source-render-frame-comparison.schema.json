@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/source-render-frame-comparison.schema.json",
+  "title": "Paired source and rendered frame evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "project_id",
+    "timeline_id",
+    "timeline_version",
+    "timeline_sha256",
+    "rendered_video_file_name",
+    "rendered_video_sha256",
+    "source_clip_count",
+    "pair_count",
+    "pairs",
+    "generated_at_utc",
+    "review_boundary"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rendered_video_file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rendered_video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_clip_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pair_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "review_boundary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pairs": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pair_id",
+          "clip_id",
+          "shot_id",
+          "asset_id",
+          "asset_version",
+          "source_asset_sha256",
+          "purpose",
+          "source_timestamp_seconds",
+          "render_timestamp_seconds",
+          "source_frame",
+          "render_frame"
+        ],
+        "properties": {
+          "pair_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          },
+          "clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_asset_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "purpose": {
+            "enum": [
+              "clip_start",
+              "clip_midpoint",
+              "clip_end"
+            ]
+          },
+          "source_timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "render_timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "source_frame": {
+            "$ref": "#/$defs/frame"
+          },
+          "render_frame": {
+            "$ref": "#/$defs/frame"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_file",
+        "sha256",
+        "file_size_bytes",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "image_file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\.jpg$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "file_size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
