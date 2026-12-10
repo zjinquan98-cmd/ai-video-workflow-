@@ -50,6 +50,8 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("scrollIntoView", page)
             self.assertIn("即将导出正式人工审核决定", page)
             self.assertIn("exportButton.disabled=true", page)
+            self.assertIn("function hasReviewEntries()", page)
+            self.assertIn("导入草稿会覆盖当前内容", page)
 
     def _draft_fixture(self):
         categories = {
