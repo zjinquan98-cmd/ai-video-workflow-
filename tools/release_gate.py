@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Aggregate structured continuity and real-media evidence into a release gate."""
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from tools.continuity_engine import ContinuityEngine
+from tools.media_hash import sha256_file
+from tools.validate_artifact import validate as validate_artifact
+
+
+class ReleaseGateError(RuntimeError):
+    pass
+
+
+def _read_json(path: Path, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReleaseGateError(f"cannot read {label}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ReleaseGateError(f"{label} root must be an object")
+    return value
+
+
+def aggregate_status(checks: list[dict[str, Any]]) -> str:
+    statuses = [item["status"] for item in checks]
+    if "FAIL" in statuses:
+        return "FAIL"
+    if "BLOCKED" in statuses:
+        return "BLOCKED"
+    if "NOT RUN" in statuses:
+        return "NOT RUN"
+    if "REVIEW_REQUIRED" in statuses:
+        return "REVIEW_REQUIRED"
+    return "PASS"
+
+
+def _check(check_id: str, status: str, details: str) -> dict[str, str]:
+    return {"check_id": check_id, "status": status, "details": details}
+
+
+def build_release_report(
+    video_path: Path,
+    continuity_path: Path,
+    frame_manifest_path: Path,
+    visual_review_path: Path,
+    sync_report_path: Path,
+    technical_qc_path: Path,
+) -> dict[str, Any]:
+    paths = {
+        "video": video_path,
+        "continuity": continuity_path,
+        "frame_manifest": frame_manifest_path,
+        "visual_review": visual_review_path,
+        "sync_report": sync_report_path,
+        "technical_qc": technical_qc_path,
+    }
+    for label, path in paths.items():
+        if not path.is_file():
+            raise ReleaseGateError(f"{label} input does not exist: {path}")
+
+    continuity = _read_json(continuity_path, "continuity sequence")
+    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest")
+    visual_review = _read_json(visual_review_path, "visual review report")
+    sync_report = _read_json(sync_report_path, "media sync report")
+    technical_qc = _read_json(technical_qc_path, "technical QC report")
+
+    for label, artifact_type, payload in (
+        ("frame manifest", "media_frame_evidence", frame_manifest),
+        ("visual review", "visual_review_report", visual_review),
+        ("media sync", "media_sync_report", sync_report),
+        ("technical QC", "media_technical_qc_report", technical_qc),
+    ):
+        errors = validate_artifact(artifact_type, payload)
+        if errors:
+            raise ReleaseGateError(f"{label} contract invalid: " + "; ".join(errors))
+
+    project_id = continuity.get("project_id")
+    video_asset_id = frame_manifest.get("video_asset_id")
+    actual_video_hash = sha256_file(video_path)
+    identity_values = {
+        "frame_manifest": frame_manifest.get("video_sha256"),
+        "visual_review_project": visual_review.get("project_id"),
+        "visual_review_asset": visual_review.get("video_asset_id"),
+        "sync_project": sync_report.get("project_id"),
+        "sync_asset": sync_report.get("video_asset_id"),
+        "sync_hash": sync_report.get("video_sha256"),
+        "qc_project": technical_qc.get("project_id"),
+        "qc_asset": technical_qc.get("video_asset_id"),
+        "qc_hash": technical_qc.get("video_sha256"),
+    }
+    identity_ok = (
+        frame_manifest.get("project_id") == project_id
+        and visual_review.get("project_id") == project_id
+        and sync_report.get("project_id") == project_id
+        and technical_qc.get("project_id") == project_id
+        and visual_review.get("video_asset_id") == video_asset_id
+        and sync_report.get("video_asset_id") == video_asset_id
+        and technical_qc.get("video_asset_id") == video_asset_id
+        and all(value == actual_video_hash for key, value in identity_values.items() if key.endswith("hash") or key == "frame_manifest")
+        and visual_review.get("frame_manifest_sha256") == sha256_file(frame_manifest_path)
+        and frame_manifest.get("video_file_name") == video_path.name
+        and sync_report.get("video_file_name") == video_path.name
+        and technical_qc.get("video_file_name") == video_path.name
+    )
+
+    engine = ContinuityEngine()
+    continuity_errors = engine.validate_sequence(continuity)
+    coverage = engine.coverage_report(continuity) if not continuity_errors else {}
+    complete = (
+        not continuity_errors
+        and coverage.get("shot_spec_schema_validation") == "PASS"
+        and coverage.get("spatial_axis_screen_direction_eyeline") == "PASS"
+    )
+    checks = [
+        _check(
+            "source_media_identity",
+            "PASS" if identity_ok else "FAIL",
+            "Video SHA-256, project/video asset IDs, source filename, and visual-review manifest hash "
+            + ("all match." if identity_ok else "do not match across the submitted evidence."),
+        ),
+        _check(
+            "structured_continuity",
+            "PASS" if complete else "FAIL",
+            "COMPLETE_STRUCTURED continuity coverage." if complete else (
+                "; ".join(continuity_errors) if continuity_errors else "Required structured coverage is incomplete."
+            ),
+        ),
+        _check(
+            "visual_review",
+            visual_review["status"],
+            f"Reviewer report covers {visual_review['sample_count']} extracted frames; findings are bound to the frame manifest.",
+        ),
+        _check(
+            "audio_video_sync",
+            sync_report["status"],
+            f"{sync_report['pass_count']} of {sync_report['event_count']} marked audio events passed measured onset tolerance.",
+        ),
+        _check(
+            "technical_media_qc",
+            technical_qc["status"],
+            f"{technical_qc['finding_count']} black/freeze/silence intervals detected; review required for intentional intervals.",
+        ),
+    ]
+    statuses = [item["status"] for item in checks]
+    return {
+        "report_version": "1.0.0",
+        "project_id": project_id,
+        "video_asset_id": video_asset_id,
+        "video_file_name": video_path.name,
+        "video_sha256": actual_video_hash,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "status": aggregate_status(checks),
+        "check_count": len(checks),
+        "pass_count": statuses.count("PASS"),
+        "fail_count": statuses.count("FAIL"),
+        "blocked_count": statuses.count("BLOCKED"),
+        "review_required_count": statuses.count("REVIEW_REQUIRED"),
+        "not_run_count": statuses.count("NOT RUN"),
+        "checks": checks,
+        "scope_boundary": "This gate aggregates structured continuity, reviewer-authored visual review, measured audio onset, and objective FFmpeg technical QC. It does not prove the correctness of human visual judgments or replace full creative/media acceptance.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video", required=True, type=Path)
+    parser.add_argument("--continuity-sequence", required=True, type=Path)
+    parser.add_argument("--frame-manifest", required=True, type=Path)
+    parser.add_argument("--visual-review-report", required=True, type=Path)
+    parser.add_argument("--media-sync-report", required=True, type=Path)
+    parser.add_argument("--technical-qc-report", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+    try:
+        inputs = [
+            args.video.resolve(), args.continuity_sequence.resolve(),
+            args.frame_manifest.resolve(), args.visual_review_report.resolve(),
+            args.media_sync_report.resolve(), args.technical_qc_report.resolve(),
+        ]
+        output = args.output.resolve()
+        if output in inputs:
+            raise ValueError("release report output must differ from all input files")
+        if output.exists() and not args.overwrite:
+            raise ValueError(f"output already exists (use --overwrite): {output}")
+        report = build_release_report(
+            args.video, args.continuity_sequence, args.frame_manifest,
+            args.visual_review_report, args.media_sync_report, args.technical_qc_report,
+        )
+        errors = validate_artifact("release_gate_report", report)
+        if errors:
+            raise ValueError("release report validation failed: " + "; ".join(errors))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.output.with_name(args.output.name + ".tmp")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(args.output)
+    except (OSError, json.JSONDecodeError, ValueError, ReleaseGateError, KeyError, TypeError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({
+        "status": report["status"],
+        "pass_count": report["pass_count"],
+        "fail_count": report["fail_count"],
+        "blocked_count": report["blocked_count"],
+        "review_required_count": report["review_required_count"],
+        "not_run_count": report["not_run_count"],
+        "output": str(args.output),
+    }, ensure_ascii=False, indent=2))
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
