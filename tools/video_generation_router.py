@@ -44,6 +44,8 @@ def dispatch_request(
     request: dict[str, Any],
     output_path: Path,
     repo_root: Path = ROOT,
+    *,
+    allow_live_submit: bool = False,
 ) -> dict[str, Any]:
     validate_request(request)
     if output_path.exists():
@@ -59,6 +61,8 @@ def dispatch_request(
             )
         if request.get("reference_assets"):
             raise VideoRoutingError("direct Jimeng adapter currently accepts only first_frame_path")
+        if not allow_live_submit:
+            raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
         image_path = None
         if request.get("first_frame_path"):
             image_path = _safe_local_path(request["first_frame_path"], repo_root)
@@ -67,9 +71,12 @@ def dispatch_request(
             aspect_ratio=request.get("aspect_ratio", "16:9"),
             seed=request.get("seed", -1),
             image_path=image_path,
+            allow_live_submit=True,
         )
     elif platform == "volcengine_ark":
         from adapters.volcengine_video import submit_video
+        if not allow_live_submit:
+            raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
         if request.get("first_frame_path") or request.get("reference_assets"):
             raise VideoRoutingError(
                 "Ark adapter currently accepts text prompts only; reference asset upload is not implemented"
@@ -145,10 +152,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--allow-live-submit", action="store_true", help="explicitly authorize a potentially billable provider submission")
     args = parser.parse_args()
     try:
         request = json.loads(args.request.read_text(encoding="utf-8"))
-        record = dispatch_request(request, args.output)
+        record = dispatch_request(request, args.output, allow_live_submit=args.allow_live_submit)
     except (OSError, json.JSONDecodeError, VideoRoutingError, ValueError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False))
         return 2
