@@ -114,3 +114,4 @@ The tool probes the actual MP4 with ffprobe and compares container, video codec,
 
 This is post-render operator-recorded evidence. Renderer identity is not cryptographically authenticated, and the receipt does not prove the renderer actually followed every edit decision or that transitions/audio content are semantically correct. Visual review and A/V event checks remain separate requirements.
 
+The approved M06 timeline must include a `delivery` profile declaring at least container, video codec, resolution, and frame rate. The receipt probes the final MP4 and checks these fields against actual ffprobe metadata; optional declared audio codec, sample rate, and channel count are also enforced. Missing or mismatched delivery specifications block receipt creation.
