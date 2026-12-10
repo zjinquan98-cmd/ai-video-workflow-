@@ -11,6 +11,7 @@ from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
 from tools.media_hash import sha256_file
+from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
 
 
@@ -144,6 +145,26 @@ def _frame_evidence_integrity_check(manifest_path: Path, frame_manifest: dict[st
 
 
 
+
+def _visual_review_provenance_check(
+    frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
+) -> dict[str, str]:
+    if review_input_path is None:
+        return _check("visual_review_provenance", "NOT RUN", "No reviewer-authored input file supplied for release-time revalidation.")
+    if review_input_path.is_symlink() or not review_input_path.is_file():
+        return _check("visual_review_provenance", "BLOCKED", "Reviewer input file is missing or is a symlink.")
+    try:
+        expected = validate_visual_review(frame_manifest_path, review_input_path)
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+        return _check("visual_review_provenance", "BLOCKED", f"Reviewer input could not be revalidated: {exc}")
+    submitted = {key: value for key, value in review_report.items() if key != "generated_at_utc"}
+    regenerated = {key: value for key, value in expected.items() if key != "generated_at_utc"}
+    if submitted != regenerated:
+        return _check("visual_review_provenance", "FAIL", "Submitted visual-review report does not match a fresh validation of the supplied reviewer input and current frame evidence.")
+    return _check("visual_review_provenance", "PASS", "Reviewer input, assessment coverage, frame hashes, and submitted report match a fresh release-time validation.")
+
+
+
 def _frame_shot_coverage_check(continuity: dict[str, Any], frame_manifest: dict[str, Any]) -> dict[str, str]:
     shot_order = continuity.get("shot_order")
     samples = frame_manifest.get("samples")
@@ -191,6 +212,7 @@ def build_release_report(
     sync_report_path: Path,
     technical_qc_path: Path,
     shot_acceptance_dir: Path | None = None,
+    visual_review_input_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -275,6 +297,7 @@ def build_release_report(
         ),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
+        _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
         _check(
             "visual_review",
             visual_review["status"],
@@ -318,6 +341,7 @@ def main() -> int:
     parser.add_argument("--continuity-sequence", required=True, type=Path)
     parser.add_argument("--frame-manifest", required=True, type=Path)
     parser.add_argument("--visual-review-report", required=True, type=Path)
+    parser.add_argument("--visual-review-input", type=Path, help="original reviewer-authored assessment JSON; revalidated at release time")
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
     parser.add_argument("--shot-acceptance-dir", type=Path, help="project archive directory containing one <shot_id>/shot-acceptance.json per ordered shot")
@@ -338,7 +362,7 @@ def main() -> int:
         report = build_release_report(
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
-            args.shot_acceptance_dir,
+            args.shot_acceptance_dir, args.visual_review_input,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
