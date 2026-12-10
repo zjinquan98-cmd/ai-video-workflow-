@@ -123,6 +123,8 @@ def build_temporal_evidence(
         raise TemporalReviewError("boundary window must be greater than 0 and at most 5 seconds")
     if not (0 < boundary_interval_seconds <= 0.5):
         raise TemporalReviewError("boundary interval must be greater than 0 and at most 0.5 seconds")
+    if boundary_window_seconds < boundary_interval_seconds:
+        raise TemporalReviewError("boundary window must be at least one boundary sampling interval")
     if not (1 <= max_temporal_frames <= 10000):
         raise TemporalReviewError("max temporal frames must be between 1 and 10000")
     timeline = _read_json(timeline_path, "edit timeline")
@@ -233,6 +235,10 @@ def build_temporal_evidence(
                     "cut_boundary", boundary_id,
                 )
             boundary_frames = sum(1 for item in temporal_plan.values() if item["boundary_id"] == boundary_id)
+            if boundary_frames < 2:
+                raise TemporalReviewError(
+                    f"cut boundary {boundary_id} produced fewer than two distinct review frames"
+                )
             boundaries.append({
                 "boundary_id": boundary_id,
                 "outgoing_clip_id": outgoing["clip_id"],
