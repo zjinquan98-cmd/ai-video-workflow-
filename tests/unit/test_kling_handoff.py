@@ -22,12 +22,21 @@ class KlingHandoffTests(unittest.TestCase):
     def test_prompt_and_continuity_data_cannot_close_markdown_fences(self):
         request=self.request()
         prompt="第一段\n~~~json\n这是提示词正文，必须原样保留。\n~~~~"
-        context={"note":"连续性数据包含围栏：~~~json\nnot a real block"}
+        context={
+            "character_identity_and_state":"包含围栏：~~~json\nnot a real block",
+            "wardrobe_and_accessories":"稳定服装",
+            "props_and_ownership":"道具状态稳定",
+            "spatial_blocking":"空间位置稳定",
+            "camera_and_lens":"摄影机参数稳定",
+            "lighting_and_exposure":"曝光稳定",
+            "audio_and_sync":"声音同步",
+            "continuity_constraints":"连续性约束"
+        }
         request["prompt"]=prompt
         request["continuity_context"]=context
         result=build_handoff([request])
         self.assertIn(prompt,result)
-        self.assertIn('"note": "连续性数据包含围栏：~~~json\\nnot a real block"',result)
+        self.assertIn('"character_identity_and_state": "包含围栏：~~~json\\nnot a real block"',result)
         self.assertIn("`"*3+"text\n"+prompt+"\n"+"`"*3,result)
         self.assertIn("`"*3+"json\n",result)
 
