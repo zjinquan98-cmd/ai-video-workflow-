@@ -45,7 +45,7 @@ def dispatch_queued_task(
     output_dir.mkdir(parents=True, exist_ok=True)
     transition_task(queue_path, task_id, "SUBMITTING", note="Dispatch started by explicit worker command.", expected_status="PENDING")
     try:
-        record = dispatch_request(task["request"], record_path, repo_root=repo_root) if repo_root else dispatch_request(task["request"], record_path)
+        record = dispatch_request(task["request"], record_path, repo_root=repo_root, allow_live_submit=allow_live_submit) if repo_root else dispatch_request(task["request"], record_path, allow_live_submit=allow_live_submit)
         result = record["result"]
         if result["status"] == "MANUAL_HANDOFF":
             updated = transition_task(
