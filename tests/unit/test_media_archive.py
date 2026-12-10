@@ -122,6 +122,22 @@ class MediaArchiveTests(unittest.TestCase):
                     archive_video(video, root / "archive", "project-1", "shot-01", "muse",
                                   asset_id="cut-5s", asset_role="source")
 
+    def test_archive_rejects_source_path_through_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real_dir = root / "real"
+            real_dir.mkdir()
+            source = real_dir / "video.mp4"
+            source.write_bytes(b"video")
+            linked_dir = root / "linked"
+            try:
+                linked_dir.symlink_to(real_dir, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "source path must not traverse symlinks"):
+                    archive_video(linked_dir / "video.mp4", root / "archive", "p1", "s1", "muse")
+
     def test_archive_rejects_symlinked_project_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
