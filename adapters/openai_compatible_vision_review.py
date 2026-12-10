@@ -107,11 +107,16 @@ def prepare_vision_request(packet_path: Path) -> tuple[list[dict[str, Any]], dic
         image_path = frame_root / filename
         if image_path.is_symlink() or not image_path.is_file() or image_path.resolve().parent != frame_root:
             raise VisionReviewAdapterError(f"frame is missing, symlinked, or outside packet directory: {sample_id}")
-        raw = image_path.read_bytes()
-        if len(raw) == 0 or len(raw) > MAX_IMAGE_BYTES:
+        file_size = image_path.stat().st_size
+        if file_size == 0 or file_size > MAX_IMAGE_BYTES:
             raise VisionReviewAdapterError(
                 f"frame {sample_id} must be between 1 byte and {MAX_IMAGE_BYTES} bytes"
             )
+        if total_bytes + file_size > MAX_TOTAL_IMAGE_BYTES:
+            raise VisionReviewAdapterError(
+                f"total image bytes exceed {MAX_TOTAL_IMAGE_BYTES}; split the review into smaller packets"
+            )
+        raw = image_path.read_bytes()
         if len(raw) != frame.get("file_size_bytes"):
             raise VisionReviewAdapterError(f"frame file size mismatch: {sample_id}")
         if _sha256_bytes(raw) != frame.get("sha256"):
@@ -190,10 +195,10 @@ def call_vision_review(
         raise VisionReviewAdapterError("candidate response schema validation failed: " + detail)
     allowed_samples = {frame["sample_id"] for frame in packet["frames"]}
     for item in result["findings"] + result["unobservable_categories"]:
-        if item["sample_id"] not in allowed_samples:
-            raise VisionReviewAdapterError(f"model referenced a sample outside this packet: {item['sample_id']}")
         if item["category"] not in CATEGORIES:
             raise VisionReviewAdapterError(f"model returned unknown category: {item['category']}")
+        if item["sample_id"] not in allowed_samples:
+            raise VisionReviewAdapterError(f"model referenced a sample outside this packet: {item['sample_id']}")
     metadata = {
         "provider_protocol": "openai-compatible-chat-completions-vision",
         "api_base_host": config["base_host"],
