@@ -134,3 +134,27 @@ python -m tools.vision_review_batch \\
 A retry may create a duplicate provider task or charge. The manifest records that retry as a new attempt. The runner does not claim idempotency from a client-generated request ID. Provider usage values are reported as returned by the endpoint; they are not independently reconciled against an invoice.
 
 The batch workspace contains copies of the exact source JPEG evidence. Keep it with the project archive. Do not modify staged packet or image files: resume rechecks packet hashes, image hashes, and actual JPEG decodability before continuing. The batch runner only prepares/transmits vision requests and aggregates candidate observations. Human confirmation, the existing visual-review validator, and M07 remain mandatory.
+
+## Candidate aggregation, exact deduplication, and evidence index
+
+After every vision batch succeeds, the batch runner produces `combined-candidate-findings.json`. Before generating the human decision worksheet, aggregate candidates against the original packet:
+
+```bash
+python -m tools.visual_review_candidate_aggregate \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/vision-review-batches/combined-candidate-findings.json \\
+  --output-candidates runs/archive/PROJECT/video/deduplicated-candidate-findings.json \\
+  --output-index runs/archive/PROJECT/video/candidate-review-index.json
+
+python -m tools.visual_review_human_confirm \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/deduplicated-candidate-findings.json \\
+  --output runs/archive/PROJECT/video/human-decisions.json \\
+  --create-template
+```
+
+The aggregate candidate file preserves the exact candidate-response schema, so the existing human confirmation compiler can validate it without treating index metadata as model output. The separate index links every retained candidate to the authoritative sample ID, shot ID, timestamp, purpose, category, observation, evidence detail, and confidence.
+
+Only exact normalized duplicates (same sample, category, observation, and evidence detail) are removed. Distinct findings are retained. The index flags multiple distinct findings for one frame/category, a finding and an unobservable declaration for the same frame/category, and a narrow set of opposing state words across frames in the same shot/category. These are **review flags, not semantic contradiction verdicts**. Text heuristics can miss conflicts or raise false positives; inspect the original frames and approved action/state transitions. No finding is automatically confirmed, rejected, or translated into PASS/FAIL.
+
+Use the deduplicated candidate file as the `--candidates` input to the human confirmation compiler. Keep the index beside the worksheet so the reviewer can navigate directly to the supporting frame/time. The existing compiler still requires a human disposition for every retained finding and every unobservable item, plus all eight category assessments for every frame. AI candidate text and aggregation flags never become reviewer decisions.
