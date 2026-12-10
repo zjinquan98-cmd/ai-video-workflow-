@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478199615)  
-**Verified commit:** `dd4afe8ef2a67765bce8661f2ed6a6b6133a0121`
+**Latest verified CI run:** [Run #393](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478447285)  
+**Verified commit:** `bc811fa710433a822df00c87fdb6f49ceecc0dfc`
 
 ## Implemented
 
@@ -63,7 +63,7 @@
 - M02 -> M03 -> M04 -> M06/M07 typed continuity flow is registered in the module catalog.
 
 ### Actual media evidence and inspection
-- `tools/frame_sample_plan_builder.py` builds a deterministic three-point-per-clip visual review plan from the approved M06 edit timeline, converting seconds/milliseconds/frame timebases and requiring explicit safe `shot_id` values on video clips. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics. The canonical editing skill and its `.agents/skills/` discovery copy now require every M06 video clip to carry the authoritative M04 `shot_id`, with clip splits at shot boundaries.
+- `tools/frame_sample_plan_builder.py` builds a deterministic three-point-per-clip visual review plan from the approved M06 edit timeline, converting seconds/milliseconds/frame timebases and requiring explicit safe `shot_id` values on video clips. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics. The canonical editing and validation skills, plus their `.agents/skills/` discovery copies, now require every M06 video clip to carry the authoritative M04 `shot_id`, generate three review samples per clip, and block M07 release when any ordered shot lacks start/midpoint/end frame evidence.
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
 - `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
@@ -89,10 +89,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 238 tests | [Run #391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478199615) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478199615) |
+| Complete unit suite | PASS — 238 tests | [Run #393](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478447285) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #393](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478447285) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.956 seconds | [Run #391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478199615) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.956 seconds | [Run #393](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48478447285) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
