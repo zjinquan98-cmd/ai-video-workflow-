@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/release-gate-execution-manifest.schema.json",
+  "title": "Trusted M07 Release Gate Execution Manifest",
+  "description": "Operator-supplied repository-relative paths for the evidence files that the trusted module executor passes directly to tools.release_gate. The final video path is deliberately excluded; it is derived only from the hash-verified M06 edited_video input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "project_id",
+    "video_asset_id",
+    "video_sha256",
+    "frame_manifest_path",
+    "visual_review_input_path",
+    "visual_review_report_path",
+    "media_sync_report_path",
+    "technical_qc_report_path",
+    "frame_sample_plan_path",
+    "asset_archive_dir",
+    "render_receipt_path",
+    "source_render_comparison_path",
+    "temporal_review_manifest_path",
+    "temporal_review_input_path",
+    "temporal_review_report_path",
+    "shot_acceptance_dir"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "frame_manifest_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visual_review_input_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visual_review_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "media_sync_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "technical_qc_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "frame_sample_plan_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_archive_dir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "render_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_render_comparison_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "temporal_review_manifest_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "temporal_review_input_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "temporal_review_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shot_acceptance_dir": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
