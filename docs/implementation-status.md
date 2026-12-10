@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #680](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48539999988) — PASS (365 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
-**CI-tested commit:** `1237dae4cd3282a56de7bb61e0c1f5772ebeee2d`  
+**Latest full CI run:** [Run #692](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48542147468) — PASS (374 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
+**CI-tested commit:** `c5d56f5ed765422592a3dea79da3cc34965c087a`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -321,6 +321,17 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - CI #680 passed: 365 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS.
 - This closes the automated orchestration/contract integration test gap only. It does not establish that live AI agents authored the artifacts, that any provider generated media, or that a finished video passed visual/audio review.
 - Stage 7 remains OPEN pending live creative execution where authorized, actual media import/render provenance, and final media acceptance evidence.
+
+
+### Stage 7 — final delivery gate: full-duration human audio listening evidence (2026-12-10)
+
+- Added `contracts/audio-review-input.schema.json` and `contracts/audio-review-report.schema.json`, plus the `examples/audio-review-input.example.json` checklist template.
+- Added `tools/audio_review_validator.py`. It probes the final media with ffprobe, requires an audio stream, binds the review to the exact final MP4 filename and SHA-256, checks the full-playback duration against the probed video duration (100 ms tolerance), and validates ten listening categories: dialogue accuracy, speaker attribution, intelligibility/pronunciation, voice consistency, Foley/effects, ambience continuity, music balance, clipping/distortion/noise, channel integrity, and perceived A/V sync.
+- M07 now includes the `audio_listening_review` check. It revalidates the original reviewer input and compares the submitted report against a freshly generated report for the current final video. Missing evidence is NOT RUN; stale hash, mismatched project/asset identity, or report disagreement prevents release PASS; any failed listening category propagates FAIL. Both the input and validated report are required.
+- The current validator supports the first audio stream (ordinal 0). It verifies evidence binding and checklist completeness, not reviewer identity, honesty, or the correctness of subjective judgments. It does not replace measured A/V onset, stream integrity, loudness/clipping analysis, or direct playback.
+- Updated both release-gate integration fixtures to include explicitly synthetic audio-review inputs. These fixtures prove gate wiring only and are not real human listening evidence.
+- CI #692 passed on `c5d56f5ed765422592a3dea79da3cc34965c087a`: 374 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS. The run is [here](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48542147468).
+- This closes an automated gate-coverage gap only. Actual final-video human listening and visual review remain NOT VERIFIED; Stage 7 remains OPEN.
 
 ## Stage 6 — platform workflow acceptance status (2026-12-10)
 
