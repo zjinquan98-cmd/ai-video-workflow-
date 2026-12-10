@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/media-archive-manifest.schema.json",
+  "title": "Hash-addressed media archive manifest with asset lineage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "project_id",
+    "shot_id",
+    "asset_id",
+    "asset_role",
+    "parent_asset_id",
+    "parent_asset_sha256",
+    "platform",
+    "provider_task_id",
+    "archived_at_utc",
+    "file_name",
+    "size_bytes",
+    "sha256",
+    "media",
+    "source_file_name",
+    "reencoded"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "shot_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "asset_role": {
+      "enum": [
+        "source",
+        "derivative",
+        "render"
+      ]
+    },
+    "parent_asset_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parent_asset_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "platform": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider_task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "archived_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483648
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "media": {
+      "type": "object"
+    },
+    "source_file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reencoded": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "asset_role": {
+            "const": "source"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parent_asset_id": {
+            "type": "null"
+          },
+          "parent_asset_sha256": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "asset_role": {
+            "const": "derivative"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parent_asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parent_asset_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  ]
+}
