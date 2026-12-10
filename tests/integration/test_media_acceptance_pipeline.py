@@ -19,11 +19,9 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             video = root / "synthetic-cut.mp4"
             generated = subprocess.run([
                 "ffmpeg", "-nostdin", "-v", "error", "-y",
-                "-f", "lavfi", "-i", "color=c=blue:s=160x120:r=25:d=3",
-                "-f", "lavfi", "-i", "color=c=green:s=160x120:r=25:d=3",
+                "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=6",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=6",
-                "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]",
-                "-map", "[v]", "-map", "2:a", "-t", "6",
+                "-map", "0:v", "-map", "1:a", "-t", "6",
                 "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", str(video),
             ], capture_output=True, text=True, check=False)
             self.assertEqual(generated.returncode, 0, generated.stderr)
