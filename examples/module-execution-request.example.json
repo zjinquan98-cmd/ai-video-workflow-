@@ -1,0 +1,9 @@
+{
+  "request_version": "1.0.0",
+  "project_id": "example-project-001",
+  "task_id": "story-task-001",
+  "module_id": "M01",
+  "module_version": "1.0.0",
+  "user_instruction": "Create a complete short-film story concept with a causal narrative outline and scene breakdown.",
+  "input_artifacts": []
+}
