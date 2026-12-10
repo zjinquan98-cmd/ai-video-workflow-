@@ -465,3 +465,6 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 
 
 - Interim Kling validation note: CI #811 failed in the new Flash-capability test because the fixture combined `720p + HDR`, which correctly triggers the general Kling HDR rule (HDR requires 1080p/4K) before the Flash-specific SDR-only rule. The test fixture is corrected to use `1080p + HDR`, isolating the Flash-specific restriction. No production assertion is being weakened. [Run #811](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48575393630).
+
+
+- Extended the unified platform bundle compiler with separate `kling` consumer-app handoff and `kling_api` direct-request outputs. The Kling app handoff preserves canonical prompts and reference locators and requires UI model/settings/credit preflight; the API route performs compatibility preflight and rejects unsupported Omni inputs, invalid durations, and image-to-video aspect-ratio overrides.

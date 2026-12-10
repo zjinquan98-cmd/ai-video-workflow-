@@ -82,7 +82,7 @@ The provider's generated media URL is time-limited (the official task query docu
 
 ## Kling AI official video API (Kling 4.0)
 
-The `kling` platform value is the consumer Kling website/app manual handoff; it does not call an API. The `kling_api` platform value described below targets the official developer API. The developer platform uses an API key in the `Authorization: Bearer ...` header and the Singapore endpoint for servers outside mainland China.
+The `kling` platform value is the consumer Kling website/app manual handoff; it does not call an API. The unified handoff compiler emits a copy-ready `kling-handoff.md` while preserving every canonical shot prompt. The `kling_api` platform value described below targets the official developer API. The developer platform uses an API key in the `Authorization: Bearer ...` header and the Singapore endpoint for servers outside mainland China.
 
 1. Sign in at [kling.ai/dev](https://kling.ai/dev).
 2. Confirm API access and sufficient video resource balance. API resource packages/balance are billed separately; do not assume ordinary app credits or a subscription cover API calls.

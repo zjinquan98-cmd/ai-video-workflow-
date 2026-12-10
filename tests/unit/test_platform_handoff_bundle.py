@@ -45,6 +45,28 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         direct = json.loads(outputs["direct-provider-requests.json"])
         self.assertEqual([item["shot_id"] for item in direct], ["shot-03", "shot-04"])
 
+    def test_splits_kling_app_handoff_and_kling_api_direct_request(self):
+        app=self.request("kling","shot-app")
+        api=self.request("kling_api","shot-api")
+        outputs=build_bundle([app,api])
+        self.assertIn("kling-handoff.md",outputs)
+        self.assertIn("direct-provider-requests.json",outputs)
+        self.assertIn("Canonical prompt for shot-app. Preserve verbatim.",outputs["kling-handoff.md"])
+        direct=json.loads(outputs["direct-provider-requests.json"])
+        self.assertEqual([item["platform"] for item in direct],["kling_api"])
+        manifest=json.loads(outputs["handoff-manifest.json"])
+        self.assertEqual(manifest["platform_counts"],{"kling":1,"kling_api":1})
+
+    def test_kling_api_preflight_rejects_unsupported_duration_and_omni_assets(self):
+        request=self.request("kling_api","shot-api")
+        request["duration_seconds"]=2
+        with self.assertRaisesRegex(PlatformBundleError,"3 to 30"):
+            build_bundle([request])
+        request=self.request("kling_api","shot-api")
+        request["reference_assets"]=[{"kind":"reference_image","path":"refs/a.png"}]
+        with self.assertRaisesRegex(PlatformBundleError,"Omni reference assets"):
+            build_bundle([request])
+
     def test_preserves_canonical_prompts_in_platform_handoffs(self):
         outputs = build_bundle([
             self.request("muse", "shot-01"),

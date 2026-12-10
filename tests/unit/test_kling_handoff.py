@@ -1,0 +1,34 @@
+"""Tests for copy-ready Kling consumer-app handoffs; no provider calls."""
+import unittest
+from tools.kling_handoff import KlingHandoffError, build_handoff
+
+
+class KlingHandoffTests(unittest.TestCase):
+    def request(self, shot="shot-01"):
+        return {"schema_version":"1.0.0","project_id":"project-1","shot_id":shot,
+                "platform":"kling","prompt":"完整中文提示词：保留人物、动作、镜头和声音要求，不得改写。",
+                "duration_seconds":10,"aspect_ratio":"16:9","resolution":"1080p",
+                "generate_audio":True,
+                "reference_assets":[{"kind":"reference_image","path":"refs/actor.png"}]}
+
+    def test_handoff_preserves_prompt_and_requires_ui_cost_preflight(self):
+        result=build_handoff([self.request()])
+        self.assertIn("完整中文提示词：保留人物、动作、镜头和声音要求，不得改写。",result)
+        self.assertIn("displayed credit/cost impact",result)
+        self.assertIn("preserve verbatim",result)
+        self.assertIn("refs/actor.png",result)
+        self.assertIn("consumer-app handoff",result)
+
+    def test_rejects_non_kling_request_and_duplicate_shots(self):
+        request=self.request(); request["platform"]="muse"
+        with self.assertRaisesRegex(KlingHandoffError,"not kling"): build_handoff([request])
+        request=self.request()
+        with self.assertRaisesRegex(KlingHandoffError,"duplicate"): build_handoff([request,request])
+
+    def test_rejects_mixed_projects(self):
+        a=self.request("shot-01"); b=self.request("shot-02"); b["project_id"]="project-2"
+        with self.assertRaisesRegex(KlingHandoffError,"same project"): build_handoff([a,b])
+
+
+if __name__=="__main__":
+    unittest.main()

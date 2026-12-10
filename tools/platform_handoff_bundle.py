@@ -13,9 +13,10 @@ from typing import Any
 from tools.video_generation_router import validate_request, VideoRoutingError
 from tools.muse_handoff import build_handoff as build_muse_handoff
 from tools.libtv_handoff import build_handoff as build_libtv_handoff
+from tools.kling_handoff import build_handoff as build_kling_handoff
 
-DIRECT_PLATFORMS = {"jimeng_visual", "volcengine_ark"}
-SUPPORTED_PLATFORMS = DIRECT_PLATFORMS | {"muse", "libtv"}
+DIRECT_PLATFORMS = {"jimeng_visual", "volcengine_ark", "kling_api"}
+SUPPORTED_PLATFORMS = DIRECT_PLATFORMS | {"muse", "libtv", "kling"}
 
 
 class PlatformBundleError(RuntimeError):
@@ -55,6 +56,23 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
                 f"request #{index} ({request['shot_id']}) targets volcengine_ark, "
                 "whose current adapter accepts text prompts only; reference asset upload is not implemented"
             )
+    elif platform == "kling_api":
+        if request.get("reference_assets"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets kling_api, "
+                "whose current adapter does not yet implement Kling Omni reference assets"
+            )
+        if "seed" in request:
+            raise PlatformBundleError("kling_api does not currently expose a seed parameter")
+        duration=request.get("duration_seconds")
+        if duration is not None and not 3 <= duration <= 30:
+            raise PlatformBundleError("kling_api duration must be from 3 to 30 seconds")
+        if request.get("resolution") == "480p":
+            raise PlatformBundleError("kling_api supports 720p, 1080p, and 4k only")
+        if request.get("dynamic_range") == "hdr" and request.get("resolution") not in {"1080p", "4k"}:
+            raise PlatformBundleError("Kling HDR requires 1080p or 4k resolution")
+        if request.get("first_frame_path") and request.get("aspect_ratio"):
+            raise PlatformBundleError("Kling image-to-video derives aspect ratio from the first frame")
 
 def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
     if not isinstance(requests, list) or not requests:
@@ -85,7 +103,9 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
         outputs["muse-handoff.md"] = build_muse_handoff(grouped["muse"])
     if grouped["libtv"]:
         outputs["libtv-handoff.md"] = build_libtv_handoff(grouped["libtv"])
-    direct = grouped["jimeng_visual"] + grouped["volcengine_ark"]
+    if grouped["kling"]:
+        outputs["kling-handoff.md"] = build_kling_handoff(grouped["kling"])
+    direct = grouped["jimeng_visual"] + grouped["volcengine_ark"] + grouped["kling_api"]
     if direct:
         outputs["direct-provider-requests.json"] = json.dumps(
             direct, ensure_ascii=False, indent=2
