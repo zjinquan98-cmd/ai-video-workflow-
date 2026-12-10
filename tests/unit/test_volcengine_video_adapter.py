@@ -1,0 +1,113 @@
+"""Local HTTP contract tests for the Volcengine Ark video adapter."""
+import json
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from adapters.volcengine_video import (
+    VideoAdapterError, download_video, query_video, sanitized_config, submit_video,
+)
+
+
+class Handler(BaseHTTPRequestHandler):
+    captured = {}
+    status_body = {"id": "task-123", "status": "succeeded", "model": "seedance-test",
+                   "content": {"video_url": "https://media.example.test/out.mp4"},
+                   "duration": 5, "resolution": "720p", "ratio": "16:9",
+                   "usage": {"completion_tokens": 100}}
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        Handler.captured = {"path": self.path, "auth": self.headers.get("Authorization"),
+                            "body": json.loads(self.rfile.read(length).decode())}
+        self._json({"id": "task-123", "model": "seedance-test"})
+    def do_GET(self):
+        Handler.captured = {"path": self.path, "auth": self.headers.get("Authorization")}
+        if self.path.endswith(".mp4"):
+            data = b"fake-video-bytes"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self._json(self.status_body)
+    def _json(self, payload):
+        data = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    def log_message(self, *_):
+        pass
+
+
+class VolcengineVideoAdapterTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}/api/v3"
+        cls.env = {"VOLCENGINE_ARK_API_KEY": "local-test-secret",
+                   "VOLCENGINE_VIDEO_MODEL": "seedance-test",
+                   "VOLCENGINE_ARK_BASE_URL": cls.base}
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.thread.join(timeout=2)
+        cls.server.server_close()
+
+    def test_submit_creates_async_task_and_sends_auth(self):
+        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5}, self.env)
+        self.assertEqual(result["provider_task_id"], "task-123")
+        self.assertEqual(result["status"], "SUBMITTED")
+        self.assertEqual(Handler.captured["path"], "/api/v3/contents/generations/tasks")
+        self.assertEqual(Handler.captured["auth"], "Bearer local-test-secret")
+        self.assertEqual(Handler.captured["body"]["content"][0]["text"], "一只猫在窗边打哈欠")
+        self.assertEqual(Handler.captured["body"]["duration"], 5)
+
+    def test_query_normalizes_terminal_status_and_media_metadata(self):
+        result = query_video("task-123", self.env)
+        self.assertEqual(result["status"], "SUCCEEDED")
+        self.assertEqual(result["video_url"], "https://media.example.test/out.mp4")
+        self.assertEqual(result["duration"], 5)
+
+    def test_download_writes_file_and_hash(self):
+        url = self.base.replace("http://", "https://") + "/out.mp4"
+        # Exercise downloader with a test-only URL opener by using a local HTTPS-free seam:
+        # the production function intentionally rejects non-HTTPS media URLs.
+        from unittest.mock import patch
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self): return b"fake-video-bytes"
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "video.mp4"
+            with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+                result = download_video("https://media.example.test/video.mp4", dest, self.env)
+            self.assertTrue(dest.exists())
+            self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
+            self.assertEqual(len(result["sha256"]), 64)
+
+    def test_config_output_redacts_secret(self):
+        result = sanitized_config(self.env)
+        self.assertNotIn("local-test-secret", json.dumps(result))
+        self.assertFalse(result["network_request_performed"])
+
+    def test_rejects_empty_prompt_and_unknown_options(self):
+        with self.assertRaisesRegex(VideoAdapterError, "non-empty"):
+            submit_video(" ", environ=self.env)
+        with self.assertRaisesRegex(VideoAdapterError, "unsupported"):
+            submit_video("test", {"imaginary_parameter": True}, self.env)
+
+    def test_rejects_unsafe_task_id_and_non_https_media_url(self):
+        with self.assertRaisesRegex(VideoAdapterError, "task_id"):
+            query_video("../secret", self.env)
+        with self.assertRaisesRegex(VideoAdapterError, "HTTPS"):
+            download_video("http://example.test/a.mp4", Path("x.mp4"), self.env)
+
+
+if __name__ == "__main__":
+    unittest.main()
