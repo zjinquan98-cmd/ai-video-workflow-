@@ -42,6 +42,14 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("DRAFT_VERSION=1", page)
             self.assertIn('JSON.stringify(payload,null,2)+"\\n"', page)
             self.assertIn("仅恢复填写内容，不代表审核完成或通过", page)
+            self.assertIn("@media(max-width:640px)", page)
+            self.assertIn("min-height:44px", page)
+            self.assertIn("快速定位", page)
+            self.assertIn("jump-button", page)
+            self.assertIn('card.id="frame-"+id', page)
+            self.assertIn("scrollIntoView", page)
+            self.assertIn("即将导出正式人工审核决定", page)
+            self.assertIn("exportButton.disabled=true", page)
 
     def _draft_fixture(self):
         categories = {
