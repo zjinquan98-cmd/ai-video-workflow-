@@ -14,6 +14,7 @@ from typing import Any
 
 from tools.visual_review_candidate_aggregate import aggregate_candidates
 from tools.visual_review_human_confirm import build_decision_template
+from tools.visual_review_html import build_review_html, write_review_html, MAX_FRAMES as MAX_HTML_FRAMES
 
 from adapters.openai_compatible_vision_review import (
     MAX_FRAMES, MAX_IMAGE_BYTES, MAX_TOTAL_IMAGE_BYTES,
@@ -175,7 +176,7 @@ def _prepare_workspace(packet_path: Path, workspace: Path) -> dict[str, Any]:
         raise
 
 
-def _load_workspace(packet_path: Path, workspace: Path) -> dict[str, Any]:
+def _load_workspace(packet_path: Path, workspace: Path, frame_manifest_path: Path | None = None) -> dict[str, Any]:
     manifest_path = workspace / "run-manifest.json"
     manifest = _read_json(manifest_path)
     if manifest.get("source_packet_sha256") != _sha256_file(packet_path):
@@ -196,6 +197,15 @@ def _load_workspace(packet_path: Path, workspace: Path) -> dict[str, Any]:
                 raise VisionBatchError(f"successful batch candidate file missing: {entry['batch_id']}")
             if _sha256_file(candidate) != entry.get("candidate_sha256"):
                 raise VisionBatchError(f"successful batch candidate hash mismatch: {entry['batch_id']}")
+    if manifest.get("human_review_workspace_sha256"):
+        review_html = workspace / manifest.get("human_review_workspace_file", "human-review-workspace.html")
+        if review_html.is_symlink() or not review_html.is_file() or _sha256_file(review_html) != manifest["human_review_workspace_sha256"]:
+            raise VisionBatchError("human review HTML workspace changed since it was recorded")
+    if frame_manifest_path is not None:
+        if frame_manifest_path.is_symlink() or not frame_manifest_path.is_file():
+            raise VisionBatchError("frame manifest must be a regular non-symlink file")
+        if manifest.get("frame_manifest_sha256") and manifest["frame_manifest_sha256"] != _sha256_file(frame_manifest_path):
+            raise VisionBatchError("frame manifest changed since human-review workspace compilation")
     return manifest
 
 
@@ -214,7 +224,8 @@ def _update_run_status(manifest: dict[str, Any]) -> None:
 
 
 def _write_combined_candidates(
-    workspace: Path, manifest: dict[str, Any], source_packet_path: Path
+    workspace: Path, manifest: dict[str, Any], source_packet_path: Path,
+    frame_manifest_path: Path | None = None,
 ) -> None:
     findings: list[dict[str, Any]] = []
     unobservable: list[dict[str, Any]] = []
@@ -260,6 +271,33 @@ def _write_combined_candidates(
         manifest["human_decision_template_file"] = template_path.name
 
 
+    if frame_manifest_path is None:
+        manifest["human_review_workspace_status"] = "NOT_GENERATED_MANIFEST_REQUIRED"
+        manifest["human_review_workspace_note"] = "Supply --manifest with the exact frame manifest to generate the offline browser worksheet."
+    else:
+        frame_manifest = _read_json(frame_manifest_path)
+        frame_manifest_sha256 = _sha256_file(frame_manifest_path)
+        if packet.get("frame_manifest_sha256") != frame_manifest_sha256:
+            raise VisionBatchError("source packet frame_manifest_sha256 does not match supplied manifest")
+        if packet.get("project_id") != frame_manifest.get("project_id") or packet.get("video_asset_id") != frame_manifest.get("video_asset_id"):
+            raise VisionBatchError("source packet and frame manifest identity mismatch")
+        manifest["frame_manifest_sha256"] = frame_manifest_sha256
+        if len(packet.get("frames", [])) > MAX_HTML_FRAMES:
+            manifest["human_review_workspace_status"] = "NOT_GENERATED_FRAME_LIMIT"
+            manifest["human_review_workspace_note"] = "Offline browser worksheet supports at most 200 frames; split the project into smaller review packets."
+        else:
+            html_path = workspace / "human-review-workspace.html"
+            if manifest.get("human_review_workspace_sha256"):
+                if html_path.is_symlink() or not html_path.is_file() or _sha256_file(html_path) != manifest["human_review_workspace_sha256"]:
+                    raise VisionBatchError("human review HTML workspace changed since it was recorded")
+            else:
+                if html_path.exists() or html_path.is_symlink():
+                    raise VisionBatchError("unrecorded human review HTML already exists; refusing overwrite")
+                page = build_review_html(source_packet_path, deduplicated_path, frame_manifest_path)
+                write_review_html(page, html_path)
+                manifest["human_review_workspace_file"] = html_path.name
+                manifest["human_review_workspace_sha256"] = _sha256_file(html_path)
+                manifest["human_review_workspace_status"] = "READY"
 def _run_batch_review_locked(
     packet_path: Path,
     workspace: Path,
@@ -269,13 +307,14 @@ def _run_batch_review_locked(
     retry_batch: str | None = None,
     confirm_possible_duplicate_charge: bool = False,
     environ: dict[str, str] | None = None,
+    frame_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
     if workspace.is_symlink():
         raise VisionBatchError("workspace must not be a symlink")
     if resume:
         if not workspace.is_dir():
             raise VisionBatchError("--resume requires an existing batch workspace")
-        manifest = _load_workspace(packet_path, workspace)
+        manifest = _load_workspace(packet_path, workspace, frame_manifest_path)
     else:
         if workspace.exists():
             raise VisionBatchError("workspace exists; use --resume instead of overwriting it")
@@ -340,7 +379,7 @@ def _run_batch_review_locked(
         _write_json_atomic(manifest_path, manifest)
 
     if all(entry["status"] == "SUCCEEDED" for entry in manifest["batches"]):
-        _write_combined_candidates(workspace, manifest, packet_path)
+        _write_combined_candidates(workspace, manifest, packet_path, frame_manifest_path)
     _update_run_status(manifest)
     _write_json_atomic(manifest_path, manifest)
     return manifest
@@ -355,6 +394,7 @@ def run_batch_review(
     retry_batch: str | None = None,
     confirm_possible_duplicate_charge: bool = False,
     environ: dict[str, str] | None = None,
+    frame_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
     # One process may own a workspace at a time. A crash leaves the sibling lock behind;
     # this is intentionally fail-closed and requires manual reconciliation.
@@ -382,6 +422,7 @@ def run_batch_review(
             retry_batch=retry_batch,
             confirm_possible_duplicate_charge=confirm_possible_duplicate_charge,
             environ=environ,
+            frame_manifest_path=frame_manifest_path,
         )
     finally:
         try:
@@ -394,6 +435,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--packet", required=True, type=Path)
     parser.add_argument("--workspace", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path, help="Exact frame-evidence manifest; enables automatic offline HTML worksheet generation")
     parser.add_argument("--submit", action="store_true", help="Explicitly transmit all PREPARED batches")
     parser.add_argument("--resume", action="store_true", help="Resume an existing workspace; completed batches are not resent")
     parser.add_argument("--retry-batch", help="Explicitly retry one FAILED or UNKNOWN batch")
@@ -406,6 +448,7 @@ def main() -> int:
             resume=args.resume,
             retry_batch=args.retry_batch,
             confirm_possible_duplicate_charge=args.confirm_possible_duplicate_charge,
+            frame_manifest_path=args.manifest,
         )
     except (OSError, ValueError, KeyError, TypeError, VisionReviewAdapterError, VisionBatchError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
@@ -415,6 +458,8 @@ def main() -> int:
         "workspace": str(args.workspace),
         "batch_count": manifest["batch_count"],
         "frame_count": manifest["frame_count"],
+        "human_review_workspace_status": manifest.get("human_review_workspace_status", "NOT_GENERATED"),
+        "human_review_workspace_file": manifest.get("human_review_workspace_file"),
         "provider_submission_performed": manifest["provider_submission_performed"],
         "combined_candidate_file": (
             str(args.workspace / manifest["combined_candidate_file"])
