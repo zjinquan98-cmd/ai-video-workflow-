@@ -63,6 +63,23 @@ class KlingVideoAdapterTests(unittest.TestCase):
             self.assertEqual(base64.b64decode(body["contents"][1]["url"]),b"png-bytes")
             self.assertEqual(result["provider_task_id"],"image-task")
 
+    def test_submit_rejects_missing_task_id_and_invalid_json(self):
+        with patch("adapters.kling_video.urlopen", return_value=FakeResponse('{"code":0,"data":{}}')):
+            with self.assertRaisesRegex(KlingAdapterError, "did not include a task id"):
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+        with patch("adapters.kling_video.urlopen", return_value=FakeResponse("not-json")):
+            with self.assertRaisesRegex(KlingAdapterError, "invalid JSON"):
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+
+    def test_http_error_is_normalized_without_echoing_provider_body(self):
+        from urllib.error import HTTPError
+        import io
+        error = HTTPError("https://api.example.test", 429, "rate limited", {}, io.BytesIO(b"private-body"))
+        with patch("adapters.kling_video.urlopen", side_effect=error):
+            with self.assertRaisesRegex(KlingAdapterError, "HTTP 429") as caught:
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+        self.assertNotIn("private-body", str(caught.exception))
+
     def test_query_maps_success_and_preserves_usage_billing(self):
         payload={"code":0,"data":[{"id":"task-2","status":"succeeded",
             "outputs":[{"type":"video","url":"https://media.example/v.mp4","duration":"10"}],
