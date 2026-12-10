@@ -510,7 +510,7 @@ def main() -> int:
     parser.add_argument("--asset-archive-dir", type=Path, help="project archive root containing hash-addressed source assets referenced by the M06 timeline")
     parser.add_argument("--render-receipt", type=Path, help="post-render receipt binding final MP4 bytes, approved timeline bytes, and current source asset hashes")
     parser.add_argument("--source-render-comparison", type=Path, help="source-render-frame-comparison.json; release gate deterministically rebuilds every paired frame")
-    parser.add_argument("--temporal-review-manifest", type=Path, help="hash-bound five-frame-per-clip temporal review evidence manifest")
+    parser.add_argument("--temporal-review-manifest", type=Path, help="hash-bound per-clip summary plus dense motion/cut-boundary temporal evidence manifest")
     parser.add_argument("--temporal-review-input", type=Path, help="human-authored temporal quality assessments")
     parser.add_argument("--temporal-review-report", type=Path, help="validated temporal quality review report")
     parser.add_argument("--output", required=True, type=Path)
