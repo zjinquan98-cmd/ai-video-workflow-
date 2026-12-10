@@ -234,7 +234,7 @@ D.candidates.unobservable_categories.forEach((item,i)=>candidateCard($("unobserv
 if(!D.candidates.unobservable_categories.length)$("unobservable").append(el("p","muted","没有无法观察项目。"));
 $("frames").append(el("h2","","逐帧八类连续性审核"));
 for(const id of frameIds){
- const f=D.frames[id],card=el("article","card");card.append(el("h2","",f.shot_id+" · "+id+" · "+f.timestamp_seconds+" 秒"));
+ const f=D.frames[id],card=el("article","card");card.id="frame-"+id;card.append(el("h2","",f.shot_id+" · "+id+" · "+f.timestamp_seconds+" 秒"));
  const img=el("img");img.src=f.image_data_url;img.alt="抽帧 "+id;card.append(img);
  const context=f.expected_continuity||{};
  card.append(el("details",""));const details=card.lastChild;details.append(el("summary","","查看批准的连续性上下文"));const pre=el("pre","muted",JSON.stringify(context,null,2));details.append(pre);
@@ -248,6 +248,7 @@ for(const id of frameIds){
  }
  $("frames").append(card);
 }
+for(const id of frameIds){const option=el("option","",D.frames[id].shot_id+" · "+id);option.value="frame-"+id;$("jump-target").append(option);}
 function collectDraft(){
  const categories={};
  for(const id of frameIds){categories[id]={};for(const cat of D.categories){const x=assessments[id][cat];categories[id][cat]={status:x.status.value,notes:x.notes.value};}}
