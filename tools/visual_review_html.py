@@ -280,7 +280,13 @@ function saveLocalDraft(){
 }
 function downloadJson(payload,name){const blob=new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"});const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function exportDraft(){downloadJson(collectDraft(),"visual-review-draft.json");$("draft-status").textContent="审核草稿已导出。它不是最终人工审核记录。";}
-async function importDraftFile(file){try{const d=JSON.parse(await file.text());applyDraft(d);}catch(e){$("draft-status").textContent="导入失败："+e.message;}}
+function hasReviewEntries(){
+ if($("reviewer").value.trim())return true;
+ if([...findingsState,...unobservableState].some(x=>x.choice.value||x.notes.value.trim()))return true;
+ for(const id of frameIds)for(const cat of D.categories){const x=assessments[id][cat];if(x.status.value||x.notes.value.trim())return true;}
+ return false;
+}
+async function importDraftFile(file){try{const d=JSON.parse(await file.text());validateDraft(d);if(hasReviewEntries()&&!confirm("当前页面已有审核填写内容。导入草稿会覆盖当前内容；如需保留，请先导出当前草稿。确定覆盖吗？"))return;applyDraft(d);}catch(e){$("draft-status").textContent="导入失败："+e.message;}}
 function exportDecisions(){
  const reviewer=$("reviewer").value.trim();if(!reviewer){alert("请填写审核人标识。");$("reviewer").focus();return;}
  const candidate_findings=findingsState.map((x,i)=>({finding_index:i,disposition:x.choice.value,reviewer_notes:x.notes.value.trim()}));
