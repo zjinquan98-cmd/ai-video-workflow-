@@ -1,5 +1,6 @@
 """Concurrency regression test for batch vs single manual media import."""
 import json
+import multiprocessing
 import tempfile
 import threading
 import time
@@ -9,6 +10,8 @@ from unittest.mock import patch
 
 from tools.video_task_queue import create_queue, transition_task, _read
 from tools.video_task_worker import complete_manual_batch, complete_manual_task
+from tools.media_archive import archive_video as real_archive_video
+from tools.video_task_queue import _queue_lock
 
 
 class ManualBatchSingleImportRaceTests(unittest.TestCase):
@@ -222,6 +225,92 @@ class ManualBatchSingleImportRaceTests(unittest.TestCase):
             else:
                 self.assertEqual(dict(outcomes)["single"], "SUCCEEDED")
                 self.assertNotEqual(dict(outcomes)["batch"], "COMPLETED")
+
+
+def _acquire_lock_in_child(lock_target, acquired):
+    """Child-process target used to verify OS-visible task lock exclusion."""
+    from tools.video_task_queue import _queue_lock
+    with _queue_lock(lock_target):
+        acquired.set()
+
+
+class ManualImportProcessAndRecoveryTests(unittest.TestCase):
+    def test_task_import_lock_serializes_separate_processes(self):
+        context = multiprocessing.get_context("fork")
+        with tempfile.TemporaryDirectory() as tmp:
+            queue = Path(tmp) / "queue.json"
+            task_id = "p1::s1"
+            token = __import__("hashlib").sha256(task_id.encode("utf-8")).hexdigest()[:16]
+            lock_target = queue.with_name(queue.name + f".{token}.manual-import")
+            acquired = context.Event()
+            child = context.Process(target=_acquire_lock_in_child, args=(lock_target, acquired))
+            with _queue_lock(lock_target):
+                child.start()
+                self.assertFalse(acquired.wait(0.2), "second process entered while task lock was held")
+            child.join(timeout=5)
+            self.assertFalse(child.is_alive(), "child remained blocked after task lock release")
+            self.assertEqual(child.exitcode, 0)
+            self.assertTrue(acquired.is_set())
+
+    def test_multi_asset_batch_recovers_after_derivative_archive_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [{
+                "schema_version": "1.0.0", "project_id": "p1", "shot_id": "s1",
+                "platform": "muse", "prompt": "A continuous shot.",
+            }])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            source, derivative = media_root / "source-10s.mp4", media_root / "cut-5s.mp4"
+            source.write_bytes(b"verified-source-video-bytes")
+            derivative.write_bytes(b"verified-derivative-video-bytes")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{"task_id": "p1::s1", "assets": [
+                    {"video_file": "source-10s.mp4", "asset_id": "source",
+                     "asset_role": "source", "asset_version": "1"},
+                    {"video_file": "cut-5s.mp4", "asset_id": "cut-5s",
+                     "asset_role": "derivative", "asset_version": "1", "parent_asset_id": "source"},
+                ]}],
+            }), encoding="utf-8")
+
+            def fake_probe(path):
+                return {"duration_seconds": 10.0 if path.name == source.name else 5.0,
+                        "video": {"width": 1280, "height": 720}, "audio": {"codec": "aac"}}
+
+            failed_once = {"value": False}
+            def fail_derivative_once(*args, **kwargs):
+                if kwargs.get("asset_role") == "derivative" and not failed_once["value"]:
+                    failed_once["value"] = True
+                    raise RuntimeError("simulated derivative archive interruption")
+                return real_archive_video(*args, **kwargs)
+
+            archive_root = root / "archive"
+            with patch("tools.media_archive.probe", side_effect=fake_probe):
+                with patch("tools.video_task_worker.archive_video", side_effect=fail_derivative_once):
+                    with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                        first = complete_manual_batch(queue, manifest, media_root, archive_root)
+                self.assertEqual(first["status"], "ERROR")
+                self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+                source_manifest = archive_root / "p1" / "s1" / "media-manifest.json"
+                derivative_manifest = archive_root / "p1" / "s1" / "assets" / "cut-5s" / "media-manifest.json"
+                self.assertTrue(source_manifest.is_file())
+                self.assertFalse(derivative_manifest.exists())
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    second = complete_manual_batch(queue, manifest, media_root, archive_root)
+
+            self.assertEqual(second["status"], "COMPLETED")
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+            self.assertTrue(derivative_manifest.is_file())
+            assets = second["results"][0]["assets"]
+            self.assertTrue(assets[0]["reused_existing"])
+            self.assertFalse(assets[1]["reused_existing"])
+            self.assertEqual(Path(assets[0]["video_path"]).read_bytes(), source.read_bytes())
+            self.assertEqual(Path(assets[1]["video_path"]).read_bytes(), derivative.read_bytes())
 
 
 if __name__ == "__main__":
