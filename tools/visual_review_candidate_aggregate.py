@@ -266,6 +266,7 @@ def aggregate_candidates(
                 "shot_id": frame_index[finding["sample_id"]].get("shot_id"),
                 "timestamp_seconds": frame_index[finding["sample_id"]].get("timestamp_seconds"),
                 "purpose": frame_index[finding["sample_id"]].get("purpose"),
+                "image_file": frame_index[finding["sample_id"]].get("image_file"),
                 "category": finding["category"],
                 "observation": finding["observation"],
                 "evidence_detail": finding["evidence_detail"],
@@ -303,6 +304,9 @@ def main() -> int:
         outputs = [args.output_candidates.resolve(), args.output_index.resolve()]
         if outputs[0] == outputs[1] or any(path in inputs for path in outputs):
             raise CandidateAggregationError("output paths must be distinct from each other and all input files")
+        for output in (args.output_candidates, args.output_index):
+            if output.is_symlink() or output.exists():
+                raise CandidateAggregationError(f"output exists or is a symlink; refusing overwrite: {output}")
         aggregate, index = aggregate_candidates(args.packet, args.candidates)
         _atomic_json(args.output_candidates, aggregate)
         _atomic_json(args.output_index, index)
