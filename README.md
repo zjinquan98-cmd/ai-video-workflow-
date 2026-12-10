@@ -261,9 +261,9 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #277](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701): **160 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.953 seconds**.
+The latest verified CI run is [Run #283](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229): **164 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.159 seconds**.
 
-The multi-module runner unit tests execute a synthetic local adapter across M01→M02 and verify real persisted artifact handoffs and blocking behavior. This is not a live AI-provider run. The scale test uses synthetic structured data; neither test is generated-media acceptance.
+The multi-module runner tests execute a synthetic local adapter across M01→M02, verify persisted artifact handoffs and blocking behavior, and preflight the complete M01–M07 plan without network calls. This is not a live AI-provider run. The scale test uses synthetic structured data; neither test is generated-media acceptance.
 
 ## Acceptance status
 
