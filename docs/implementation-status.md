@@ -7,7 +7,9 @@
 
 ## Implemented
 
-### Video-platform adapters (initial)
+### Video-platform adapters and normalized router (initial)
+- `contracts/video-generation-request.schema.json` and `tools/video_generation_router.py` provide one typed request format and dispatch to Jimeng Visual or Ark Seedance. Muse and LibTV explicitly return `MANUAL_HANDOFF`; unsupported platform options are rejected rather than silently ignored. Router output records the canonical request SHA-256.
+- The normalized router is not yet connected to `tools/workflow_runner.py`; platform task execution remains a separate stage.
 - `adapters/jimeng_visual.py` targets the direct 即梦 Visual API through the official Volcengine Python SDK: AK/SK credential configuration, text-to-video, first-frame JPEG/PNG input, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted configuration. It is separate from Ark authentication.
 - `adapters/volcengine_video.py` targets the separate Ark Seedance asynchronous task API using Bearer API-key auth: text prompt submission, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted diagnostics.
 - Downloaders do not forward platform credentials to media URLs; they stream with a 500 MiB cap and refuse overwrite.
