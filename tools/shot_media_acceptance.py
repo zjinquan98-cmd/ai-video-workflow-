@@ -51,14 +51,14 @@ def evaluate_shot_media(request: dict[str, Any], archive: dict[str, Any]) -> dic
     expected_resolution = request.get("resolution")
     if expected_resolution:
         minimum_height = MIN_HEIGHT[expected_resolution]
-        observed_height = height if isinstance(height, int) else None
+        observed_short_side = min(width, height) if isinstance(width, int) and isinstance(height, int) else None
         resolution_status = (
-            "PASS" if observed_height is not None and observed_height >= minimum_height
+            "PASS" if observed_short_side is not None and observed_short_side >= minimum_height
             else "REVIEW_REQUIRED"
         )
         add("resolution", resolution_status, expected_resolution,
             f"{width}x{height}" if width and height else None,
-            f"minimum height requirement={minimum_height}px")
+            f"minimum frame short-side requirement={minimum_height}px")
 
     if request.get("generate_audio") is True:
         audio_status = "PASS" if isinstance(audio, dict) else "REVIEW_REQUIRED"
