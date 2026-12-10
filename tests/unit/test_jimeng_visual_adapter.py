@@ -102,6 +102,16 @@ class JimengVisualAdapterTests(unittest.TestCase):
                              service_factory=self.factory_for(service), allow_live_submit=True)
             self.assertIsNone(service.submitted)
 
+    def test_rejects_invalid_json_and_missing_task_id_responses(self):
+        invalid_json = FakeVisualService(["not-json"])
+        with self.assertRaisesRegex(JimengAdapterError, "invalid JSON"):
+            submit_video("test", environ=self.env,
+                         service_factory=self.factory_for(invalid_json), allow_live_submit=True)
+        missing_id = FakeVisualService([{"code": 10000, "data": {}}])
+        with self.assertRaisesRegex(JimengAdapterError, "task_id"):
+            submit_video("test", environ=self.env,
+                         service_factory=self.factory_for(missing_id), allow_live_submit=True)
+
     def test_config_redacts_ak_and_sk(self):
         result = sanitized_config(self.env)
         rendered = json.dumps(result)
