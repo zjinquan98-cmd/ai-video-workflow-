@@ -14,7 +14,8 @@
     "finding_count",
     "status",
     "interpretation",
-    "limitations"
+    "limitations",
+    "video_sha256"
   ],
   "properties": {
     "report_version": {
@@ -117,6 +118,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }
