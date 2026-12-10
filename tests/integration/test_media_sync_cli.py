@@ -14,6 +14,12 @@ from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_re
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _run(*args, **kwargs):
+    """Bound external media/CLI commands so integration tests fail diagnostically."""
+    kwargs.setdefault("timeout", 90)
+    return subprocess.run(*args, **kwargs)
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe not installed")
 class MediaSyncCliIntegrationTests(unittest.TestCase):
     @classmethod
@@ -31,7 +37,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "-map", "[v]", "-map", "[a]", "-t", "2",
             "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", str(cls.video),
         ]
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        result = _run(command, capture_output=True, text=True, check=False)
         if result.returncode != 0:
             raise RuntimeError(f"could not create synthetic AV fixture: {result.stderr}")
 
@@ -58,7 +64,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "review_note": "Synthetic fixture transition at 1.0s; used only for integration testing."
             }]
         }), encoding="utf-8")
-        result = subprocess.run([
+        result = _run([
             sys.executable, "-m", "tools.media_sync_analyzer",
             "--video", str(self.video),
             "--markers", str(marker_path),
@@ -93,14 +99,14 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 ]
             }]
         }), encoding="utf-8")
-        build_plan = subprocess.run([
+        build_plan = _run([
             sys.executable, "-m", "tools.frame_sample_plan_builder",
             "--timeline", str(timeline_path),
             "--video-asset-id", "known-event-v1",
             "--output", str(plan_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(build_plan.returncode, 0, build_plan.stdout + build_plan.stderr)
-        result = subprocess.run([
+        result = _run([
             sys.executable, "-m", "tools.media_frame_sampler",
             "--video", str(self.video),
             "--plan", str(plan_path),
@@ -134,7 +140,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             } for sample in manifest["samples"]]
         }), encoding="utf-8")
         review_report = self.directory / "visual-review-report.json"
-        review_result = subprocess.run([
+        review_result = _run([
             sys.executable, "-m", "tools.visual_review_validator",
             "--manifest", str(output_dir / "frame-evidence-manifest.json"),
             "--review", str(review_path),
@@ -148,7 +154,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         sync_result, _ = self.run_analyzer(1.0, "release-sync")
         self.assertEqual(sync_result.returncode, 0, sync_result.stdout + sync_result.stderr)
         clean_qc_path = self.directory / "release-qc-clean.json"
-        clean_qc = subprocess.run([
+        clean_qc = _run([
             sys.executable, "-m", "tools.media_qc_analyzer",
             "--video", str(self.video),
             "--project-id", "continuity-demo",
@@ -186,7 +192,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             )
             archived_video_paths.append(Path(archived["video_path"]))
         render_receipt_path = self.directory / "render-provenance-receipt.json"
-        render_receipt = subprocess.run([
+        render_receipt = _run([
             sys.executable, "-m", "tools.render_provenance",
             "--video", str(self.video),
             "--timeline", str(timeline_path),
@@ -197,7 +203,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(render_receipt.returncode, 0, render_receipt.stdout + render_receipt.stderr)
         comparison_dir = self.directory / "source-render-comparison"
-        comparison = subprocess.run([
+        comparison = _run([
             sys.executable, "-m", "tools.source_render_frame_compare",
             "--video", str(self.video),
             "--timeline", str(timeline_path),
@@ -207,7 +213,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
         comparison_manifest_path = comparison_dir / "source-render-frame-comparison.json"
         temporal_dir = self.directory / "temporal-review"
-        temporal_build = subprocess.run([
+        temporal_build = _run([
             sys.executable, "-m", "tools.temporal_review", "build",
             "--video", str(self.video),
             "--timeline", str(timeline_path),
@@ -238,7 +244,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             } for sequence in temporal_manifest["sequences"]],
         }), encoding="utf-8")
         temporal_report_path = temporal_dir / "temporal-review-report.json"
-        temporal_validate = subprocess.run([
+        temporal_validate = _run([
             sys.executable, "-m", "tools.temporal_review", "validate",
             "--manifest", str(temporal_manifest_path),
             "--review", str(temporal_input_path),
@@ -269,7 +275,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "playback_method": "Synthetic integration fixture; no human listening performed.",
             "assessments": {category: {"status": "PASS"} for category in audio_categories},
         }), encoding="utf-8")
-        audio_review_validate = subprocess.run([
+        audio_review_validate = _run([
             sys.executable, "-m", "tools.audio_review_validator",
             "--video", str(self.video),
             "--review", str(audio_review_input_path),
@@ -278,7 +284,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(audio_review_validate.returncode, 0, audio_review_validate.stdout + audio_review_validate.stderr)
 
         release_path = self.directory / "release-gate-report.json"
-        release = subprocess.run([
+        release = _run([
             sys.executable, "-m", "tools.release_gate",
             "--video", str(self.video),
             "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
@@ -317,7 +323,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(integrity_check["status"], "PASS")
 
         review_qc_path = self.directory / "release-qc-review.json"
-        review_qc = subprocess.run([
+        review_qc = _run([
             sys.executable, "-m", "tools.media_qc_analyzer",
             "--video", str(self.video),
             "--project-id", "continuity-demo",
@@ -329,7 +335,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(review_qc.returncode, 1, review_qc.stdout + review_qc.stderr)
         review_release_path = self.directory / "release-review-required.json"
-        review_release = subprocess.run([
+        review_release = _run([
             sys.executable, "-m", "tools.release_gate",
             "--video", str(self.video),
             "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
@@ -359,7 +365,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
 
         def run_clean_release(output_name):
             output = self.directory / output_name
-            result = subprocess.run([
+            result = _run([
                 sys.executable, "-m", "tools.release_gate",
                 "--video", str(self.video),
                 "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
@@ -425,7 +431,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
 
     def test_media_qc_reports_detected_black_freeze_and_silence_segments(self):
         output_path = self.directory / "technical-qc.json"
-        result = subprocess.run([
+        result = _run([
             sys.executable, "-m", "tools.media_qc_analyzer",
             "--video", str(self.video),
             "--project-id", "continuity-demo",
