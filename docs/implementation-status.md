@@ -239,5 +239,12 @@ Implemented:
 - `tools.release_gate --asset-archive-dir` adds a mandatory provenance check. If omitted it is NOT RUN and the overall release cannot PASS; mismatches/tampered bytes are BLOCKED.
 - The current M06 schema has no playback-speed field. Therefore source duration must equal timeline clip duration within 1 ms; unsupported speed changes are rejected rather than inferred.
 
-Test coverage added for exact identity/version, tampered bytes, wrong shot/version, out-of-bounds trims, frame-based timebase conversion, and end-to-end offline acceptance using two archived source assets. CI result is pending at the time of this documentation update; do not treat the feature as verified until the run completes successfully.
+Test coverage added for exact identity/version, tampered bytes, wrong shot/version, out-of-bounds trims, frame-based timebase conversion, symlink/path traversal rejection, and end-to-end offline acceptance using two archived source assets.
+
+Verification:
+- Latest code/test commit: `f3fe252e16c88404253be54a5ebf87e385a77b7d` (followed by documentation-only updates).
+- GitHub Actions run #576 completed SUCCESS: 330 unit tests, 9 integration tests, and continuity stress test (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.559 seconds).
+- The integration release tests now pass `--asset-archive-dir` for both clean and review-required paths; per-shot acceptance reports remain at the canonical shot root while individual media versions remain under `assets/<asset_id>/`.
+- Earlier runs exposed two test-integration issues (tamper fixture changed file size before reaching hash verification; acceptance report was written inside the asset-version subdirectory instead of the canonical shot root). Both fixtures were corrected before run #576; no failed run is marked successful.
+- CI validates synthetic media and archive fixtures. It does not verify the user's real Muse video or confirm visual trim content.
 
