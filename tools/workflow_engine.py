@@ -83,7 +83,9 @@ class WorkflowEngine:
                 f"handoff blocked: producer status is {producer_envelope['status']}, not PASS"
             )
 
-        context = context or {}
+        if context is not None and not isinstance(context, dict):
+            raise WorkflowError("handoff context must be a JSON object")
+        context = context if context is not None else {}
         for edge in matching:
             condition_id = edge.get("condition_id")
             if condition_id is not None and context.get(condition_id) is not True:
