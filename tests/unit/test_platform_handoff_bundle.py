@@ -1,4 +1,5 @@
 """Tests for the unified platform handoff bundle; no provider calls or credit use."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -37,6 +38,9 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         self.assertIn("handoff-manifest.json", outputs)
         manifest = json.loads(outputs["handoff-manifest.json"])
         self.assertEqual(manifest["request_count"], 4)
+        first_request = requests[0]
+        self.assertEqual(manifest["request_sha256"][0]["canonical_prompt_sha256"], hashlib.sha256(first_request["prompt"].encode("utf-8")).hexdigest())
+        self.assertNotEqual(manifest["request_sha256"][0]["sha256"], manifest["request_sha256"][0]["canonical_prompt_sha256"])
         self.assertEqual(manifest["platform_counts"], {
             "jimeng_visual": 1, "libtv": 1, "muse": 1, "volcengine_ark": 1
         })
