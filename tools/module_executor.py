@@ -91,6 +91,8 @@ def execute_module(
     adapter_payload = {
         "protocol_version": "1.0.0",
         "request": request,
+        "contract_version": engine.catalog["contract_version"],
+        "envelope_schema": json.loads((repo_root / "contracts" / "module-envelope.schema.json").read_text(encoding="utf-8")),
         "module": {
             "module_id": module["module_id"],
             "slug": module["slug"],
@@ -196,6 +198,7 @@ def execute_module(
             "task_id": request["task_id"],
             "module_id": request["module_id"],
             "adapter_executable": Path(adapter_command[0]).name,
+            "adapter_metadata": adapter_result.get("adapter_metadata", {}) if isinstance(adapter_result.get("adapter_metadata", {}), dict) else {},
             "executed_at_utc": datetime.now(timezone.utc).isoformat(),
             "adapter_exit_code": result.returncode,
             "status": envelope["status"],
