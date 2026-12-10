@@ -77,6 +77,11 @@ class VisionReviewBatchTests(unittest.TestCase):
                     self.assertEqual(submit.call_count, 2)
                     combined = json.loads((workspace / "combined-candidate-findings.json").read_text())
                     self.assertEqual(combined, candidate)
+                    self.assertTrue((workspace / "deduplicated-candidate-findings.json").is_file())
+                    self.assertTrue((workspace / "candidate-review-index.json").is_file())
+                    self.assertEqual(manifest["deduplicated_candidate_sha256"], hashlib.sha256(
+                        (workspace / "deduplicated-candidate-findings.json").read_bytes()
+                    ).hexdigest())
                     resumed = run_batch_review(packet, workspace, submit=True, resume=True)
                     self.assertEqual(resumed["status"], "SUCCEEDED")
                     self.assertEqual(submit.call_count, 2)
