@@ -243,7 +243,10 @@ python -m tools.release_gate \
   --video runs/project-001/rendered-video.mp4 \
   --continuity-sequence runs/project-001/cross-shot-continuity-sequence.json \
   --frame-manifest runs/project-001/frame-evidence/frame-evidence-manifest.json \
+  --edit-timeline path/to/edit-timeline.json \
+  --frame-sample-plan path/to/frame-sample-plan.json \
   --visual-review-report runs/project-001/visual-review-report.json \
+  --visual-review-input path/to/visual-review-input.json \
   --media-sync-report runs/project-001/media-sync-report.json \
   --technical-qc-report runs/project-001/media-technical-qc-report.json \
   --shot-acceptance-dir runs/media-archive/PROJECT_ID \
