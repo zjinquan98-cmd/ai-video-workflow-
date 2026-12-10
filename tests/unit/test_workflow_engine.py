@@ -331,6 +331,92 @@ class WorkflowEngineTests(unittest.TestCase):
         camera = self.engine.check_module_readiness([story_for_camera], "M03")
         self.assertEqual(camera["required_producers"], ["M01"])
 
+    def _engine_with_artifact_root(self, root):
+        contracts = root / "contracts"
+        contracts.mkdir(parents=True, exist_ok=True)
+        source_catalog = self.engine.root / "contracts/module-catalog.json"
+        (contracts / "module-catalog.json").write_text(
+            source_catalog.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        return WorkflowEngine(root=root)
+
+    def test_content_verification_reads_json_and_reports_schema_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = producer_envelope(artifact_types=["character_motivation_map"])
+            payload = {"project_id": "test-project", "motivation": "protect family"}
+            (artifacts_dir / "character_motivation_map.json").write_text(
+                json.dumps(payload), encoding="utf-8"
+            )
+            result = engine.check_module_readiness(
+                [envelope], "M02", verify_content=True
+            )
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(
+                result["content_validation"]["M01"]["structure_only_artifact_ids"],
+                ["artifact-0"],
+            )
+            self.assertEqual(
+                result["content_validation"]["M01"]["schema_validated_artifact_ids"],
+                [],
+            )
+
+    def test_content_verification_applies_registered_continuity_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = character_envelope(["character_continuity_sequence"])
+            payload = {
+                "project_id": "test-project",
+                "shot_order": ["shot-001"],
+                "states": [{"state_id": "state-001"}],
+                "events": [],
+            }
+            (artifacts_dir / "character_continuity_sequence.json").write_text(
+                json.dumps(payload), encoding="utf-8"
+            )
+            result = engine.check_module_readiness(
+                [envelope], "M04", verify_content=True
+            )
+            self.assertEqual(
+                result["content_validation"]["M02"]["schema_validated_artifact_ids"],
+                ["character-artifact-0"],
+            )
+
+    def test_content_verification_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            envelope = producer_envelope(artifact_types=["character_motivation_map"])
+            envelope["artifacts"][0]["content_ref"] = "../outside.json"
+            with self.assertRaisesRegex(WorkflowError, "unsafe repository-relative content_ref"):
+                engine.check_module_readiness([envelope], "M02", verify_content=True)
+
+    def test_content_verification_rejects_project_mismatch_and_bad_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = producer_envelope(artifact_types=["character_motivation_map"])
+            artifact_path = artifacts_dir / "character_motivation_map.json"
+            artifact_path.write_text(
+                json.dumps({"project_id": "wrong-project"}), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(WorkflowError, "payload project_id"):
+                engine.check_module_readiness([envelope], "M02", verify_content=True)
+            envelope["artifacts"][0]["sha256"] = "0" * 64
+            artifact_path.write_text(
+                json.dumps({"project_id": "test-project"}), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
+                engine.check_module_readiness([envelope], "M02", verify_content=True)
+
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
             self.engine.check_module_readiness([character_envelope()], "M04")
