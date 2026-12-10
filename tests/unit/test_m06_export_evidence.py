@@ -76,7 +76,7 @@ class M06ExportEvidenceTests(unittest.TestCase):
             link.symlink_to(self.video)
         except (OSError, NotImplementedError):
             self.skipTest("symlinks are unavailable on this runner")
-        with self.assertRaisesRegex(M06ExportEvidenceError, "must not be a symlink"):
+        with self.assertRaisesRegex(M06ExportEvidenceError, "must not traverse symlinks"):
             build_m06_export_evidence(
                 link, self.workspace, "project-1", "video-final",
                 "artifact-edited-video-1",
