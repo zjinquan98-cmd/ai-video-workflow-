@@ -22,7 +22,7 @@ python -m tools.workflow_engine check-readiness \
   --consumer M06 --verify-content
 ```
 
-M06 requires both the approved video prompt/timing/continuity package and the audio cue, audio asset, sync reference, and mix specification. With --verify-content, the gate also reads every repository-relative JSON content_ref, checks optional SHA-256 and project identity, and validates catalog-registered JSON Schemas. Unregistered artifact types receive structure-only JSON checks and are explicitly reported as such; this is not a claim of full domain-semantic or media-quality validation. Continue with the domain-specific validators and manual/tool checks required by this skill.
+M06 requires both the approved video prompt/timing/continuity package and the audio cue, audio asset, sync reference, and mix specification. With --verify-content, the gate reads repository-relative content_refs, checks optional SHA-256, validates catalog-registered JSON Schemas, checks project identity in JSON payloads, requires nonempty UTF-8 for plain text, and reports unregistered JSON and binary media separately. It does not establish full domain semantics or media quality. Continue with the domain-specific validators and manual/tool checks required by this skill.
 
 2. Core Principles
 
