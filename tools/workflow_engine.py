@@ -122,6 +122,110 @@ class WorkflowEngine:
             "scope": "Envelope, explicit handoff conditions, and artifact-type routing only; downstream module execution is not performed.",
         }
 
+    def check_module_readiness(
+        self,
+        producer_envelopes: list[dict[str, Any]],
+        consumer_module_id: str,
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Validate all required upstream producers before a consumer module starts."""
+        if consumer_module_id not in self.modules:
+            raise WorkflowError(f"unknown consumer module {consumer_module_id!r}")
+        if context is not None and not isinstance(context, dict):
+            raise WorkflowError("handoff context must be a JSON object")
+        context = context if context is not None else {}
+
+        incoming = [
+            edge for edge in self.catalog["handoffs"]
+            if edge["to"] == consumer_module_id
+        ]
+        known_conditions = {
+            edge["condition_id"] for edge in incoming if edge.get("condition_id") is not None
+        }
+        unknown_conditions = sorted(set(context) - known_conditions)
+        if unknown_conditions:
+            raise WorkflowError(
+                "unknown readiness context condition(s): " + ", ".join(unknown_conditions)
+            )
+        for condition_id in known_conditions:
+            if condition_id in context and not isinstance(context[condition_id], bool):
+                raise WorkflowError(
+                    f"readiness condition {condition_id} must be a JSON boolean"
+                )
+
+        active_edges = [
+            edge for edge in incoming
+            if edge.get("condition_id") is None
+            or context.get(edge["condition_id"]) is True
+        ]
+        expected_by_producer: dict[str, set[str]] = {}
+        for edge in active_edges:
+            expected_by_producer.setdefault(edge["from"], set()).update(
+                edge["required_artifact_types"]
+            )
+
+        supplied_by_producer: dict[str, dict[str, Any]] = {}
+        project_ids: set[str] = set()
+        for envelope in producer_envelopes:
+            errors = self.validate_envelope(envelope)
+            if errors:
+                raise WorkflowError(
+                    "producer envelope invalid: " + "; ".join(errors)
+                )
+            producer_id = envelope["module_id"]
+            if producer_id not in expected_by_producer:
+                raise WorkflowError(
+                    f"unexpected producer {producer_id} for consumer {consumer_module_id}"
+                )
+            if producer_id in supplied_by_producer:
+                raise WorkflowError(f"duplicate producer envelope for {producer_id}")
+            if envelope["status"] != "PASS":
+                raise WorkflowError(
+                    f"handoff blocked: producer {producer_id} status is "
+                    f"{envelope['status']}, not PASS"
+                )
+            supplied_by_producer[producer_id] = envelope
+            project_ids.add(envelope["project_id"])
+
+        if len(project_ids) > 1:
+            raise WorkflowError("producer envelopes belong to different project_id values")
+
+        missing_producers = sorted(set(expected_by_producer) - set(supplied_by_producer))
+        if missing_producers:
+            raise WorkflowError(
+                "module readiness missing producer envelope(s): "
+                + ", ".join(missing_producers)
+            )
+
+        readiness: dict[str, list[str]] = {}
+        for producer_id, required_types in sorted(expected_by_producer.items()):
+            supplied_types = {
+                item["artifact_type"]
+                for item in supplied_by_producer[producer_id].get("artifacts", [])
+            }
+            missing_types = sorted(required_types - supplied_types)
+            if missing_types:
+                raise WorkflowError(
+                    f"module readiness missing artifacts from {producer_id}: "
+                    + ", ".join(missing_types)
+                )
+            readiness[producer_id] = sorted(required_types)
+
+        return {
+            "status": "PASS",
+            "consumer_module_id": consumer_module_id,
+            "project_id": next(iter(project_ids)) if project_ids else None,
+            "required_producers": sorted(expected_by_producer),
+            "verified_artifacts_by_producer": readiness,
+            "conditions_satisfied": {
+                condition_id: True
+                for condition_id in sorted(known_conditions)
+                if context.get(condition_id) is True
+            },
+            "message": "All required upstream producer envelopes and artifacts are present.",
+            "scope": "Producer envelope, project identity, explicit conditions, and required artifact-type readiness only; consumer module execution is not performed.",
+        }
+
     def module_summary(self) -> list[dict[str, Any]]:
         return [
             {
@@ -161,6 +265,21 @@ def main() -> int:
         help="Optional JSON object containing explicit boolean handoff conditions",
     )
 
+    readiness_parser = subparsers.add_parser(
+        "check-readiness", help="Check all required upstream producers before a module starts"
+    )
+    readiness_parser.add_argument(
+        "--producer-envelope", required=True, action="append", type=Path,
+        help="Upstream producer envelope; repeat once for each required producer",
+    )
+    readiness_parser.add_argument(
+        "--consumer", required=True, choices=[f"M0{i}" for i in range(1, 8)]
+    )
+    readiness_parser.add_argument(
+        "--context", type=Path,
+        help="Optional JSON object containing explicit boolean readiness conditions",
+    )
+
     args = parser.parse_args()
     engine = WorkflowEngine()
     try:
@@ -179,6 +298,14 @@ def main() -> int:
             envelope = _read_json(args.producer_envelope)
             context = _read_json(args.context) if args.context else None
             result = engine.check_handoff(envelope, args.consumer, context=context)
+            print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "check-readiness":
+            envelopes = [_read_json(path) for path in args.producer_envelope]
+            context = _read_json(args.context) if args.context else None
+            result = engine.check_module_readiness(
+                envelopes, args.consumer, context=context
+            )
             print(json.dumps(result, indent=2))
             return 0
     except WorkflowError as exc:
