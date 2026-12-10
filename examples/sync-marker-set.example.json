@@ -1,0 +1,30 @@
+{
+  "project_id": "example-project-001",
+  "video_asset_id": "render-v001",
+  "markers": [
+    {
+      "event_id": "VIS-DOOR-OPEN-001",
+      "cue_id": "FOLEY-DOOR-001",
+      "visual_event_time_seconds": 3.42,
+      "expected_offset_seconds": 0,
+      "tolerance_ms": 80,
+      "threshold_dbfs": -32,
+      "min_duration_ms": 30,
+      "search_before_ms": 250,
+      "search_after_ms": 700,
+      "review_note": "Illustrative only: reviewer marks first visible door-handle movement after frame-by-frame review."
+    },
+    {
+      "event_id": "VIS-FOOT-CONTACT-002",
+      "cue_id": "FOLEY-STEP-002",
+      "visual_event_time_seconds": 5.18,
+      "expected_offset_seconds": 0,
+      "tolerance_ms": 60,
+      "threshold_dbfs": -36,
+      "min_duration_ms": 20,
+      "search_before_ms": 200,
+      "search_after_ms": 500,
+      "review_note": "Illustrative only: reviewer marks visible foot contact; tune threshold to the actual mix."
+    }
+  ]
+}
