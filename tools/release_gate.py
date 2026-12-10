@@ -593,8 +593,10 @@ def main() -> int:
             *([args.audio_review_input.resolve()] if args.audio_review_input is not None else []),
             *([args.audio_review_report.resolve()] if args.audio_review_report is not None else []),
         ]
-        output = args.output.resolve()
-        if output in inputs:
+        if _path_has_symlink_component(args.output):
+            raise ValueError("release report output path must not traverse symlinks")
+        output = Path(os.path.abspath(args.output))
+        if output.resolve() in inputs:
             raise ValueError("release report output must differ from all input files")
         if output.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite): {output}")
@@ -610,10 +612,16 @@ def main() -> int:
         errors = validate_artifact("release_gate_report", report)
         if errors:
             raise ValueError("release report validation failed: " + "; ".join(errors))
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        temporary = args.output.with_name(args.output.name + ".tmp")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if _path_has_symlink_component(output):
+            raise ValueError("release report output path must not traverse symlinks")
+        temporary = output.with_name(output.name + ".tmp")
+        if _path_has_symlink_component(temporary) or temporary.exists():
+            raise ValueError("release report temporary output path is unsafe or already exists")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(args.output)
+        if _path_has_symlink_component(output):
+            raise ValueError("release report output path became unsafe during write")
+        temporary.replace(output)
     except (OSError, json.JSONDecodeError, ValueError, ReleaseGateError, KeyError, TypeError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
