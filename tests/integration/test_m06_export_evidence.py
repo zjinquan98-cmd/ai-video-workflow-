@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from tools.m06_export_evidence import build_m06_export_evidence
+from tools.module_executor import ModuleExecutionError, _validate_m06_media_delivery
 
 
 class M06ExportEvidenceIntegrationTests(unittest.TestCase):
@@ -33,6 +34,25 @@ class M06ExportEvidenceIntegrationTests(unittest.TestCase):
             self.assertEqual(manifest["delivery"]["height"], 240)
             self.assertAlmostEqual(manifest["delivery"]["duration_seconds"], 1.0, delta=0.1)
             self.assertGreater(manifest["delivery"]["frame_rate_fps"], 0)
+
+            # Exercise the same PASS gate used by execute_module, not just the
+            # evidence builder: the manifest must bind the exact artifact ID
+            # and the current bytes on disk must still match size and SHA-256.
+            video_id = "edited-video-artifact-1"
+            manifest_id = "export-manifest-artifact-1"
+            envelope = {"status": "PASS", "artifacts": [
+                {"artifact_id": video_id, "artifact_type": "edited_video"},
+                {"artifact_id": manifest_id, "artifact_type": "export_manifest"},
+            ]}
+            payloads = {video_id: edited, manifest_id: manifest}
+            request = {"module_id": "M06", "project_id": "integration-project"}
+            _validate_m06_media_delivery(envelope, payloads, request, workspace)
+
+            # A post-measurement byte change must invalidate the PASS claim.
+            with video.open("ab") as handle:
+                handle.write(b"tampered")
+            with self.assertRaisesRegex(ModuleExecutionError, "size_bytes does not match"):
+                _validate_m06_media_delivery(envelope, payloads, request, workspace)
 
 
 if __name__ == "__main__":
