@@ -13,6 +13,7 @@ from tools.continuity_engine import ContinuityEngine
 from tools.media_hash import sha256_file
 from tools.visual_review_validator import validate_visual_review
 from tools.frame_sample_plan_builder import build_frame_sample_plan, FramePlanBuildError
+from tools.media_frame_sampler import probe_frame, FrameSamplerError
 from tools.validate_artifact import validate as validate_artifact
 
 
@@ -137,12 +138,18 @@ def _frame_evidence_integrity_check(manifest_path: Path, frame_manifest: dict[st
         digest = sample.get("sha256")
         if not isinstance(digest, str) or not SAFE_SHA256.fullmatch(digest) or sha256_file(resolved) != digest:
             return _check("frame_evidence_integrity", "FAIL", f"Frame evidence SHA-256 mismatch: {image_name}.")
+        try:
+            actual_dimensions = probe_frame(resolved)
+        except (FrameSamplerError, OSError, ValueError, KeyError, TypeError) as exc:
+            return _check("frame_evidence_integrity", "BLOCKED", f"Frame evidence is not a valid, fully decodable JPEG: {image_name}: {exc}")
+        if sample.get("width") != actual_dimensions["width"] or sample.get("height") != actual_dimensions["height"]:
+            return _check("frame_evidence_integrity", "FAIL", f"Frame evidence dimensions do not match decoded image bytes: {image_name}.")
         timestamp = sample.get("timestamp_seconds")
         if not isinstance(timestamp, (int, float)) or timestamp < 0 or (
             isinstance(media_duration, (int, float)) and timestamp >= media_duration
         ):
             return _check("frame_evidence_integrity", "BLOCKED", f"Frame timestamp is outside source media duration: {sample.get('sample_id')}.")
-    return _check("frame_evidence_integrity", "PASS", f"Verified {len(samples)} unique, on-disk frame files against manifest hashes and sizes.")
+    return _check("frame_evidence_integrity", "PASS", f"Verified {len(samples)} unique, fully decoded JPEG frame files against manifest hashes, sizes, and actual dimensions.")
 
 
 
