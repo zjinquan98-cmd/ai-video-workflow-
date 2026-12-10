@@ -353,6 +353,7 @@ def main() -> int:
             args.video.resolve(), args.continuity_sequence.resolve(),
             args.frame_manifest.resolve(), args.visual_review_report.resolve(),
             args.media_sync_report.resolve(), args.technical_qc_report.resolve(),
+            *([args.visual_review_input.resolve()] if args.visual_review_input is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
