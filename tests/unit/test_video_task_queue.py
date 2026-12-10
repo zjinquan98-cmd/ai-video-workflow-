@@ -96,6 +96,7 @@ class VideoTaskQueueTests(unittest.TestCase):
                 with self.subTest(tasks=tasks):
                     malformed = dict(valid)
                     malformed["tasks"] = tasks
+                    malformed["task_count"] = len(tasks)
                     path.write_text(json.dumps(malformed), encoding="utf-8")
                     with self.assertRaisesRegex(QueueError, "malformed queue task"):
                         _read(path)
