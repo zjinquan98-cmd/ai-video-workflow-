@@ -260,5 +260,92 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertFalse(task["retryable"])
 
 
+
+    def test_manual_batch_imports_source_and_derivative_assets_with_lineage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            source_file = media_root / "source-10s.mp4"
+            derivative_file = media_root / "cut-5s.mp4"
+            source_file.write_bytes(b"source-ten-seconds")
+            derivative_file.write_bytes(b"derivative-five-seconds")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{
+                    "task_id": "p1::s1",
+                    "assets": [
+                        {"video_file": "source-10s.mp4", "asset_id": "source",
+                         "asset_role": "source", "asset_version": "1"},
+                        {"video_file": "cut-5s.mp4", "asset_id": "cut-5s",
+                         "asset_role": "derivative", "asset_version": "1",
+                         "parent_asset_id": "source"},
+                    ],
+                }],
+            }), encoding="utf-8")
+            calls = []
+
+            def fake_archive(source, archive_root, task, asset):
+                calls.append((source.name, asset["asset_id"], asset.get("parent_asset_id")))
+                return {
+                    "video_path": str(archive_root / task["project_id"] / task["shot_id"] / asset["asset_id"] / source.name),
+                    "manifest_path": str(archive_root / task["project_id"] / task["shot_id"] / asset["asset_id"] / "media-manifest.json"),
+                    "asset_id": asset["asset_id"], "asset_version": asset["asset_version"],
+                    "asset_role": asset["asset_role"], "parent_asset_id": asset.get("parent_asset_id"),
+                    "sha256": "a" * 64 if asset["asset_id"] == "source" else "b" * 64,
+                    "size_bytes": source.stat().st_size,
+                    "media": {"duration_seconds": 10.0 if asset["asset_id"] == "source" else 5.0},
+                    "reused_existing": False,
+                }
+
+            with patch("tools.video_task_worker._archive_or_reuse_manual_asset", side_effect=fake_archive):
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        result = complete_manual_batch(queue, manifest, media_root, root / "archive")
+            self.assertEqual(result["status"], "COMPLETED")
+            self.assertEqual(calls, [
+                ("source-10s.mp4", "source", None),
+                ("cut-5s.mp4", "cut-5s", "source"),
+            ])
+            assets = result["results"][0]["assets"]
+            self.assertEqual([item["asset_id"] for item in assets], ["source", "cut-5s"])
+            self.assertEqual(assets[0]["acceptance_status"], "PASS")
+            self.assertEqual(assets[1]["acceptance_status"], "NOT RUN")
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
+    def test_manual_batch_rejects_derivative_without_prior_or_archived_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            (media_root / "source.mp4").write_bytes(b"source")
+            (media_root / "cut.mp4").write_bytes(b"cut")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{
+                    "task_id": "p1::s1",
+                    "assets": [
+                        {"video_file": "source.mp4", "asset_id": "source", "asset_role": "source"},
+                        {"video_file": "cut.mp4", "asset_id": "cut-5s", "asset_role": "derivative",
+                         "parent_asset_id": "missing-parent"},
+                    ],
+                }],
+            }), encoding="utf-8")
+            with patch("tools.video_task_worker._archive_or_reuse_manual_asset") as archive:
+                with self.assertRaisesRegex(WorkerError, "parent must be imported earlier or already archived"):
+                    complete_manual_batch(queue, manifest, media_root, root / "archive")
+            archive.assert_not_called()
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+
 if __name__ == "__main__":
     unittest.main()
