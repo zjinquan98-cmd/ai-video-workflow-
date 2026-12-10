@@ -56,6 +56,7 @@ class VisualReviewHtmlIntegrationTests(unittest.TestCase):
             packet = {
                 "packet_version": "1.0.0", "project_id": "p1", "video_asset_id": "v1",
                 "frame_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+                "frame_count": 1,
                 "frames": [{
                     "sample_id": "s01", "shot_id": "shot01", "timestamp_seconds": 1.0,
                     "purpose": "visual_event", "image_file": image.name,
