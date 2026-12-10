@@ -27,6 +27,7 @@ SCHEMAS = {
     "frame_sample_plan": ROOT / "contracts/frame-sample-plan.schema.json",
     "media_frame_evidence": ROOT / "contracts/media-frame-evidence.schema.json",
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
+    "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
 }
 
 
@@ -82,6 +83,28 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         "measured_offset exceeds tolerance from expected_offset "
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
+
+    elif schema_name == "visual_review_report":
+        if data.get("assessment_count") != data.get("sample_count"):
+            errors.append("assessment_count must equal sample_count; every evidence frame requires one review")
+        summary = data.get("category_summary", {})
+        category_totals = []
+        for category, counts in summary.items():
+            total = sum(counts.get(status, 0) for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN"))
+            category_totals.append(total)
+            if total != data.get("sample_count"):
+                errors.append(f"category_summary.{category} must account for every reviewed frame")
+        failed_count = sum(counts.get("FAIL", 0) for counts in summary.values())
+        blocked_count = sum(counts.get("BLOCKED", 0) for counts in summary.values())
+        not_run_count = sum(counts.get("NOT RUN", 0) for counts in summary.values())
+        if data.get("status") == "PASS" and (failed_count or blocked_count or not_run_count):
+            errors.append("visual_review_report PASS requires every category on every frame to PASS")
+        if data.get("status") == "FAIL" and not failed_count:
+            errors.append("visual_review_report FAIL requires at least one failed category")
+        if data.get("status") == "BLOCKED" and (failed_count or not blocked_count):
+            errors.append("visual_review_report BLOCKED requires blocked categories and no FAIL")
+        if data.get("status") == "NOT RUN" and (failed_count or blocked_count or not not_run_count):
+            errors.append("visual_review_report NOT RUN requires unrun categories and no FAIL/BLOCKED")
 
     elif schema_name == "media_technical_qc_report":
         findings = data.get("findings", {})
