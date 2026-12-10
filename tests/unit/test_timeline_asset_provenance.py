@@ -67,7 +67,7 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
     def fake_probe(self, path):
         return {"duration_seconds": 10.0, "video": {"width": 1280, "height": 720}}
 
-    def _configure_derivative_parent(self):
+    def _configure_derivative_parent(self, asset_role="derivative"):
         parent_dir = self.archive / "p1" / "shot01"
         parent_dir.mkdir(parents=True, exist_ok=True)
         self.parent_media = parent_dir / "source.mp4"
@@ -96,7 +96,7 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
             json.dumps(parent_manifest), encoding="utf-8"
         )
         self.manifest.update({
-            "asset_role": "derivative",
+            "asset_role": asset_role,
             "parent_asset_id": "source",
             "parent_asset_sha256": parent_hash,
         })
@@ -106,6 +106,13 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
 
     def test_derivative_parent_lineage_is_revalidated(self):
         self._configure_derivative_parent()
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            report = verify_timeline_assets(self.timeline, self.archive)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["verified_clip_count"], 1)
+
+    def test_render_asset_may_declare_and_revalidate_parent_lineage(self):
+        self._configure_derivative_parent(asset_role="render")
         with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
             report = verify_timeline_assets(self.timeline, self.archive)
         self.assertEqual(report["status"], "PASS")
