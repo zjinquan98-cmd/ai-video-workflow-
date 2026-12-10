@@ -179,6 +179,8 @@ For a rendered video with audio, reviewers may supply frame-reviewed visual even
 
 The visual event timestamp is human-reviewed input. The tool does not infer video events, recognize speech, or measure lip/phoneme alignment. A passing onset measurement is not a full lip-sync or audiovisual quality PASS.
 
+A final media release also requires a full-duration human listening review bound to the exact final video SHA-256. The reviewer must assess dialogue accuracy, speaker attribution, intelligibility/pronunciation, voice consistency, Foley/effects, ambience continuity, music balance, clipping/distortion/noise, channel integrity, and perceived audio-video synchronization. Onset measurement and technical QC do not replace listening. Missing listening evidence is NOT RUN and prevents M07 release PASS.
+
 ## Evidence-linked visual review and objective media QC
 
 For generated footage, extract timestamped frame evidence with `tools/media_frame_sampler.py`. A reviewer-authored report must cover character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting, and camera continuity for every extracted frame. `tools/visual_review_validator.py` verifies exact sample coverage and re-hashes the on-disk frames. It does not independently judge the reviewer’s visual conclusion.
