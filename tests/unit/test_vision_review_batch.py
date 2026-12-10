@@ -147,5 +147,54 @@ class VisionReviewBatchTests(unittest.TestCase):
                     run_batch_review(packet, workspace, resume=True)
 
 
+    def test_successful_batches_auto_generate_offline_html_when_exact_manifest_is_supplied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet = self.make_packet(root, frame_count=2)
+            manifest_path = root / "frame-manifest.json"
+            manifest_path.write_text(json.dumps({
+                "project_id": "project-01", "video_asset_id": "video-01"
+            }), encoding="utf-8")
+            packet_data = json.loads(packet.read_text(encoding="utf-8"))
+            packet_data["frame_manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+            packet.write_text(json.dumps(packet_data), encoding="utf-8")
+            workspace = root / "review-run"
+            candidate = {"findings": [], "unobservable_categories": []}
+            with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
+                with patch("tools.vision_review_batch.call_vision_review", return_value=(candidate, {})):
+                    with patch("tools.vision_review_batch.build_review_html", return_value="<html>offline review</html>") as build:
+                        manifest = run_batch_review(
+                            packet, workspace, submit=True, frame_manifest_path=manifest_path
+                        )
+            self.assertEqual(manifest["human_review_workspace_status"], "READY")
+            self.assertEqual(manifest["human_review_workspace_file"], "human-review-workspace.html")
+            html_path = workspace / "human-review-workspace.html"
+            self.assertEqual(html_path.read_text(encoding="utf-8"), "<html>offline review</html>")
+            self.assertEqual(manifest["human_review_workspace_sha256"], hashlib.sha256(html_path.read_bytes()).hexdigest())
+            self.assertEqual(build.call_count, 1)
+            with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
+                resumed = run_batch_review(
+                    packet, workspace, resume=True, frame_manifest_path=manifest_path
+                )
+            self.assertEqual(resumed["human_review_workspace_status"], "READY")
+
+    def test_auto_html_generation_requires_manifest_hash_to_match_packet(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet = self.make_packet(root, frame_count=1)
+            manifest_path = root / "frame-manifest.json"
+            manifest_path.write_text(json.dumps({
+                "project_id": "project-01", "video_asset_id": "video-01"
+            }), encoding="utf-8")
+            workspace = root / "review-run"
+            candidate = {"findings": [], "unobservable_categories": []}
+            with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
+                with patch("tools.vision_review_batch.call_vision_review", return_value=(candidate, {})):
+                    with self.assertRaisesRegex(VisionBatchError, "frame_manifest_sha256"):
+                        run_batch_review(
+                            packet, workspace, submit=True, frame_manifest_path=manifest_path
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
