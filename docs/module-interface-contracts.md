@@ -67,7 +67,7 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 | M03 Cinematography | M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map |
 | M01 Story | M05 Audio | dialogue_script, narrative_constraints |
 | M02 Character | M05 Audio | voice_identity_spec |
-| M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints |
+| M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints, video_generation_requests |
 | M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction |
 | M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
 | M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
@@ -109,6 +109,8 @@ The following high-risk payloads now have dedicated JSON Schemas and are registe
 | Shot and camera specification | `contracts/shot-spec.schema.json` | Shot identity, duration, frame rate, framing, lens, camera path, movement speed, lighting, blocking, continuity constraints |
 | Character and prop continuity | `contracts/character-continuity.schema.json` | Stable character/state IDs, appearance revision, costume, accessories, prop ownership/state, physical condition, action |
 | Audio cue and synchronization event | `contracts/audio-cue.schema.json` | Cue identity/type, explicit timebase, cue boundaries, synchronization convention, tolerance, measurement evidence fields |
+| M04 per-shot video-generation manifest | `contracts/video-generation-manifest.schema.json` | One target platform and canonical prompt per shot; all eight visual/audio continuity context fields; no undeclared fields |
+| M05 per-shot audio continuity context | `contracts/shot-audio-context.schema.json` | Exact project and shot IDs, shot-specific sound/sync instructions, unique cue IDs, intentional-silence support |
 | Edit timeline and delivery sequence | `contracts/edit-timeline.schema.json` | Timeline identity/version, explicit timebase, track and clip identity, source/timeline ranges, sync references, delivery metadata |
 
 Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
@@ -140,3 +142,8 @@ The continuity handoff is deliberately split by module ownership:
 ## Deterministic M02/M03 Merge
 
 M04 uses `python -m tools.merge_continuity_sequence --character-input <M02.json> --spatial-input <M03.json> --output <combined.json>` to create `cross_shot_continuity_sequence`. The merger checks source schemas, project ID equality, exact ordered shot ID equality, one shot spec and one context per shot, then runs the full continuity engine before atomically writing and re-reading the result. Existing outputs are protected unless `--overwrite` is supplied. M04 then runs the final `--require-complete` gate.
+
+
+## M04/M05 Per-shot generation handoff
+
+M04 declares `video_generation_requests` and passes it to M05. M05 uses the exact shot IDs from that manifest and declares `shot_audio_context`, with one entry per shot. The local compiler `tools/shot_request_builder.py` verifies both producer envelopes are PASS, verifies each persisted payload SHA-256, checks exact project and shot identity, merges the M05 sound plan and cue IDs into the M04 visual continuity context, and emits normalized requests. The workflow runner can perform this step with `--build-video-queue`; it creates a local queue only and never submits provider jobs. See `docs/video-platform-integration.md` for the command and the separate live-submit safety gate.
