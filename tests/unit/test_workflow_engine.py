@@ -428,6 +428,69 @@ class WorkflowEngineTests(unittest.TestCase):
                 "M04", context={"native_audio_generation": "true"},
             )
 
+    def test_module_readiness_cli_accepts_all_six_producers_for_m07(self):
+        producers = [
+            producer_envelope(
+                artifact_types=["narrative_outline", "scene_breakdown", "causal_chain"]
+            ),
+            character_envelope(),
+            cinematography_envelope(),
+            video_prompt_envelope(),
+            audio_envelope(),
+            module_envelope("M06", [
+                "edit_timeline", "edited_video", "sync_report", "export_manifest",
+            ]),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = []
+            for index, envelope in enumerate(producers):
+                path = root / f"producer-{index}.json"
+                path.write_text(json.dumps(envelope), encoding="utf-8")
+                paths.append(path)
+            output = StringIO()
+            argv = ["workflow_engine", "check-readiness"]
+            for path in paths:
+                argv.extend(["--producer-envelope", str(path)])
+            argv.extend(["--consumer", "M07"])
+            with patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(
+                result["required_producers"],
+                ["M01", "M02", "M03", "M04", "M05", "M06"],
+            )
+
+    def test_module_readiness_cli_requires_native_audio_producer_when_enabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            envelopes = [character_envelope(), cinematography_envelope(), audio_envelope()]
+            paths = []
+            for index, envelope in enumerate(envelopes):
+                path = root / f"producer-{index}.json"
+                path.write_text(json.dumps(envelope), encoding="utf-8")
+                paths.append(path)
+            context_path = root / "context.json"
+            context_path.write_text(
+                json.dumps({"native_audio_generation": True}), encoding="utf-8"
+            )
+            output = StringIO()
+            argv = ["workflow_engine", "check-readiness"]
+            for path in paths:
+                argv.extend(["--producer-envelope", str(path)])
+            argv.extend(["--consumer", "M04", "--context", str(context_path)])
+            with patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["required_producers"], ["M02", "M03", "M05"])
+            self.assertEqual(
+                result["conditions_satisfied"], {"native_audio_generation": True}
+            )
+
     def test_module_readiness_cli_accepts_multiple_producer_envelopes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
