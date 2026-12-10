@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155)  
-**Verified commit:** `9fdc7959e48b8937aecd73729a1ef46746e8cd0c`
+**Latest verified CI run:** [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469914959)  
+**Verified commit:** `cc3897e898db9cb0d1a41a8d954c4c8620143d3b`
 
 ## Implemented
 
@@ -82,14 +82,14 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #349 |
+| Seven skill copies synchronized | PASS | Run #350 |
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 212 tests | [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| Complete unit suite | PASS — 212 tests | [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.949 seconds | Run #349 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.174 seconds | Run #350 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
