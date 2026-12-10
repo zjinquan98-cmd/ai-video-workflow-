@@ -25,6 +25,16 @@ class MediaArchiveError(RuntimeError):
     pass
 
 
+def _reject_symlink_components(path: Path, label: str) -> None:
+    """Reject symlinks in every existing component of a filesystem path."""
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            raise MediaArchiveError(f"{label} must not traverse symlinks: {current}")
+
+
 def _file_signature(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
     return (
         stat_result.st_dev,
@@ -87,12 +97,13 @@ def archive_video(
         raise MediaArchiveError("source file changed while it was being probed")
 
     shot_dir = archive_root / project_id / shot_id
+    _reject_symlink_components(shot_dir, "archive destination")
     parent_asset_sha256 = None
     if parent_asset_id is not None:
         parent_dir = shot_dir if parent_asset_id == "source" else shot_dir / "assets" / parent_asset_id
         parent_manifest_path = parent_dir / "media-manifest.json"
-        if (parent_dir.is_symlink() or parent_manifest_path.is_symlink()
-                or not parent_manifest_path.is_file()):
+        _reject_symlink_components(parent_manifest_path, "parent archive path")
+        if (not parent_manifest_path.is_file()):
             raise MediaArchiveError(f"parent asset {parent_asset_id!r} is not archived with a valid manifest")
         try:
             parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
@@ -119,7 +130,9 @@ def archive_video(
         if parent_asset_sha256 != parent_manifest.get("sha256"):
             raise MediaArchiveError("parent asset SHA-256 does not match its manifest")
     destination_dir = shot_dir if asset_id == "source" else shot_dir / "assets" / asset_id
+    _reject_symlink_components(destination_dir, "archive destination")
     destination_dir.mkdir(parents=True, exist_ok=True)
+    _reject_symlink_components(destination_dir, "archive destination")
     video_path = destination_dir / ("source" + source.suffix.lower())
     manifest_path = destination_dir / "media-manifest.json"
     if video_path.exists() or manifest_path.exists():
