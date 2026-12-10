@@ -2,8 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #663](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48532017681)  
-**Verified code commit:** `877b010b20f5cf25c52bdd1da696bca6c703205f`
+**Latest full CI run:** [Run #675](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48537409254) — PASS (364 unit/artifact tests, 9 FFmpeg integration tests, continuity stress test PASS).  
+**CI-tested commit:** `b1c3f0cca82196ee1e4d76fdc49354371ec8236f`  
+**Current main documentation commits:** `e7185917eb05259bcda5b5f2e7e764ae651ceb46`, `803f041a11d59a43d31f07bae3b6c13b4473c7ce` (documentation-only; not yet covered by a later CI run).
 
 ## Implemented
 
