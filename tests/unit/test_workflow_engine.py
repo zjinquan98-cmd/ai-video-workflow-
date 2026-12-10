@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.workflow_engine import WorkflowEngine, WorkflowError, main
+from tools.validate_artifact import SCHEMAS
 
 
 def producer_envelope(status="PASS", artifact_types=None):
@@ -158,6 +159,24 @@ def module_envelope(module_id, artifact_types):
 class WorkflowEngineTests(unittest.TestCase):
     def setUp(self):
         self.engine = WorkflowEngine()
+
+    def test_catalog_artifact_schema_mappings_resolve_to_registered_schemas(self):
+        produced_types = {
+            artifact_type
+            for module in self.engine.catalog["modules"]
+            for artifact_type in module["produces"]
+        }
+        for artifact_type, schema_path in self.engine.catalog["artifact_schemas"].items():
+            self.assertIn(artifact_type, produced_types)
+            matching = [
+                schema for schema in SCHEMAS.values()
+                if schema.name == Path(schema_path).name
+            ]
+            self.assertEqual(
+                len(matching), 1,
+                f"{artifact_type} references unregistered or ambiguous schema {schema_path}",
+            )
+            self.assertTrue(matching[0].is_file())
 
     def test_catalog_exposes_seven_modules(self):
         self.assertEqual(len(self.engine.module_summary()), 7)
@@ -404,6 +423,20 @@ class WorkflowEngineTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
                 engine._validate_artifact_contents(envelope)
+
+    def test_content_verification_checks_nonempty_text_without_calling_it_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = module_envelope("M04", ["video_prompt_package"])
+            envelope["artifacts"][0]["media_type"] = "text/markdown"
+            envelope["artifacts"][0]["content_ref"] = "artifacts/prompt.md"
+            (artifacts_dir / "prompt.md").write_text("# Prompt\nA continuous shot.", encoding="utf-8")
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["text_content_only_artifact_ids"], ["m04-artifact-0"])
+            self.assertEqual(result["binary_integrity_only_artifact_ids"], [])
 
     def test_content_verification_treats_binary_media_as_integrity_only(self):
         with tempfile.TemporaryDirectory() as directory:
