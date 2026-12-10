@@ -28,6 +28,59 @@ class MediaArchiveTests(unittest.TestCase):
             self.assertIn('"reencoded": false', manifest)
             self.assertIn('"provider_task_id": "external-task-7"', manifest)
 
+
+    def test_archives_source_and_five_second_derivative_as_distinct_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "ten-second-original.mp4"
+            cut = root / "five-second-cut.mp4"
+            source.write_bytes(b"original-ten-second-bytes")
+            cut.write_bytes(b"edited-five-second-bytes")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                original = archive_video(source, root / "archive", "project-1", "shot-01", "muse")
+                derivative = archive_video(
+                    cut, root / "archive", "project-1", "shot-01", "muse",
+                    asset_id="cut-5s", asset_role="derivative", parent_asset_id="source",
+                )
+            self.assertTrue(Path(original["video_path"]).is_file())
+            self.assertTrue(Path(derivative["video_path"]).is_file())
+            self.assertNotEqual(original["sha256"], derivative["sha256"])
+            self.assertIn("/shot-01/source.mp4", original["video_path"])
+            self.assertIn("/shot-01/assets/cut-5s/source.mp4", derivative["video_path"])
+            manifest = json.loads(Path(derivative["manifest_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(manifest["asset_id"], "cut-5s")
+            self.assertEqual(manifest["asset_role"], "derivative")
+            self.assertEqual(manifest["parent_asset_id"], "source")
+            self.assertEqual(manifest["parent_asset_sha256"], original["sha256"])
+
+    def test_derivative_requires_existing_parent_with_matching_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cut = root / "five-second-cut.mp4"
+            cut.write_bytes(b"cut")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "not archived"):
+                    archive_video(cut, root / "archive", "project-1", "shot-01", "muse",
+                                  asset_id="cut-5s", asset_role="derivative", parent_asset_id="source")
+
+    def test_archive_manifest_contract_rejects_broken_derivative_lineage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "original.mp4"
+            cut = root / "cut.mp4"
+            source.write_bytes(b"original")
+            cut.write_bytes(b"cut")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                archive_video(source, root / "archive", "project-1", "shot-01", "muse")
+                derivative = archive_video(
+                    cut, root / "archive", "project-1", "shot-01", "muse",
+                    asset_id="cut-5s", asset_role="derivative", parent_asset_id="source",
+                )
+            manifest = json.loads(Path(derivative["manifest_path"]).read_text(encoding="utf-8"))
+            manifest["parent_asset_sha256"] = "invalid"
+            from tools.validate_artifact import validate
+            self.assertTrue(validate("media_archive_manifest", manifest))
+
     def test_archive_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
