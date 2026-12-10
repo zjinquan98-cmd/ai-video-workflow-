@@ -16,6 +16,7 @@ from tools.media_qc_analyzer import analyze as analyze_media
 from tools.validate_artifact import validate as validate_artifact
 from tools.vision_review_batch import run_batch_review
 from tools.visual_review_assistant_pack import build_packet, write_packet
+from tools.visual_review_html import build_review_html, write_review_html
 
 
 class MediaAcceptancePipelineError(RuntimeError):
@@ -108,6 +109,16 @@ def run_acceptance_pipeline(
         packet = build_packet(manifest_path, continuity_path)
         write_packet(packet, packet_path)
 
+        # Provide a fully offline manual-review worksheet without inventing AI findings.
+        manual_candidates_path = output_dir / "manual-review-candidates.json"
+        manual_candidates = {"findings": [], "unobservable_categories": []}
+        from jsonschema import Draft202012Validator
+        Draft202012Validator(packet["candidate_response_schema"]).validate(manual_candidates)
+        _write_json(manual_candidates_path, manual_candidates)
+        human_review_html_path = output_dir / "human-review-workspace.html"
+        human_review_html = build_review_html(packet_path, manual_candidates_path, manifest_path)
+        write_review_html(human_review_html, human_review_html_path)
+
         batch_manifest = run_batch_review(
             packet_path, vision_workspace,
             submit=False,
@@ -141,7 +152,9 @@ def run_acceptance_pipeline(
                 "technical_qc_report": qc_path.name,
                 "frame_sample_plan": plan_path.name,
                 "frame_evidence_manifest": str(manifest_path.relative_to(output_dir)),
-                "visual_review_packet": packet_path.name,
+                "visual_review_packet": str(packet_path.relative_to(output_dir)),
+                "manual_review_candidates": manual_candidates_path.name,
+                "offline_human_review_workspace": human_review_html_path.name,
                 "vision_review_workspace": vision_workspace.name,
             },
             "acceptance_boundary": (
