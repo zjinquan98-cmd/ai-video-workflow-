@@ -2,13 +2,18 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #271](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410)  
-**Verified commit:** `c5841c54461685bbcedea16a91d0f929ff87289f`
+**Latest verified CI run:** [Run #277](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701)  
+**Verified commit:** `377eb396a899d318771839d0ab8cbe029a5ead3f`
 
 ## Implemented
 
 ### Workflow foundation
 - Provider-neutral external module executor: `tools/module_executor.py`.
+- Catalog-driven multi-module orchestrator: `tools/workflow_runner.py`.
+  - Runs ordered task plans and resolves required upstream producer tasks from the module catalog.
+  - Calls `WorkflowEngine.check_handoff` for each required producer-consumer edge.
+  - Passes persisted upstream artifact files into downstream module requests.
+  - Stops the workflow when a producer is not PASS or required artifacts are missing; writes per-task status and a workflow run report.
   - Loads canonical skill instructions and declared input artifact contents.
   - Invokes a configured external adapter using an explicit argv array (no shell).
   - Validates returned envelope identity, module output types, input provenance, module version, and PASS evidence.
@@ -26,7 +31,7 @@
 - Versioned module exchange envelope, seven-module catalog, typed artifact outputs, and handoff rules.
 - Executable artifact validator: `tools/validate_artifact.py`.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
-- Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, media evidence, and external module execution requests.
+- Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, media evidence, external module execution requests, and workflow run plans/reports.
 
 ### Cross-shot continuity
 - `tools/continuity_engine.py` validates character identity/state lineage, event-backed costume/accessory/physical/action/scene/position changes, prop ownership/transfers/state/location/presence, axis crossings, screen direction, eyelines, anchors, camera paths, action-cut blocking, lighting, and lens changes.
@@ -49,20 +54,20 @@
 - Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
 - Release aggregation: `contracts/release-gate-report.schema.json`.
-- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, `examples/module-execution-request.example.json`, and M02/M03 continuity examples.
+- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, `examples/module-execution-request.example.json`, `examples/workflow-run-plan.example.json`, and M02/M03 continuity examples.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #271 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #271 |
-| Continuity engine, merger, and routing tests | PASS | Run #271 |
-| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #271 |
-| Complete unit suite | PASS — 156 tests | [Run #48461338410](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461338410](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #271 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.139 seconds | Run #271 |
+| Seven skill copies synchronized | PASS | Run #277 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #277 |
+| Continuity engine, merger, and routing tests | PASS | Run #277 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #277 |
+| Complete unit suite | PASS — 160 tests | [Run #48461637701](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461637701](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #277 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.953 seconds | Run #277 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
@@ -70,7 +75,7 @@
 
 | External module execution | Provider-neutral executor plus OpenAI-compatible Chat Completions adapter; local mock tests cover HTTP protocol and artifact persistence | Real provider credentials, billing, live model execution, and Codex runtime integration remain NOT RUN |
 
-| External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
+| External module execution | Provider-neutral executor, OpenAI-compatible adapter, ordered multi-module runner, catalog handoffs, and local mock tests | Actual AI provider credentials, live model execution, and Codex runtime integration remain NOT RUN |
 
 | Capability | Current scope | Remaining work |
 |---|---|---|
