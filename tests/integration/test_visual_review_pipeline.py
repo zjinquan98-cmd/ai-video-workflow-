@@ -12,6 +12,8 @@ from tools.visual_review_assistant_pack import build_packet, write_packet
 from tools.vision_review_batch import run_batch_review
 from tools.visual_review_human_confirm import compile_human_review
 from tools.visual_review_validator import validate_visual_review
+from tools.media_archive import archive_video
+from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -183,6 +185,89 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(report["sample_count"], 6)
             self.assertEqual(report["category_summary"]["wardrobe"]["PASS"], 6)
+            visual_report_path = workspace / "visual-review-report.json"
+            visual_report_path.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+
+            markers_path = root / "sync-markers.json"
+            markers_path.write_text(json.dumps({
+                "project_id": "continuity-demo",
+                "video_asset_id": "visual-review-e2e-video",
+                "markers": [{
+                    "event_id": "VISUAL-EVENT-1",
+                    "cue_id": "AUDIO-CUE-1",
+                    "visual_event_time_seconds": 1.0,
+                    "expected_offset_seconds": 0.0,
+                    "tolerance_ms": 100,
+                    "threshold_dbfs": -30.0,
+                    "min_duration_ms": 30,
+                    "search_before_ms": 100,
+                    "search_after_ms": 400,
+                    "review_note": "Synthetic transition at 1.0s; test fixture only.",
+                }],
+            }), encoding="utf-8")
+            sync_path = root / "media-sync-report.json"
+            sync_result = subprocess.run([
+                __import__("sys").executable, "-m", "tools.media_sync_analyzer",
+                "--video", str(video), "--markers", str(markers_path),
+                "--output", str(sync_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(sync_result.returncode, 0, sync_result.stdout + sync_result.stderr)
+
+            qc_path = root / "media-technical-qc-report.json"
+            qc_result = subprocess.run([
+                __import__("sys").executable, "-m", "tools.media_qc_analyzer",
+                "--video", str(video),
+                "--project-id", "continuity-demo",
+                "--video-asset-id", "visual-review-e2e-video",
+                "--output", str(qc_path),
+                "--black-min-seconds", "10",
+                "--freeze-min-seconds", "10",
+                "--silence-min-seconds", "10",
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(qc_result.returncode, 0, qc_result.stdout + qc_result.stderr)
+
+            archive_root = root / "archive"
+            acceptance_root = archive_root / "continuity-demo"
+            for shot_id in ("SH01", "SH02"):
+                archived = archive_video(
+                    video, archive_root, "continuity-demo", shot_id, "muse"
+                )
+                acceptance = evaluate_shot_media({
+                    "project_id": "continuity-demo",
+                    "shot_id": shot_id,
+                    "platform": "muse",
+                    "aspect_ratio": "4:3",
+                    "generate_audio": True,
+                    "duration_seconds": 2.0,
+                }, archived)
+                self.assertEqual(acceptance["status"], "PASS")
+                write_acceptance_report(
+                    acceptance,
+                    Path(archived["manifest_path"]).with_name("shot-acceptance.json"),
+                )
+
+            release_path = root / "m07-release-gate-report.json"
+            release_result = subprocess.run([
+                __import__("sys").executable, "-m", "tools.release_gate",
+                "--video", str(video),
+                "--continuity-sequence", str(continuity_path),
+                "--frame-manifest", str(manifest_path),
+                "--edit-timeline", str(timeline_path),
+                "--frame-sample-plan", str(plan_path),
+                "--visual-review-report", str(visual_report_path),
+                "--visual-review-input", str(review_input_path),
+                "--media-sync-report", str(sync_path),
+                "--technical-qc-report", str(qc_path),
+                "--shot-acceptance-dir", str(acceptance_root),
+                "--output", str(release_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
+            release_report = json.loads(release_path.read_text(encoding="utf-8"))
+            self.assertEqual(release_report["status"], "PASS")
+            self.assertEqual(release_report["pass_count"], 10)
+            self.assertEqual(release_report["not_run_count"], 0)
 
 
 if __name__ == "__main__":
