@@ -169,7 +169,7 @@ This command is a readiness gate, not a module executor. A PASS confirms the dec
 
 The aggregate readiness command supports an additional `--verify-content` flag. This reads every producer artifact's `content_ref` as a repository-relative UTF-8 JSON file, rejects absolute paths and traversal/symlink escapes, requires an object root, checks an optional declared SHA-256 against the exact file bytes, and checks any payload `project_id` against its producer envelope.
 
-For artifact types registered in `artifact_schemas`, the referenced payload is validated with the corresponding JSON Schema and semantic checks in `tools/validate_artifact.py`. The continuity-sequence and shot-spatial-sequence schemas are registered in that validator. Artifact types without a catalog schema mapping receive only the structural JSON, path, hash, and project-identity checks and are listed separately as `structure_only_artifact_ids`; they must not be described as schema-validated or semantically validated.
+For artifact types registered in `artifact_schemas`, the referenced payload is validated with the corresponding JSON Schema and semantic checks in `tools/validate_artifact.py`. The continuity-sequence and shot-spatial-sequence schemas are registered in that validator. Artifact types without a catalog schema mapping receive only JSON-object, path, hash, and project-identity checks and are listed separately as `structure_only_artifact_ids`; they must not be described as schema-validated or semantically validated. Non-JSON media payloads (for example, MP4 files) are not parsed as JSON; their path and optional SHA-256 are checked and they are listed as `binary_integrity_only_artifact_ids`. This is not a media decode or quality inspection.
 
 Example:
 
