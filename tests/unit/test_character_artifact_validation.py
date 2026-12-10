@@ -75,5 +75,48 @@ class CharacterBibleValidationTests(unittest.TestCase):
         self.assertTrue(any("identity_anchors must be unique" in e for e in validate("character_bible", self.valid)))
 
 
+
+class VoiceIdentitySpecValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "spec_id": "voice-spec-1", "version": "1.0.0",
+            "voices": [{
+                "voice_id": "voice-mina", "character_id": "character-1",
+                "language": "zh-CN", "accent": "standard Mandarin",
+                "perceived_age": "late teens", "pitch_range": "mid-high",
+                "timbre": "clear, lightly breathy", "resonance": "forward with soft chest resonance",
+                "articulation": "precise consonants, softened endings",
+                "speech_rhythm": "short phrases with deliberate pauses under stress",
+                "emotional_baseline": "restrained warmth with guarded delivery",
+                "pronunciation_rules": ["Keep retroflex initials natural, not exaggerated"],
+                "consistency_anchors": ["light breathiness", "short stress phrases"],
+                "avoidance_rules": ["No sudden pitch jumps", "No exaggerated theatrical projection"],
+                "reference_basis": "Approved character voice description and user-selected reference sample",
+                "sample_asset_refs": ["references/mina-voice.wav"],
+            }],
+        }
+
+    def test_valid_voice_identity_spec_passes(self):
+        self.assertEqual(validate("voice_identity_spec", self.valid), [])
+
+    def test_voice_ids_must_be_unique(self):
+        self.valid["voices"].append(dict(self.valid["voices"][0]))
+        self.assertTrue(any("voice_id values must be unique" in e for e in validate("voice_identity_spec", self.valid)))
+
+    def test_character_has_one_canonical_voice_identity(self):
+        voice = dict(self.valid["voices"][0])
+        voice["voice_id"] = "voice-mina-alt"
+        self.valid["voices"].append(voice)
+        self.assertTrue(any("exactly one canonical voice identity" in e for e in validate("voice_identity_spec", self.valid)))
+
+    def test_voice_consistency_anchors_must_be_unique(self):
+        self.valid["voices"][0]["consistency_anchors"].append("light breathiness")
+        self.assertTrue(any("consistency_anchors must be unique" in e for e in validate("voice_identity_spec", self.valid)))
+
+    def test_voice_identity_requires_reference_basis(self):
+        self.valid["voices"][0]["reference_basis"] = ""
+        self.assertTrue(any("reference_basis" in e for e in validate("voice_identity_spec", self.valid)))
+
+
 if __name__ == "__main__":
     unittest.main()
