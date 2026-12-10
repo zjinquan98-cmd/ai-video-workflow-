@@ -14,7 +14,7 @@ This document distinguishes:
 
 | Platform | Verified route | Status in this repository | Important boundary |
 |---|---|---|---|
-| Meta Muse (`https://muse.ai/`; user-confirmed) | Meta's personal AI agent with a dedicated Secure VM and browser. Meta separately announced Muse Video as a native-audio video model preview on July 7, 2026, saying it was coming to creators and Meta AI. Current Muse site confirms agent/browser capabilities; the official announcement still does not document a public video-generation API, request schema, or downloadable-result API. Meta Help Center says image/video generation is not yet available inside **Confidential VM**; that limitation must not be generalized to standard Secure VM. | **Agent handoff only; no verified public API or authenticated user-account generation test** | Treat Muse agent and Muse Video as related but distinct product surfaces. Check the user's actual Muse account/UI for video-generation availability and VM type. Do not infer Confidential VM limitations apply to standard Secure VM. Never request passwords, cookies, or session tokens. Use an agent handoff package and let the user authorize actions inside Muse. |
+| Meta Muse (`https://muse.ai/`; user-confirmed) | Meta's personal AI agent with a dedicated Secure VM and browser. Meta separately announced Muse Video as a native-audio video model preview on July 7, 2026, saying it was coming to creators and Meta AI. Meta's current Model API catalog documents Muse text models, Muse Image, Voice Transcribe, and SAM (including video understanding/segmentation), but does not list a video-generation model or video-generation endpoint. The official Muse Video announcement remains a preview described as coming soon to creators and Meta AI; no public video-generation request/retrieval API is documented in the official references checked on 2026-12-10. Meta Help Center says image/video generation is not yet available inside **Confidential VM**; that limitation must not be generalized to standard Secure VM. | **Agent handoff only; no verified public API or authenticated user-account generation test** | Treat Muse agent and Muse Video as related but distinct product surfaces. Check the user's actual Muse account/UI for video-generation availability and VM type. Do not infer Confidential VM limitations apply to standard Secure VM. Never request passwords, cookies, or session tokens. Use an agent handoff package and let the user authorize actions inside Muse. |
 | 即梦 | Official Volcengine Visual API uses `CVSync2AsyncSubmitTask` / `CVSync2AsyncGetResult` and the official Python SDK with AK/SK signing. The separate Ark Seedance task API uses Bearer API-key auth. | **Direct Visual SDK adapter and separate Ark adapter implemented with local tests; live account/model call NOT RUN** | Product/model access and account enablement must be confirmed. The direct adapter delegates AK/SK signing to the official SDK and implements the asynchronous task query/poll flow; model-specific parameters still require validation against the enabled product. |
 | LibTV | LibTV publishes an official Agent Plugin installation flow through its marketplace: add `https://github.com/liblib-ai/marketplace.git`, install `libtv@libtv`, then authorize a LibTV account in a new task. | **Official plugin route documented; not installed or authenticated by this repository** | Plugin installation is an agent-environment action, not a generic REST endpoint. The user must authorize the account. Do not claim it is connected until a real plugin call succeeds. |
 
@@ -125,7 +125,7 @@ Task states are explicit: `PENDING -> SUBMITTING -> SUBMITTED -> RUNNING -> SUCC
 
 Retry policy is deliberately conservative. Only a failure positively known to have occurred before provider submission may be marked retryable. Retrying requires the explicit `--confirm-no-provider-task` flag and is bounded by `max_attempts`. A timeout or connection loss after a submission may have reached the provider is ambiguous and must not be blindly retried, because that can create duplicate paid generations.
 
-The queue is a state ledger, not yet an autonomous worker: it does not poll providers, download results, or call external services. Provider calls remain a separate, explicit operation through `tools/video_generation_router.py`; do not use that router for paid generation unless you intend to submit a real task. Queue unit tests use local temporary files only.
+The queue is a persistent state ledger, not a continuously running background service. The explicit `tools/video_task_worker.py` CLI can dispatch one queued task, poll an existing 即梦/Ark provider task, download and archive a completed result, and complete a Muse/LibTV manual handoff from an actual local video file. Queue creation/show/retry operations themselves do not submit jobs. All live paid submissions remain opt-in and per-task.
 
 
 ## Generated media archive
@@ -165,7 +165,7 @@ python -m tools.video_task_worker dispatch \
   --allow-live-submit
 ```
 
-The worker never enables live submission by default. Muse/LibTV dispatch moves the queue item to `MANUAL_HANDOFF`; direct providers move it to `SUBMITTED` only when the adapter returns a real provider task ID. A transport exception after a possible submission is marked non-retryable for manual reconciliation to prevent duplicate paid jobs. Provider polling and automatic media retrieval remain a separate next integration step; `SUBMITTED` is not `SUCCEEDED`.
+The worker never enables live submission by default. Muse/LibTV dispatch moves the queue item to `MANUAL_HANDOFF`; direct providers move it to `SUBMITTED` only when the adapter returns a real provider task ID. A transport exception after a possible submission is marked non-retryable for manual reconciliation to prevent duplicate paid jobs. Polling and media retrieval are supported by the separate `poll` command for existing 即梦/Ark tasks; `SUBMITTED` is not `SUCCEEDED`. Muse/LibTV remain manual handoffs and must be completed with `complete-manual` after the actual result file is downloaded.
 
 
 Poll a submitted direct-provider task and archive the returned media when it is ready:
@@ -198,7 +198,7 @@ python -m tools.video_task_queue create \\
   --queue runs/<workflow>/video-queue.json
 ```
 
-The compiler requires both M04 and M05 `PASS` envelopes, exactly one declared visual manifest and one M05 `shot_audio_context` artifact, payloads contained within their respective task output directories, and matching artifact SHA-256 values. It validates every shot and all eight visual continuity fields, requires the M05 shot-ID set to match exactly, merges approved per-shot sound/synchronization notes and cue IDs, adds the combined contract to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The full workflow runner is not yet automatically chained to this builder; this is a verified artifact-to-queue handoff command, not an automatic M01–M07-to-provider pipeline.
+The compiler requires both M04 and M05 `PASS` envelopes, exactly one declared visual manifest and one M05 `shot_audio_context` artifact, payloads contained within their respective task output directories, and matching artifact SHA-256 values. It validates every shot and all eight visual continuity fields, requires the M05 shot-ID set to match exactly, merges approved per-shot sound/synchronization notes and cue IDs, adds the combined contract to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The workflow runner can optionally chain this local-only builder with `--build-video-queue`; it still does not dispatch provider jobs. Provider dispatch remains a separate explicit worker command.
 
 
 The M04-to-M05 catalog handoff now passes the exact `video_generation_requests` shot set into M05. M05 must return a matching `shot_audio_context` artifact; missing or extra shot IDs block queue creation.
@@ -215,6 +215,40 @@ python -m tools.workflow_runner \\
 
 When M04 and M05 have both returned PASS, the runner writes `video-generation-requests.json`, `video-queue.json`, and `video-queue-build-report.json` under the workflow output root. If either producer is blocked or the manifest/audio shot sets disagree, the sidecar report is BLOCKED and no provider job is submitted. This flag never enables paid generation; direct provider dispatch still needs the separate worker opt-in.
 
+
+
+
+## M07 shot-linked visual evidence and release gate
+
+After M06 has produced the final edit timeline and the actual rendered video exists, every video clip in the timeline must carry the authoritative M04 `shot_id`. Generate a review plan with three points per clip (near start, midpoint, near end):
+
+```bash
+python -m tools.frame_sample_plan_builder \
+  --timeline runs/project-001/edit-timeline.json \
+  --video-asset-id final-video-001 \
+  --output runs/project-001/frame-sample-plan.json
+
+python -m tools.media_frame_sampler \
+  --video runs/project-001/rendered-video.mp4 \
+  --plan runs/project-001/frame-sample-plan.json \
+  --output-dir runs/project-001/frame-evidence
+```
+
+M07's release gate now requires every ordered shot to have extracted `shot_start`, `shot_midpoint`, and `shot_end` evidence, plus a hash-verified `shot-acceptance.json` under the project archive directory. Missing shot frames or reports prevent release PASS. A reviewer must still assess the actual extracted images; frame extraction and hashes do not perform visual recognition.
+
+The final gate command includes:
+
+```bash
+python -m tools.release_gate \
+  --video runs/project-001/rendered-video.mp4 \
+  --continuity-sequence runs/project-001/cross-shot-continuity-sequence.json \
+  --frame-manifest runs/project-001/frame-evidence/frame-evidence-manifest.json \
+  --visual-review-report runs/project-001/visual-review-report.json \
+  --media-sync-report runs/project-001/media-sync-report.json \
+  --technical-qc-report runs/project-001/media-technical-qc-report.json \
+  --shot-acceptance-dir runs/media-archive/PROJECT_ID \
+  --output runs/project-001/release-gate-report.json
+```
 
 ## Manual Muse/LibTV result completion
 
