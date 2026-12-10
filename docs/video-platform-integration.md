@@ -110,3 +110,21 @@ Task states are explicit: `PENDING -> SUBMITTING -> SUBMITTED -> RUNNING -> SUCC
 Retry policy is deliberately conservative. Only a failure positively known to have occurred before provider submission may be marked retryable. Retrying requires the explicit `--confirm-no-provider-task` flag and is bounded by `max_attempts`. A timeout or connection loss after a submission may have reached the provider is ambiguous and must not be blindly retried, because that can create duplicate paid generations.
 
 The queue is a state ledger, not yet an autonomous worker: it does not poll providers, download results, or call external services. Provider calls remain a separate, explicit operation through `tools/video_generation_router.py`; do not use that router for paid generation unless you intend to submit a real task. Queue unit tests use local temporary files only.
+
+
+## Generated media archive
+
+After a platform returns a real downloadable video, save it locally and archive the original bytes before analysis:
+
+```bash
+python -m tools.media_archive \
+  --video runs/downloads/shot-001.mp4 \
+  --archive-root runs/media-archive \
+  --project-id project-001 \
+  --shot-id shot-001 \
+  --platform muse
+```
+
+The archive keeps the source media unchanged (no re-encoding), probes its actual streams with ffprobe, calculates SHA-256 while copying, and writes `media-manifest.json` with platform/task provenance, byte size, hash, and stream metadata. It rejects unsafe identifiers, symlink sources, unsupported extensions, empty/oversized files, and overwrites. The archive is local evidence; it does not prove that a provider generated the file unless the source and provider task provenance are genuine.
+
+Only after the archived media exists should the queue task be marked `SUCCEEDED`, using the actual video file path as `--result-path`. The queue now checks that this path resolves to an existing regular file. Then run the existing frame sampler, technical QC, visual review, A/V sync checks, and release gate against that same archived asset.
