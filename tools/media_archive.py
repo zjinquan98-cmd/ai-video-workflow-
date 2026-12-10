@@ -136,70 +136,110 @@ def archive_video(
     _reject_symlink_components(destination_dir, "archive destination")
     video_path = destination_dir / ("source" + source.suffix.lower())
     manifest_path = destination_dir / "media-manifest.json"
-    if video_path.exists() or manifest_path.exists():
-        raise MediaArchiveError("archive destination already contains a video or manifest")
+    if manifest_path.exists() or manifest_path.is_symlink():
+        raise MediaArchiveError("archive destination already contains a manifest")
 
-    fd, temp_name = tempfile.mkstemp(prefix="video-", suffix=source.suffix.lower(), dir=destination_dir)
-    digest = hashlib.sha256()
-    copied = 0
-    try:
+    recovering_orphan = video_path.exists() or video_path.is_symlink()
+    if recovering_orphan:
+        _reject_symlink_components(video_path, "archive video path")
+        if video_path.is_symlink() or not video_path.is_file():
+            raise MediaArchiveError("orphan archive video must be a regular non-symlink file")
+        unexpected = [item.name for item in destination_dir.iterdir() if item != video_path]
+        if unexpected:
+            raise MediaArchiveError(
+                "orphan archive destination contains additional unrecognized files: "
+                + ", ".join(sorted(unexpected))
+            )
+        source_digest = hashlib.sha256()
+        copied = 0
         with source.open("rb") as src:
             if _file_signature(os.fstat(src.fileno())) != source_signature:
-                raise MediaArchiveError("source file changed before archive copy began")
-            with os.fdopen(fd, "wb") as dst:
-                while True:
-                    chunk = src.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    copied += len(chunk)
-                    if copied > MAX_BYTES:
-                        raise MediaArchiveError("video exceeds 2 GiB archive limit")
-                    digest.update(chunk)
-                    dst.write(chunk)
-                dst.flush()
-                os.fsync(dst.fileno())
+                raise MediaArchiveError("source file changed before orphan recovery began")
+            for chunk in iter(lambda: src.read(1024 * 1024), b""):
+                copied += len(chunk)
+                source_digest.update(chunk)
             if _file_signature(os.fstat(src.fileno())) != source_signature:
-                raise MediaArchiveError("source file changed while it was being archived")
-        if _file_signature(source.stat()) != source_signature or copied != size:
-            raise MediaArchiveError("source file changed while it was being archived")
-        temp_video = Path(temp_name)
-        sha = digest.hexdigest()
-        temp_video.replace(video_path)
-        manifest = {
-            "manifest_version": "1.0.0",
-            "project_id": project_id,
-            "shot_id": shot_id,
-            "asset_id": asset_id,
-            "asset_version": asset_version,
-            "asset_role": asset_role,
-            "parent_asset_id": parent_asset_id,
-            "parent_asset_sha256": parent_asset_sha256,
-            "platform": platform,
-            "provider_task_id": provider_task_id,
-            "archived_at_utc": datetime.now(timezone.utc).isoformat(),
-            "file_name": video_path.name,
-            "size_bytes": copied,
-            "sha256": sha,
-            "media": media,
-            "source_file_name": source.name,
-            "reencoded": False,
-        }
-        manifest_errors = validate_artifact("media_archive_manifest", manifest)
-        if manifest_errors:
-            if video_path.exists():
-                video_path.unlink()
-            raise MediaArchiveError("archive manifest validation failed: " + "; ".join(manifest_errors))
-        temp_manifest = manifest_path.with_name(manifest_path.name + ".tmp")
+                raise MediaArchiveError("source file changed during orphan recovery")
+        archived_digest = hashlib.sha256()
+        archived_size = 0
+        with video_path.open("rb") as archived:
+            for chunk in iter(lambda: archived.read(1024 * 1024), b""):
+                archived_size += len(chunk)
+                archived_digest.update(chunk)
+        if (_file_signature(source.stat()) != source_signature or copied != size
+                or archived_size != size or archived_digest.digest() != source_digest.digest()):
+            raise MediaArchiveError(
+                "orphan archive video does not exactly match the incoming source; refusing recovery"
+            )
+        sha = source_digest.hexdigest()
+    else:
+        fd, temp_name = tempfile.mkstemp(prefix="video-", suffix=source.suffix.lower(), dir=destination_dir)
+        digest = hashlib.sha256()
+        copied = 0
         try:
-            temp_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            temp_manifest.replace(manifest_path)
-        except Exception:
-            if video_path.exists():
-                video_path.unlink()
-            raise
+            with source.open("rb") as src:
+                if _file_signature(os.fstat(src.fileno())) != source_signature:
+                    raise MediaArchiveError("source file changed before archive copy began")
+                with os.fdopen(fd, "wb") as dst:
+                    while True:
+                        chunk = src.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        copied += len(chunk)
+                        if copied > MAX_BYTES:
+                            raise MediaArchiveError("video exceeds 2 GiB archive limit")
+                        digest.update(chunk)
+                        dst.write(chunk)
+                    dst.flush()
+                    os.fsync(dst.fileno())
+                if _file_signature(os.fstat(src.fileno())) != source_signature:
+                    raise MediaArchiveError("source file changed while it was being archived")
+            if _file_signature(source.stat()) != source_signature or copied != size:
+                raise MediaArchiveError("source file changed while it was being archived")
+            sha = digest.hexdigest()
+            Path(temp_name).replace(video_path)
+        finally:
+            if Path(temp_name).exists():
+                Path(temp_name).unlink()
+
+    manifest = {
+        "manifest_version": "1.0.0",
+        "project_id": project_id,
+        "shot_id": shot_id,
+        "asset_id": asset_id,
+        "asset_version": asset_version,
+        "asset_role": asset_role,
+        "parent_asset_id": parent_asset_id,
+        "parent_asset_sha256": parent_asset_sha256,
+        "platform": platform,
+        "provider_task_id": provider_task_id,
+        "archived_at_utc": datetime.now(timezone.utc).isoformat(),
+        "file_name": video_path.name,
+        "size_bytes": copied,
+        "sha256": sha,
+        "media": media,
+        "source_file_name": source.name,
+        "reencoded": False,
+    }
+    manifest_errors = validate_artifact("media_archive_manifest", manifest)
+    if manifest_errors:
+        if not recovering_orphan and video_path.exists():
+            video_path.unlink()
+        raise MediaArchiveError("archive manifest validation failed: " + "; ".join(manifest_errors))
+    fd, manifest_temp_name = tempfile.mkstemp(prefix="manifest-", suffix=".tmp", dir=destination_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        Path(manifest_temp_name).replace(manifest_path)
+    except Exception:
+        if not recovering_orphan and video_path.exists():
+            video_path.unlink()
+        raise
     finally:
-        if Path(temp_name).exists():
-            Path(temp_name).unlink()
+        if Path(manifest_temp_name).exists():
+            Path(manifest_temp_name).unlink()
 
     return {"video_path": str(video_path), "manifest_path": str(manifest_path),
             "asset_id": asset_id, "asset_version": asset_version, "asset_role": asset_role,
