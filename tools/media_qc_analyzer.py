@@ -39,7 +39,7 @@ def _run(command: list[str], timeout: int = 600) -> subprocess.CompletedProcess[
 
 def probe(video_path: Path) -> dict[str, Any]:
     result = _run([
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json",
+        "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json",
         str(video_path),
     ])
     if result.returncode != 0:
@@ -71,6 +71,10 @@ def probe(video_path: Path) -> dict[str, Any]:
             "width": video.get("width"),
             "height": video.get("height"),
             "frame_rate": video.get("avg_frame_rate"),
+            "nominal_frame_rate": video.get("r_frame_rate"),
+            "frame_count": int(video["nb_read_frames"]) if str(video.get("nb_read_frames", "")).isdigit() else None,
+            "pixel_format": video.get("pix_fmt"),
+            "profile": video.get("profile"),
         },
         "audio": None if not audios else {
             "codec": audios[0].get("codec_name"),
@@ -122,17 +126,19 @@ def analyze(video_path: Path, project_id: str, video_asset_id: str, black_min_se
     if not video_path.is_file():
         raise MediaQCError(f"video file does not exist: {video_path}")
     media = probe(video_path)
-    if media["audio"] is None:
-        raise MediaQCError("audio stream is missing; technical A/V QC is BLOCKED")
     filters = (
         f"blackdetect=d={black_min_seconds}:pix_th=0.10,"
         f"freezedetect=n=-60dB:d={freeze_min_seconds}"
     )
-    audio_filters = f"silencedetect=n={silence_threshold_db}dB:d={silence_min_seconds},volumedetect"
-    result = _run([
+    command = [
         "ffmpeg", "-nostdin", "-hide_banner", "-i", str(video_path),
-        "-vf", filters, "-af", audio_filters, "-f", "null", "-",
-    ])
+        "-vf", filters,
+    ]
+    if media["audio"] is not None:
+        audio_filters = f"silencedetect=n={silence_threshold_db}dB:d={silence_min_seconds},volumedetect"
+        command.extend(["-af", audio_filters])
+    command.extend(["-f", "null", "-"])
+    result = _run(command)
     if result.returncode != 0:
         raise MediaQCError(f"ffmpeg technical analysis failed: {result.stderr.strip()}")
     findings = parse_ffmpeg_diagnostics(result.stderr)
