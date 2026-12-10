@@ -19,10 +19,13 @@ python -m tools.media_acceptance_pipeline \
   --timeline path/to/edit-timeline.json \
   --continuity-sequence path/to/continuity-sequence.json \
   --video-asset-id rendered-cut-v1 \
+  --asset-archive-root runs/archive \
   --output-dir path/to/acceptance-run
 ```
 
-The output package contains objective technical QC, a deterministic frame sample plan, hash-addressed JPEG evidence, an evidence-linked visual-review packet, an offline human-review HTML worksheet, an explicitly empty manual candidate file, and a prepared vision-review workspace.
+When `--asset-archive-root` is supplied, the pipeline first verifies every M06 video clip's source asset ID and version against the archived manifest, recomputes each source file's SHA-256 and size, probes the actual media duration, and checks source-in/source-out boundaries and clip duration mapping. A mismatch blocks the run before the review workspace is created. If the archive root is omitted, the report marks this stage `NOT RUN`; the release gate will not allow an overall PASS without the separate archive check.
+
+The output package contains a timeline asset provenance report, objective technical QC, a deterministic frame sample plan, hash-addressed JPEG evidence, an evidence-linked visual-review packet, an offline human-review HTML worksheet, an explicitly empty manual candidate file, and a prepared vision-review workspace.
 
 The HTML worksheet embeds the sampled frames and approved continuity context for local, offline review. Its candidate list is intentionally empty: no vision model was called and no AI findings are implied. A reviewer can assess the eight continuity categories per frame, export the human decision JSON, and then validate/compile it with the existing human-confirmation tools. The worksheet does not make a release decision.
 
