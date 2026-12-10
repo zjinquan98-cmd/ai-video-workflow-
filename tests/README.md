@@ -7,9 +7,10 @@ This directory contains executable repository checks and plans for higher-level 
 - `unit/test_skill_layout.py`: verifies all seven canonical skill files and Codex project copies, frontmatter, byte-for-byte equality, and documented paths.
 - `unit/test_module_contracts.py`: checks schema/catalog structure, module IDs, typed handoffs, and skill-to-module consistency.
 - `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
+- `unit/test_media_qc_analyzer.py`: tests parsing of FFmpeg black-frame, freeze, silence, and sample-level audio statistics.
 - `unit/test_media_frame_sampler.py`: tests frame-plan schema validation, unique sample IDs, safe output identifiers, and timestamp bounds.
 - `unit/test_media_sync_analyzer.py`: tests PCM onset detection, lead/lag sign, tolerance evaluation, missing events, marker validation, report schema, and anti-false-PASS semantics.
-- `integration/test_media_sync_cli.py`: uses ffmpeg to generate a synthetic audiovisual clip, then runs real ffprobe/ffmpeg frame extraction and audio onset analysis; verifies JPEG evidence hashes, aligned events, and missing-event detection.
+- `integration/test_media_sync_cli.py`: uses ffmpeg to generate a synthetic audiovisual clip, then runs real ffprobe/ffmpeg frame extraction, audio onset analysis, and black/freeze/silence technical QC.
 - `unit/test_continuity_merge.py`: tests deterministic M02/M03 artifact merging, project/shot-order matching, ordered per-shot coverage, output persistence/read-back, and overwrite protection.
 - `unit/test_continuity_engine.py`: exercises ordered per-character state lineage, immutable identity references, event-backed costume/accessory/physical/action/scene/position changes, prop ownership/state/location and presence changes, conflicting same-shot prop snapshots, event integrity, 180-degree axis gates, screen direction, eyelines, fixed anchors, camera-path speed and endpoint checks, action-cut blocking, lighting and lens-change gates, and camera-position joins.
 - `stress/test_continuity_scale.py`: exercises a multi-hundred-shot, multi-character, multi-prop state ledger with event-backed costume and prop transitions to detect unacceptable validation regressions.
@@ -18,6 +19,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `tools/validate_artifact.py`: command-line validator for module envelopes, shot/character/audio/timeline artifacts, sync marker sets, and measured media sync reports.
 - `tools/media_sync_analyzer.py`: extracts actual video audio with ffmpeg and measures threshold-based waveform onset against reviewer-authored visual timestamps.
 - `tools/media_frame_sampler.py`: extracts selected review frames, records dimensions and SHA-256 hashes, and writes a schema-validated evidence manifest.
+- `tools/media_qc_analyzer.py`: detects black intervals, frozen frames, silence intervals, and sample-peak/mean-volume metrics in actual media.
 - `.github/workflows/skill-layout-tests.yml`: installs Python dependencies and ffmpeg/ffprobe, then runs unit, real-media synthetic integration, and continuity scale tests on pushes to `main`, pull requests, and manual dispatch.
 
 Install the development dependency and run tests from the repository root:
