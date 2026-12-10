@@ -246,9 +246,20 @@ The validator checks exact frame IDs and SHA-256 values, re-hashes the actual fr
 
 ## Final Evidence-aggregated Release Gate
 
-After M04 continuity, frame extraction/review, audio onset measurement, and technical media QC are complete, execute the M07 release gate:
+After M04 continuity, frame extraction/review, audio onset measurement, and technical media QC are complete, execute the M07 release gate.
 
-```bash
+First complete the full-duration human listening checklist and generate its validated report:
+
+\`\`\`bash
+python -m tools.audio_review_validator \
+  --video path/to/rendered-video.mp4 \
+  --review path/to/audio-review-input.json \
+  --output path/to/audio-review-report.json
+\`\`\`
+
+Then execute the M07 release gate with **both** audio evidence files. Omitting either option leaves the audio-listening check NOT RUN and prevents release PASS.
+
+\`\`\`bash
 python -m tools.release_gate \
   --video path/to/rendered-video.mp4 \
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \
@@ -259,12 +270,13 @@ python -m tools.release_gate \
   --visual-review-input path/to/visual-review-input.json \
   --media-sync-report path/to/media-sync-report.json \
   --technical-qc-report path/to/media-technical-qc-report.json \
+  --audio-review-input path/to/audio-review-input.json \
+  --audio-review-report path/to/audio-review-report.json \
   --shot-acceptance-dir path/to/media-archive/PROJECT_ID \
   --output path/to/release-gate-report.json
-```
+\`\`\`
 
-The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, three-point frame coverage for every ordered shot, per-shot metadata acceptance and archive hashes, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
-
+The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, three-point frame coverage for every ordered shot, per-shot metadata acceptance and archive hashes, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See \`docs/release-gate.md\`.
 ## External Module Execution Adapter
 
 When an actual external agent adapter is configured, execute a module with:
