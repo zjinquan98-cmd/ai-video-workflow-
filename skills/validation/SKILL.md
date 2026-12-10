@@ -200,9 +200,14 @@ When actual rendered media is available, require reviewer-authored frame event m
 
 ## Frame Evidence Collection
 
-Before visual continuity review, extract representative frames from the actual rendered video using a reviewer-authored `frame_sample_plan`:
+Before visual continuity review, build a deterministic sample plan from the approved M06 edit timeline. Every video clip in that timeline must carry its authoritative M04 `shot_id`:
 
 ```bash
+python -m tools.frame_sample_plan_builder \
+  --timeline path/to/edit-timeline.json \
+  --video-asset-id final-video-001 \
+  --output path/to/frame-sample-plan.json
+
 python -m tools.media_frame_sampler \
   --video path/to/rendered-video.mp4 \
   --plan path/to/frame-sample-plan.json \
@@ -210,7 +215,7 @@ python -m tools.media_frame_sampler \
 python -m tools.validate_artifact --schema media_frame_evidence --input path/to/frame-evidence/frame-evidence-manifest.json
 ```
 
-The sampler records timestamp, shot ID, purpose, image dimensions, file size, SHA-256, media metadata, and ffmpeg/ffprobe versions. It collects evidence only; a reviewer or capable vision system must inspect the frames and record actual findings. Frame extraction alone is never a visual-continuity PASS.
+The builder creates near-start, midpoint, and near-end samples for each video clip, converts the declared timeline timebase, and refuses missing/unsafe shot IDs. The sampler records timestamp, shot ID, purpose, image dimensions, file size, SHA-256, media metadata, and ffmpeg/ffprobe versions. The release gate requires all three sample purposes for every ordered shot. Extraction and hashing establish provenance only; a reviewer or capable vision system must inspect the actual frames and record findings.
 
 ## Objective Technical Media QC
 
@@ -254,7 +259,7 @@ python -m tools.release_gate \
   --output path/to/release-gate-report.json
 ```
 
-The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
+The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, three-point frame coverage for every ordered shot, per-shot metadata acceptance and archive hashes, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
 
 ## External Module Execution Adapter
 
