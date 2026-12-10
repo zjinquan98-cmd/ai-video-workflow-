@@ -55,7 +55,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
 
 
     def test_rejects_unsupported_jimeng_options_during_bundle_preflight(self):
-        request = self.request("jimeng_visual")
+        request = self.request("jimeng_visual", "shot-jimeng")
         with self.assertRaisesRegex(PlatformBundleError, "does not currently expose.*duration_seconds"):
             build_bundle([request])
 
@@ -76,7 +76,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             build_bundle([request])
 
     def test_rejects_ark_reference_assets_during_bundle_preflight(self):
-        request = self.request("volcengine_ark")
+        request = self.request("volcengine_ark", "shot-ark")
         request["first_frame_path"] = "refs/first.png"
         with self.assertRaisesRegex(PlatformBundleError, "text prompts only"):
             build_bundle([request])
