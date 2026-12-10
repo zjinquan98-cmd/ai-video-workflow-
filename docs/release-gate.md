@@ -9,6 +9,7 @@ The release gate requires:
 3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes.
 4. M07 media sync report measured from the target video's audio track.
 5. M07 technical QC report from the same target video.
+6. One identity-matched, hash-verified per-shot media acceptance report for every shot in the ordered continuity sequence.
 
 ## Run
 
@@ -20,6 +21,7 @@ python -m tools.release_gate \\
   --visual-review-report path/to/visual-review-report.json \\
   --media-sync-report path/to/media-sync-report.json \\
   --technical-qc-report path/to/media-technical-qc-report.json \\
+  --shot-acceptance-dir runs/archive/PROJECT_ID \\
   --output path/to/release-gate-report.json
 python -m tools.validate_artifact --schema release_gate_report --input path/to/release-gate-report.json
 ```
