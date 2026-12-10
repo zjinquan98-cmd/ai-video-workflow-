@@ -134,7 +134,7 @@ class VisionReviewAdapterTests(unittest.TestCase):
     def test_frame_hash_mismatch_is_rejected_before_network_request(self):
         with tempfile.TemporaryDirectory() as directory:
             packet, image, _ = self.make_packet(Path(directory))
-            image.write_bytes(b"changed")
+            image.write_bytes(b"X" * len(image.read_bytes()))
             with patch("adapters.openai_compatible_vision_review.probe_frame") as probe:
                 with self.assertRaisesRegex(VisionReviewAdapterError, "SHA-256 mismatch"):
                     prepare_vision_request(packet)
