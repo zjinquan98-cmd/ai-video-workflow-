@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,16 @@ SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 class TimelineAssetProvenanceError(RuntimeError):
     pass
+
+
+def _has_symlink_component(path: Path) -> bool:
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
 
 
 def _time_scale(timebase: dict[str, Any]) -> float:
@@ -37,8 +48,8 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
     errors = validate_artifact("edit_timeline", timeline)
     if errors:
         raise TimelineAssetProvenanceError("edit timeline contract invalid: " + "; ".join(errors))
-    if archive_root.is_symlink() or not archive_root.is_dir():
-        raise TimelineAssetProvenanceError("asset archive root must be an existing non-symlink directory")
+    if _has_symlink_component(archive_root) or not archive_root.is_dir():
+        raise TimelineAssetProvenanceError("asset archive root must be an existing directory without symlink traversal")
     root = archive_root.resolve()
     if not isinstance(timeline.get("project_id"), str) or not SAFE_ID.fullmatch(timeline["project_id"]):
         raise TimelineAssetProvenanceError("timeline project_id must be a safe filesystem identifier")
@@ -68,8 +79,7 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
         shot_dir = project_dir / shot_id
         asset_dir = shot_dir if asset_id == "source" else shot_dir / "assets" / asset_id
         manifest_path = asset_dir / "media-manifest.json"
-        if (project_dir.is_symlink() or shot_dir.is_symlink() or asset_dir.is_symlink()
-                or manifest_path.is_symlink() or not manifest_path.is_file()
+        if (_has_symlink_component(manifest_path) or not manifest_path.is_file()
                 or not project_dir.resolve().is_relative_to(root)
                 or not shot_dir.resolve().is_relative_to(root)
                 or not asset_dir.resolve().is_relative_to(root)):
@@ -99,7 +109,7 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
         if not isinstance(file_name, str) or Path(file_name).name != file_name:
             raise TimelineAssetProvenanceError(f"clip {clip_id}: unsafe archived media filename")
         media_path = asset_dir / file_name
-        if media_path.is_symlink() or not media_path.is_file() or media_path.resolve().parent != asset_dir.resolve():
+        if _has_symlink_component(media_path) or not media_path.is_file() or media_path.resolve().parent != asset_dir.resolve():
             raise TimelineAssetProvenanceError(f"clip {clip_id}: archived media file missing or unsafe")
         actual_size = media_path.stat().st_size
         if actual_size != manifest.get("size_bytes"):
