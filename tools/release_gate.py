@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,10 @@ from tools.validate_artifact import validate as validate_artifact
 
 class ReleaseGateError(RuntimeError):
     pass
+
+
+SAFE_SHOT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+SAFE_SHA256 = re.compile(r"^[a-f0-9]{64}$")
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
@@ -58,6 +63,10 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
     shot_order = continuity.get("shot_order")
     if not isinstance(shot_order, list) or not shot_order:
         return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence has no ordered shot IDs.")
+    if any(not isinstance(shot_id, str) or not SAFE_SHOT_ID.fullmatch(shot_id) for shot_id in shot_order):
+        return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence contains an unsafe shot ID.")
+    if len(shot_order) != len(set(shot_order)):
+        return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence contains duplicate shot IDs.")
     reports = []
     archive_root = acceptance_dir.resolve()
     for shot_id in shot_order:
@@ -65,19 +74,26 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
         report_path = shot_dir / "shot-acceptance.json"
         if shot_dir.is_symlink() or report_path.is_symlink() or not report_path.is_file():
             return _check("shot_media_acceptance", "BLOCKED", f"Missing or unsafe acceptance report for shot {shot_id}.")
-        report = _read_json(report_path, f"shot acceptance report for {shot_id}")
+        try:
+            report = _read_json(report_path, f"shot acceptance report for {shot_id}")
+        except ReleaseGateError as exc:
+            return _check("shot_media_acceptance", "BLOCKED", str(exc))
         errors = validate_artifact("shot_media_acceptance", report)
         if errors:
             return _check("shot_media_acceptance", "BLOCKED", f"Invalid acceptance report for shot {shot_id}: " + "; ".join(errors))
         if report.get("project_id") != continuity.get("project_id") or report.get("shot_id") != shot_id:
             return _check("shot_media_acceptance", "FAIL", f"Project/shot identity mismatch in acceptance report for {shot_id}.")
-        media_path = Path(report["archive_video_path"])
+        media_value = report.get("archive_video_path")
+        digest = report.get("archive_sha256")
+        if not isinstance(media_value, str) or not media_value.strip() or not isinstance(digest, str) or not SAFE_SHA256.fullmatch(digest):
+            return _check("shot_media_acceptance", "BLOCKED", f"Missing or invalid media path/hash for shot {shot_id}.")
+        media_path = Path(media_value)
         if media_path.is_symlink():
             return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is a symlink.")
         resolved_media = media_path.resolve()
         if archive_root not in resolved_media.parents or not resolved_media.is_file():
             return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is missing or outside the project archive.")
-        if sha256_file(resolved_media) != report["archive_sha256"]:
+        if sha256_file(resolved_media) != digest:
             return _check("shot_media_acceptance", "FAIL", f"Archived media SHA-256 mismatch for shot {shot_id}.")
         reports.append(report)
     review_ids = [report["shot_id"] for report in reports if report["status"] == "REVIEW_REQUIRED"]
