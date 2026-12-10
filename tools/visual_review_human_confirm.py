@@ -82,6 +82,8 @@ def compile_human_review(
     if decisions.get("packet_sha256") != sha256_file(packet_path):
         raise HumanConfirmationError("human decisions refer to a different review packet")
 
+    manifest_samples = {item["sample_id"]: item for item in manifest["samples"]}
+    manifest_root = manifest_path.parent.resolve()
     packet_frames = packet.get("frames")
     if not isinstance(packet_frames, list) or not packet_frames:
         raise HumanConfirmationError("review packet must contain at least one frame")
@@ -90,7 +92,21 @@ def compile_human_review(
         sample_id = frame.get("sample_id")
         if not isinstance(sample_id, str) or sample_id in frame_by_id:
             raise HumanConfirmationError("review packet has missing or duplicate sample_id")
+        if sample_id not in manifest_samples:
+            raise HumanConfirmationError(f"packet frame is absent from manifest: {sample_id}")
+        source = manifest_samples[sample_id]
+        if frame.get("image_file") != source["image_file"] or frame.get("sha256") != source["sha256"]:
+            raise HumanConfirmationError(f"packet frame metadata differs from manifest: {sample_id}")
+        image_path = manifest_root / source["image_file"]
+        if image_path.is_symlink() or not image_path.is_file() or image_path.resolve().parent != manifest_root:
+            raise HumanConfirmationError(f"unsafe or missing frame evidence: {sample_id}")
+        if image_path.stat().st_size != source["file_size_bytes"]:
+            raise HumanConfirmationError(f"frame file size changed since packet compilation: {sample_id}")
+        if sha256_file(image_path) != source["sha256"]:
+            raise HumanConfirmationError(f"frame bytes changed since packet compilation: {sample_id}")
         frame_by_id[sample_id] = frame
+    if set(frame_by_id) != set(manifest_samples):
+        raise HumanConfirmationError("packet must cover every frame manifest sample exactly once")
 
     response_schema = packet.get("candidate_response_schema")
     if not isinstance(response_schema, dict):
