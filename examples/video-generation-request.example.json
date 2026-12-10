@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0.0",
+  "project_id": "demo-project",
+  "shot_id": "shot-001",
+  "platform": "muse",
+  "prompt": "2000年代初家用DV随拍质感。单一连续手持镜头，人物从门口自然走入房间，动作和空间位置保持连续。不得自动添加字幕或背景音乐。",
+  "aspect_ratio": "16:9",
+  "reference_assets": []
+}
