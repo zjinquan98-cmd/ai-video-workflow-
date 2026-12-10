@@ -22,7 +22,9 @@
         "native_audio": "unknown",
         "first_frame": "unknown",
         "reference_images": "unknown",
-        "reference_video": "unknown"
+        "reference_video": "unknown",
+        "seed": "unknown",
+        "dynamic_range": "unknown"
       },
       "constraints": [
         "Manual handoff only; local reference paths are not proof of provider accessibility."
@@ -40,7 +42,9 @@
         "native_audio": "unknown",
         "first_frame": "manual_ui_dependent",
         "reference_images": "manual_ui_dependent",
-        "reference_video": "manual_ui_dependent"
+        "reference_video": "manual_ui_dependent",
+        "seed": "unknown",
+        "dynamic_range": "unknown"
       },
       "constraints": [
         "Consumer website/app route; do not infer developer API entitlement."
@@ -133,7 +137,9 @@
         "native_audio": "unknown",
         "first_frame": "unknown",
         "reference_images": "unknown",
-        "reference_video": "unknown"
+        "reference_video": "unknown",
+        "seed": "unknown",
+        "dynamic_range": "unknown"
       },
       "constraints": [
         "Plugin installation, authorization, and live execution are not verified."
