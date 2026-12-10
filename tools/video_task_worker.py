@@ -43,7 +43,7 @@ def dispatch_queued_task(
     if record_path.exists():
         raise WorkerError(f"dispatch record already exists: {record_path}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    transition_task(queue_path, task_id, "SUBMITTING", note="Dispatch started by explicit worker command.")
+    transition_task(queue_path, task_id, "SUBMITTING", note="Dispatch started by explicit worker command.", expected_status="PENDING")
     try:
         record = dispatch_request(task["request"], record_path, repo_root=repo_root) if repo_root else dispatch_request(task["request"], record_path)
         result = record["result"]
