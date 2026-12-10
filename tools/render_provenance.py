@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Create and verify a hash-bound post-render receipt for a final video."""
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from tools.media_hash import sha256_file
+from tools.media_qc_analyzer import probe, MediaQCError
+from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
+from tools.validate_artifact import validate as validate_artifact
+
+
+class RenderProvenanceError(RuntimeError):
+    pass
+
+
+def _read_json(path: Path, label: str) -> dict[str, Any]:
+    if path.is_symlink() or not path.is_file():
+        raise RenderProvenanceError(f"{label} must be an existing regular non-symlink file")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RenderProvenanceError(f"cannot read {label}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise RenderProvenanceError(f"{label} must be a JSON object")
+    return value
+
+
+def create_render_receipt(
+    video_path: Path,
+    timeline_path: Path,
+    archive_root: Path,
+    renderer_name: str,
+    renderer_version: str,
+) -> dict[str, Any]:
+    for label, path in (("rendered video", video_path), ("timeline", timeline_path)):
+        if path.is_symlink() or not path.is_file():
+            raise RenderProvenanceError(f"{label} must be an existing regular non-symlink file")
+    if not isinstance(renderer_name, str) or not renderer_name.strip():
+        raise RenderProvenanceError("renderer_name must be non-empty")
+    if not isinstance(renderer_version, str) or not renderer_version.strip():
+        raise RenderProvenanceError("renderer_version must be non-empty")
+    timeline = _read_json(timeline_path, "edit timeline")
+    try:
+        source_report = verify_timeline_assets(timeline, archive_root)
+        media = probe(video_path)
+    except (OSError, ValueError, KeyError, TypeError, MediaQCError, TimelineAssetProvenanceError) as exc:
+        raise RenderProvenanceError(f"render receipt preflight failed: {exc}") from exc
+    size = video_path.stat().st_size
+    if size <= 0:
+        raise RenderProvenanceError("rendered video is empty")
+    receipt = {
+        "receipt_version": "1.0.0",
+        "project_id": timeline["project_id"],
+        "timeline_id": timeline["timeline_id"],
+        "timeline_version": timeline["timeline_version"],
+        "timeline_sha256": sha256_file(timeline_path),
+        "rendered_video": {
+            "file_name": video_path.name,
+            "size_bytes": size,
+            "sha256": sha256_file(video_path),
+            "duration_seconds": media.get("duration_seconds"),
+            "media": media,
+        },
+        "renderer": {"name": renderer_name.strip(), "version": renderer_version.strip()},
+        "source_assets": source_report["clips"],
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "attestation_mode": "post_render_operator_record",
+        "scope_boundary": (
+            "Binds the exact final-video bytes to the exact timeline bytes and freshly verified source-asset "
+            "hashes at receipt creation. Renderer identity is operator-declared. This receipt does not "
+            "independently prove that the renderer consumed the declared timeline or that output frames "
+            "visually implement its edit decisions."
+        ),
+    }
+    errors = validate_artifact("render_provenance_receipt", receipt)
+    if errors:
+        raise RenderProvenanceError("receipt contract invalid: " + "; ".join(errors))
+    return receipt
+
+
+def verify_render_receipt(
+    receipt: dict[str, Any],
+    video_path: Path,
+    timeline_path: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    errors = validate_artifact("render_provenance_receipt", receipt)
+    if errors:
+        raise RenderProvenanceError("receipt contract invalid: " + "; ".join(errors))
+    for label, path in (("rendered video", video_path), ("timeline", timeline_path)):
+        if path.is_symlink() or not path.is_file():
+            raise RenderProvenanceError(f"{label} is missing or unsafe")
+    timeline = _read_json(timeline_path, "edit timeline")
+    if (receipt["project_id"] != timeline["project_id"]
+            or receipt["timeline_id"] != timeline["timeline_id"]
+            or receipt["timeline_version"] != timeline["timeline_version"]
+            or receipt["timeline_sha256"] != sha256_file(timeline_path)):
+        raise RenderProvenanceError("receipt timeline identity or SHA-256 is stale")
+    rendered = receipt["rendered_video"]
+    if (rendered["file_name"] != video_path.name
+            or rendered["size_bytes"] != video_path.stat().st_size
+            or rendered["sha256"] != sha256_file(video_path)):
+        raise RenderProvenanceError("final video identity, size, or SHA-256 differs from receipt")
+    try:
+        current_sources = verify_timeline_assets(timeline, archive_root)
+        current_media = probe(video_path)
+    except (OSError, ValueError, KeyError, TypeError, MediaQCError, TimelineAssetProvenanceError) as exc:
+        raise RenderProvenanceError(f"release-time provenance revalidation failed: {exc}") from exc
+    if receipt["source_assets"] != current_sources["clips"]:
+        raise RenderProvenanceError("source asset identities or hashes differ from the receipt")
+    recorded_duration = rendered.get("duration_seconds")
+    actual_duration = current_media.get("duration_seconds")
+    if (not isinstance(recorded_duration, (int, float))
+            or not isinstance(actual_duration, (int, float))
+            or abs(float(recorded_duration) - float(actual_duration)) > 0.001):
+        raise RenderProvenanceError("final video measured duration differs from receipt")
+    return {
+        "status": "PASS",
+        "project_id": timeline["project_id"],
+        "timeline_id": timeline["timeline_id"],
+        "timeline_sha256": receipt["timeline_sha256"],
+        "video_sha256": rendered["sha256"],
+        "verified_source_clip_count": len(current_sources["clips"]),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video", required=True, type=Path)
+    parser.add_argument("--timeline", required=True, type=Path)
+    parser.add_argument("--archive-root", required=True, type=Path)
+    parser.add_argument("--renderer", required=True)
+    parser.add_argument("--renderer-version", required=True)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        if args.output.exists() or args.output.is_symlink():
+            raise RenderProvenanceError("receipt output already exists")
+        receipt = create_render_receipt(
+            args.video, args.timeline, args.archive_root, args.renderer, args.renderer_version
+        )
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    except (OSError, ValueError, KeyError, TypeError, RenderProvenanceError) as exc:
+        print(json.dumps({"status": "BLOCKED", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({"status": "PASS", "output": str(args.output), "video_sha256": receipt["rendered_video"]["sha256"]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
