@@ -111,8 +111,8 @@ def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: di
             raise VideoAdapterError("resolution must be a non-empty string")
         if "generate_audio" in options and not isinstance(options["generate_audio"], bool):
             raise VideoAdapterError("generate_audio must be a boolean")
-        if "seed" in options and (not isinstance(options["seed"], int) or isinstance(options["seed"], bool) or not 0 <= options["seed"] <= 2**64 - 1):
-            raise VideoAdapterError("seed must be an unsigned 64-bit integer")
+        if "seed" in options and (not isinstance(options["seed"], int) or isinstance(options["seed"], bool) or not -1 <= options["seed"] <= 2**64 - 1):
+            raise VideoAdapterError("seed must be -1 or an unsigned 64-bit integer")
         if "return_last_frame" in options and not isinstance(options["return_last_frame"], bool):
             raise VideoAdapterError("return_last_frame must be a boolean")
         body.update(options)
