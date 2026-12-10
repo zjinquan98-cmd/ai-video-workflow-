@@ -14,7 +14,7 @@
   - Validates returned envelope identity, module output types, input provenance, module version, and PASS evidence.
   - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
   - Protects existing output directories and does not store adapter environment variables or credentials.
-  - Includes `adapters/openai_compatible_chat.py` for OpenAI-compatible Chat Completions endpoints, configurable by environment variables; CI uses a local HTTP mock, and no live provider credentials or requests have been used.
+  - Includes `adapters/openai_compatible_chat.py` for OpenAI-compatible Chat Completions endpoints, a placeholder-only `.env.example`, `.gitignore` protection, and a redacted `--check-config` command. CI uses a local HTTP mock; no live provider credentials or requests have been used.
 - Provider-neutral external module executor: `tools/module_executor.py`.
   - Loads the canonical skill instructions and declared input artifact contents.
   - Invokes a configured external adapter using an explicit argv array (no shell).
