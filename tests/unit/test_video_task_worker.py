@@ -78,7 +78,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
             def fake_archive(*args, **kwargs):
                 archived_file.parent.mkdir(parents=True, exist_ok=True)
                 archived_file.write_bytes(b"downloaded-video")
-                return {"video_path": str(archived_file), "sha256": "a" * 64}
+                return {"video_path": str(archived_file), "manifest_path": str(archived_file.parent / "media-manifest.json"), "sha256": "a" * 64, "media": {"duration_seconds": 5.0, "video": {"width": 1280, "height": 720}, "audio": {"codec": "aac"}}}
 
             with patch("adapters.volcengine_video.query_video", return_value={
                 "status": "SUCCEEDED", "video_url": "https://media.example/video.mp4"
@@ -88,6 +88,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                         result = poll_queued_task(queue, "p1::s1", root / "downloads", root / "archive")
             self.assertTrue(result["media_archived"])
             self.assertEqual(result["task"]["status"], "SUCCEEDED")
+            self.assertEqual(result["acceptance"]["status"], "PASS")
             self.assertTrue(archived_file.is_file())
 
 
@@ -108,12 +109,13 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 self.assertIsNone(provider_task_id)
                 archived.parent.mkdir(parents=True, exist_ok=True)
                 archived.write_bytes(source.read_bytes())
-                return {"video_path": str(archived), "sha256": "b" * 64}
+                return {"video_path": str(archived), "manifest_path": str(archived.parent / "media-manifest.json"), "sha256": "b" * 64, "media": {"duration_seconds": 5.0, "video": {"width": 1280, "height": 720}, "audio": {"codec": "aac"}}}
 
             with patch("tools.video_task_worker.archive_video", side_effect=fake_archive):
                 result = complete_manual_task(queue, "p1::s1", source, root / "archive")
             self.assertEqual(result["task"]["status"], "SUCCEEDED")
             self.assertTrue(result["media_archived"])
+            self.assertEqual(result["acceptance"]["status"], "PASS")
             self.assertFalse(result["provider_api_call_performed"])
             self.assertIsNone(_read(queue)["tasks"][0]["provider_task_id"])
             self.assertTrue(archived.is_file())
