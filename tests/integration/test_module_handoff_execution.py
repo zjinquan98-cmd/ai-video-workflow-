@@ -57,6 +57,46 @@ for index, artifact_type in enumerate(module["declared_outputs"], start=1):
         "fixture_marker": "local-process-handoff-integration",
     }
 
+    # Supply schema-valid synthetic fixtures for the M04/M05 creative handoff
+    # artifacts now enforced by the production executor. These remain fixtures,
+    # not provider-generated content.
+    if module_id == "M04" and artifact_type == "cross_shot_continuity_sequence":
+        artifact_payloads[artifact_id] = {
+            "project_id": project_id,
+            "shot_order": ["SH01"],
+            "states": [{"state_id": "fixture-state-1"}],
+            "events": [],
+        }
+    elif module_id == "M04" and artifact_type == "video_generation_requests":
+        artifact_payloads[artifact_id] = {
+            "schema_version": "1.0.0",
+            "shots": [{
+                "shot_id": "SH01",
+                "platform": "muse",
+                "prompt": "Synthetic integration fixture prompt.",
+                "continuity_context": {
+                    "character_identity_and_state": "Fixture character remains identical.",
+                    "wardrobe_and_accessories": "Fixture wardrobe remains unchanged.",
+                    "props_and_ownership": "Fixture prop remains in the same hand.",
+                    "spatial_blocking": "Fixture actor moves from mark A to mark B.",
+                    "camera_and_lens": "Fixture handheld camera, fixed field of view.",
+                    "lighting_and_exposure": "Fixture lighting remains consistent.",
+                    "audio_and_sync": "Fixture footsteps align with visible steps.",
+                    "continuity_constraints": "Fixture continuity is maintained.",
+                },
+            }],
+        }
+    elif module_id == "M05" and artifact_type == "shot_audio_context":
+        artifact_payloads[artifact_id] = {
+            "schema_version": "1.0.0",
+            "project_id": project_id,
+            "shots": [{
+                "shot_id": "SH01",
+                "audio_and_sync": "Synthetic room tone and sync context.",
+                "cue_ids": [],
+            }],
+        }
+
 envelope = {
     "schema_version": "1.0.0",
     "project_id": project_id,
