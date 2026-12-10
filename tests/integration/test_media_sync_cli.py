@@ -155,6 +155,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
         acceptance_root = self.directory / "shot-acceptance"
+        archived_video_paths = []
         for shot_id in ("SH01", "SH02"):
             archived = archive_video(
                 self.video, acceptance_root, "continuity-demo", shot_id, "muse"
@@ -176,6 +177,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             write_acceptance_report(
                 acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
             )
+            archived_video_paths.append(Path(archived["video_path"]))
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
@@ -232,6 +234,58 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
         review_gate_report = json.loads(review_release_path.read_text(encoding="utf-8"))
         self.assertEqual(review_gate_report["status"], "REVIEW_REQUIRED")
+
+        def run_clean_release(output_name):
+            output = self.directory / output_name
+            result = subprocess.run([
+                sys.executable, "-m", "tools.release_gate",
+                "--video", str(self.video),
+                "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+                "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+                "--edit-timeline", str(timeline_path),
+                "--frame-sample-plan", str(plan_path),
+                "--visual-review-report", str(review_report),
+                "--visual-review-input", str(review_path),
+                "--media-sync-report", str(self.directory / "release-sync.report.json"),
+                "--technical-qc-report", str(clean_qc_path),
+                "--shot-acceptance-dir", str(acceptance_root),
+                "--output", str(output),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            return json.loads(output.read_text(encoding="utf-8"))
+
+        original_review = review_path.read_bytes()
+        changed_review = json.loads(original_review.decode("utf-8"))
+        changed_review["reviewer_ref"] = "tampered-reviewer"
+        review_path.write_text(json.dumps(changed_review), encoding="utf-8")
+        provenance_failure = run_clean_release("release-tampered-review-input.json")
+        provenance_check = next(
+            item for item in provenance_failure["checks"]
+            if item["check_id"] == "visual_review_provenance"
+        )
+        self.assertEqual(provenance_check["status"], "FAIL")
+        self.assertEqual(provenance_failure["status"], "FAIL")
+        review_path.write_bytes(original_review)
+
+        archived_video_paths[0].write_bytes(
+            archived_video_paths[0].read_bytes() + b"tampered-archive"
+        )
+        archive_failure = run_clean_release("release-tampered-shot-archive.json")
+        archive_check = next(
+            item for item in archive_failure["checks"]
+            if item["check_id"] == "shot_media_acceptance"
+        )
+        self.assertEqual(archive_check["status"], "FAIL")
+        self.assertEqual(archive_failure["status"], "FAIL")
+
+        frame_path.write_bytes(frame_path.read_bytes() + b"tampered-frame")
+        frame_failure = run_clean_release("release-tampered-frame-evidence.json")
+        frame_check = next(
+            item for item in frame_failure["checks"]
+            if item["check_id"] == "frame_evidence_integrity"
+        )
+        self.assertEqual(frame_check["status"], "FAIL")
+        self.assertEqual(frame_failure["status"], "FAIL")
 
     def test_frame_integrity_probe_rejects_non_jpeg_bytes_using_real_ffmpeg(self):
         invalid = self.directory / "not-a-jpeg.jpg"
