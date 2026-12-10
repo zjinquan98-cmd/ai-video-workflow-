@@ -16,8 +16,8 @@
 | Additional Tokens after generation | 997M remaining | UI rounds balance to M; approximate displayed decrease is 2M. |
 | Cash purchase / top-up / subscription | None | User confirms no payment or purchase. |
 | Original generated duration | 10.000 seconds | User's generation tool report. |
-| Edited delivery duration | 5 seconds | User reports trimming the original to its first five seconds. |
-| 5-second delivery format | 1280×720, 16:9, 24 fps, H.264 + AAC | User-provided media report; pending independent probe. |
+| Edited delivery duration | 5 seconds | User reports a 5-second edited version; exact in/out points have not been measured. |
+| 5-second delivery format | NOT VERIFIED | Earlier technical values have no independently verified ffprobe artifact in this repository; measure the actual MP4 before recording codec, dimensions, frame rate, or audio details. |
 | Visual content description | Morning valley with a train | User-provided description; pending frame inspection. |
 
 **Conclusion:** This live account test establishes that the tested Muse account was able to generate a video after the weekly free allowance had reached 100%, while its displayed Additional Tokens balance changed from 999M to 997M. This is direct evidence for this account and this test only. Because the UI rounds the balance, the exact token debit is **UNKNOWN**; “about 2M” is an observation, not a price quote. Do not extrapolate a fixed cost per second or per clip.
