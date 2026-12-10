@@ -1,0 +1,189 @@
+"""End-to-end synthetic visual-review pipeline using a local vision endpoint only."""
+import json
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from tools.visual_review_assistant_pack import build_packet, write_packet
+from tools.vision_review_batch import run_batch_review
+from tools.visual_review_human_confirm import compile_human_review
+from tools.visual_review_validator import validate_visual_review
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class CandidateOnlyVisionEndpoint(BaseHTTPRequestHandler):
+    captured = None
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        type(self).captured = json.loads(self.rfile.read(length).decode("utf-8"))
+        user_content = type(self).captured["messages"][1]["content"]
+        request_context = json.loads(user_content[0]["text"])
+        sample_id = request_context["frames"][0]["sample_id"]
+        candidate = {
+            "findings": [{
+                "sample_id": sample_id,
+                "category": "wardrobe",
+                "observation": "A possible wardrobe detail needs human inspection.",
+                "evidence_detail": "Synthetic test candidate tied to the first extracted frame.",
+                "confidence": "medium",
+                "human_confirmation_required": True,
+            }],
+            "unobservable_categories": [],
+        }
+        response = {
+            "id": "local-visual-review-e2e",
+            "model": "fixture/vision",
+            "choices": [{"message": {"content": json.dumps(candidate)}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        }
+        data = json.dumps(response).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, format, *args):
+        return
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools are required")
+class VisualReviewPipelineIntegrationTests(unittest.TestCase):
+    def test_frames_to_local_ai_candidates_to_human_confirmed_visual_review(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            video = root / "synthetic-review.mp4"
+            generated = subprocess.run([
+                "ffmpeg", "-nostdin", "-v", "error", "-y",
+                "-f", "lavfi", "-i", "color=c=black:s=160x120:r=25:d=1",
+                "-f", "lavfi", "-i", "color=c=white:s=160x120:r=25:d=1",
+                "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.5",
+                "-filter_complex",
+                "[0:v][1:v]concat=n=2:v=1:a=0[v];[2:a]adelay=1000,apad=pad_dur=0.5[a]",
+                "-map", "[v]", "-map", "[a]", "-t", "2",
+                "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", str(video),
+            ], capture_output=True, text=True, check=False)
+            self.assertEqual(generated.returncode, 0, generated.stderr)
+
+            timeline_path = root / "edit-timeline.json"
+            timeline_path.write_text(json.dumps({
+                "project_id": "continuity-demo",
+                "timeline_id": "visual-review-e2e",
+                "timeline_version": "1",
+                "timebase": {"unit": "seconds"},
+                "tracks": [{
+                    "track_id": "V1",
+                    "track_type": "video",
+                    "clips": [
+                        {"clip_id": "clip01", "shot_id": "SH01", "source_asset_id": "asset01",
+                         "source_asset_version": "1", "source_in": 0, "source_out": 1,
+                         "timeline_start": 0, "timeline_end": 1},
+                        {"clip_id": "clip02", "shot_id": "SH02", "source_asset_id": "asset02",
+                         "source_asset_version": "1", "source_in": 0, "source_out": 1,
+                         "timeline_start": 1, "timeline_end": 2},
+                    ],
+                }],
+            }), encoding="utf-8")
+            plan_path = root / "frame-sample-plan.json"
+            planned = subprocess.run([
+                __import__("sys").executable, "-m", "tools.frame_sample_plan_builder",
+                "--timeline", str(timeline_path),
+                "--video-asset-id", "visual-review-e2e-video",
+                "--output", str(plan_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
+
+            evidence_dir = root / "frame-evidence"
+            extracted = subprocess.run([
+                __import__("sys").executable, "-m", "tools.media_frame_sampler",
+                "--video", str(video),
+                "--plan", str(plan_path),
+                "--output-dir", str(evidence_dir),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(extracted.returncode, 0, extracted.stdout + extracted.stderr)
+            manifest_path = evidence_dir / "frame-evidence-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sample_count"], 6)
+
+            continuity_path = ROOT / "examples" / "continuity-sequence.example.json"
+            packet_path = evidence_dir / "visual-review-assistant-packet.json"
+            packet = build_packet(manifest_path, continuity_path)
+            write_packet(packet, packet_path)
+            self.assertEqual(packet["frame_count"], 6)
+
+            server = HTTPServer(("127.0.0.1", 0), CandidateOnlyVisionEndpoint)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            workspace = root / "vision-batch-workspace"
+            try:
+                run_manifest = run_batch_review(
+                    packet_path,
+                    workspace,
+                    submit=True,
+                    environ={
+                        "AI_VIDEO_API_KEY": "local-test-key",
+                        "AI_VIDEO_MODEL": "fixture/vision",
+                        "AI_VIDEO_API_BASE_URL": f"http://127.0.0.1:{server.server_port}/v1",
+                    },
+                    frame_manifest_path=manifest_path,
+                )
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
+                server.server_close()
+
+            self.assertEqual(run_manifest["status"], "SUCCEEDED")
+            self.assertTrue(run_manifest["provider_submission_performed"])
+            self.assertEqual(run_manifest["human_review_workspace_status"], "READY")
+            self.assertTrue((workspace / "human-review-workspace.html").is_file())
+            self.assertEqual(len(CandidateOnlyVisionEndpoint.captured["messages"][1]["content"]), 13)
+
+            candidates_path = workspace / run_manifest["deduplicated_candidate_file"]
+            candidates = json.loads(candidates_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(candidates["findings"]), 1)
+            self.assertTrue(candidates["findings"][0]["human_confirmation_required"])
+
+            decisions = json.loads(
+                (workspace / run_manifest["human_decision_template_file"]).read_text(encoding="utf-8")
+            )
+            decisions["reviewer_ref"] = "synthetic-human-reviewer"
+            decisions["reviewed_at_utc"] = "2026-12-10T00:00:00+00:00"
+            decisions["candidate_findings"][0]["disposition"] = "REJECTED"
+            decisions["candidate_findings"][0]["reviewer_notes"] = (
+                "Human reviewer inspected the cited frame and rejected this candidate."
+            )
+            categories = (
+                "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+                "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+            )
+            for assessment in decisions["assessments"]:
+                for category in categories:
+                    assessment["categories"][category] = {
+                        "status": "PASS",
+                        "notes": "Human inspected this frame against the approved continuity context.",
+                    }
+            decisions.pop("_instructions", None)
+            decisions_path = workspace / "human-decisions.completed.json"
+            decisions_path.write_text(json.dumps(decisions, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            review_input = compile_human_review(
+                packet_path, candidates_path, decisions_path, manifest_path
+            )
+            review_input_path = workspace / "visual-review-input.json"
+            review_input_path.write_text(
+                json.dumps(review_input, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            report = validate_visual_review(manifest_path, review_input_path)
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["sample_count"], 6)
+            self.assertEqual(report["category_summary"]["wardrobe"]["PASS"], 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
