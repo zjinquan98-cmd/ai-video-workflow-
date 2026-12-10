@@ -278,7 +278,10 @@ def _run_trusted_m07_release_gate(
 
     def input_path(item: dict[str, Any], label: str) -> Path:
         reference = item.get("reference", {})
-        return _resolve_m07_workspace_path(repo_root, reference.get("content_ref"), label)
+        resolved = _resolve_m07_workspace_path(repo_root, reference.get("content_ref"), label)
+        if sha256_file(resolved) != item.get("content_sha256"):
+            fail(f"{label} changed after the executor loaded it")
+        return resolved
 
     manifest_file_path = input_path(manifest_input, "external trusted release gate manifest")
     video_metadata_path = input_path(video_input, "M06 edited_video metadata")
