@@ -138,7 +138,6 @@ ai-video-workflow/
 │   ├── workflow-runner.md
 │   ├── provider-setup.md
 │   ├── video-platform-integration.md
-│   ├── video-platform-integration.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
