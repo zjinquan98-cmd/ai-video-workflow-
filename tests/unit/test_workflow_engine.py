@@ -182,6 +182,13 @@ class WorkflowEngineTests(unittest.TestCase):
         errors = self.engine.validate_envelope(envelope)
         self.assertTrue(any("not declared as an output" in error for error in errors))
 
+    def test_artifact_source_task_must_match_envelope_task(self):
+        envelope = producer_envelope()
+        envelope["artifacts"][0]["source_task_id"] = "different-task"
+        errors = self.engine.validate_envelope(envelope)
+        self.assertTrue(any("source_task_id must match envelope task_id" in error
+                            for error in errors))
+
     def test_artifact_origin_must_match_envelope_module(self):
         envelope = producer_envelope()
         envelope["artifacts"][0]["source_module_id"] = "M02"
