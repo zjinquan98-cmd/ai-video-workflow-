@@ -26,6 +26,7 @@ SCHEMAS = {
     "media_sync_report": ROOT / "contracts/media-sync-report.schema.json",
     "frame_sample_plan": ROOT / "contracts/frame-sample-plan.schema.json",
     "media_frame_evidence": ROOT / "contracts/media-frame-evidence.schema.json",
+    "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
 }
 
 
@@ -81,6 +82,19 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         "measured_offset exceeds tolerance from expected_offset "
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
+
+    elif schema_name == "media_technical_qc_report":
+        findings = data.get("findings", {})
+        detected_count = sum(
+            len(findings.get(key, []))
+            for key in ("black_segments", "freeze_segments", "silence_segments")
+        )
+        if data.get("finding_count") != detected_count:
+            errors.append("finding_count must equal black + freeze + silence segment counts")
+        if data.get("status") == "PASS" and detected_count:
+            errors.append("media technical QC PASS requires zero detected black/freeze/silence segments")
+        if data.get("status") == "REVIEW_REQUIRED" and not detected_count:
+            errors.append("REVIEW_REQUIRED requires at least one detected segment")
 
     elif schema_name == "media_sync_report":
         results = data.get("results", [])
