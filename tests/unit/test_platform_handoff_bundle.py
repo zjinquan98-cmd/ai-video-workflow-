@@ -247,7 +247,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             if platform == "jimeng_visual":
                 request.pop("duration_seconds")
                 request.pop("generate_audio")
-            request["continuity_context"] = {"wardrobe_and_accessories": "same blue coat"}
+            request["continuity_context"] = {"character_identity_and_state":"same adult character, unchanged identity and state","wardrobe_and_accessories":"same blue coat","props_and_ownership":"same bag remains with character","spatial_blocking":"character stays frame left","camera_and_lens":"handheld eye-level 35mm equivalent","lighting_and_exposure":"constant soft daylight and exposure","audio_and_sync":"continuous ambience, no dialogue sync requirement","continuity_constraints":"no cuts or teleportation"}
             with self.subTest(platform=platform), self.assertRaisesRegex(PlatformBundleError, "does not compile structured continuity_context"):
                 build_bundle([request])
 
