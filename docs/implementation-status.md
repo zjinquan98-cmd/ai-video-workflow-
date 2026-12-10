@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #399](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479284860)  
-**Verified commit:** `460e69cddd5c7ac45863df5194bfc3ca30abaf00`
+**Latest verified CI run:** [Run #405](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479788399)  
+**Verified commit:** `9e51f8179c98eccfc215cf5b3661391b8637e0d2`
 
 ## Implemented
 
@@ -68,6 +68,7 @@
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
 - `tools/release_gate.py` re-verifies every extracted frame image at release time: safe in-directory non-symlink path, unique sample/image identity, byte size, SHA-256, sample-count consistency, and timestamp inside source duration. Tampered frame bytes/sizes FAIL; missing, symlinked, duplicate, malformed, or out-of-range evidence BLOCKS release.
 - `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
+- `tools/release_gate.py` also re-runs `tools.visual_review_validator` against the original reviewer-authored input (`--visual-review-input`) and current frame manifest, then compares the regenerated report to the submitted report. Missing provenance input is NOT RUN and prevents release PASS; invalid input is BLOCKED; report/input disagreement is FAIL.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
 - `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to extract the actual audio track, measures sustained RMS onset, and computes signed audio-minus-reviewer-visual-event offsets against declared tolerance. Reports include the source video's SHA-256.
 - `tools/media_qc_analyzer.py` runs FFmpeg blackdetect, freezedetect, silencedetect, and volumedetect on actual media; reports are bound to project ID, asset ID, and source-video SHA-256. Detected intervals produce REVIEW_REQUIRED rather than automatic defects because black, freeze, and silence may be intentional.
@@ -90,10 +91,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 240 tests | [Run #399](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479284860) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #399](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479284860) |
+| Complete unit suite | PASS — 241 tests | [Run #405](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479788399) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #405](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479788399) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.989 seconds | [Run #399](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479284860) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.969 seconds | [Run #405](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48479788399) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
