@@ -62,6 +62,34 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         return result, json.loads(output_path.read_text(encoding="utf-8"))
 
+    def test_frame_sampler_extracts_hash_addressed_review_frame(self):
+        plan_path = self.directory / "frame-plan.json"
+        output_dir = self.directory / "frame-evidence"
+        plan_path.write_text(json.dumps({
+            "project_id": "synthetic-integration",
+            "video_asset_id": "known-event-v1",
+            "samples": [{
+                "sample_id": "shot01_transition",
+                "shot_id": "shot01",
+                "timestamp_seconds": 1.0,
+                "purpose": "visual_event",
+                "review_note": "Synthetic black-to-white transition."
+            }]
+        }), encoding="utf-8")
+        result = subprocess.run([
+            sys.executable, "-m", "tools.media_frame_sampler",
+            "--video", str(self.video),
+            "--plan", str(plan_path),
+            "--output-dir", str(output_dir),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        manifest = json.loads((output_dir / "frame-evidence-manifest.json").read_text(encoding="utf-8"))
+        frame_path = output_dir / manifest["samples"][0]["image_file"]
+        self.assertEqual(frame_path.read_bytes()[:3], b"\\xff\\xd8\\xff")
+        self.assertEqual(len(manifest["samples"][0]["sha256"]), 64)
+        self.assertEqual(manifest["samples"][0]["width"], 160)
+        self.assertEqual(manifest["samples"][0]["height"], 120)
+
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
