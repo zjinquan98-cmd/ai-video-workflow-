@@ -56,7 +56,8 @@
         "vision_provider_submission",
         "human_visual_review",
         "release_decision",
-        "timeline_asset_provenance"
+        "timeline_asset_provenance",
+        "source_render_frame_comparison"
       ],
       "properties": {
         "edit_timeline_validation": {
@@ -89,6 +90,12 @@
         "timeline_asset_provenance": {
           "enum": [
             "PASS",
+            "NOT RUN"
+          ]
+        },
+        "source_render_frame_comparison": {
+          "enum": [
+            "READY_FOR_HUMAN_REVIEW",
             "NOT RUN"
           ]
         }
