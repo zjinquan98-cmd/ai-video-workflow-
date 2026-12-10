@@ -809,3 +809,23 @@ Never mark audio as PASS based only on a prompt, a generation plan, or an assume
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M05` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+
+11. Measured Media Synchronization Gate
+
+For a rendered video with an audio stream, first perform frame-by-frame review and author a marker set that records the visual event timestamp, cue ID, expected offset, tolerance, RMS threshold, and search window. The visual timestamp is a reviewer annotation, not a value inferred by the analyzer.
+
+Validate the marker set and run the media analyzer:
+
+```bash
+python -m tools.validate_artifact --schema sync_marker_set --input examples/sync-marker-set.example.json
+python -m tools.media_sync_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --markers path/to/reviewed-sync-markers.json \
+  --output path/to/media-sync-report.json
+python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
+```
+
+The analyzer uses ffprobe to inspect streams, ffmpeg to extract mono 16-bit PCM audio, and a configurable sustained RMS threshold to measure each audio onset. It computes `audio_onset - reviewer_visual_event_time`, compares the result with the declared expected offset/tolerance, and records the threshold and method.
+
+This is an actual audio-track measurement when run against a real rendered file. It does not infer the visual event, recognize dialogue, align phonemes, or prove lip synchronization. Lip-sync still requires frame-level review or a dedicated audiovisual speech-alignment system. If ffmpeg/ffprobe or a valid audio stream is unavailable, record the check as BLOCKED rather than PASS.
