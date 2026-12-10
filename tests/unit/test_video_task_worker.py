@@ -1,5 +1,6 @@
 """Tests for guarded queue dispatch; all provider calls are mocked."""
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -31,6 +32,41 @@ class VideoTaskWorkerTests(unittest.TestCase):
             dispatch.assert_called_once()
             self.assertEqual(result["task"]["status"], "MANUAL_HANDOFF")
             self.assertIsNone(_read(queue)["tasks"][0]["provider_task_id"])
+
+    def test_two_workers_cannot_submit_the_same_manual_handoff_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            barrier = threading.Barrier(2)
+            original_read = _read
+            dispatch_record = {"result": {"status": "MANUAL_HANDOFF", "provider_task_id": None}}
+
+            def synchronized_read(path):
+                snapshot = original_read(path)
+                barrier.wait(timeout=5)
+                return snapshot
+
+            outcomes = []
+            with patch("tools.video_task_worker._read", side_effect=synchronized_read):
+                with patch("tools.video_task_worker.dispatch_request", return_value=dispatch_record) as dispatch:
+                    def run_worker():
+                        try:
+                            outcomes.append(dispatch_queued_task(queue, "p1::s1", root / "handoffs")["task"]["status"])
+                        except WorkerError as exc:
+                            outcomes.append(type(exc).__name__)
+                        except QueueError as exc:
+                            outcomes.append(type(exc).__name__)
+
+                    workers = [threading.Thread(target=run_worker) for _ in range(2)]
+                    for worker in workers:
+                        worker.start()
+                    for worker in workers:
+                        worker.join(timeout=8)
+                    self.assertTrue(all(not worker.is_alive() for worker in workers))
+                    dispatch.assert_called_once()
+            self.assertCountEqual(outcomes, ["MANUAL_HANDOFF", "QueueError"])
+            self.assertEqual(_read(queue)["tasks"][0]["attempts"], 1)
 
     def test_paid_provider_dispatch_is_blocked_without_explicit_opt_in(self):
         with tempfile.TemporaryDirectory() as tmp:
