@@ -14,6 +14,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from tools.validate_artifact import validate as validate_artifact
+from tools.media_hash import sha256_file
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN_SCHEMA = ROOT / "contracts/frame-sample-plan.schema.json"
@@ -156,6 +157,7 @@ def sample_frames(video_path: Path, plan: dict[str, Any], output_dir: Path, over
         "project_id": plan["project_id"],
         "video_asset_id": plan["video_asset_id"],
         "video_file_name": video_path.name,
+        "video_sha256": sha256_file(video_path),
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "media": media,
         "sample_count": len(entries),
