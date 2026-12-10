@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.visual_review_candidate_aggregate import aggregate_candidates
+from tools.visual_review_human_confirm import build_decision_template
 
 from adapters.openai_compatible_vision_review import (
     MAX_FRAMES, MAX_IMAGE_BYTES, MAX_TOTAL_IMAGE_BYTES,
@@ -160,6 +161,7 @@ def _prepare_workspace(packet_path: Path, workspace: Path) -> dict[str, Any]:
             "combined_candidate_file": "combined-candidate-findings.json",
             "deduplicated_candidate_file": "deduplicated-candidate-findings.json",
             "candidate_review_index_file": "candidate-review-index.json",
+            "human_decision_template_file": "human-decision-template.json",
             "provider_submission_performed": False,
             "credits_or_cost_may_have_been_incurred": False,
         }
@@ -246,6 +248,16 @@ def _write_combined_candidates(
         manifest["candidate_review_index_sha256"] = _sha256_file(index_path)
         manifest["deduplicated_candidate_file"] = deduplicated_path.name
         manifest["candidate_review_index_file"] = index_path.name
+
+    template_path = workspace / "human-decision-template.json"
+    if manifest.get("human_decision_template_sha256"):
+        if not template_path.is_file() or template_path.is_symlink() or _sha256_file(template_path) != manifest["human_decision_template_sha256"]:
+            raise VisionBatchError("human decision template changed since it was recorded")
+    else:
+        template = build_decision_template(source_packet_path, deduplicated_path)
+        _write_json_atomic(template_path, template)
+        manifest["human_decision_template_sha256"] = _sha256_file(template_path)
+        manifest["human_decision_template_file"] = template_path.name
 
 
 def _run_batch_review_locked(
