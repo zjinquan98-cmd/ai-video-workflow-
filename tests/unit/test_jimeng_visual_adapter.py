@@ -126,7 +126,7 @@ class JimengVisualAdapterTests(unittest.TestCase):
                 raise URLError("connection reset")
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "video.mp4"
-            with patch("adapters.jimeng_visual.urlopen", return_value=InterruptedResponse()):
+            with patch("urllib.request.urlopen", return_value=InterruptedResponse()):
                 with self.assertRaisesRegex(JimengAdapterError, "download failed"):
                     download_video("https://media.example.test/video.mp4", dest)
             self.assertFalse(dest.exists())
