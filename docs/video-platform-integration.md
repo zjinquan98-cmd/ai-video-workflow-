@@ -102,6 +102,22 @@ Minimum normalized response fields:
 - `provider_metadata` with non-secret model/version/request identifiers
 - `warnings` for unsupported options, prompt transformations, and missing evidence
 
+## Batch import of actual Muse/LibTV video results
+
+After the user downloads generated files from Muse or LibTV, map each file to its exact queue task ID in a manifest. Put the files under one local media directory, then run:
+
+```bash
+python -m tools.video_task_worker complete-manual-batch \
+  --queue runs/project-001/video-queue.json \
+  --manifest examples/manual-media-import-manifest.example.json \
+  --media-root runs/project-001/incoming-videos \
+  --archive-root runs/archive
+```
+
+The manifest contract is `contracts/manual-media-import-manifest.schema.json`. Each entry contains exactly `task_id` and a path relative to `--media-root`. The importer preflights the complete mapping before archiving: every task must exist and be a Muse/LibTV `MANUAL_HANDOFF`, task IDs and source files must be unique, and every source must be a regular non-symlink file contained under the media root. Absolute paths, parent traversal, symlink components, unknown tasks, and already-completed/non-manual tasks are rejected before any item is processed.
+
+After preflight, files are archived and probed one by one, per-shot metadata acceptance reports are generated, and each successful item is linked to its exact task. A runtime failure on one shot does not discard prior successful imports; the command reports `PARTIAL` and exits nonzero if any item fails. Queue `SUCCEEDED` means a real file was archived and linked; the separate `acceptance_status` may still be `REVIEW_REQUIRED` and does not mean the video passed visual/narrative review or the final M07 release gate. This import path makes no provider API calls and creates no provider task IDs.
+
 ## Queue concurrency and paid-dispatch safety
 
 Queue state transitions use an exclusive sibling lock file and an expected-state check when claiming a PENDING task as SUBMITTING. Concurrent workers cannot both claim the same shot. Lock acquisition fails closed rather than waiting or silently breaking an existing lock. If a process crashes and leaves a `.lock` file, inspect the queue state and provider console first; remove the stale lock only after reconciling whether a provider task was created. Never retry an ambiguous submission.
