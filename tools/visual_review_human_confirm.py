@@ -59,6 +59,64 @@ def _validate(schema: dict[str, Any], value: dict[str, Any], label: str) -> None
         raise HumanConfirmationError(f"{label} schema validation failed: {details}")
 
 
+
+def build_decision_template(packet_path: Path, candidates_path: Path) -> dict[str, Any]:
+    packet = _read_json(packet_path, "review packet")
+    candidates = _read_json(candidates_path, "AI candidate response")
+    response_schema = packet.get("candidate_response_schema")
+    if not isinstance(response_schema, dict):
+        raise HumanConfirmationError("review packet has no candidate response schema")
+    _validate(response_schema, candidates, "AI candidate response")
+    frames = packet.get("frames")
+    if not isinstance(frames, list) or not frames:
+        raise HumanConfirmationError("review packet must contain at least one frame")
+    sample_ids = [frame.get("sample_id") for frame in frames]
+    if any(not isinstance(item, str) for item in sample_ids) or len(sample_ids) != len(set(sample_ids)):
+        raise HumanConfirmationError("review packet has missing or duplicate sample_id")
+    for item in candidates["findings"] + candidates["unobservable_categories"]:
+        if item["sample_id"] not in set(sample_ids):
+            raise HumanConfirmationError(f"candidate references sample outside packet: {item['sample_id']}")
+    return {
+        "project_id": packet["project_id"],
+        "video_asset_id": packet["video_asset_id"],
+        "packet_sha256": sha256_file(packet_path),
+        "reviewer_ref": "REPLACE_WITH_HUMAN_REVIEWER_REFERENCE",
+        "reviewed_at_utc": "REPLACE_WITH_UTC_TIMESTAMP",
+        "candidate_findings": [
+            {
+                "finding_index": index,
+                "disposition": "REQUIRES_HUMAN_DECISION",
+                "reviewer_notes": ""
+            }
+            for index, _ in enumerate(candidates["findings"])
+        ],
+        "unobservable_acknowledgements": [
+            {
+                "unobservable_index": index,
+                "disposition": "REQUIRES_HUMAN_ACKNOWLEDGEMENT",
+                "reviewer_notes": ""
+            }
+            for index, _ in enumerate(candidates["unobservable_categories"])
+        ],
+        "assessments": [
+            {
+                "sample_id": frame["sample_id"],
+                "sha256": frame["sha256"],
+                "categories": {
+                    category: {"status": "REQUIRES_HUMAN_ASSESSMENT", "notes": ""}
+                    for category in CATEGORIES
+                }
+            }
+            for frame in frames
+        ],
+        "_instructions": (
+            "Replace every REQUIRES_* placeholder with an explicit human decision. "
+            "Do not treat AI suggestions as accepted facts. A confirmed discrepancy must be FAIL; "
+            "NEEDS_RECHECK must be BLOCKED or NOT RUN. Remove this _instructions property before submission."
+        )
+    }
+
+
 def compile_human_review(
     packet_path: Path,
     candidates_path: Path,
@@ -239,14 +297,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--packet", required=True, type=Path)
     parser.add_argument("--candidates", required=True, type=Path)
-    parser.add_argument("--decisions", required=True, type=Path)
-    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--decisions", type=Path)
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--create-template", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     try:
         resolved_output = args.output.resolve()
-        inputs = {args.packet.resolve(), args.candidates.resolve(), args.decisions.resolve(), args.manifest.resolve()}
+        inputs = {args.packet.resolve(), args.candidates.resolve()}
+        if args.create_template:
+            if args.decisions or args.manifest:
+                raise HumanConfirmationError("--create-template does not accept --decisions or --manifest")
+            if resolved_output in inputs:
+                raise HumanConfirmationError("output must differ from packet and candidates")
+            payload = build_decision_template(args.packet, args.candidates)
+            if args.output.is_symlink() or (args.output.exists() and not args.overwrite):
+                raise HumanConfirmationError(f"template output exists or is a symlink: {args.output}")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            print(json.dumps({
+                "status": "HUMAN_DECISION_TEMPLATE_CREATED",
+                "sample_count": len(payload["assessments"]),
+                "candidate_findings": len(payload["candidate_findings"]),
+                "output": str(args.output),
+                "ready_for_validation": False
+            }, ensure_ascii=False, indent=2))
+            return 0
+        if not args.decisions or not args.manifest:
+            raise HumanConfirmationError("--decisions and --manifest are required unless --create-template is used")
+        inputs.update({args.decisions.resolve(), args.manifest.resolve()})
         if resolved_output in inputs:
             raise HumanConfirmationError("output must differ from all input files")
         payload = compile_human_review(args.packet, args.candidates, args.decisions, args.manifest)
