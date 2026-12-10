@@ -896,3 +896,22 @@ If validation returns FAIL or INCOMPLETE, stop the handoff and repair the source
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M04` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+
+## Per-shot generation manifest (required queue handoff)
+
+In addition to the prompt package and cross-shot continuity sequence, M04 must emit exactly one `video_generation_requests` artifact conforming to `contracts/video-generation-manifest.schema.json`. It contains one entry per ordered shot. Every entry must include the final canonical prompt, target platform, shot ID, and all eight explicit continuity fields: character identity/state, wardrobe/accessories, prop ownership/state, spatial blocking/screen direction, camera/lens/movement, lighting/exposure, audio/synchronization, and mandatory continuity constraints. Do not replace these fields with a generic sentence such as “preserve continuity”; carry the actual shot-specific values from the approved M02/M03/M05 artifacts. Missing critical context blocks the artifact rather than being invented.
+
+Compile only a persisted, SHA-256-verified M04 PASS artifact:
+
+```bash
+python -m tools.shot_request_builder \\
+  --m04-envelope runs/<workflow>/<m04-task>/module-envelope.json \\
+  --output runs/<workflow>/video-generation-requests.json
+
+python -m tools.video_task_queue create \\
+  --requests runs/<workflow>/video-generation-requests.json \\
+  --queue runs/<workflow>/video-queue.json
+```
+
+The compiler rejects non-M04 or non-PASS envelopes, missing/duplicate manifest artifacts, missing or hash-mismatched payloads, duplicate/unsafe shot IDs, incomplete continuity context, and provider options that fail the normalized request schema. It appends the structured continuity contract to each provider-facing prompt while retaining the structured `continuity_context` object in the queued request. It never calls a provider. Live submission remains a separate, explicit worker action and is disabled unless the operator supplies the live-submit opt-in.
