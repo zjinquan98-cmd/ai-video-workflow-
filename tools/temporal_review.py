@@ -74,8 +74,9 @@ def _write_html(
         for frame in items:
             data = base64.b64encode((root / frame["image_file"]).read_bytes()).decode("ascii")
             cards.append(
-                f'<figure><figcaption>{html.escape(frame["clip_id"])} · '
-                f'{frame["timestamp_seconds"]:.3f}s · source {frame["source_timestamp_seconds"]:.3f}s</figcaption>'
+                f'<figure><figcaption>{html.escape(frame["purpose"])} · {html.escape(frame["clip_id"])} · '
+                f'{frame["timestamp_seconds"]:.3f}s · source {frame["source_timestamp_seconds"]:.3f}s'
+                f'{(" · " + html.escape(frame["boundary_id"])) if frame["boundary_id"] else ""}</figcaption>'
                 f'<img loading="lazy" src="data:image/jpeg;base64,{data}" alt="dense temporal review frame"></figure>'
             )
         return "".join(cards)
@@ -409,7 +410,13 @@ def verify_temporal_evidence(
     for frame in submitted["temporal_samples"]:
         _verify_image_evidence(root, frame)
     with tempfile.TemporaryDirectory(prefix="temporal-review-recheck-") as temporary:
-        rebuilt = build_temporal_evidence(video_path, timeline_path, archive_root, Path(temporary) / "rebuilt")
+        rebuilt = build_temporal_evidence(
+            video_path, timeline_path, archive_root, Path(temporary) / "rebuilt",
+            submitted["motion_interval_seconds"],
+            submitted["boundary_window_seconds"],
+            submitted["boundary_interval_seconds"],
+            max(1, submitted["temporal_sample_count"]),
+        )
     comparable, rebuilt_comparable = dict(submitted), dict(rebuilt)
     comparable.pop("generated_at_utc", None)
     rebuilt_comparable.pop("generated_at_utc", None)
