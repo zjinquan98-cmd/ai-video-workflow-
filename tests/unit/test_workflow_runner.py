@@ -75,6 +75,65 @@ class WorkflowRunnerTests(unittest.TestCase):
         self.assertEqual(result["status"],"PASS",result["errors"])
         self.assertEqual(result["task_count"],7)
 
+    def test_full_seven_module_workflow_routes_all_handoffs(self):
+        """Exercise M01-M07 orchestration with an explicitly synthetic adapter."""
+        plan = json.loads((ROOT / "examples" / "full-production-workflow-plan.example.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            adapter = root / "seven_module_fixture_adapter.py"
+            adapter.write_text(
+                "import json,sys\\n"
+                "data=json.loads(sys.stdin.read())\\n"
+                "req=data['request']\\n"
+                "module=req['module_id']\\n"
+                "artifacts=[]\\n"
+                "payloads={}\\n"
+                "for artifact_type in data['module']['declared_outputs']:\\n"
+                "  artifact_id=module.lower()+'-'+artifact_type.replace('_','-')\\n"
+                "  artifacts.append({'artifact_id':artifact_id,'artifact_type':artifact_type,"
+                "'title':artifact_type,'version':'1.0.0','source_module_id':module,"
+                "'source_task_id':req['task_id'],'content_ref':'placeholder'})\\n"
+                "  payloads[artifact_id]={'fixture_only':True,'module_id':module,"
+                "'artifact_type':artifact_type}\\n"
+                "env={'schema_version':'1.0.0','project_id':req['project_id'],"
+                "'task_id':req['task_id'],'module_id':module,'status':'PASS',"
+                "'contract_version':data['contract_version'],'module_version':req['module_version'],"
+                "'input_artifacts':req['input_artifacts'],'artifacts':artifacts,'decisions':[],"
+                "'warnings':[],'errors':[],'validation_results':[{'check_id':'fixture-adapter',"
+                "'status':'PASS','method':'SIMULATED','summary':'Synthetic orchestration fixture only.',"
+                "'evidence_refs':['fixture://synthetic-adapter']}]}\\n"
+                "print(json.dumps({'envelope':env,'artifact_payloads':payloads,"
+                "'adapter_metadata':{'execution_kind':'synthetic_test_fixture'}}))\\n",
+                encoding="utf-8",
+            )
+            output = root / "seven-module-output"
+            report = run_workflow(plan, ["python", str(adapter)], output, repo_root=ROOT)
+
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["task_count"], 7)
+            self.assertEqual(report["pass_count"], 7)
+            self.assertEqual(report["blocked_count"], 0)
+            self.assertEqual(report["not_run_count"], 0)
+
+            expected_modules = [f"M0{i}" for i in range(1, 8)]
+            self.assertEqual([item["module_id"] for item in report["tasks"]], expected_modules)
+            for task in report["tasks"]:
+                task_dir = output / task["task_id"]
+                envelope = json.loads((task_dir / "module-envelope.json").read_text(encoding="utf-8"))
+                record = json.loads((task_dir / "execution-record.json").read_text(encoding="utf-8"))
+                self.assertEqual(envelope["status"], "PASS")
+                self.assertEqual(record["scope"].split(".")[0], "External adapter process execution")
+                self.assertTrue(all((task_dir / item["content_ref"]).is_file() for item in envelope["artifacts"]))
+
+            final_envelope = json.loads(
+                (output / plan["tasks"][-1]["task_id"] / "module-envelope.json").read_text(encoding="utf-8")
+            )
+            upstream_modules = {item["source_module_id"] for item in final_envelope["input_artifacts"]}
+            self.assertEqual(upstream_modules, set(expected_modules[:-1]))
+            self.assertGreaterEqual(len(final_envelope["input_artifacts"]), 20)
+            self.assertEqual(validate("workflow_run_report", report), [])
+            self.assertIn("synthetic adapter test is not live AI-provider execution", report["scope_boundary"])
+
     def test_two_module_workflow_executes_and_routes_required_artifacts(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             root=Path(directory)
