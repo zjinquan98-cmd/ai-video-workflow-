@@ -81,6 +81,75 @@ M07_REQUIRED_RELEASE_CHECKS = {
 }
 
 
+def _validate_m06_media_delivery(
+    envelope: dict[str, Any],
+    payloads: dict[str, Any],
+    request: dict[str, Any],
+    repo_root: Path,
+) -> None:
+    """Bind M06 PASS to one real, hash-verified rendered MP4 and export manifest."""
+    if request.get("module_id") != "M06" or envelope.get("status") != "PASS":
+        return
+
+    def fail(message: str) -> None:
+        raise ModuleExecutionError("M06 PASS claim rejected: " + message)
+
+    artifacts = envelope.get("artifacts", [])
+    video_refs = [item for item in artifacts if item.get("artifact_type") == "edited_video"]
+    export_refs = [item for item in artifacts if item.get("artifact_type") == "export_manifest"]
+    if len(video_refs) != 1:
+        fail("exactly one edited_video output is required")
+    if len(export_refs) != 1:
+        fail("exactly one export_manifest output is required")
+
+    video_id = video_refs[0].get("artifact_id")
+    export_id = export_refs[0].get("artifact_id")
+    video = payloads.get(video_id)
+    export = payloads.get(export_id)
+    if not isinstance(video, dict) or not isinstance(export, dict):
+        fail("edited_video and export_manifest payloads must be JSON objects")
+
+    video_errors = validate_artifact("edited_video", video)
+    if video_errors:
+        fail("edited_video contract invalid: " + "; ".join(video_errors))
+    export_errors = validate_artifact("export_manifest", export)
+    if export_errors:
+        fail("export_manifest contract invalid: " + "; ".join(export_errors))
+
+    if video.get("project_id") != request.get("project_id"):
+        fail("edited_video project_id does not match the execution request")
+    for field in ("project_id", "video_asset_id", "file_name", "media_type", "size_bytes", "sha256"):
+        export_field = "file_name" if field == "file_name" else field
+        if export.get(export_field) != video.get(field):
+            fail(f"export_manifest {export_field} does not match edited_video")
+
+    if export.get("edited_video_artifact_id") != video_id:
+        fail("export_manifest edited_video_artifact_id does not reference the exact edited_video artifact")
+
+    relative = Path(video["file_path"])
+    if relative.is_absolute():
+        fail("edited_video file_path must be repository-relative")
+    candidate = repo_root / relative
+    try:
+        resolved_root = repo_root.resolve(strict=True)
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(resolved_root)
+    except (OSError, ValueError):
+        fail("edited_video file_path is missing or escapes the repository workspace")
+    current = candidate
+    while current != repo_root and current != current.parent:
+        if current.is_symlink():
+            fail("edited_video file_path must not traverse symlinks")
+        current = current.parent
+    if not resolved.is_file():
+        fail("edited_video file_path must identify a regular file")
+    if resolved.stat().st_size != video["size_bytes"]:
+        fail("edited_video size_bytes does not match the current file")
+    actual_hash = sha256_file(resolved)
+    if actual_hash != video["sha256"]:
+        fail("edited_video sha256 does not match the current file")
+
+
 def _validate_m07_pass_claim(
     envelope: dict[str, Any],
     payloads: dict[str, Any],
@@ -285,6 +354,7 @@ def execute_module(
     envelope_errors = engine.validate_envelope(envelope)
     if envelope_errors:
         raise ModuleExecutionError("module envelope rejected: " + "; ".join(envelope_errors))
+    _validate_m06_media_delivery(envelope, payloads, request, repo_root)
     _validate_m07_pass_claim(envelope, payloads, request, inputs)
     for artifact in artifacts:
         if artifact["source_task_id"] != request["task_id"]:
