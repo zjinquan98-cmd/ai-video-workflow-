@@ -192,13 +192,18 @@ def build_source_render_comparison(
                 "transition correctness, or human visual review is inferred."
             ),
         }
+        html_path = output_dir / "source-render-frame-comparison.html"
+        _write_html(manifest, html_path, output_dir)
+        manifest["review_html"] = {
+            "file_name": html_path.name,
+            "sha256": sha256_file(html_path),
+            "file_size_bytes": html_path.stat().st_size,
+        }
         errors = validate_artifact("source_render_frame_comparison", manifest)
         if errors:
             raise SourceRenderComparisonError("comparison manifest invalid: " + "; ".join(errors))
         manifest_path = output_dir / "source-render-frame-comparison.json"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        html_path = output_dir / "source-render-frame-comparison.html"
-        _write_html(manifest, html_path, output_dir)
         return manifest
     except Exception:
         # Keep extracted evidence for diagnosis; never silently delete partial user evidence.
@@ -225,6 +230,30 @@ def verify_source_render_comparison(
     errors = validate_artifact("source_render_frame_comparison", submitted)
     if errors:
         raise SourceRenderComparisonError("comparison manifest contract invalid: " + "; ".join(errors))
+    if submitted["rendered_video_sha256"] != sha256_file(video_path):
+        raise SourceRenderComparisonError("comparison manifest is bound to a different final video")
+    if submitted["timeline_sha256"] != sha256_file(timeline_path):
+        raise SourceRenderComparisonError("comparison manifest is bound to a different timeline")
+    for pair in submitted["pairs"]:
+        for frame_key in ("source_frame", "render_frame"):
+            frame = pair[frame_key]
+            image_name = frame["image_file"]
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\.jpg", image_name):
+                raise SourceRenderComparisonError("comparison manifest contains an unsafe frame filename")
+            image_path = output_dir / image_name
+            if image_path.is_symlink() or not image_path.is_file() or image_path.resolve().parent != output_dir.resolve():
+                raise SourceRenderComparisonError(f"paired frame is missing or unsafe: {image_name}")
+            if image_path.stat().st_size != frame["file_size_bytes"] or sha256_file(image_path) != frame["sha256"]:
+                raise SourceRenderComparisonError(f"paired frame bytes changed: {image_name}")
+            try:
+                dimensions = probe_frame(image_path)
+            except (OSError, ValueError, FrameSamplerError) as exc:
+                raise SourceRenderComparisonError(f"paired frame cannot be decoded: {image_name}: {exc}") from exc
+            if dimensions != {"width": frame["width"], "height": frame["height"]}:
+                raise SourceRenderComparisonError(f"paired frame dimensions changed: {image_name}")
+    if (html_path.stat().st_size != submitted["review_html"]["file_size_bytes"]
+            or sha256_file(html_path) != submitted["review_html"]["sha256"]):
+        raise SourceRenderComparisonError("paired-frame HTML review artifact changed")
     with tempfile.TemporaryDirectory(prefix="source-render-recheck-") as temporary:
         rebuilt = build_source_render_comparison(
             video_path, timeline_path, archive_root, Path(temporary) / "rebuilt"
