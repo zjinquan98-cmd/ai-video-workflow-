@@ -260,3 +260,10 @@ Evidence boundary:
 - Receipt is a post-render operator record, not a signed renderer-native execution log. It binds bytes and declarations but cannot independently prove the renderer consumed the declared timeline or that the output pixels/audio realize each edit, transition or cue.
 - CI uses synthetic local FFmpeg fixtures only. No real Muse/LibTV production render was generated or visually inspected by this change.
 - No provider submission, credit spend, purchase, subscription, or external video generation was performed.
+
+### Post-render delivery conformance hardening (2026-12-10)
+- Render receipt creation now requires the approved M06 timeline to declare container, video codec, resolution, and frame rate. It probes the final file and checks those values; optional declared audio codec, sample rate, and channel count are checked as well.
+- Receipt contract now requires a PASS delivery-validation record. Release-time verification repeats the comparison against the current final MP4 and approved timeline profile.
+- Added negative tests for codec, resolution, audio-stream, and missing-profile mismatches.
+- CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+
