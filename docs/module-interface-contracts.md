@@ -68,6 +68,7 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 | M01 Story | M05 Audio | dialogue_script, narrative_constraints |
 | M02 Character | M05 Audio | voice_identity_spec |
 | M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints |
+| M05 Audio | M04 Video Prompt | audio_cue_sheet (conditional: native audio prompt revision only) |
 | M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction |
 | M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
 | M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
