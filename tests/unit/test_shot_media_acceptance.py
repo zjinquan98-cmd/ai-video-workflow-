@@ -44,6 +44,16 @@ class ShotMediaAcceptanceTests(unittest.TestCase):
             {item["name"] for item in result["checks"] if item["status"] == "REVIEW_REQUIRED"}
         ))
 
+    def test_portrait_resolution_uses_short_side_not_long_side(self):
+        request = self.request()
+        request["resolution"] = "1080p"
+        archive = self.archive()
+        archive["media"]["video"] = {"width": 960, "height": 1920}
+        result = evaluate_shot_media(request, archive)
+        self.assertEqual(result["status"], "REVIEW_REQUIRED")
+        resolution = next(item for item in result["checks"] if item["name"] == "resolution")
+        self.assertEqual(resolution["status"], "REVIEW_REQUIRED")
+
     def test_requires_probed_video_metadata_and_report_is_no_overwrite(self):
         with self.assertRaises(ShotAcceptanceError):
             evaluate_shot_media(self.request(), {"media": {}})
