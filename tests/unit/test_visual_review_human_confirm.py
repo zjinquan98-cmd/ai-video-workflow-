@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.visual_review_human_confirm import (\n    build_decision_template, compile_human_review, HumanConfirmationError, sha256_file\n)
+from tools.visual_review_human_confirm import (
+    build_decision_template, compile_human_review, HumanConfirmationError, sha256_file
+)
 from tools.visual_review_validator import CATEGORIES
 
 
