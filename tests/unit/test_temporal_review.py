@@ -95,6 +95,8 @@ class TemporalReviewTests(unittest.TestCase):
         manifest = self._build()
         self.assertEqual(manifest["clip_count"], 1)
         self.assertEqual(manifest["frame_count"], 5)
+        self.assertEqual(manifest["temporal_sample_count"], 10)
+        self.assertEqual(manifest["cut_boundary_frame_count"], 0)
         self.assertEqual(
             [frame["timestamp_seconds"] for frame in manifest["sequences"][0]["frames"]],
             [0.5, 1.5, 2.5, 3.5, 4.5],
@@ -154,6 +156,64 @@ class TemporalReviewTests(unittest.TestCase):
                     self.video, self.timeline_path, self.archive,
                 )
 
+
+
+    def test_dense_sampling_adds_high_density_frames_around_adjacent_cut(self):
+        self.timeline["tracks"][0]["clips"] = [
+            {
+                "clip_id": "clip01", "shot_id": "shot01",
+                "source_asset_id": "asset01", "source_asset_version": "1",
+                "source_in": 0, "source_out": 2.5,
+                "timeline_start": 0, "timeline_end": 2.5,
+            },
+            {
+                "clip_id": "clip02", "shot_id": "shot02",
+                "source_asset_id": "asset02", "source_asset_version": "1",
+                "source_in": 0, "source_out": 2.5,
+                "timeline_start": 2.5, "timeline_end": 5,
+            },
+        ]
+        self.timeline_path.write_text(json.dumps(self.timeline), encoding="utf-8")
+        source_report = {"status": "PASS", "clips": [
+            {"clip_id": "clip01", "shot_id": "shot01", "asset_id": "asset01",
+             "asset_version": "1", "sha256": self.source_hash},
+            {"clip_id": "clip02", "shot_id": "shot02", "asset_id": "asset02",
+             "asset_version": "1", "sha256": self.source_hash},
+        ]}
+        with patch("tools.temporal_review.verify_timeline_assets", return_value=source_report), \
+             patch("tools.temporal_review.probe_video", return_value={"duration_seconds": 5.0}), \
+             patch("tools.temporal_review.extract_frame", side_effect=self.fake_extract), \
+             patch("tools.temporal_review.probe_frame", side_effect=self.fake_probe_frame):
+            manifest = build_temporal_evidence(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+        self.assertEqual(manifest["clip_count"], 2)
+        self.assertEqual(manifest["cut_boundary_frame_count"], 11)
+        self.assertEqual(len(manifest["cut_boundaries"]), 1)
+        boundary = manifest["cut_boundaries"][0]
+        self.assertEqual(boundary["boundary_id"], "clip01_to_clip02")
+        self.assertEqual(boundary["frame_count"], 11)
+        boundary_samples = [
+            item for item in manifest["temporal_samples"]
+            if item["purpose"] == "cut_boundary"
+        ]
+        self.assertEqual(
+            [item["timestamp_seconds"] for item in boundary_samples],
+            [2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0],
+        )
+        self.assertEqual(boundary_samples[4]["clip_id"], "clip01")
+        self.assertEqual(boundary_samples[5]["clip_id"], "clip02")
+
+    def test_release_revalidation_blocks_tampered_dense_motion_frame(self):
+        manifest = self._build()
+        dense_frame = self.output / manifest["temporal_samples"][0]["image_file"]
+        dense_frame.write_bytes(b"tampered-temporal-frame")
+        with self._patches()[0], self._patches()[1], self._patches()[2], self._patches()[3]:
+            with self.assertRaisesRegex(TemporalReviewError, "bytes changed"):
+                verify_temporal_evidence(
+                    self.output / "temporal-review-manifest.json",
+                    self.video, self.timeline_path, self.archive,
+                )
 
 if __name__ == "__main__":
     unittest.main()
