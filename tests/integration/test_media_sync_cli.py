@@ -157,9 +157,10 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         archive_root = self.directory / "archive"
         acceptance_root = archive_root / "continuity-demo"
         archived_video_paths = []
-        for shot_id in ("SH01", "SH02"):
+        for shot_id, asset_id in (("SH01", "asset01"), ("SH02", "asset02")):
             archived = archive_video(
-                self.video, archive_root, "continuity-demo", shot_id, "muse"
+                self.video, archive_root, "continuity-demo", shot_id, "muse",
+                asset_id=asset_id, asset_version="1", asset_role="render",
             )
             request = {
                 "project_id": "continuity-demo",
@@ -192,12 +193,13 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--shot-acceptance-dir", str(acceptance_root),
+            "--asset-archive-dir", str(archive_root),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 10)
+        self.assertEqual(release_report["pass_count"], 11)
         plan_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_plan_provenance")
         self.assertEqual(plan_check["status"], "PASS")
         provenance_check = next(item for item in release_report["checks"] if item["check_id"] == "visual_review_provenance")
