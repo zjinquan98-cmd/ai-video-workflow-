@@ -148,7 +148,7 @@ def poll_queued_task(
         task["platform"], provider_task_id,
     )
     acceptance = evaluate_shot_media(task["request"], archived)
-    acceptance_path = write_acceptance_report(
+    acceptance_path = _write_or_reuse_acceptance_report(
         acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
     )
     updated = transition_task(
@@ -159,6 +159,23 @@ def poll_queued_task(
     return {"task": updated, "provider_status": provider_status, "media_archived": True,
             "archive": archived, "acceptance": acceptance,
             "acceptance_report": str(acceptance_path)}
+
+
+def _write_or_reuse_acceptance_report(report: dict[str, Any], destination: Path) -> Path:
+    """Reuse an identical report after a crash between report creation and queue transition."""
+    if destination.is_symlink():
+        raise WorkerError(f"acceptance report path is unsafe: {destination}")
+    if destination.exists():
+        if not destination.is_file():
+            raise WorkerError(f"existing acceptance report is not a regular file: {destination}")
+        try:
+            existing = json.loads(destination.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise WorkerError(f"cannot read existing acceptance report: {type(exc).__name__}") from exc
+        if existing != report:
+            raise WorkerError("existing acceptance report conflicts with the current media acceptance result")
+        return destination
+    return write_acceptance_report(report, destination)
 
 
 def _complete_manual_task_unlocked(
@@ -188,7 +205,7 @@ def _complete_manual_task_unlocked(
         },
     )
     acceptance = evaluate_shot_media(task["request"], archived)
-    acceptance_path = write_acceptance_report(
+    acceptance_path = _write_or_reuse_acceptance_report(
         acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
     )
     updated = transition_task(

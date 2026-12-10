@@ -272,6 +272,46 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertTrue(Path(recovered["acceptance_report"]).is_file())
             self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
 
+    def test_single_manual_completion_recovers_after_queue_transition_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("kling")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            source = root / "kling-result.mp4"
+            source.write_bytes(b"stable manual video bytes")
+            archive_root = root / "archive"
+            probe_result = {
+                "duration_seconds": 5.0,
+                "video": {"width": 1280, "height": 720},
+                "audio": {"codec": "aac"},
+            }
+            real_transition = transition_task
+            failed = {"value": False}
+
+            def fail_succeeded_once(path, task_id, new_status, **kwargs):
+                if new_status == "SUCCEEDED" and not failed["value"]:
+                    failed["value"] = True
+                    raise QueueError("simulated queue write failure")
+                return real_transition(path, task_id, new_status, **kwargs)
+
+            with patch("tools.media_archive.probe", return_value=probe_result):
+                with patch("tools.video_task_worker.transition_task", side_effect=fail_succeeded_once):
+                    with self.assertRaisesRegex(QueueError, "simulated queue write failure"):
+                        complete_manual_task(queue, "p1::s1", source, archive_root)
+            report_path = archive_root / "p1" / "s1" / "shot-acceptance.json"
+            self.assertTrue(report_path.is_file())
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+
+            with patch("tools.media_archive.probe", return_value=probe_result):
+                recovered = complete_manual_task(queue, "p1::s1", source, archive_root)
+
+            self.assertEqual(recovered["task"]["status"], "SUCCEEDED")
+            self.assertTrue(recovered["archive"]["reused_existing"])
+            self.assertEqual(recovered["acceptance_report"], str(report_path))
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
     def test_manual_batch_imports_multiple_real_files_and_preserves_shot_mapping(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
