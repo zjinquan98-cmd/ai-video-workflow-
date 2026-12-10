@@ -72,10 +72,23 @@ def _positive_frame_rate(value: Any) -> float:
     return rate
 
 
+def _reject_output_symlink_components(path: Path) -> None:
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            raise M06ExportEvidenceError(f"output path must not traverse symlinks: {current}")
+
+
 def _write_json_new(path: Path, payload: dict[str, Any]) -> None:
-    if path.exists() or path.is_symlink():
+    _reject_output_symlink_components(path)
+    if path.exists():
         raise M06ExportEvidenceError(f"output already exists: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
+    _reject_output_symlink_components(path)
+    if path.exists():
+        raise M06ExportEvidenceError(f"output already exists: {path}")
     fd, temporary_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
     temporary = Path(temporary_name)
     try:
@@ -84,7 +97,8 @@ def _write_json_new(path: Path, payload: dict[str, Any]) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        if path.exists() or path.is_symlink():
+        _reject_output_symlink_components(path)
+        if path.exists():
             raise M06ExportEvidenceError(f"output appeared during write: {path}")
         temporary.replace(path)
     finally:
