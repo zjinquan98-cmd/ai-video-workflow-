@@ -1,5 +1,7 @@
 """Local HTTP contract tests for multimodal visual-review inference."""
 import base64
+import contextlib
+import io
 import hashlib
 import json
 import tempfile
@@ -10,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from adapters.openai_compatible_vision_review import (
-    VisionReviewAdapterError, call_vision_review, prepare_vision_request
+    VisionReviewAdapterError, call_vision_review, prepare_vision_request, main
 )
 
 
@@ -161,6 +163,20 @@ class VisionReviewAdapterTests(unittest.TestCase):
                         })
             finally:
                 VisionMockHandler.response_payload = {"findings": [], "unobservable_categories": []}
+
+    def test_cli_refuses_to_transmit_without_explicit_submit_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            packet, _, _ = self.make_packet(Path(directory))
+            output = Path(directory) / "candidate.json"
+            captured = io.StringIO()
+            with patch("sys.argv", ["vision-review", "--packet", str(packet), "--output", str(output)]):
+                with patch("adapters.openai_compatible_vision_review.call_vision_review") as submit:
+                    with contextlib.redirect_stdout(captured):
+                        code = main()
+                    submit.assert_not_called()
+            self.assertEqual(code, 2)
+            self.assertIn("no request sent", captured.getvalue())
+            self.assertFalse(output.exists())
 
     def test_more_than_eight_frames_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
