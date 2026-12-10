@@ -122,6 +122,7 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
             f"- Project ID: {request['project_id']}",
             f"- Shot ID: {request['shot_id']}",
             f"- Request SHA-256: {digest}",
+            f"- Canonical prompt UTF-8 SHA-256: {prompt_digest}",
             f"- Duration requested: {request.get('duration_seconds', 'not specified')} seconds",
             f"- Aspect ratio requested: {request.get('aspect_ratio', 'not specified')}",
             f"- Resolution requested: {request.get('resolution', 'use available default; report it')}",
