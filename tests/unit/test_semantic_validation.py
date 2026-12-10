@@ -87,5 +87,41 @@ class SemanticValidationTests(unittest.TestCase):
         self.assertTrue(any("timeline_end must be greater" in error for error in errors))
 
 
+    def test_cross_shot_continuity_sequence_uses_its_schema(self):
+        valid = {
+            "project_id": "demo",
+            "shot_order": ["SH01"],
+            "states": [{"state_id": "state-1"}],
+            "events": [],
+        }
+        self.assertEqual(validate("cross_shot_continuity_sequence", valid), [])
+        invalid = {"project_id": "demo", "states": [], "events": []}
+        self.assertTrue(validate("cross_shot_continuity_sequence", invalid))
+
+    def test_shot_audio_context_uses_its_schema(self):
+        valid = {
+            "schema_version": "1.0.0",
+            "project_id": "demo",
+            "shots": [{"shot_id": "SH01", "audio_and_sync": "room tone", "cue_ids": []}],
+        }
+        self.assertEqual(validate("shot_audio_context", valid), [])
+        invalid = {"schema_version": "1.0.0", "project_id": "demo", "shots": [{}]}
+        self.assertTrue(validate("shot_audio_context", invalid))
+
+    def test_shot_spatial_sequence_uses_its_schema(self):
+        valid = {
+            "project_id": "demo",
+            "shot_order": ["SH01"],
+            "shot_specs": [{"project_id": "demo", "scene_id": "SC01", "shot_id": "SH01"}],
+            "shot_contexts": [{
+                "shot_id": "SH01", "scene_id": "SC01",
+                "axis_id": "AX01", "camera_side": "A",
+            }],
+        }
+        self.assertEqual(validate("shot_spatial_sequence", valid), [])
+        invalid = {"project_id": "demo", "shot_order": ["SH01"], "shot_specs": [], "shot_contexts": [{}]}
+        self.assertTrue(validate("shot_spatial_sequence", invalid))
+
+
 if __name__ == "__main__":
     unittest.main()
