@@ -17,7 +17,8 @@
     "source_assets",
     "created_at_utc",
     "attestation_mode",
-    "scope_boundary"
+    "scope_boundary",
+    "delivery_validation"
   ],
   "properties": {
     "receipt_version": {
@@ -157,6 +158,49 @@
     "timeline_duration_seconds": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "delivery_validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "checks"
+      ],
+      "properties": {
+        "status": {
+          "const": "PASS"
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "expected",
+              "actual",
+              "status",
+              "details"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expected": {},
+              "actual": {},
+              "status": {
+                "const": "PASS"
+              },
+              "details": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
