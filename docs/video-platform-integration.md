@@ -323,3 +323,39 @@ No default request key is assumed. The official 3.0 Pro product-introduction pag
 ## Direct provider submission guard
 
 Both direct 即梦 Visual and Ark adapter `submit` commands require `--allow-live-submit`. The normalized router also defaults to refusing direct provider submission, and the queue worker requires its own `--allow-live-submit` option before it passes authorization to the router. Adapter-level guards remain in place as defense in depth. These flags authorize a potentially billable submission; they do not verify account entitlement, model lifecycle, or price. Verify those in the provider console first. Status polling and media downloads do not require the paid-submit flag.
+
+
+## Muse live-access triage update (2026-12-10)
+
+This section records a research update and separates official product facts from account-level or community observations.
+
+### Verified official behavior
+
+- Muse provides a browser inside the Muse chat that both the user and agent can control. The official help page documents website tasks, browser observation, taking control, stopping a task, and approval prompts for important actions: https://www.meta.com/help/superintelligence/2124746764949121/
+- Muse's general availability and feature availability are not identical: Meta says Muse and its website are not available everywhere and some features may be unavailable in a user's area: https://www.meta.com/help/superintelligence/2188553592054114/
+- Meta's token help page says additional tokens are usable only for eligible Muse AI features; it does not enumerate every feature or explicitly guarantee video eligibility. Purchased additional tokens and promotional tokens are documented as non-expiring, but the page does not explicitly classify referral rewards: https://www.meta.com/help/subscriptions/28153473374286914/
+- Image and video generation are explicitly listed as unavailable inside Confidential VM. This limitation must not be generalized to standard Secure VM: https://www.meta.com/help/superintelligence/947796291517569/
+
+### Non-official evidence; do not treat as a guarantee
+
+- A December 2026 user report describes video generation continuing after the weekly free allowance reached 100%, with the Additional Tokens balance decreasing; the author reports approximately 2.2 million tokens per generated clip. This is one user's observation, not a Meta-published rate card or a guaranteed per-video price: https://note.com/hachi_ainote/n/n1951d61da305
+- A separate user report says referral rewards appeared in Additional Tokens, separately from the weekly allowance, and displayed no expiry. This is an account-screen observation, not an official statement that every referral balance is eligible for every feature: https://note.com/yami2ki/n/ndd34e051e203
+- A third-party issue report documents a 403 `video_not_available` region error in one Muse media-generation environment. This is not an official Meta incident report and does not establish the current availability of any particular account: https://fix.mimxo.com/fix/54
+
+### Diagnostic decision tree
+
+1. Confirm the active VM is standard Secure VM, not Confidential VM.
+2. Ask Muse to inspect the actual video-generation control/skill in the current account and report the exact error text if unavailable.
+3. Distinguish an explicit region/feature error (for example, `video_not_available` / HTTP 403) from a quota/rate-limit response (for example, HTTP 429). Do not label a region block as exhausted credits, or a quota block as regional unavailability.
+4. Inspect the Additional Tokens balance before and after any explicitly authorized single test. Record the exact delta shown by the account UI; do not infer a fixed cost from community reports.
+5. A generation test may use only existing account credits when the user has authorized that use. Never subscribe, purchase additional tokens, or incur cash charges without separate explicit approval.
+6. Preserve the real UI/task evidence and downloaded media. A successful preflight is not a submitted job; a submitted job is not a downloaded MP4; a downloaded MP4 is not yet a QC PASS.
+
+### Current project status
+
+- Muse Secure VM/browser capability: OFFICIALLY DOCUMENTED.
+- Historical user-account MP4 generation (2026-12-08): VERIFIED by the user's account report.
+- Current video feature availability in this account: NOT VERIFIED.
+- Referral Additional Tokens eligibility for video: SUPPORTED BY LIMITED COMMUNITY OBSERVATION, NOT OFFICIALLY CONFIRMED.
+- Public Muse Video generation API: NOT VERIFIED.
+- ChatGPT-side direct access to the user's Muse browser/VM: NOT AVAILABLE in this runtime.
