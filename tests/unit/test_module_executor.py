@@ -368,6 +368,31 @@ class ModuleExecutorTests(unittest.TestCase):
         with self.assertRaisesRegex(ModuleExecutionError, "release_gate_execution_manifest"):
             _run_trusted_m07_release_gate(envelope, payloads, request, inputs, Path.cwd())
 
+    def test_m07_trusted_gate_requires_exact_upstream_module_provenance(self):
+        expected_sources = {
+            "edited_video": "M06",
+            "export_manifest": "M06",
+            "edit_timeline": "M06",
+            "cross_shot_continuity_sequence": "M04",
+            "audio_review_input": "EXTERNAL",
+        }
+        for artifact_type, expected_source in expected_sources.items():
+            with self.subTest(artifact_type=artifact_type), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                envelope, payloads, request, inputs, _ = m07_trusted_gate_fixture(root)
+                selected = next(
+                    item for item in inputs
+                    if item["reference"]["artifact_type"] == artifact_type
+                )
+                selected["reference"]["source_module_id"] = (
+                    "M04" if expected_source != "M04" else "M06"
+                )
+                with self.assertRaisesRegex(
+                    ModuleExecutionError,
+                    f"{artifact_type} source_module_id must be {expected_source}",
+                ):
+                    _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
+
     def test_m07_pass_uses_in_process_gate_result_instead_of_adapter_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
