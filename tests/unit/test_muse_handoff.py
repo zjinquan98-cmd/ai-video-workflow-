@@ -39,6 +39,7 @@ class MuseHandoffTests(unittest.TestCase):
         self.assertIn("ask the user for explicit approval", content)
         self.assertIn("10-second video generation succeeded", content)
         self.assertIn("999M before to 997M after", content)
+        self.assertIn("starting 999M Additional Tokens came from inviting friends", content)
         self.assertIn("exact debit and per-video price remain UNKNOWN", content)
         self.assertIn("Additional Tokens balance", content)
         self.assertIn("BLOCKED_FOR_QUOTA", content)
