@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0.0",
+  "evidence_scope": "repository_static_audit",
+  "generated_at": "2026-12-11",
+  "policy": {
+    "canonical_prompt_immutable": true,
+    "unsupported_fields": "reject",
+    "unknown_capabilities": "require_live_preflight",
+    "live_submission_default": false,
+    "credits_may_be_spent_during_audit": false
+  },
+  "routes": {
+    "muse": {
+      "mode": "manual_handoff",
+      "prompt": {
+        "preservation": "verbatim"
+      },
+      "controls": {
+        "duration": "unknown",
+        "aspect_ratio": "unknown",
+        "resolution": "unknown",
+        "native_audio": "unknown",
+        "first_frame": "unknown",
+        "reference_images": "unknown",
+        "reference_video": "unknown"
+      },
+      "constraints": [
+        "Manual handoff only; local reference paths are not proof of provider accessibility."
+      ]
+    },
+    "kling": {
+      "mode": "manual_handoff",
+      "prompt": {
+        "preservation": "verbatim"
+      },
+      "controls": {
+        "duration": "unknown",
+        "aspect_ratio": "unknown",
+        "resolution": "unknown",
+        "native_audio": "unknown",
+        "first_frame": "manual_ui_dependent",
+        "reference_images": "manual_ui_dependent",
+        "reference_video": "manual_ui_dependent"
+      },
+      "constraints": [
+        "Consumer website/app route; do not infer developer API entitlement."
+      ]
+    },
+    "kling_api": {
+      "mode": "guarded_api",
+      "prompt": {
+        "preservation": "verbatim"
+      },
+      "controls": {
+        "duration": "supported",
+        "aspect_ratio": "supported",
+        "resolution": "supported",
+        "native_audio": "supported",
+        "first_frame": "supported",
+        "reference_images": "unsupported",
+        "reference_video": "unsupported",
+        "seed": "unsupported",
+        "dynamic_range": "supported"
+      },
+      "limits": {
+        "duration_seconds": {
+          "minimum": 3,
+          "maximum": 30
+        },
+        "resolution": [
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "hdr_requires_resolution": [
+          "1080p",
+          "4k"
+        ],
+        "first_frame_with_explicit_aspect_ratio": "rejected"
+      },
+      "constraints": [
+        "Kling Omni reference assets are not implemented in the normalized adapter."
+      ]
+    },
+    "jimeng_visual": {
+      "mode": "guarded_api",
+      "prompt": {
+        "preservation": "verbatim",
+        "maximum_characters": 800
+      },
+      "controls": {
+        "duration": "unsupported",
+        "aspect_ratio": "supported",
+        "resolution": "unsupported",
+        "native_audio": "unsupported",
+        "first_frame": "supported",
+        "reference_images": "unsupported",
+        "reference_video": "unsupported",
+        "seed": "supported"
+      },
+      "constraints": [
+        "Only first_frame_path is accepted; generic reference_assets are rejected."
+      ]
+    },
+    "volcengine_ark": {
+      "mode": "guarded_api",
+      "prompt": {
+        "preservation": "verbatim"
+      },
+      "controls": {
+        "duration": "supported",
+        "aspect_ratio": "supported",
+        "resolution": "supported",
+        "native_audio": "supported",
+        "first_frame": "unsupported",
+        "reference_images": "unsupported",
+        "reference_video": "unsupported",
+        "seed": "supported"
+      },
+      "constraints": [
+        "Current adapter accepts text prompts only; reference asset upload is not implemented."
+      ]
+    },
+    "libtv": {
+      "mode": "manual_handoff",
+      "prompt": {
+        "preservation": "verbatim"
+      },
+      "controls": {
+        "duration": "unknown",
+        "aspect_ratio": "unknown",
+        "resolution": "unknown",
+        "native_audio": "unknown",
+        "first_frame": "unknown",
+        "reference_images": "unknown",
+        "reference_video": "unknown"
+      },
+      "constraints": [
+        "Plugin installation, authorization, and live execution are not verified."
+      ]
+    }
+  }
+}
