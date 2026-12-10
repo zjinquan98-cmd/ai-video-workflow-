@@ -167,6 +167,7 @@ class VisionReviewBatchTests(unittest.TestCase):
                             manifest = run_batch_review(
                                 packet, workspace, submit=True, frame_manifest_path=manifest_path
                             )
+            self.assertEqual(build.call_count, 1)
             self.assertEqual(manifest["human_review_workspace_status"], "READY")
             self.assertEqual(manifest["human_review_workspace_file"], "human-review-workspace.html")
             html_path = workspace / "human-review-workspace.html"
