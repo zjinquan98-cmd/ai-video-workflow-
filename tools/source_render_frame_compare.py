@@ -238,7 +238,7 @@ def verify_source_render_comparison(
         for frame_key in ("source_frame", "render_frame"):
             frame = pair[frame_key]
             image_name = frame["image_file"]
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\.jpg", image_name):
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.jpg", image_name):
                 raise SourceRenderComparisonError("comparison manifest contains an unsafe frame filename")
             image_path = output_dir / image_name
             if image_path.is_symlink() or not image_path.is_file() or image_path.resolve().parent != output_dir.resolve():
