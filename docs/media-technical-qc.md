@@ -82,3 +82,35 @@ Use `tools.render_provenance` after export to create a receipt bound to the fina
 The M07 release gate rechecks the receipt against the current final MP4, timeline and source archive. Replacing the MP4, editing the timeline, changing a referenced source asset, or changing the measured duration invalidates the receipt.
 
 This is a post-render operator attestation, not independent proof of render causality. It cannot prove that a particular editor consumed the declared timeline or that output pixels/audio implement each clip, transition or cue. Renderer-native signed logs and decoded frame/audio comparison would be needed for that stronger claim.
+
+## Post-render receipt and delivery conformance
+
+Before a final render can receive a release-grade receipt, the M06 timeline must declare its expected output profile:
+
+```json
+{
+  "delivery": {
+    "container": "mp4",
+    "video_codec": "h264",
+    "resolution": "1280x720",
+    "frame_rate_fps": 24,
+    "audio_codec": "aac",
+    "audio_sample_rate_hz": 48000,
+    "channel_count": 2
+  }
+}
+```
+
+After export, run:
+
+```bash
+python -m tools.render_provenance \
+  --video final.mp4 --timeline edit-timeline.json --archive-root runs/archive \
+  --renderer "Editor or renderer name" --renderer-version "version" \
+  --output render-provenance-receipt.json
+```
+
+The tool probes the actual MP4 with ffprobe and compares container, video codec, dimensions, average frame rate, and every optional audio property declared in the timeline. It also binds final bytes, timeline bytes, and all current source clip hashes/trim intervals. Missing required delivery declarations or any mismatch blocks receipt creation. At M07 release, pass `--render-receipt render-provenance-receipt.json`; the gate repeats the hash and metadata checks.
+
+This is post-render operator-recorded evidence. Renderer identity is not cryptographically authenticated, and the receipt does not prove the renderer actually followed every edit decision or that transitions/audio content are semantically correct. Visual review and A/V event checks remain separate requirements.
+
