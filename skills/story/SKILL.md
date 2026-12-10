@@ -353,6 +353,24 @@ The skill must flag the following problems:
 
 Critical problems must be resolved before the story is approved for downstream production.
 
+7.1 Machine-Validated Story Artifacts
+
+When producing a structured `causal_chain`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema causal_chain --input path/to/causal-chain.json
+```
+
+The causal-chain contract requires a first `initial_state`, unique event IDs, contiguous sequence numbers, explicit actor IDs, resulting state changes, evidence references, and cause references that point only to earlier events. A valid schema does not prove that the described cause is narratively persuasive; that remains a story-review judgment.
+
+When producing a structured `narrative_outline`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema narrative_outline --input path/to/narrative-outline.json
+```
+
+The outline contract requires a dramatic question, declared structure type, ordered beats, scene references, character references, state changes, and causal predecessor references that resolve to earlier beats. Do not invent evidence or claim a semantic PASS if the actual story review was not performed.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
