@@ -110,16 +110,18 @@ For a packet with more than eight frames, use the batch runner. It partitions fr
 # Prepare and validate every batch without transmitting images
 python -m tools.vision_review_batch \\
   --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
-  --workspace runs/archive/PROJECT/video/vision-review-batches
+  --workspace runs/archive/PROJECT/video/vision-review-batches \\
+  --manifest runs/archive/PROJECT/video/frame-evidence-manifest.json
 
 # Explicitly submit prepared batches
 python -m tools.vision_review_batch \\
   --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
   --workspace runs/archive/PROJECT/video/vision-review-batches \\
+  --manifest runs/archive/PROJECT/video/frame-evidence-manifest.json \\
   --resume --submit
 ```
 
-Each batch records its packet hash, sample IDs, image byte total, attempt count, provider response ID/model, reported usage, candidate-response hash, and state. Completed batches are verified and skipped on resume. An exclusive sibling lock prevents two processes from submitting the same workspace concurrently; a crash leaves the lock in place and requires manual reconciliation before removal. Once every batch succeeds, the runner writes `combined-candidate-findings.json`, then automatically runs candidate aggregation and writes `deduplicated-candidate-findings.json`, `candidate-review-index.json`, and an intentionally incomplete `human-decision-template.json`. All three outputs are checkpointed by SHA-256 in the run manifest and checked on resume. The worksheet contains `REQUIRES_*` placeholders and is not valid reviewer input until a human completes every disposition and all frame/category assessments. The deduplicated file retains the exact candidate response shape accepted by the human-confirmation compiler. Pass that combined file to `tools.visual_review_human_confirm`; it is not reviewer input and does not carry category PASS/FAIL decisions.
+Each batch records its packet hash, sample IDs, image byte total, attempt count, provider response ID/model, reported usage, candidate-response hash, and state. Completed batches are verified and skipped on resume. An exclusive sibling lock prevents two processes from submitting the same workspace concurrently; a crash leaves the lock in place and requires manual reconciliation before removal. Once every batch succeeds, the runner writes `combined-candidate-findings.json`, then automatically runs candidate aggregation and writes `deduplicated-candidate-findings.json`, `candidate-review-index.json`, and an intentionally incomplete `human-decision-template.json`. All three outputs are checkpointed by SHA-256 in the run manifest and checked on resume. The worksheet contains `REQUIRES_*` placeholders and is not valid reviewer input until a human completes every disposition and all frame/category assessments. When `--manifest` is supplied, its SHA-256 and project/video identity must match the source packet; after every batch succeeds, the runner also creates `human-review-workspace.html` and records its SHA-256 in `run-manifest.json`. The HTML is generated only for packets of at most 200 frames. Without `--manifest`, the runner reports `NOT_GENERATED_MANIFEST_REQUIRED`; above 200 frames it reports `NOT_GENERATED_FRAME_LIMIT`. The page is offline and its exported decisions still require the existing human-confirmation compiler, visual-review validator, and M07 provenance checks. The deduplicated file retains the exact candidate response shape accepted by the human-confirmation compiler. Pass that combined file to `tools.visual_review_human_confirm`; it is not reviewer input and does not carry category PASS/FAIL decisions.
 
 **Ambiguous failure handling:** the runner durably records `SUBMITTING` before network I/O. If a request raises an exception or the process exits during submission, its outcome is treated as `UNKNOWN`/reconciliation-required. It is never automatically resent. Inspect the provider console and billing/task history first. If a human decides to retry that exact batch, the command requires both the batch ID and explicit duplicate-charge acknowledgement:
 
