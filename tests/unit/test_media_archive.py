@@ -122,6 +122,44 @@ class MediaArchiveTests(unittest.TestCase):
                     archive_video(video, root / "archive", "project-1", "shot-01", "muse",
                                   asset_id="cut-5s", asset_role="source")
 
+    def test_archive_rejects_symlinked_project_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "video.mp4"
+            source.write_bytes(b"video")
+            archive = root / "archive"
+            archive.mkdir()
+            outside = root / "outside"
+            outside.mkdir()
+            try:
+                (archive / "project-1").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "archive destination must not traverse symlinks"):
+                    archive_video(source, archive, "project-1", "shot-01", "muse")
+            self.assertEqual(list(outside.iterdir()), [])
+
+    def test_archive_rejects_symlinked_assets_directory_for_derivative(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "original.mp4"
+            cut = root / "cut.mp4"
+            source.write_bytes(b"original")
+            cut.write_bytes(b"cut")
+            archive = root / "archive"
+            outside = root / "outside"
+            outside.mkdir()
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                archive_video(source, archive, "project-1", "shot-01", "muse")
+            assets_dir = archive / "project-1" / "shot-01" / "assets"
+            assets_dir.symlink_to(outside, target_is_directory=True)
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "archive destination must not traverse symlinks"):
+                    archive_video(cut, archive, "project-1", "shot-01", "muse",
+                                  asset_id="cut-5s", asset_role="derivative", parent_asset_id="source")
+            self.assertEqual(list(outside.iterdir()), [])
+
     def test_archive_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
