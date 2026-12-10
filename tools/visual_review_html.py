@@ -5,9 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-import html
 import json
-import os
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -236,7 +234,7 @@ function exportDecisions(){
  }
  const payload={project_id:D.project_id,video_asset_id:D.video_asset_id,packet_sha256:D.packet_sha256,reviewer_ref:reviewer,reviewed_at_utc:new Date().toISOString(),candidate_findings,unobservable_acknowledgements,assessments:frameAssessments};
  const blob=new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="human-decisions.json";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="human-decisions.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  alert("已导出 human-decisions.json。请将其与原始证据文件一起保存，并运行命令行校验。");
 }
 $("export").addEventListener("click",exportDecisions);
