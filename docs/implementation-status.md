@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #756](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48556752721) — PASS (391 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS in 1.207 seconds).  
-**CI-tested commit:** `8b21a9ef8b9e55b88d9b2b0a200b1b8aca995eee`  
+**Latest full CI run:** [Run #764](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48558486798) — PASS (399 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.216 seconds).  
+**CI-tested commit:** `12e9d6e39395ee3ff13b9bc5ce8bac79afeeff4a`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -392,3 +392,11 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - Added a parameterized regression test that mutates each of those five source-module declarations and confirms the trusted gate rejects the input before calling the release gate.
 - Follow-up validation: CI #756 passed on `8b21a9ef8b9e55b88d9b2b0a200b1b8aca995eee` after correcting one M07 evidence-tamper test assertion to accept the executor's earlier SHA-256 mismatch rejection. The run completed 391 unit/artifact tests, 9 FFmpeg integration tests, and the synthetic continuity scale stress test (1.207 seconds). This validates the provenance-hardening commits in the tested mainline snapshot. It does not inspect user-supplied MP4 files or establish human visual/audio acceptance.
 - Scope boundary: the trusted-gate unit test patches `build_release_report` to verify that the executor invokes it and discards the adapter claim; its test video bytes are deliberately non-playable. This proves wiring and fail-closed behavior, not an end-to-end PASS on a real MP4 or proof of real human visual/audio review. Real-media acceptance and live Muse/即梦/LibTV production remain NOT VERIFIED; Stage 7 remains OPEN.
+
+
+### Stage 7 — M06 real-MP4 export evidence builder
+
+- Added `tools/m06_export_evidence.py` and `docs/m06-export-evidence.md`. The builder probes an actual MP4 and emits schema-validated `edited_video` and `export_manifest` payloads with matching project/video identity, filename, workspace-relative path, byte size, SHA-256, container, codecs, dimensions, frame rate, and duration.
+- The builder rejects files outside the declared workspace, symlink traversal, non-MP4 input, missing/invalid media metadata, and media bytes that change during measurement. Both output paths are preflighted to avoid partial evidence creation due to a pre-existing output.
+- Added eight unit tests and a real FFmpeg integration test that creates a one-second MP4, probes it, and validates both M06 payloads. CI #764 passed on `12e9d6e39395ee3ff13b9bc5ce8bac79afeeff4a`: 399 unit/artifact tests, 10 FFmpeg integration tests, and continuity scale stress test PASS (1.216 seconds).
+- Scope boundary: this tool creates the M06 metadata handoff only. It does not create an edit timeline, source archive/derivative lineage, sync report, or human review. The M06 executor remains the independent authority that rechecks the file path, size, and hash. This synthetic FFmpeg integration fixture validates tool behavior, not the user's Muse files or production-video quality.
