@@ -18,7 +18,14 @@
     "generated_at_utc",
     "review_html",
     "sequences",
-    "review_boundary"
+    "review_boundary",
+    "temporal_sample_count",
+    "cut_boundary_frame_count",
+    "motion_interval_seconds",
+    "boundary_window_seconds",
+    "boundary_interval_seconds",
+    "temporal_samples",
+    "cut_boundaries"
   ],
   "properties": {
     "manifest_version": {
@@ -195,6 +202,141 @@
     "review_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "temporal_sample_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cut_boundary_frame_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "motion_interval_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "boundary_window_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 5
+    },
+    "boundary_interval_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 0.5
+    },
+    "temporal_samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clip_id",
+          "shot_id",
+          "track_id",
+          "purpose",
+          "timestamp_seconds",
+          "source_timestamp_seconds",
+          "boundary_id",
+          "image_file",
+          "sha256",
+          "file_size_bytes",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "track_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "enum": [
+              "motion_sequence",
+              "cut_boundary"
+            ]
+          },
+          "timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "source_timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "boundary_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\.jpg$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "file_size_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "cut_boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "boundary_id",
+          "outgoing_clip_id",
+          "incoming_clip_id",
+          "boundary_seconds",
+          "frame_count"
+        ],
+        "properties": {
+          "boundary_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outgoing_clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "incoming_clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "boundary_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "frame_count": {
+            "type": "integer",
+            "minimum": 2
+          }
+        }
+      }
     }
   }
 }
