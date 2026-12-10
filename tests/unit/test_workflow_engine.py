@@ -405,6 +405,71 @@ class WorkflowEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
                 engine._validate_artifact_contents(envelope)
 
+    def test_content_verification_applies_shot_spatial_sequence_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = cinematography_envelope(["shot_spatial_sequence"])
+            payload = {
+                "project_id": "test-project",
+                "shot_order": ["shot-001"],
+                "shot_specs": [{
+                    "project_id": "test-project",
+                    "scene_id": "scene-001",
+                    "shot_id": "shot-001",
+                }],
+                "shot_contexts": [{
+                    "shot_id": "shot-001",
+                    "scene_id": "scene-001",
+                    "axis_id": "axis-001",
+                    "camera_side": "A",
+                }],
+            }
+            (artifacts_dir / "shot_spatial_sequence.json").write_text(
+                json.dumps(payload), encoding="utf-8"
+            )
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(
+                result["schema_validated_artifact_ids"],
+                ["cinematography-artifact-0"],
+            )
+
+    def test_readiness_cli_can_enable_content_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = producer_envelope()
+            for artifact in envelope["artifacts"]:
+                (root / artifact["content_ref"]).write_text(
+                    json.dumps({
+                        "project_id": "test-project",
+                        "artifact_type": artifact["artifact_type"],
+                    }),
+                    encoding="utf-8",
+                )
+            envelope_path = root / "producer.json"
+            envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
+            output = StringIO()
+            argv = [
+                "workflow_engine", "check-readiness",
+                "--producer-envelope", str(envelope_path),
+                "--consumer", "M02", "--verify-content",
+            ]
+            with patch("tools.workflow_engine.WorkflowEngine", return_value=engine), \
+                    patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(
+                result["content_validation"]["M01"]["structure_only_artifact_ids"],
+                ["artifact-0", "artifact-1", "artifact-2"],
+            )
+
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
             self.engine.check_module_readiness([character_envelope()], "M04")
