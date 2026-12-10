@@ -64,3 +64,21 @@ The gate validates provenance and joins evidence; it does not infer visual event
 ### Decoded frame evidence integrity
 
 `frame_evidence_integrity` now reopens every extracted frame at release time. It verifies on-disk size and SHA-256, requires `ffprobe` to identify JPEG/MJPEG data, reads the actual pixel dimensions, and performs a full FFmpeg decode with error escalation. Corrupt, non-JPEG, missing, or undecodable evidence is `BLOCKED`; decoded width/height disagreement with the manifest is `FAIL`. Hash equality alone is not sufficient evidence that an image is valid.
+
+
+## Timeline-to-source asset provenance
+
+The M06 timeline's video clips declare `source_asset_id` and `source_asset_version`. Before preparing the review workspace, verify every referenced clip against the project's hash-addressed archive:
+
+```bash
+python -m tools.timeline_asset_provenance \
+  --timeline path/to/edit-timeline.json \
+  --archive-root runs/archive \
+  --output path/to/timeline-asset-provenance-report.json
+```
+
+Each referenced asset must have a valid `media-manifest.json` under `<archive-root>/<project_id>/<shot_id>/` for asset ID `source`, or `<archive-root>/<project_id>/<shot_id>/assets/<asset_id>/` for other IDs. The manifest's project, shot, asset ID, and explicit asset version must match the timeline. The checker recomputes the media SHA-256 and file size, probes the actual archived file duration, and verifies that `source_in`/`source_out` are inside that measured duration. Because the current edit-timeline contract has no playback-speed field, source interval duration must equal the timeline clip duration within 1 ms.
+
+The offline acceptance pipeline accepts `--asset-archive-root runs/archive` and performs this verification before creating its review workspace. If omitted, the report records `timeline_asset_provenance=NOT RUN`; it does not imply that source assets were verified.
+
+The authoritative release gate also accepts `--asset-archive-dir runs/archive`. Omitting it produces a `NOT RUN` check and prevents release PASS. A mismatch or tampered asset is BLOCKED. This check establishes source identity and time-range provenance; it does not prove the selected source interval contains the intended visual content.
