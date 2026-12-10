@@ -174,17 +174,36 @@ def sample_frames(video_path: Path, plan: dict[str, Any], output_dir: Path, over
 
 
 def probe_frame(frame_path: Path) -> dict[str, int]:
+    """Require a decodable JPEG and return dimensions measured from its actual bytes."""
     result = _run([
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=width,height", "-of", "json", str(frame_path),
+        "-show_entries", "stream=codec_name,width,height", "-of", "json", str(frame_path),
     ])
     if result.returncode != 0:
         raise FrameSamplerError(f"cannot inspect extracted frame: {result.stderr.strip()}")
-    payload = json.loads(result.stdout)
-    streams = payload.get("streams", [])
-    if not streams:
-        raise FrameSamplerError("extracted image has no video stream")
-    return {"width": int(streams[0]["width"]), "height": int(streams[0]["height"])}
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams", [])
+        if not streams:
+            raise FrameSamplerError("frame image has no decodable video stream")
+        stream = streams[0]
+        if stream.get("codec_name") != "mjpeg":
+            raise FrameSamplerError("frame evidence must contain JPEG image data (MJPEG codec)")
+        width, height = int(stream["width"]), int(stream["height"])
+        if width <= 0 or height <= 0:
+            raise FrameSamplerError("frame image dimensions must be positive")
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, FrameSamplerError):
+            raise
+        raise FrameSamplerError(f"ffprobe returned invalid frame metadata: {exc}") from exc
+
+    decoded = _run([
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(frame_path),
+        "-map", "0:v:0", "-f", "null", "-",
+    ])
+    if decoded.returncode != 0:
+        raise FrameSamplerError(f"frame image failed full JPEG decode: {decoded.stderr.strip()}")
+    return {"width": width, "height": height}
 
 
 def main() -> int:
