@@ -80,22 +80,30 @@ ai-video-workflow/
 │   ├── audio-cue.schema.json
 │   ├── edit-timeline.schema.json
 │   ├── sync-marker-set.schema.json
-│   └── media-sync-report.schema.json
+│   ├── media-sync-report.schema.json
+│   ├── frame-sample-plan.schema.json
+│   ├── media-frame-evidence.schema.json
+│   ├── visual-review-input.schema.json
+│   ├── visual-review-report.schema.json
+│   ├── media-technical-qc-report.schema.json
+│   └── release-gate-report.schema.json
 ├── tools/
-│   ├── media_sync_analyzer.py
-│   ├── media_sync_analyzer.py
-│   ├── media_frame_sampler.py
-│   ├── media_qc_analyzer.py
-│   └── visual_review_validator.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
-│   └── merge_continuity_sequence.py
+│   ├── merge_continuity_sequence.py
+│   ├── media_hash.py
+│   ├── media_frame_sampler.py
+│   ├── visual_review_validator.py
+│   ├── media_sync_analyzer.py
+│   ├── media_qc_analyzer.py
+│   └── release_gate.py
 ├── examples/
 │   ├── continuity-sequence.example.json
 │   ├── character-continuity-sequence.example.json
 │   ├── shot-spatial-sequence.example.json
-│   └── sync-marker-set.example.json
+│   ├── sync-marker-set.example.json
+│   └── frame-sample-plan.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -104,15 +112,16 @@ ai-video-workflow/
 │   ├── workflow-engine.md
 │   ├── continuity-engine.md
 │   ├── media-sync-analyzer.md
-│   └── media-frame-evidence.md
-│   ├── media-sync-analyzer.md
+│   ├── media-frame-evidence.md
+│   ├── media-technical-qc.md
+│   ├── visual-review-validator.md
+│   ├── release-gate.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
 │   ├── unit/
 │   ├── integration/
 │   ├── stress/
-│   │   └── test_continuity_scale.py
 │   └── README.md
 └── .github/workflows/
     └── skill-layout-tests.yml
@@ -177,6 +186,23 @@ python -m tools.validate_artifact --schema visual_review_report --input path/to/
 
 The tool verifies frame hashes and complete review coverage. It validates human-authored assessments; it is not an automated vision model.
 
+## Evidence-aggregated release gate
+
+The M07 release gate combines complete structured continuity, frame-hash-bound visual review, measured audio onset, technical media QC, and source-video identity. It requires all evidence to refer to the same source-video SHA-256:
+
+```bash
+python -m tools.release_gate \
+  --video path/to/rendered-video.mp4 \
+  --continuity-sequence path/to/cross-shot-continuity-sequence.json \
+  --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \
+  --visual-review-report path/to/visual-review-report.json \
+  --media-sync-report path/to/media-sync-report.json \
+  --technical-qc-report path/to/media-technical-qc-report.json \
+  --output path/to/release-gate-report.json
+```
+
+A PASS is possible only when every required check passes. Technical QC findings produce REVIEW_REQUIRED until editorially dispositioned; they are not automatically defects. The gate does not replace automated semantic vision or full end-to-end production testing.
+
 ## Testing
 
 Install development dependencies:
@@ -193,7 +219,7 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #223](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48457633052): **135 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.434 seconds**.
+The latest verified CI run is [Run #243](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48458793005): **141 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **0.971 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
