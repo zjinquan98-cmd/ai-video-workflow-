@@ -20,6 +20,8 @@ SCHEMAS = {
     "module_envelope": ROOT / "contracts/module-envelope.schema.json",
     "shot_spec": ROOT / "contracts/shot-spec.schema.json",
     "character_continuity": ROOT / "contracts/character-continuity.schema.json",
+    "continuity_sequence": ROOT / "contracts/continuity-sequence.schema.json",
+    "shot_spatial_sequence": ROOT / "contracts/shot-spatial-sequence.schema.json",
     "audio_cue": ROOT / "contracts/audio-cue.schema.json",
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
     "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
