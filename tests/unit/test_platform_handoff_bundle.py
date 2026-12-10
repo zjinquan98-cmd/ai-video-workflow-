@@ -64,7 +64,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             build_bundle([request])
         request=self.request("kling_api","shot-api")
         request["reference_assets"]=[{"kind":"reference_image","path":"refs/a.png"}]
-        with self.assertRaisesRegex(PlatformBundleError,"Omni reference assets"):
+        with self.assertRaisesRegex(PlatformBundleError,"reference asset kind: reference_image"):
             build_bundle([request])
 
     def test_preserves_canonical_prompts_in_platform_handoffs(self):
@@ -86,7 +86,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         request.pop("duration_seconds")
         request.pop("generate_audio")
         request["reference_assets"] = [{"kind": "reference_image", "path": "refs/actor.png"}]
-        with self.assertRaisesRegex(PlatformBundleError, "reference_assets"):
+        with self.assertRaisesRegex(PlatformBundleError, "reference asset kind: reference_image"):
             build_bundle([request])
 
     def test_rejects_overlong_jimeng_prompt_during_bundle_preflight(self):
@@ -100,7 +100,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
     def test_rejects_ark_reference_assets_during_bundle_preflight(self):
         request = self.request("volcengine_ark", "shot-ark")
         request["first_frame_path"] = "refs/first.png"
-        with self.assertRaisesRegex(PlatformBundleError, "text prompts only"):
+        with self.assertRaisesRegex(PlatformBundleError, "first_frame_path"):
             build_bundle([request])
 
     def test_rejects_duplicate_shots_and_mixed_projects(self):
