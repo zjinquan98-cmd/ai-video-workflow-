@@ -12,7 +12,7 @@ from typing import Any
 from tools.continuity_engine import ContinuityEngine
 from tools.media_hash import sha256_file
 from tools.visual_review_validator import validate_visual_review
-from tools.frame_sample_plan_builder import build_frame_sample_plan
+from tools.frame_sample_plan_builder import build_frame_sample_plan, FramePlanBuildError
 from tools.validate_artifact import validate as validate_artifact
 
 
@@ -161,7 +161,7 @@ def _frame_plan_provenance_check(
         timeline = _read_json(timeline_path, "approved M06 edit timeline")
         supplied_plan = _read_json(plan_path, "frame sample plan")
         expected_plan = build_frame_sample_plan(timeline, frame_manifest.get("video_asset_id"))
-    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, ReleaseGateError, FramePlanBuildError) as exc:
         return _check("frame_plan_provenance", "BLOCKED", f"Timeline or frame plan could not be validated: {exc}")
     if supplied_plan != expected_plan:
         return _check("frame_plan_provenance", "FAIL", "Submitted frame sample plan does not match a fresh plan built from the supplied M06 edit timeline.")
