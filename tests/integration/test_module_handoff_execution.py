@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from tools.module_executor import execute_module
+from tools.workflow_engine import WorkflowEngine
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / "contracts" / "module-catalog.json").read_text(encoding="utf-8"))
@@ -143,9 +144,13 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                 # without mutating the checked-out source tree.
                 staged_repo = workspace / f"repo-{consumer_id.lower()}"
                 staged_repo.mkdir()
-                staged_source = staged_repo / "m01-output"
                 import shutil
-                shutil.copytree(workspace / "m01-output", staged_source)
+                shutil.copytree(ROOT / "contracts", staged_repo / "contracts")
+                shutil.copytree(ROOT / "skills", staged_repo / "skills")
+                shutil.copytree(workspace / "m01-output", staged_repo / "m01-output")
+                handoff = WorkflowEngine(root=staged_repo).check_handoff(m01_envelope, consumer_id)
+                self.assertEqual(handoff["status"], "PASS")
+                self.assertEqual(set(handoff["required_artifact_types"]), required_types)
 
                 result = execute_module(
                     request_for(consumer_id, f"task-{consumer_id.lower()}", consumer_inputs),
