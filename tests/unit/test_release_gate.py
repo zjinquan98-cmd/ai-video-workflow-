@@ -1,4 +1,5 @@
 """Unit tests for release gate status aggregation and input safety."""
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,11 +54,13 @@ class ReleaseGateUnitTests(unittest.TestCase):
             for shot_id in continuity["shot_order"]:
                 shot_dir = root / shot_id
                 shot_dir.mkdir()
+                video = shot_dir / "source.mp4"
+                video.write_bytes(shot_id.encode("utf-8"))
                 report = {
                     "report_version": "1.0.0", "project_id": "p1",
                     "shot_id": shot_id, "platform": "muse",
-                    "archive_sha256": "a" * 64,
-                    "archive_video_path": f"archive/p1/{shot_id}/source.mp4",
+                    "archive_sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                    "archive_video_path": str(video),
                     "status": "PASS", "scope": "metadata-only", "checks": []
                 }
                 (shot_dir / "shot-acceptance.json").write_text(json.dumps(report), encoding="utf-8")
@@ -71,11 +74,13 @@ class ReleaseGateUnitTests(unittest.TestCase):
             root = Path(tmp)
             shot_dir = root / "s1"
             shot_dir.mkdir()
+            video = shot_dir / "source.mp4"
+            video.write_bytes(b"shot-1")
             report = {
                 "report_version": "1.0.0", "project_id": "p1",
                 "shot_id": "s1", "platform": "muse",
-                "archive_sha256": "a" * 64,
-                "archive_video_path": "archive/p1/s1/source.mp4",
+                "archive_sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                "archive_video_path": str(video),
                 "status": "REVIEW_REQUIRED", "scope": "metadata-only", "checks": []
             }
             path = shot_dir / "shot-acceptance.json"
