@@ -52,6 +52,20 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
         raise PlatformBundleError(f"no provider capability contract is registered for platform: {platform}")
 
     controls = capability_spec["controls"]
+    asset_capabilities = {
+        "first_frame": "first_frame",
+        "reference_image": "reference_images",
+        "reference_video": "reference_video",
+        "audio": "native_audio",
+    }
+    for asset in request.get("reference_assets", []):
+        capability = asset_capabilities.get(asset.get("kind"))
+        if capability and controls.get(capability) == "unsupported":
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                f"which does not currently expose reference asset kind: {asset.get('kind')}"
+            )
+
     for field, capability in _REQUEST_CAPABILITY_FIELDS.items():
         if field in request and controls.get(capability) == "unsupported":
             raise PlatformBundleError(
@@ -151,8 +165,33 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
             direct, ensure_ascii=False, indent=2
         ) + "\n"
 
+    contract_bytes = _CAPABILITY_CONTRACT_PATH.read_bytes()
+    contract_hash = hashlib.sha256(contract_bytes).hexdigest()
+    adaptation_notes = {}
+    for platform, items in grouped.items():
+        if not items:
+            continue
+        spec = PROVIDER_CAPABILITIES[platform]
+        unknown = sorted(
+            name for name, status in spec["controls"].items()
+            if status in {"unknown", "manual_ui_dependent"}
+        )
+        if unknown:
+            adaptation_notes[platform] = {
+                "mode": spec["mode"],
+                "preflight_required": True,
+                "unknown_or_ui_dependent_capabilities": unknown,
+                "note": "Verify these controls in the live provider UI before generation; no unsupported fields were silently removed."
+            }
+
     manifest = {
         "schema_version": "1.0.0",
+        "provider_capability_contract": {
+            "schema_version": "1.0.0",
+            "sha256": contract_hash,
+            "evidence_scope": "repository_static_audit"
+        },
+        "adaptation_notes": adaptation_notes,
         "project_id": next(iter(project_ids)),
         "request_count": len(requests),
         "platform_counts": {name: len(items) for name, items in grouped.items() if items},
