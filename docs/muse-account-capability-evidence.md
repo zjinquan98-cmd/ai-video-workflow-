@@ -16,7 +16,7 @@
 
 - Weekly free allowance: **100% used** at the time of inspection.
 - Reported reset: **Dec 15, 2026 at 12:53 AM CST**. Treat this as the account UI's reported reset, not a guarantee that the quota has since reset.
-- Additional tokens: **999M remaining / 0% used** was displayed.
+- Additional tokens: **999M remaining / 0% used** was displayed. The user stated this balance came from inviting friends; it was not a token purchase.
 - **Unknown:** whether Additional tokens are eligible to pay for Muse Video generation. Do not treat a general token balance as video credits without explicit UI evidence.
 - **Unknown:** whether a new generation would be accepted at the time of the report.
 - **Unknown:** exact per-video cost, whether the account has a no-cost video preflight, and whether a task can be prepared without consuming quota.
@@ -51,7 +51,7 @@ A later user-reported live account test supersedes the earlier UNKNOWN entry abo
 
 - The weekly free video allowance still displayed **100% used**.
 - The account successfully generated a **10-second source video** and produced a **5-second edited cut**.
-- The Additional Tokens display changed from **999M before** to **997M after** the generation test.
+- The Additional Tokens display changed from **999M before** to **997M after** the generation test. The user stated the starting 999M balance came from inviting friends, not a purchase.
 - The user confirmed that no tokens were purchased, no recharge occurred, and no subscription or cash payment was made.
 - Because the UI rounds the balance to millions, the exact token debit and per-video price remain **UNKNOWN**. The observed display change is not a quote and must not be extrapolated to other durations or tasks.
 - The user supplied shared media URLs, but the reviewer environment could not retrieve the MP4 bytes. The files have therefore not been independently probed, decoded, or visually reviewed in this workflow.
