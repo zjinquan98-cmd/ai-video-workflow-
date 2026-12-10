@@ -35,6 +35,11 @@ class RenderProvenanceTests(unittest.TestCase):
         self.timeline = {
             "project_id": "p1", "timeline_id": "tl1", "timeline_version": "3",
             "timebase": {"unit": "seconds"},
+            "delivery": {
+                "container": "mp4", "video_codec": "h264", "resolution": "1280x720",
+                "frame_rate_fps": 24, "audio_codec": "aac",
+                "audio_sample_rate_hz": 48000, "channel_count": 2,
+            },
             "tracks": [{"track_id": "v1", "track_type": "video", "clips": [{
                 "clip_id": "c1", "shot_id": "shot01", "source_asset_id": "asset01",
                 "source_asset_version": "1", "source_in": 0, "source_out": 5,
@@ -53,7 +58,11 @@ class RenderProvenanceTests(unittest.TestCase):
         return {"duration_seconds": 5.0, "video": {"width": 1280, "height": 720}}
 
     def _probe_final(self, path):
-        return {"duration_seconds": 5.0, "video": {"width": 1280, "height": 720}}
+        return {
+            "duration_seconds": 5.0, "container_format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "video": {"codec": "h264", "width": 1280, "height": 720, "frame_rate": "24/1"},
+            "audio": {"codec": "aac", "sample_rate_hz": 48000, "channel_count": 2},
+        }
 
     def _create(self):
         with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
@@ -112,6 +121,49 @@ class RenderProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(RenderProvenanceError, "duration"):
                 verify_render_receipt(receipt, self.video, self.timeline_path, self.archive)
 
+
+
+    def test_blocks_render_when_video_codec_does_not_match_approved_delivery(self):
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
+            "tools.render_provenance.probe", return_value={
+                "duration_seconds": 5.0, "container_format": "mp4",
+                "video": {"codec": "hevc", "width": 1280, "height": 720, "frame_rate": "24/1"},
+                "audio": {"codec": "aac", "sample_rate_hz": 48000, "channel_count": 2},
+            }
+        ):
+            with self.assertRaisesRegex(RenderProvenanceError, "video_codec"):
+                create_render_receipt(self.video, self.timeline_path, self.archive, "Renderer", "1")
+
+    def test_blocks_render_when_resolution_does_not_match_approved_delivery(self):
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
+            "tools.render_provenance.probe", return_value={
+                "duration_seconds": 5.0, "container_format": "mp4",
+                "video": {"codec": "h264", "width": 640, "height": 360, "frame_rate": "24/1"},
+                "audio": {"codec": "aac", "sample_rate_hz": 48000, "channel_count": 2},
+            }
+        ):
+            with self.assertRaisesRegex(RenderProvenanceError, "resolution"):
+                create_render_receipt(self.video, self.timeline_path, self.archive, "Renderer", "1")
+
+    def test_blocks_render_when_audio_profile_does_not_match_approved_delivery(self):
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
+            "tools.render_provenance.probe", return_value={
+                "duration_seconds": 5.0, "container_format": "mp4",
+                "video": {"codec": "h264", "width": 1280, "height": 720, "frame_rate": "24/1"},
+                "audio": None,
+            }
+        ):
+            with self.assertRaisesRegex(RenderProvenanceError, "audio_codec"):
+                create_render_receipt(self.video, self.timeline_path, self.archive, "Renderer", "1")
+
+    def test_blocks_render_without_approved_delivery_profile(self):
+        self.timeline.pop("delivery")
+        self.timeline_path.write_text(json.dumps(self.timeline), encoding="utf-8")
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
+            "tools.render_provenance.probe", side_effect=self._probe_final
+        ):
+            with self.assertRaisesRegex(RenderProvenanceError, "delivery profile"):
+                create_render_receipt(self.video, self.timeline_path, self.archive, "Renderer", "1")
 
 if __name__ == "__main__":
     unittest.main()
