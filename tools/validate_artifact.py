@@ -39,6 +39,7 @@ SCHEMAS = {
     "dialogue_script": ROOT / "contracts/dialogue-script.schema.json",
     "narrative_constraints": ROOT / "contracts/narrative-constraints.schema.json",
     "character_bible": ROOT / "contracts/character-bible.schema.json",
+    "voice_identity_spec": ROOT / "contracts/voice-identity-spec.schema.json",
 }
 
 
@@ -258,6 +259,23 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"characters[{index}] references unknown relationship character {target!r}")
                 elif target == character.get("character_id"):
                     errors.append(f"characters[{index}] cannot define a relationship to itself")
+
+    elif schema_name == "voice_identity_spec":
+        voices = data.get("voices", [])
+        voice_ids = [item.get("voice_id") for item in voices if isinstance(item, dict)]
+        character_ids = [item.get("character_id") for item in voices if isinstance(item, dict)]
+        if len(voice_ids) != len(set(voice_ids)):
+            errors.append("voice_id values must be unique")
+        if len(character_ids) != len(set(character_ids)):
+            errors.append("each character_id must have exactly one canonical voice identity")
+        for index, voice in enumerate(voices):
+            if not isinstance(voice, dict):
+                continue
+            anchors = voice.get("consistency_anchors", [])
+            if len(anchors) != len(set(anchors)):
+                errors.append(f"voices[{index}] consistency_anchors must be unique")
+            if not voice.get("reference_basis", "").strip():
+                errors.append(f"voices[{index}] must explain the basis for this voice identity")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
