@@ -79,6 +79,7 @@ ai-video-workflow/
 ├── skills/                         # Canonical skill specifications
 ├── contracts/
 │   ├── module-envelope.schema.json
+│   └── video-generation-request.schema.json
 │   ├── module-execution-request.schema.json
 │   ├── module-catalog.json
 │   ├── workflow-run-plan.schema.json
