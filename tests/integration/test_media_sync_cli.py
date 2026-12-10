@@ -196,6 +196,16 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--output", str(render_receipt_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(render_receipt.returncode, 0, render_receipt.stdout + render_receipt.stderr)
+        comparison_dir = self.directory / "source-render-comparison"
+        comparison = subprocess.run([
+            sys.executable, "-m", "tools.source_render_frame_compare",
+            "--video", str(self.video),
+            "--timeline", str(timeline_path),
+            "--archive-root", str(archive_root),
+            "--output-dir", str(comparison_dir),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+        comparison_manifest_path = comparison_dir / "source-render-frame-comparison.json"
 
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
@@ -212,6 +222,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--shot-acceptance-dir", str(acceptance_root),
             "--asset-archive-dir", str(archive_root),
             "--render-receipt", str(render_receipt_path),
+            "--source-render-comparison", str(comparison_manifest_path),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
@@ -274,6 +285,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "--shot-acceptance-dir", str(acceptance_root),
                 "--asset-archive-dir", str(archive_root),
                 "--render-receipt", str(render_receipt_path),
+                "--source-render-comparison", str(comparison_manifest_path),
                 "--output", str(output),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
