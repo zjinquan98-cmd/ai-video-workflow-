@@ -69,7 +69,8 @@ The merger requires exact project ID and shot-order agreement, one shot spec and
 ```text
 ai-video-workflow/
 ├── adapters/                         # External provider adapters
-│   └── openai_compatible_chat.py
+│   ├── openai_compatible_chat.py
+│   └── volcengine_video.py
 ├── .env.example                       # Placeholder-only local provider template
 ├── .gitignore
 ├── .agents/skills/                 # Project-level Codex skill copies
@@ -131,6 +132,7 @@ ai-video-workflow/
 │   ├── module-executor.md
 │   ├── workflow-runner.md
 │   ├── provider-setup.md
+│   ├── video-platform-integration.md
 │   ├── video-platform-integration.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
