@@ -187,3 +187,13 @@ python -m tools.visual_review_human_confirm \\
 The HTML is self-contained and offline: it has no external scripts, fonts, stylesheets, analytics, or network requests. JPEGs are embedded only after manifest identity, SHA-256, byte size, actual JPEG decoding, and dimensions are checked. Limits are 200 frames, 10 MiB per image, and 100 MiB total embedded image bytes. Existing output files are never overwritten. The browser page does not persist drafts automatically; export the JSON and keep it with the source evidence. A page reload loses unexported decisions.
 
 The browser worksheet is a convenience interface, not a validator or release gate. It cannot infer correctness, approve AI suggestions, or produce the final visual-review report by itself. The exported JSON must pass `visual_review_human_confirm`, then the reviewer-authored input must pass the existing visual-review validator and M07 provenance checks.
+
+
+## Resumable offline review drafts
+
+The offline HTML worksheet supports two draft recovery paths:
+
+- **Export/import JSON draft:** use “导出审核草稿” to save a portable partial draft and “导入审核草稿” to resume it later, including on another device. This is the recommended durable recovery method.
+- **Browser-local autosave:** the page attempts to save each change in the current browser local storage. This is only a convenience for reopening the same browser profile; clearing site data, using private browsing, changing browsers/devices, or browser storage restrictions can remove or prevent this copy. Export JSON regularly when the review matters.
+
+Draft version 1 binds the project ID, video asset ID, review-packet SHA-256, frame-manifest SHA-256, and candidate-file SHA-256. Import rejects a different version, project/video, packet, manifest, candidate set, frame/category coverage, or malformed decision values before changing the worksheet. A valid draft restores only the entered text and selections; blank or unfinished values remain blank. Draft recovery does not create human-decisions.json, does not satisfy the human-confirmation compiler, does not create reviewer input, and cannot set any M07 status. Only the separate final export plus visual_review_human_confirm validation can enter the existing review flow.
