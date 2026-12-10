@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #409](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480201820)  
-**Verified commit:** `865110b574dc76613810beb562c4a8ba134479c5`
+**Latest verified CI run:** [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140)  
+**Verified commit:** `ac088f7bc90d3f022567b668d48d5a42f6b234b4`
 
 ## Implemented
 
@@ -63,6 +63,7 @@
 - M02 -> M03 -> M04 -> M06/M07 typed continuity flow is registered in the module catalog.
 
 ### Actual media evidence and inspection
+- The M07 release gate requires the approved M06 edit timeline and frame sample plan, the original reviewer-authored assessment input, and per-shot archive evidence. It rebuilds the sample plan and reviewer report at release time and verifies frame files on disk; omitted provenance inputs are NOT RUN and prevent PASS.
 - `tools/frame_sample_plan_builder.py` builds a deterministic three-point-per-clip visual review plan from the approved M06 edit timeline, converting seconds/milliseconds/frame timebases and requiring explicit safe `shot_id` values on video clips.
 - `tools/release_gate.py` rebuilds the frame plan from the supplied M06 edit timeline and compares the approved plan plus every extracted sample's ID, shot ID, purpose, and timestamp. Missing timeline/plan is NOT RUN and prevents release PASS; malformed inputs are BLOCKED; mismatches are FAIL. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics. The canonical editing and validation skills, plus their `.agents/skills/` discovery copies, now require every M06 video clip to carry the authoritative M04 `shot_id`, generate three review samples per clip, and block M07 release when any ordered shot lacks start/midpoint/end frame evidence.
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
@@ -92,10 +93,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 241 tests | [Run #409](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480201820) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #409](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480201820) |
+| Complete unit suite | PASS — 241 tests | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.402 seconds | [Run #409](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480201820) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.199 seconds | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
