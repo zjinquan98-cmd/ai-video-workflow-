@@ -142,6 +142,56 @@ class PlatformHandoffBundleTests(unittest.TestCase):
                 compile_bundle(linked, root / "bundle")
 
 
+    def test_capability_contract_rejects_ark_first_frame_and_kling_reference_video(self):
+        ark = self.request("volcengine_ark", "shot-ark")
+        ark.pop("generate_audio")
+        with self.assertRaisesRegex(PlatformBundleError, "first_frame_path"):
+            build_bundle([ark | {"first_frame_path": "refs/first.png"}])
+
+        kling = self.request("kling_api", "shot-kling")
+        kling.pop("aspect_ratio")
+        kling["reference_assets"] = [{"kind": "reference_video", "path": "refs/style.mp4"}]
+        with self.assertRaisesRegex(PlatformBundleError, "reference asset kind: reference_video"):
+            build_bundle([kling])
+
+    def test_capability_contract_accepts_kling_first_frame_without_explicit_ratio(self):
+        request = self.request("kling_api", "shot-kling")
+        request.pop("aspect_ratio")
+        request["first_frame_path"] = "refs/first.png"
+        outputs = build_bundle([request])
+        direct = json.loads(outputs["direct-provider-requests.json"])
+        self.assertEqual(direct[0]["first_frame_path"], "refs/first.png")
+
+    def test_manual_routes_keep_prompt_and_mark_unknown_capabilities_for_preflight(self):
+        requests = [
+            self.request("muse", "shot-muse"),
+            self.request("libtv", "shot-libtv"),
+            self.request("kling", "shot-kling-app"),
+        ]
+        outputs = build_bundle(requests)
+        for platform, prompt in [
+            ("muse", "Canonical prompt for shot-muse. Preserve verbatim."),
+            ("libtv", "Canonical prompt for shot-libtv. Preserve verbatim."),
+            ("kling", "Canonical prompt for shot-kling-app. Preserve verbatim."),
+        ]:
+            filename = {"muse": "muse-handoff.md", "libtv": "libtv-handoff.md", "kling": "kling-handoff.md"}[platform]
+            self.assertIn(prompt, outputs[filename])
+
+        manifest = json.loads(outputs["handoff-manifest.json"])
+        for platform in ("muse", "libtv", "kling"):
+            self.assertTrue(manifest["adaptation_notes"][platform]["preflight_required"])
+            self.assertTrue(manifest["adaptation_notes"][platform]["unknown_or_ui_dependent_capabilities"])
+        self.assertEqual(manifest["provider_capability_contract"]["schema_version"], "1.0.0")
+        self.assertEqual(len(manifest["provider_capability_contract"]["sha256"]), 64)
+
+    def test_capability_contract_fails_closed_for_unsupported_controls(self):
+        request = self.request("jimeng_visual", "shot-jimeng")
+        request.pop("duration_seconds")
+        request.pop("generate_audio")
+        request["resolution"] = "1080p"
+        with self.assertRaisesRegex(PlatformBundleError, "resolution"):
+            build_bundle([request])
+
     def test_machine_readable_provider_capability_contract_matches_routes(self):
         root = Path(__file__).resolve().parents[2]
         contract = json.loads((root / "contracts" / "provider-capabilities.json").read_text(encoding="utf-8"))
