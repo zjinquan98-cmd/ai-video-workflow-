@@ -102,7 +102,7 @@ Check local configuration without a network request:
 python -m adapters.kling_video check-config
 ```
 
-The initial adapter supports Kling 4.0 text-to-video and first-frame image-to-video, task polling, and result download. It maps duration, aspect ratio, resolution, native-audio toggle, and SDR/HDR settings. First-frame input is sent as Base64; only JPEG/PNG files up to 30 MiB are accepted. Kling Omni multi-reference assets, voice/element management, reference videos, and video editing are not yet connected to the normalized adapter.
+The initial adapter supports Kling 4.0 text-to-video and first-frame image-to-video, task polling, and result download. It maps duration, aspect ratio (text-to-video only), resolution, native-audio toggle, and SDR/HDR settings. First-frame input is sent as Base64; only JPEG/PNG files up to 30 MiB are accepted. For image-to-video, Kling derives the output aspect ratio from the first image; the adapter rejects an explicit aspect-ratio override rather than silently ignoring it. Kling 4.0 Flash is restricted to 720p SDR and a maximum 20-second duration. Kling Omni multi-reference assets, voice/element management, reference videos, and video editing are not yet connected to the normalized adapter.
 
 Example local submission (this command makes a real, potentially billable API call):
 
@@ -135,7 +135,7 @@ The downloader never forwards the API key to the media host, enforces a 500 MiB 
 
 CI uses local HTTP mocks only. It does not validate a real API key, entitlement, balance, pricing, or live generation and does not spend credits.
 
-Official references: [Kling API quick start](https://kling.ai/document-api/guides/get-started/quick-start), [authentication](https://kling.ai/document-api/apiReference/commonInfo), [Kling 4.0 text-to-video](https://kling.ai/document-api/api/video/4-0/text-to-video), [Kling 4.0 Omni](https://kling.ai/document-api/api/video/4-0).
+Official references: [Kling API quick start](https://kling.ai/document-api/guides/get-started/quick-start), [authentication](https://kling.ai/document-api/apiReference/commonInfo), [Kling 4.0 text-to-video](https://kling.ai/document-api/api/video/4-0/text-to-video), [Kling 4.0 Omni](https://kling.ai/document-api/api/video/4-0), and [Kling 4.0 user manual and model limits](https://kling.ai/document-api/api/usage-guide/kling-4-0).
 
 ## Direct 即梦 Visual API (official AK/SK SDK route)
 

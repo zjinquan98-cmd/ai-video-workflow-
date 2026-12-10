@@ -118,6 +118,15 @@ def submit_video(prompt: str, options: dict[str,Any] | None = None,
     _validate_prompt_length(prompt)
     cfg=load_config(environ)
     settings=_build_settings(options)
+    if cfg["model"] == "kling-4.0-flash":
+        if settings.get("duration", 10) > 20:
+            raise KlingAdapterError("Kling 4.0 Flash supports a maximum duration of 20 seconds")
+        if settings.get("resolution") not in {None, "720p"}:
+            raise KlingAdapterError("Kling 4.0 Flash supports 720p only")
+        if settings.get("dynamic_range") == "hdr":
+            raise KlingAdapterError("Kling 4.0 Flash supports SDR only")
+    if first_frame_path is not None and "aspect_ratio" in settings:
+        raise KlingAdapterError("Kling 4.0 image-to-video derives aspect ratio from the first frame; aspect_ratio is not supported")
     if first_frame_path is None:
         body={"prompt":prompt.strip(),"settings":settings,"options":{"watermark_info":{"enabled":False}}}
         endpoint="/text-to-video/"+cfg["model"]

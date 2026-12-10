@@ -94,6 +94,21 @@ class KlingVideoAdapterTests(unittest.TestCase):
             with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
                 submit_video("A clip",opts,environ=self.env(),allow_live_submit=True)
 
+    def test_image_to_video_rejects_explicit_aspect_ratio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frame=Path(tmp)/"first.jpg"; frame.write_bytes(b"jpeg-bytes")
+            with self.assertRaisesRegex(KlingAdapterError,"derives aspect ratio from the first frame"):
+                submit_video("Animate",{"aspect_ratio":"16:9"},frame,
+                             environ=self.env(),allow_live_submit=True)
+
+    def test_flash_model_capabilities_are_enforced(self):
+        env=self.env(KLING_VIDEO_MODEL="kling-4.0-flash")
+        for opts,msg in [({"duration":21},"maximum duration of 20"),
+                         ({"resolution":"1080p"},"720p only"),
+                         ({"resolution":"720p","dynamic_range":"hdr"},"SDR only")]:
+            with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
+                submit_video("A clip",opts,environ=env,allow_live_submit=True)
+
     def test_download_hashes_and_does_not_forward_api_key(self):
         payload=b"video-bytes"
         with tempfile.TemporaryDirectory() as tmp:
