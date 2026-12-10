@@ -166,6 +166,18 @@ class KlingVideoAdapterTests(unittest.TestCase):
             self.assertFalse(dest.exists())
             self.assertFalse(dest.with_name(dest.name+".part").exists())
 
+    def test_download_preserves_preexisting_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            partial=dest.with_name(dest.name+".part")
+            partial.write_bytes(b"belongs-to-another-run")
+            with patch("adapters.kling_video.urlopen") as mocked:
+                with self.assertRaises(FileExistsError):
+                    download_video("https://media.example/v.mp4",dest,self.env())
+            mocked.assert_called_once()
+            self.assertEqual(partial.read_bytes(),b"belongs-to-another-run")
+            self.assertFalse(dest.exists())
+
     def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
         from urllib.error import URLError
         class InterruptedResponse:
