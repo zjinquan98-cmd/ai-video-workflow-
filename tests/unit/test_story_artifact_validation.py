@@ -219,5 +219,43 @@ class CharacterMotivationMapValidationTests(unittest.TestCase):
         self.assertTrue(any("values must be unique" in e for e in errors))
 
 
+
+class StoryConceptValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "concept_id": "concept-1",
+            "working_title": "The Last Light",
+            "concept_statement": "A family discovers what binds them together during a night-long power failure.",
+            "logline": "When a storm cuts power to their isolated home, a guarded teenager must overcome distrust to guide the family to safety.",
+            "genre": ["family drama", "survival"],
+            "theme": "Trust is built through shared responsibility.",
+            "dramatic_question": "Can the teenager accept help before the storm makes escape impossible?",
+            "synopsis": "During a severe storm, a power failure traps a family inside their rural home. The teenager initially hides their fear and tries to solve everything alone. As new obstacles reveal the limits of that approach, the family must coordinate and share responsibility to reach safety.",
+            "tone": ["grounded", "tense", "intimate"],
+            "audience": "General audience",
+            "target_duration_seconds": 90,
+            "narrative_perspective": "third_person_limited",
+            "emotional_promise": "A tense but humane progression from isolation to mutual trust.",
+            "production_constraints": ["Two primary interior locations", "No visible supernatural events"],
+            "core_story_elements": ["Power failure", "Family trust", "Approaching storm"],
+            "evidence_ref": "story/concept.md",
+        }
+
+    def test_valid_story_concept_passes(self):
+        self.assertEqual(validate("story_concept", self.valid), [])
+
+    def test_story_concept_rejects_underdeveloped_synopsis(self):
+        self.valid["synopsis"] = "A family faces a storm."
+        self.assertTrue(any("synopsis" in e for e in validate("story_concept", self.valid)))
+
+    def test_story_concept_rejects_nonpositive_duration(self):
+        self.valid["target_duration_seconds"] = 0
+        self.assertTrue(any("target_duration_seconds" in e for e in validate("story_concept", self.valid)))
+
+    def test_story_concept_rejects_duplicate_genre_tags(self):
+        self.valid["genre"] = ["drama", "drama"]
+        self.assertTrue(any("genre" in e for e in validate("story_concept", self.valid)))
+
+
 if __name__ == "__main__":
     unittest.main()
