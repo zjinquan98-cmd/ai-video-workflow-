@@ -83,6 +83,8 @@ ai-video-workflow/
 │   └── media-sync-report.schema.json
 ├── tools/
 │   ├── media_sync_analyzer.py
+│   ├── media_sync_analyzer.py
+│   ├── media_frame_sampler.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -99,6 +101,8 @@ ai-video-workflow/
 │   ├── module-interface-contracts.md
 │   ├── workflow-engine.md
 │   ├── continuity-engine.md
+│   ├── media-sync-analyzer.md
+│   └── media-frame-evidence.md
 │   ├── media-sync-analyzer.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
@@ -125,6 +129,20 @@ python -m tools.validate_artifact --schema media_sync_report --input path/to/med
 ```
 
 The analyzer uses ffprobe/ffmpeg to extract the actual audio track and measure RMS onset against reviewer-supplied visual timestamps. It does not infer visual events or measure phoneme-level lip sync. A successful synthetic integration test does not mean a production video has been inspected.
+
+## Frame evidence collection
+
+After reviewing the shot list, prepare a frame-sample plan and extract representative frames from the actual rendered video:
+
+```bash
+python -m tools.media_frame_sampler \
+  --video path/to/rendered-video.mp4 \
+  --plan path/to/frame-sample-plan.json \
+  --output-dir path/to/frame-evidence
+python -m tools.validate_artifact --schema media_frame_evidence --input path/to/frame-evidence/frame-evidence-manifest.json
+```
+
+The manifest contains selected timestamps, shot IDs, image dimensions, SHA-256 hashes, and tool versions. This produces auditable frame evidence, not an automated visual continuity verdict.
 
 ## Testing
 
