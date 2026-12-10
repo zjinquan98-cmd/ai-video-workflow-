@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.unit.test_visual_review_human_confirm import VisualReviewHumanConfirmTests
+from test_visual_review_human_confirm import VisualReviewHumanConfirmTests
 from tools.visual_review_html import build_review_html, write_review_html, ReviewHtmlError
 
 
