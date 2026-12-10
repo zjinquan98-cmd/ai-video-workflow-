@@ -176,6 +176,35 @@ class MediaArchiveTests(unittest.TestCase):
                                   asset_id="cut-5s", asset_role="derivative", parent_asset_id="source")
             self.assertEqual(list(outside.iterdir()), [])
 
+    def test_archive_recovers_matching_orphan_video_without_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "generated.mp4"
+            source.write_bytes(b"verified video bytes")
+            archive = root / "archive"
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                first = archive_video(source, archive, "p1", "s1", "muse")
+                Path(first["manifest_path"]).unlink()
+                recovered = archive_video(source, archive, "p1", "s1", "muse")
+            self.assertEqual(recovered["sha256"], first["sha256"])
+            self.assertEqual(Path(recovered["video_path"]).read_bytes(), source.read_bytes())
+            manifest = json.loads(Path(recovered["manifest_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sha256"], recovered["sha256"])
+            self.assertEqual(manifest["size_bytes"], source.stat().st_size)
+
+    def test_archive_refuses_to_recover_orphan_video_with_mismatched_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "generated.mp4"
+            source.write_bytes(b"original verified bytes")
+            archive = root / "archive"
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                first = archive_video(source, archive, "p1", "s1", "muse")
+                Path(first["manifest_path"]).unlink()
+                Path(first["video_path"]).write_bytes(b"tampered orphan bytes")
+                with self.assertRaisesRegex(MediaArchiveError, "does not exactly match"):
+                    archive_video(source, archive, "p1", "s1", "muse")
+
     def test_archive_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
