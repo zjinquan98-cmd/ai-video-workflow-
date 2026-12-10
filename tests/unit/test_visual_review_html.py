@@ -34,6 +34,7 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("草稿与当前审核材料不匹配", page)
             self.assertIn("不支持的草稿版本", page)
             self.assertIn("DRAFT_VERSION=1", page)
+            self.assertIn('JSON.stringify(payload,null,2)+"\\n"', page)
             self.assertIn("仅恢复填写内容，不代表审核完成或通过", page)
 
     def test_tampered_frame_is_rejected_before_html_creation(self):
