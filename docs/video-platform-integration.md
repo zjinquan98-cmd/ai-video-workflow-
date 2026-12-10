@@ -71,6 +71,18 @@ The compiler accepts one LibTV request or a non-empty array for one project. It 
 
 The handoff requires the authorized agent runtime to verify that the official `libtv@libtv` plugin is installed and enabled, that its own OAuth authorization reports the intended account connected, and that a harmless capability/status operation succeeds. It then requires model-specific control/asset/output capability discovery and a per-shot credit estimate. Missing plugin, failed authorization, unsupported controls, inaccessible references, or unknown cost must be reported as blockers rather than guessed. Explicit user approval is required before any credit-consuming submission. The package never requests passwords, cookies, tokens, or undocumented private endpoints.
 
+## Unified multi-platform handoff bundle
+
+For a mixed-platform M04/M05 request list, compile all per-shot outputs in one command:
+
+```bash
+python -m tools.platform_handoff_bundle \\
+  --requests runs/project-001/video-generation-requests.json \\
+  --output-dir runs/project-001/platform-handoff
+```
+
+The compiler validates every normalized request, enforces one project and unique project/shot IDs, then splits the list into `muse-handoff.md`, `libtv-handoff.md`, and/or `direct-provider-requests.json` as applicable. `handoff-manifest.json` records per-platform counts, per-request SHA-256 values, output hashes/byte sizes, and explicitly records that no provider submission or credit spend occurred. The output directory must not already exist; artifacts are staged and renamed into place only after successful compilation. Direct-provider requests are prepared only; they are not submitted. Paid 即梦/Ark submission still requires the separate explicit worker command and live-submit opt-in.
+
 ## Canonical adapter contract
 
 A platform adapter should consume a platform-neutral shot-generation request and return a normalized task record. It must not rewrite or silently truncate the canonical prompt.
