@@ -61,6 +61,7 @@ jobs:
           ffmpeg -version
 
       - name: Run manual import concurrency regression first
+        timeout-minutes: 2
         run: python -m unittest discover -s tests/unit -p 'test_manual_batch_single_import_race.py' -v
 
       - name: Run unit and artifact validation tests
