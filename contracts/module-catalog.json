@@ -92,7 +92,8 @@
         "media_frame_evidence",
         "media_technical_qc_report",
         "visual_review_report",
-        "release_gate_report"
+        "release_gate_report",
+        "shot_media_acceptance"
       ]
     }
   ],
@@ -265,6 +266,7 @@
     "visual_review_report": "contracts/visual-review-report.schema.json",
     "release_gate_report": "contracts/release-gate-report.schema.json",
     "video_generation_requests": "contracts/video-generation-manifest.schema.json",
-    "shot_audio_context": "contracts/shot-audio-context.schema.json"
+    "shot_audio_context": "contracts/shot-audio-context.schema.json",
+    "shot_media_acceptance": "contracts/shot-media-acceptance.schema.json"
   }
 }
