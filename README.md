@@ -234,6 +234,10 @@ Test results use four explicit states:
 
 Runtime discovery and invocation of skills in a real Codex project, AI/model-backed module execution, automatic retrieval/persistence of live module artifacts, automated visual event detection, phoneme/lip-sync alignment, generated-video visual continuity review, rendering, and audio mixing remain unimplemented or unverified. Audio onset measurement is implemented but still requires reviewer-supplied visual timestamps. See [Implementation Status](docs/implementation-status.md) for exact evidence and outstanding boundaries.
 
+## Creator-first workflow
+
+The seven specialist skills can be used as a lightweight creative assistant or as a full production workflow. See [Creator-First Workflow](docs/creator-first-workflow.md) for task routing, prompt compilation, model-adaptation rules, and the boundary between prompt design and actual media verification.
+
 ## Codex skill installation
 
 Canonical skill specifications are stored under `skills/<skill-name>/SKILL.md`. Project-level discovery copies are stored under `.agents/skills/<skill-name>/SKILL.md`. Keep each pair byte-for-byte synchronized. Repository presence alone does not prove that a Codex runtime has discovered or invoked the skills.
