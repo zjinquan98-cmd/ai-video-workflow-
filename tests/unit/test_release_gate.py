@@ -3,7 +3,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check
 from tools.validate_artifact import validate
 
 
@@ -150,6 +150,44 @@ class ReleaseGateUnitTests(unittest.TestCase):
             path.write_text(json.dumps(report), encoding="utf-8")
             result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
             self.assertEqual(result["status"], "BLOCKED")
+
+    def test_frame_shot_coverage_requires_start_midpoint_and_end_for_each_shot(self):
+        continuity = {"shot_order": ["s1", "s2"]}
+        samples = []
+        for shot_id in continuity["shot_order"]:
+            for purpose in ("shot_start", "shot_midpoint", "shot_end"):
+                samples.append({"shot_id": shot_id, "purpose": purpose})
+        result = _frame_shot_coverage_check(continuity, {"samples": samples})
+        self.assertEqual(result["status"], "PASS")
+        incomplete = [item for item in samples if not (
+            item["shot_id"] == "s2" and item["purpose"] == "shot_end"
+        )]
+        result = _frame_shot_coverage_check(continuity, {"samples": incomplete})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("s2 missing shot_end", result["details"])
+
+    def test_frame_shot_coverage_blocks_missing_shots_and_rejects_extra_shots(self):
+        continuity = {"shot_order": ["s1", "s2"]}
+        samples = [
+            {"shot_id": "s1", "purpose": purpose}
+            for purpose in ("shot_start", "shot_midpoint", "shot_end")
+        ]
+        self.assertEqual(
+            _frame_shot_coverage_check(continuity, {"samples": samples})["status"],
+            "BLOCKED",
+        )
+        samples.extend([
+            {"shot_id": "s2", "purpose": purpose}
+            for purpose in ("shot_start", "shot_midpoint", "shot_end")
+        ])
+        samples.extend([
+            {"shot_id": "unexpected", "purpose": purpose}
+            for purpose in ("shot_start", "shot_midpoint", "shot_end")
+        ])
+        self.assertEqual(
+            _frame_shot_coverage_check(continuity, {"samples": samples})["status"],
+            "FAIL",
+        )
 
     def test_fail_takes_precedence(self):
         self.assertEqual(aggregate_status([
