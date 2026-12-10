@@ -28,7 +28,13 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
 
 
 def aggregate_status(checks: list[dict[str, Any]]) -> str:
-    statuses = [item["status"] for item in checks]
+    """Fail closed when evidence is empty or contains an unknown status."""
+    if not checks:
+        return "BLOCKED"
+    allowed = {"PASS", "FAIL", "BLOCKED", "NOT RUN", "REVIEW_REQUIRED"}
+    statuses = [item.get("status") for item in checks]
+    if any(status not in allowed for status in statuses):
+        return "BLOCKED"
     if "FAIL" in statuses:
         return "FAIL"
     if "BLOCKED" in statuses:
@@ -61,6 +67,8 @@ def build_release_report(
         "technical_qc": technical_qc_path,
     }
     for label, path in paths.items():
+        if path.is_symlink():
+            raise ReleaseGateError(f"{label} input must not be a symlink: {path}")
         if not path.is_file():
             raise ReleaseGateError(f"{label} input does not exist: {path}")
 
