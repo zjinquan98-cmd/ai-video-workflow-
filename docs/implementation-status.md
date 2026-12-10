@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #486](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48496901528)  
-**Verified commit:** `4885e404fa4cd1220b43d378374121a38f218af9`
+**Latest verified CI run:** [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906)  
+**Verified code commit:** `a3ceab77659d355c75acfe6d6ad5d6012315f2d9`
 
 ## Implemented
 
@@ -109,12 +109,12 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 260 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
-| ffmpeg/ffprobe integration suite | PASS — 5 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.937 seconds | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
+| Complete unit suite | PASS — 302 tests | [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906) |
+| ffmpeg/ffprobe integration suite | PASS — 7 tests | [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906) |
+| Integration coverage | PASS — real synthetic FFmpeg/FFprobe media archive and per-shot acceptance, full M07 PASS and REVIEW_REQUIRED paths, and forced FAIL on altered reviewer input, archived shot bytes, and extracted frame bytes | [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.402 seconds | [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906) |
 
-**Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
+**Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. The per-shot acceptance report is generated from the archived media's actual probed metadata. The M07 test then changes reviewer input, archived media bytes, and frame bytes separately and confirms the gate fails closed. This verifies the tested software/provenance paths only; it does not constitute acceptance of a user-produced or live AI-generated video. The continuity scale test uses synthetic structured JSON.
 
 ## Partially implemented
 
