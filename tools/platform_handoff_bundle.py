@@ -52,6 +52,15 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
         raise PlatformBundleError(f"no provider capability contract is registered for platform: {platform}")
 
     controls = capability_spec["controls"]
+    if capability_spec["mode"] == "guarded_api":
+        if request.get("continuity_context"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, whose direct adapter does not compile structured continuity_context into the provider prompt"
+            )
+        if request.get("audio_cue_ids"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, whose direct adapter does not resolve audio_cue_ids into provider audio assets"
+            )
     asset_capabilities = {
         "first_frame": "first_frame",
         "reference_image": "reference_images",
