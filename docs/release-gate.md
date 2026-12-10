@@ -30,6 +30,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
+- Frame evidence integrity: re-checks every extracted image on disk, including safe in-directory paths, non-symlink files, unique sample/image IDs, file sizes, SHA-256 hashes, sample-count consistency, and timestamps inside the source duration. Missing/unsafe files or malformed metadata are BLOCKED; byte/size tampering is FAIL.
 - Frame-to-shot coverage: requires each approved shot ID to have extracted `shot_start`, `shot_midpoint`, and `shot_end` frames; missing coverage is BLOCKED and evidence for an unapproved shot ID is FAIL.
 - Visual review: requires a schema-valid reviewer report tied to the exact extracted frames.
 - A/V sync: requires the media sync report's measured events to pass declared tolerances.
