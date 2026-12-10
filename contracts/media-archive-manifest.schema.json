@@ -9,6 +9,7 @@
     "project_id",
     "shot_id",
     "asset_id",
+    "asset_version",
     "asset_role",
     "parent_asset_id",
     "parent_asset_sha256",
@@ -94,6 +95,10 @@
     },
     "reencoded": {
       "const": false
+    },
+    "asset_version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
     }
   },
   "allOf": [
