@@ -150,3 +150,16 @@ python -m tools.video_task_worker dispatch \
 ```
 
 The worker never enables live submission by default. Muse/LibTV dispatch moves the queue item to `MANUAL_HANDOFF`; direct providers move it to `SUBMITTED` only when the adapter returns a real provider task ID. A transport exception after a possible submission is marked non-retryable for manual reconciliation to prevent duplicate paid jobs. Provider polling and automatic media retrieval remain a separate next integration step; `SUBMITTED` is not `SUCCEEDED`.
+
+
+Poll a submitted direct-provider task and archive the returned media when it is ready:
+
+```bash
+python -m tools.video_task_worker poll \
+  --queue runs/project-001/video-queue.json \
+  --task-id project-001::shot-002 \
+  --download-dir runs/project-001/downloads \
+  --archive-root runs/media-archive
+```
+
+Polling queries an existing provider task; it does not submit a new generation. On provider success, the worker downloads the HTTPS media URL, archives the original file, probes its streams, computes SHA-256, and only then marks the queue item `SUCCEEDED`. A queued/running provider task remains non-terminal. Muse/LibTV remain external-agent handoffs and are completed by attaching the actual resulting file path through the queue's explicit transition command.
