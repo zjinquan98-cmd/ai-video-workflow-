@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest completed full CI run:** [Run #810](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48575088569) — PASS (436 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 2.007 seconds).  
-**CI-tested commit:** `44d858cd63823b07fecd471aca843ee406e9cf07`  
+**Latest completed full CI run:** [Run #815](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576569909) — PASS (441 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.205 seconds).  
+**CI-tested commit:** `15987f0b7e9035fe63b14e0c093dc8ac44a4bb8c`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -468,3 +468,6 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 
 
 - Extended the unified platform bundle compiler with separate `kling` consumer-app handoff and `kling_api` direct-request outputs. The Kling app handoff preserves canonical prompts and reference locators and requires UI model/settings/credit preflight; the API route performs compatibility preflight and rejects unsupported Omni inputs, invalid durations, and image-to-video aspect-ratio overrides.
+
+
+- Kling integration test diagnostics: #811–#814 were interim FAIL runs caused by test-fixture/model-validation precedence mismatches while separating the consumer-app `kling` route from the optional `kling_api` route. The fixes aligned the API polling fixture with `kling_api`, updated the expected manual-handoff error text, and removed a redundant Flash-HDR subtest that was intercepted by the earlier general HDR-resolution guard. The production guards remain in place. Final CI #815 passed with 441 unit/artifact tests, 10 FFmpeg integration tests, and continuity stress PASS (1.205 seconds). [Run #815](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576569909).

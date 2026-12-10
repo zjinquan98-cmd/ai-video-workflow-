@@ -916,3 +916,47 @@ python -m tools.video_task_queue create \\
 ```
 
 The compiler rejects non-M04 or non-PASS envelopes, missing/duplicate manifest artifacts, missing or hash-mismatched payloads, duplicate/unsafe shot IDs, incomplete continuity context, and provider options that fail the normalized request schema. It verifies the M05 `shot_audio_context` artifact and exact one-to-one shot-ID match, then merges the approved per-shot audio/synchronization plan and cue IDs into each provider-facing prompt while retaining the structured `continuity_context` object and `audio_cue_ids` in the queued request. It never calls a provider. Live submission remains a separate, explicit worker action and is disabled unless the operator supplies the live-submit opt-in.
+
+
+## Kling 4.0 model profile and prompt adapter
+
+Use this profile when `target_platform` is `kling` (consumer website/app) or `kling_api` (official developer API). These are different execution routes: the consumer-app route is a manual handoff; the API route requires its own API key and resource balance. Do not assume the user's web/app plan grants API access.
+
+### Model capability constraints
+
+- Kling 4.0 supports single-generation durations from 3 to 30 seconds.
+- Kling 4.0 Flash supports 3 to 20 seconds, 720p only, and SDR only.
+- Kling 4.0 supports 720p, 1080p, and 4K. HDR is available only at 1080p and 4K and may incur an additional per-second charge.
+- Supported 4.0 aspect ratios include 21:9, 16:9, 9:16, 1:1, 4:3, 3:4, and adaptive.
+- Image-to-video derives the output aspect ratio from the first input image; do not send an aspect-ratio override to the dedicated image-to-video API.
+- Kling 4.0 supports up to 10 keyframe images and up to 15 combined Omni reference assets. The documented limits include up to 10 images, up to 5 videos, up to 7 elements (including up to 3 video elements), and up to 3 voice profiles; combined asset counts and video-duration limits still apply.
+- Kling 4.0 output audio is stereo. Audio input is for voice profiles; do not treat arbitrary music or sound-effect files as supported Omni audio uploads. Describe music, ambience, dialogue, and sound effects in the prompt unless the active UI explicitly exposes another supported workflow.
+- The consumer interface and developer API can have different prompt-length validation. The current API documentation specifies the mixed-language character formula `E / 26000 + N / 11000 <= 1`; the user manual describes an 8,000-token prompt limit. Validate against the actual interface being used; do not transfer API limits blindly to the consumer app.
+
+### Kling prompt organization
+
+For Kling 4.0, retain the approved production specification and arrange it in a model-readable order:
+
+1. **Reference-role mapping:** identify each `@ImageN`, `@VideoN`, element, or voice profile and state exactly which attributes it controls (identity, wardrobe, location, composition, motion, camera path, or voice). Explicitly state what must not be copied from each reference.
+2. **Overall scene and texture:** location, time, atmosphere, realism, image texture, lighting, and visual medium.
+3. **Camera language:** shot size, angle, lens intention, camera position, movement trajectory, speed, stabilization, and focus target.
+4. **Sequence of events:** chronological, observable actions with timecodes; include starting state, contact/interaction, movement, pauses, and final state.
+5. **Audio:** exact dialogue and speaker, delivery, language/accent if needed, ambience, music, foley, and sound effects; align salient sounds to visible actions.
+6. **Continuity and exclusions:** stable identity, wardrobe, prop ownership, spatial layout, screen direction, physical plausibility, and specific negative constraints.
+
+Use keyframes only when they materially constrain important visual states. Do not invent support for a keyframe count, reference type, camera control, or editing function that the selected model/UI does not expose.
+
+### Adaptation rules
+
+- Keep the canonical prompt as the authoritative source. If a platform-specific version must be shortened, produce a separate adapted copy and preserve the canonical text unchanged.
+- Prioritize causal action, character identity, spatial blocking, camera trajectory, lighting, and audio synchronization over decorative adjectives.
+- Do not flatten a carefully timed continuous shot into a multi-shot storyboard unless the creative brief explicitly asks for cuts or the selected Kling mode requires that structure.
+- When using multiple references, give each reference one clear role and define its scope. Avoid contradictory instructions such as asking one image to control both the environment and a different character's identity.
+- If a requested setting is unavailable in the current model/UI, mark it UNSUPPORTED or UNKNOWN and ask before substituting. Never silently downgrade 4K to 1080p, HDR to SDR, native audio to off, or a keyframed workflow to a single first frame.
+- Before consumer-app generation, verify the visible model, duration, resolution, aspect ratio, audio mode, reference controls, and displayed credit impact. Do not submit if cost is unknown or not approved.
+- After generation, inspect the downloaded media. A prompt passing validation is not proof of character consistency, motion continuity, A/V sync, or overall video quality.
+
+Official references:
+- Kling 4.0 video user manual: https://kling.ai/document-api/api/usage-guide/kling-4-0
+- Kling 4.0 API text-to-video: https://kling.ai/document-api/api/video/4-0/text-to-video
+- Kling 4.0 API Omni reference: https://kling.ai/document-api/api/video/4-0
