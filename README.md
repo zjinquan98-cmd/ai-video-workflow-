@@ -114,7 +114,8 @@ ai-video-workflow/
 │   ├── sync-marker-set.example.json
 │   ├── frame-sample-plan.example.json
 │   ├── module-execution-request.example.json
-│   └── workflow-run-plan.example.json
+│   ├── workflow-run-plan.example.json
+│   └── full-production-workflow-plan.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -218,6 +219,7 @@ The repository includes `adapters/openai_compatible_chat.py` and a placeholder-o
 `tools/workflow_runner.py` executes an ordered task plan through the configured external adapter. It resolves required upstream artifacts from the module catalog, verifies each producer-to-consumer handoff, passes the actual artifact files to the next task, and stops when a module is not PASS.
 
 ```bash
+python -m tools.workflow_runner --plan examples/full-production-workflow-plan.example.json --dry-run
 python -m tools.workflow_runner \
   --plan examples/workflow-run-plan.example.json \
   --adapter-command examples/openai-compatible-adapter-command.example.json \
