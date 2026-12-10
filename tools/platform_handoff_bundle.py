@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Split normalized shot requests into platform-specific handoff artifacts without submitting jobs."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from tools.video_generation_router import validate_request, VideoRoutingError
+from tools.muse_handoff import build_handoff as build_muse_handoff
+from tools.libtv_handoff import build_handoff as build_libtv_handoff
+
+DIRECT_PLATFORMS = {"jimeng_visual", "volcengine_ark"}
+SUPPORTED_PLATFORMS = DIRECT_PLATFORMS | {"muse", "libtv"}
+
+
+class PlatformBundleError(RuntimeError):
+    pass
+
+
+def _digest(value: Any) -> str:
+    return hashlib.sha256(
+        json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
+    if not isinstance(requests, list) or not requests:
+        raise PlatformBundleError("input must contain a non-empty array of shot requests")
+    grouped: dict[str, list[dict[str, Any]]] = {name: [] for name in sorted(SUPPORTED_PLATFORMS)}
+    seen: set[tuple[str, str]] = set()
+    for index, request in enumerate(requests, start=1):
+        try:
+            validate_request(request)
+        except (VideoRoutingError, TypeError) as exc:
+            raise PlatformBundleError(f"request #{index} is invalid: {exc}") from exc
+        platform = request["platform"]
+        if platform not in SUPPORTED_PLATFORMS:
+            raise PlatformBundleError(f"unsupported platform in request #{index}: {platform}")
+        key = (request["project_id"], request["shot_id"])
+        if key in seen:
+            raise PlatformBundleError(f"duplicate project_id/shot_id: {key[0]}::{key[1]}")
+        seen.add(key)
+        grouped[platform].append(request)
+
+    project_ids = {request["project_id"] for request in requests}
+    if len(project_ids) != 1:
+        raise PlatformBundleError("all requests in one platform bundle must belong to the same project")
+
+    outputs: dict[str, str] = {}
+    if grouped["muse"]:
+        outputs["muse-handoff.md"] = build_muse_handoff(grouped["muse"])
+    if grouped["libtv"]:
+        outputs["libtv-handoff.md"] = build_libtv_handoff(grouped["libtv"])
+    direct = grouped["jimeng_visual"] + grouped["volcengine_ark"]
+    if direct:
+        outputs["direct-provider-requests.json"] = json.dumps(
+            direct, ensure_ascii=False, indent=2
+        ) + "\n"
+
+    manifest = {
+        "schema_version": "1.0.0",
+        "project_id": next(iter(project_ids)),
+        "request_count": len(requests),
+        "platform_counts": {name: len(items) for name, items in grouped.items() if items},
+        "request_sha256": [
+            {
+                "platform": request["platform"],
+                "shot_id": request["shot_id"],
+                "sha256": _digest(request),
+            }
+            for request in requests
+        ],
+        "outputs": {
+            name: {
+                "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+                "byte_size": len(content.encode("utf-8")),
+            }
+            for name, content in outputs.items()
+        },
+        "provider_submission_performed": False,
+        "credits_spent": False,
+    }
+    outputs["handoff-manifest.json"] = json.dumps(
+        manifest, ensure_ascii=False, indent=2
+    ) + "\n"
+    return outputs
+
+
+def compile_bundle(input_path: Path, output_dir: Path) -> dict[str, Any]:
+    if input_path.is_symlink() or not input_path.is_file():
+        raise PlatformBundleError("input must be an existing regular file, not a symlink")
+    if output_dir.exists() or output_dir.is_symlink():
+        raise PlatformBundleError(f"output directory already exists or is a symlink: {output_dir}")
+    try:
+        data = json.loads(input_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PlatformBundleError(f"cannot read request JSON: {type(exc).__name__}") from exc
+    requests = [data] if isinstance(data, dict) else data
+    outputs = build_bundle(requests)
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=output_dir.name + ".staging-", dir=output_dir.parent))
+    try:
+        for name, content in outputs.items():
+            (staging / name).write_text(content, encoding="utf-8")
+        staging.replace(output_dir)
+    finally:
+        if staging.exists():
+            import shutil
+            shutil.rmtree(staging)
+    manifest = json.loads((output_dir / "handoff-manifest.json").read_text(encoding="utf-8"))
+    return {
+        "status": "PASS",
+        "project_id": manifest["project_id"],
+        "request_count": manifest["request_count"],
+        "platform_counts": manifest["platform_counts"],
+        "output_dir": str(output_dir),
+        "outputs": sorted(outputs),
+        "provider_submission_performed": False,
+        "credits_spent": False,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--requests", required=True, type=Path, help="array of normalized per-shot requests")
+    parser.add_argument("--output-dir", required=True, type=Path, help="new output directory; must not exist")
+    args = parser.parse_args()
+    try:
+        result = compile_bundle(args.requests, args.output_dir)
+    except (OSError, ValueError, PlatformBundleError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False))
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
