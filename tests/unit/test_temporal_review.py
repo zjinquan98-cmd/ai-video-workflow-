@@ -215,5 +215,16 @@ class TemporalReviewTests(unittest.TestCase):
                     self.video, self.timeline_path, self.archive,
                 )
 
+
+    def test_rejects_cut_boundary_window_smaller_than_sampling_interval(self):
+        with self._patches()[0], self._patches()[1], self._patches()[2], self._patches()[3]:
+            with self.assertRaisesRegex(TemporalReviewError, "at least one boundary sampling interval"):
+                build_temporal_evidence(
+                    self.video, self.timeline_path, self.archive, self.output,
+                    motion_interval_seconds=0.5,
+                    boundary_window_seconds=0.05,
+                    boundary_interval_seconds=0.1,
+                )
+
 if __name__ == "__main__":
     unittest.main()
