@@ -496,6 +496,13 @@ class ReleaseGateUnitTests(unittest.TestCase):
             result = _audio_listening_review_check(video, "p1", "v1", None, None)
             self.assertEqual(result["check_id"], "audio_listening_review")
             self.assertEqual(result["status"], "NOT RUN")
+            self.assertEqual(aggregate_status([result]), "NOT RUN")
+            # Supplying only one half of the evidence pair must also remain NOT RUN.
+            input_only = root / "audio-review-input.json"
+            input_only.write_text("{}", encoding="utf-8")
+            result = _audio_listening_review_check(video, "p1", "v1", None, input_only)
+            self.assertEqual(result["status"], "NOT RUN")
+            self.assertEqual(aggregate_status([result]), "NOT RUN")
 
     def test_audio_listening_review_revalidates_hash_bound_human_input_and_report(self):
         import hashlib
