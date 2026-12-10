@@ -6,6 +6,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import tempfile
 from pathlib import Path
 from typing import Any
