@@ -46,6 +46,19 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 )
 
 
+    def test_shot_acceptance_blocks_acceptance_root_through_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-acceptance"
+            real.mkdir()
+            linked = root / "linked-acceptance"
+            linked.symlink_to(real, target_is_directory=True)
+            result = _shot_acceptance_check(
+                {"project_id": "p1", "shot_order": ["s1"]}, linked
+            )
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("symlink", result["details"])
+
     def test_shot_acceptance_gate_requires_every_ordered_shot_report(self):
         import json
         with tempfile.TemporaryDirectory() as tmp:
