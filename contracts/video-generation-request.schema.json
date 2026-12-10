@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/contracts/video-generation-request.schema.json",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/video-generation-request.schema.json",
   "title": "Normalized Video Generation Request",
   "type": "object",
   "additionalProperties": false,
