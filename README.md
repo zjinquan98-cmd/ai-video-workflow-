@@ -68,6 +68,7 @@ The merger requires exact project ID and shot-order agreement, one shot spec and
 
 ```text
 ai-video-workflow/
+├── adapters/                         # External provider adapters
 ├── .agents/skills/                 # Project-level Codex skill copies
 ├── skills/                         # Canonical skill specifications
 ├── contracts/
