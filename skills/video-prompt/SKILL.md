@@ -912,6 +912,8 @@ This is the primary creator-facing compiler. Its default output is a complete, c
 - Default style preference when the user has not specified another look: Chinese, naturalistic and physically grounded imagery; for an early-2000s consumer-DV look, specify plausible handheld micro-jitter, imperfect autofocus/exposure, available-light color, consumer-camera texture, and unposed behavior. Treat this as a selectable style, never override a different requested aesthetic.
 - Deliver the prompt first. Put brief assumptions or critical warnings after it. Include internal schemas, module IDs, command lines, or artifact envelopes only when the user explicitly requests engineering output.
 
+- For a one-shot task that enters the structured downstream pipeline, use the minimum valid one-shot M02/M03 records and corresponding one-shot combined sequence; do not manufacture a multi-shot ledger. If the user only wants a copy-ready prompt and no structured M06/M07 handoff is being performed, keep the task prompt-only and do not manufacture release artifacts.
+
 Creator-facing delivery order: (1) copy-ready prompt, (2) only essential continuity/audio notes, (3) model-specific caveats if verified. A prompt-design PASS does not mean the generated video passed review.
 
 ## Seedance model adapter
