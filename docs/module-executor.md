@@ -65,7 +65,7 @@ Configure environment variables locally (never in Git):
 - `AI_VIDEO_API_KEY`: provider key.
 - `AI_VIDEO_MODEL`: exact model identifier from the provider.
 - `AI_VIDEO_API_BASE_URL`: defaults to `https://api.openai.com/v1`.
-- Optional `AI_VIDEO_HTTP_REFERER` and `AI_VIDEO_APP_TITLE` for OpenRouter attribution.
+- Optional `AI_VIDEO_HTTP_REFERER` and `AI_VIDEO_APP_TITLE` (sent as the optional `X-Title` attribution header) for OpenRouter.
 
 For OpenRouter, use base URL `https://openrouter.ai/api/v1` and the model's provider/model slug. A key from an OpenAI-compatible gateway must be sent to that gateway's base URL, not automatically to the OpenAI endpoint. The adapter never writes the key into execution records.
 
