@@ -8,7 +8,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `unit/test_module_contracts.py`: checks schema/catalog structure, module IDs, typed handoffs, and skill-to-module consistency.
 - `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
 - `unit/test_release_gate.py`: tests release gate status precedence and acceptance.
-- `unit/test_openai_compatible_adapter.py`: tests the OpenAI-compatible adapter against a local HTTP mock, including JSON mode, authentication header, missing configuration, and HTTPS enforcement.
+- `unit/test_openai_compatible_adapter.py`: tests the OpenAI-compatible adapter against a local HTTP mock, including JSON mode, authentication header, optional attribution headers, redacted config check, placeholder rejection, missing configuration, and HTTPS enforcement.
 - `unit/test_module_executor.py`: runs a synthetic local adapter process and verifies skill request delivery, envelope validation, safe artifact persistence, SHA-256, and failure cases.
 - `unit/test_visual_review_validator.py`: tests complete frame coverage, exact manifest hash binding, on-disk evidence integrity, and visual finding status.
 - `unit/test_media_qc_analyzer.py`: tests parsing of FFmpeg black-frame, freeze, silence, and sample-level audio statistics.
