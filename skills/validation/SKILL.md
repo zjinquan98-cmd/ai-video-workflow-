@@ -23,10 +23,10 @@ python -m tools.workflow_engine check-readiness \
   --producer-envelope path/to/M04-envelope.json \
   --producer-envelope path/to/M05-envelope.json \
   --producer-envelope path/to/M06-envelope.json \
-  --consumer M07
+  --consumer M07 --verify-content
 ```
 
-M07 requires the complete upstream evidence set. A readiness PASS is not a media-quality PASS; inspect generated media and verify all required evidence independently. The gate checks declared producer envelopes, PASS status, project identity, and required artifact types only; it does not execute the skill or validate the full contents of referenced artifacts. Continue with the domain-specific validators and manual/tool checks required by this skill.
+M07 requires the complete upstream evidence set. A readiness PASS is not a media-quality PASS; inspect generated media and verify all required evidence independently. With --verify-content, the gate also reads every repository-relative JSON content_ref, checks optional SHA-256 and project identity, and validates catalog-registered JSON Schemas. Unregistered artifact types receive structure-only JSON checks and are explicitly reported as such; this is not a claim of full domain-semantic or media-quality validation. Continue with the domain-specific validators and manual/tool checks required by this skill.
 
 2. Non-Negotiable Rules
 
