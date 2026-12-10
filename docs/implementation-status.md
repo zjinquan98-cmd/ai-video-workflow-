@@ -230,3 +230,14 @@ Verification:
 - Run #553 initially exposed missing test imports; fixed in the subsequent commit. Run #557 validates the final code and tests.
 - No real Muse/LibTV video was archived in this repository run; this is software-level validation using test fixtures, not a real-media acceptance result.
 
+## M06 timeline-to-source asset provenance (2026-12-10)
+
+Implemented:
+- Archive manifests now carry an explicit `asset_version` in addition to `asset_id`; `tools.media_archive --asset-version` writes it.
+- New `tools.timeline_asset_provenance` verifies every video clip's project/shot/asset/version identity against the archive, recomputes file size and SHA-256, probes actual media duration, and checks source trim bounds plus source/timeline duration mapping.
+- `tools.media_acceptance_pipeline --asset-archive-root` runs this check before creating the offline review workspace and writes `timeline-asset-provenance-report.json`.
+- `tools.release_gate --asset-archive-dir` adds a mandatory provenance check. If omitted it is NOT RUN and the overall release cannot PASS; mismatches/tampered bytes are BLOCKED.
+- The current M06 schema has no playback-speed field. Therefore source duration must equal timeline clip duration within 1 ms; unsupported speed changes are rejected rather than inferred.
+
+Test coverage added for exact identity/version, tampered bytes, wrong shot/version, out-of-bounds trims, frame-based timebase conversion, and end-to-end offline acceptance using two archived source assets. CI result is pending at the time of this documentation update; do not treat the feature as verified until the run completes successfully.
+
