@@ -2,16 +2,16 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48502346217)  
-**Verified code commit:** `e64f1b2e1137cf9599d911d50073f403b715e04b`
+**Latest verified CI run:** [Run #524](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48503361733)  
+**Verified code commit:** `f2abc1df86c2467d8996995442366845bf9d52ec`
 
 ## Implemented
 
 ### Video-platform adapters and normalized router (initial)
 - `contracts/video-generation-request.schema.json` and `tools/video_generation_router.py` provide one typed request format and dispatch to Jimeng Visual or Ark Seedance. Muse and LibTV explicitly return `MANUAL_HANDOFF`; unsupported platform options are rejected rather than silently ignored. Router output records the canonical request SHA-256.
 - The normalized provider router remains a separate guarded worker stage. The workflow runner now has an optional `--build-video-queue` stage that compiles verified M04 visual prompts plus M05 per-shot audio context into a local queue; it does not submit provider jobs.
-- `adapters/jimeng_visual.py` targets the direct 即梦 Visual API through the official Volcengine Python SDK: AK/SK credential configuration, text-to-video, first-frame JPEG/PNG input, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted configuration. It is separate from Ark authentication.
-- `adapters/volcengine_video.py` targets the separate Ark Seedance asynchronous task API using Bearer API-key auth: text prompt submission, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted diagnostics.
+- `adapters/jimeng_visual.py` targets the direct 即梦 Visual API through the official Volcengine Python SDK: AK/SK credential configuration, text-to-video, first-frame JPEG/PNG input, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted configuration. It is separate from Ark authentication. Direct submission now fails closed unless an explicit `allow_live_submit=True` authorization is propagated from the router/worker; its standalone CLI requires `--allow-live-submit`. No stale model request key is assumed: `JIMENG_VIDEO_REQ_KEY` must be explicitly configured from the account's currently enabled console product because the official 3.0 Pro product page is marked 下线中. A local config check does not validate entitlement or model lifecycle.
+- `adapters/volcengine_video.py` targets the separate Ark Seedance asynchronous task API using Bearer API-key auth: text prompt submission, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted diagnostics. Standalone submission now requires `--allow-live-submit`; the adapter, normalized router, and queue worker enforce explicit paid-submit authorization in layers.
 - Downloaders do not forward platform credentials to media URLs; they stream with a 500 MiB cap and refuse overwrite.
 - `tests/unit/test_jimeng_visual_adapter.py` injects a fake official SDK service; `tests/unit/test_volcengine_video_adapter.py` uses local HTTP fixtures and mocked media download. These are protocol/logic tests only, not live platform calls or actual video generation.
 - Optional official SDK dependency and configuration are documented in `requirements-video.txt`, `.env.example`, and `docs/provider-setup.md`. Exact account entitlement, current model lifecycle confirmation, retry/backoff, workflow-runner integration, and live smoke tests remain outstanding.
@@ -110,9 +110,9 @@
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
 | Complete unit suite | PASS — 302 tests | [Run #507](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48501166906) |
-| ffmpeg/ffprobe integration suite | PASS — 8 tests | [Run #511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48502346217) |
+| ffmpeg/ffprobe integration suite | PASS — 8 tests | [Run #524](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48503361733) |
 | Integration coverage | PASS — real synthetic FFmpeg/FFprobe archive and per-shot acceptance; M07 PASS/REVIEW_REQUIRED and tamper-induced FAIL paths; plus six-frame packet → local mock vision endpoint → batch aggregation/HTML → human disposition → validator → full ten-check M07 PASS pipeline | [Run #511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48502346217) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.170 seconds | [Run #511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48502346217) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.962 seconds | [Run #524](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48503361733) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. The per-shot acceptance report is generated from the archived media's actual probed metadata. The M07 test then changes reviewer input, archived media bytes, and frame bytes separately and confirms the gate fails closed. The visual-review integration suite additionally executes the candidate-only model protocol against a local mock endpoint, completes a human-confirmed review, and feeds the resulting validator report into a complete synthetic M07 release gate with all ten checks PASS; it validates wiring and safeguards, not model judgment quality. This verifies the tested software/provenance paths only; it does not constitute acceptance of a user-produced or live AI-generated video. The continuity scale test uses synthetic structured JSON.
 
