@@ -101,3 +101,36 @@ python -m adapters.openai_compatible_vision_review \\
 The `--submit` flag is mandatory; without it, no image is transmitted. The adapter has bounded image count/size limits and validates image bytes before upload. Confirm that the configured endpoint is trusted, that the selected model supports image input, and that its usage charges are acceptable. Repository tests use a local mock server only; no live provider call has been verified.
 
 The complete sequence is therefore: compile packet → optionally obtain AI candidate findings → create and complete the human decision worksheet → compile the reviewer input → run the existing validator → run M07. If no vision model is configured or image transmission is not approved, skip the AI step and perform the human review directly.
+
+## Batch execution, checkpoint recovery, and per-batch provenance
+
+For a packet with more than eight frames, use the batch runner. It partitions frames into batches of at most eight images and no more than 20 MiB of image bytes, validates and stages every image before the first provider call, then writes a durable run manifest:
+
+```bash
+# Prepare and validate every batch without transmitting images
+python -m tools.vision_review_batch \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --workspace runs/archive/PROJECT/video/vision-review-batches
+
+# Explicitly submit prepared batches
+python -m tools.vision_review_batch \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --workspace runs/archive/PROJECT/video/vision-review-batches \\
+  --resume --submit
+```
+
+Each batch records its packet hash, sample IDs, image byte total, attempt count, provider response ID/model, reported usage, candidate-response hash, and state. Completed batches are verified and skipped on resume. Once every batch succeeds, the runner writes `combined-candidate-findings.json` in the exact candidate response shape accepted by the human-confirmation compiler. Pass that combined file to `tools.visual_review_human_confirm`; it is not reviewer input and does not carry category PASS/FAIL decisions.
+
+**Ambiguous failure handling:** the runner durably records `SUBMITTING` before network I/O. If a request raises an exception or the process exits during submission, its outcome is treated as `UNKNOWN`/reconciliation-required. It is never automatically resent. Inspect the provider console and billing/task history first. If a human decides to retry that exact batch, the command requires both the batch ID and explicit duplicate-charge acknowledgement:
+
+```bash
+python -m tools.vision_review_batch \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --workspace runs/archive/PROJECT/video/vision-review-batches \\
+  --resume --submit --retry-batch batch-0002 \\
+  --confirm-possible-duplicate-charge
+```
+
+A retry may create a duplicate provider task or charge. The manifest records that retry as a new attempt. The runner does not claim idempotency from a client-generated request ID. Provider usage values are reported as returned by the endpoint; they are not independently reconciled against an invoice.
+
+The batch workspace contains copies of the exact source JPEG evidence. Keep it with the project archive. Do not modify staged packet or image files: resume rechecks packet hashes, image hashes, and actual JPEG decodability before continuing. The batch runner only prepares/transmits vision requests and aggregates candidate observations. Human confirmation, the existing visual-review validator, and M07 remain mandatory.
