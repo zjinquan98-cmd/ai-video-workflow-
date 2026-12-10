@@ -22,6 +22,8 @@ SCHEMAS = {
     "character_continuity": ROOT / "contracts/character-continuity.schema.json",
     "audio_cue": ROOT / "contracts/audio-cue.schema.json",
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
+    "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
+    "media_sync_report": ROOT / "contracts/media-sync-report.schema.json",
 }
 
 
