@@ -305,16 +305,18 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(artifact_path.read_bytes()).hexdigest(), artifact["sha256"])
 
 
-    def test_m04_m05_inputs_reach_m06_and_nonpassing_m06_is_blocked_from_m07(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            workspace = Path(temporary)
+
+
+            # INT-006 / INT-007 boundary: execute the real executor with all
+            # catalog-required M04 and M05 inputs, then prove NOT RUN cannot
+            # cross the M06 -> M07 release handoff.
+            staged_m06 = workspace / "repo-m06"
+            staged_m06.mkdir()
             import shutil
-            staged = workspace / "repo-m06"
-            staged.mkdir()
-            shutil.copytree(ROOT / "contracts", staged / "contracts")
-            shutil.copytree(ROOT / "skills", staged / "skills")
-            shutil.copytree(workspace / "m04-output", staged / "m04-output")
-            shutil.copytree(workspace / "m05-output", staged / "m05-output")
+            shutil.copytree(ROOT / "contracts", staged_m06 / "contracts")
+            shutil.copytree(ROOT / "skills", staged_m06 / "skills")
+            shutil.copytree(workspace / "m04-output", staged_m06 / "m04-output")
+            shutil.copytree(workspace / "m05-output", staged_m06 / "m05-output")
 
             m04_envelope = json.loads((workspace / "m04-output" / "module-envelope.json").read_text(encoding="utf-8"))
             m05_envelope = json.loads((workspace / "m05-output" / "module-envelope.json").read_text(encoding="utf-8"))
@@ -324,7 +326,7 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
             }
             m06_inputs = []
             for producer_id, envelope in (("M04", m04_envelope), ("M05", m05_envelope)):
-                handoff = WorkflowEngine(root=staged).check_handoff(envelope, "M06")
+                handoff = WorkflowEngine(root=staged_m06).check_handoff(envelope, "M06")
                 self.assertEqual(handoff["status"], "PASS")
                 required = required_by_producer[producer_id]
                 self.assertEqual(set(handoff["required_artifact_types"]), required)
@@ -342,19 +344,19 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                         "media_type": item["media_type"],
                     })
 
-            adapter = workspace / "nonpassing_m06_adapter.py"
-            write_synthetic_adapter(adapter)
-            adapter.write_text(
-                adapter.read_text(encoding="utf-8").replace('"status": "PASS",', '"status": "NOT RUN",'),
+            nonpassing_adapter = workspace / "nonpassing_m06_adapter.py"
+            write_synthetic_adapter(nonpassing_adapter)
+            nonpassing_adapter.write_text(
+                nonpassing_adapter.read_text(encoding="utf-8").replace('"status": "PASS",', '"status": "NOT RUN",'),
                 encoding="utf-8",
             )
-            result = execute_module(
+            m06_record = execute_module(
                 request_for("M06", "task-m06-not-run", m06_inputs),
-                [__import__("sys").executable, str(adapter)],
+                [__import__("sys").executable, str(nonpassing_adapter)],
                 workspace / "m06-output",
-                repo_root=staged,
+                repo_root=staged_m06,
             )
-            self.assertEqual(result["status"], "NOT RUN")
+            self.assertEqual(m06_record["status"], "NOT RUN")
             m06_envelope = json.loads(
                 (workspace / "m06-output" / "module-envelope.json").read_text(encoding="utf-8")
             )
@@ -363,10 +365,8 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                 required_by_producer["M04"] | required_by_producer["M05"],
             )
             self.assertEqual(len(m06_envelope["input_artifacts"]), 7)
-
-            # The catalog's M06 -> M07 route must refuse an unvalidated edit.
             with self.assertRaisesRegex(WorkflowError, "producer status is NOT RUN"):
-                WorkflowEngine(root=staged).check_handoff(m06_envelope, "M07")
+                WorkflowEngine(root=staged_m06).check_handoff(m06_envelope, "M07")
 
 
 if __name__ == "__main__":
