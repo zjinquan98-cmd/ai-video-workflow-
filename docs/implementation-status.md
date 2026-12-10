@@ -8,11 +8,12 @@
 ## Implemented
 
 ### Video-platform adapters (initial)
-- `adapters/volcengine_video.py` targets the official Volcengine Ark asynchronous video task API: submit text prompt, query task, bounded wait/poll, download HTTPS result, stream SHA-256, and redacted diagnostics.
-- Download deliberately does not forward the Ark bearer token to the provider media URL; it streams with a 500 MiB cap and refuses overwrite.
-- `tests/unit/test_volcengine_video_adapter.py` uses a local HTTP fixture and mocked media download. These are protocol/logic tests only, not live Ark requests or actual video generation.
-- Configuration is documented in `.env.example` and `docs/provider-setup.md`. Exact model ID/account entitlement, reference-image upload, retry/backoff, workflow-runner integration, and live smoke test remain outstanding.
-- Muse remains manual handoff pending a documented official video API. LibTV official plugin is documented but not installed or authorized in this repository.
+- `adapters/jimeng_visual.py` targets the direct 即梦 Visual API through the official Volcengine Python SDK: AK/SK credential configuration, text-to-video, first-frame JPEG/PNG input, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted configuration. It is separate from Ark authentication.
+- `adapters/volcengine_video.py` targets the separate Ark Seedance asynchronous task API using Bearer API-key auth: text prompt submission, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted diagnostics.
+- Downloaders do not forward platform credentials to media URLs; they stream with a 500 MiB cap and refuse overwrite.
+- `tests/unit/test_jimeng_visual_adapter.py` injects a fake official SDK service; `tests/unit/test_volcengine_video_adapter.py` uses local HTTP fixtures and mocked media download. These are protocol/logic tests only, not live platform calls or actual video generation.
+- Optional official SDK dependency and configuration are documented in `requirements-video.txt`, `.env.example`, and `docs/provider-setup.md`. Exact account entitlement, current model lifecycle confirmation, retry/backoff, workflow-runner integration, and live smoke tests remain outstanding.
+- Muse is confirmed by the user as their video-generation platform, but its exact product URL/operator/API route is still unverified; keep manual handoff. LibTV official Agent Plugin is documented but not installed or authorized in this repository.
 
 
 ### Workflow foundation
