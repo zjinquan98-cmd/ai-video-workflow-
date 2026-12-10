@@ -14,6 +14,8 @@ from jsonschema import Draft202012Validator
 from tools.module_executor import execute_module, ModuleExecutionError
 from tools.workflow_engine import WorkflowEngine, WorkflowError
 from tools.validate_artifact import validate as validate_artifact
+from tools.shot_request_builder import compile_m04_artifact, ShotBuildError
+from tools.video_task_queue import create_queue, QueueError
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN_SCHEMA = ROOT / "contracts/workflow-run-plan.schema.json"
@@ -107,12 +109,53 @@ def _write_report(output_root: Path, report: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
+
+
+def _build_video_queue(
+    successful_by_module: dict[str, list[dict[str, Any]]], output_root: Path
+) -> dict[str, Any]:
+    """Build a local-only queue from verified M04 visual and M05 audio outputs."""
+    report_path = output_root / "video-queue-build-report.json"
+    try:
+        m04_records = successful_by_module.get("M04", [])
+        m05_records = successful_by_module.get("M05", [])
+        if not m04_records or not m05_records:
+            raise WorkflowRunError("queue build requires successful M04 and M05 task outputs")
+        m04_envelope = m04_records[-1]["output_directory"] / "module-envelope.json"
+        m05_envelope = m05_records[-1]["output_directory"] / "module-envelope.json"
+        requests_path = output_root / "video-generation-requests.json"
+        queue_path = output_root / "video-queue.json"
+        requests = compile_m04_artifact(m04_envelope, m05_envelope, requests_path)
+        queue = create_queue(queue_path, requests)
+        result = {
+            "status": "PASS",
+            "shot_count": queue["task_count"],
+            "requests_file": str(requests_path.relative_to(output_root)),
+            "queue_file": str(queue_path.relative_to(output_root)),
+            "provider_calls_performed": False,
+            "paid_generation_submitted": False,
+        }
+    except (OSError, ValueError, KeyError, ShotBuildError, QueueError, WorkflowRunError) as exc:
+        result = {
+            "status": "BLOCKED",
+            "shot_count": 0,
+            "message": str(exc),
+            "provider_calls_performed": False,
+            "paid_generation_submitted": False,
+        }
+    temporary = report_path.with_name(report_path.name + ".tmp")
+    temporary.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary.replace(report_path)
+    return result
+
+
 def run_workflow(
     plan: dict[str, Any],
     adapter_command: list[str],
     output_root: Path,
     repo_root: Path = ROOT,
     timeout_seconds: int = 900,
+    build_video_queue: bool = False,
 ) -> dict[str, Any]:
     _validate_plan(plan)
     preflight = preflight_plan(plan)
@@ -238,6 +281,8 @@ def run_workflow(
         "scope_boundary": "Modules are executed only through the configured external adapter. A synthetic adapter test is not live AI-provider execution.",
     }
     _write_report(output_root, report)
+    if build_video_queue:
+        _build_video_queue(successful_by_module, output_root)
     return report
 
 
@@ -248,6 +293,7 @@ def main() -> int:
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--dry-run", action="store_true", help="Validate task ordering and dependencies without adapter calls")
+    parser.add_argument("--build-video-queue", action="store_true", help="After M04 and M05 PASS, compile continuity-complete shot requests and create a local queue; never submits provider jobs")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
@@ -258,10 +304,14 @@ def main() -> int:
         if args.adapter_command is None or args.output_root is None:
             raise ValueError("--adapter-command and --output-root are required unless --dry-run is used")
         command = json.loads(args.adapter_command.read_text(encoding="utf-8"))
-        report = run_workflow(plan, command, args.output_root, timeout_seconds=args.timeout_seconds)
+        report = run_workflow(plan, command, args.output_root, timeout_seconds=args.timeout_seconds,
+                              build_video_queue=args.build_video_queue)
     except (OSError, json.JSONDecodeError, ValueError, WorkflowRunError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
+    queue_build = None
+    if args.build_video_queue:
+        queue_build = json.loads((args.output_root / "video-queue-build-report.json").read_text(encoding="utf-8"))
     print(json.dumps({
         "status": report["status"],
         "pass_count": report["pass_count"],
@@ -269,8 +319,13 @@ def main() -> int:
         "blocked_count": report["blocked_count"],
         "not_run_count": report["not_run_count"],
         "report": str(args.output_root / "workflow-run-report.json"),
+        **({"video_queue_build": queue_build} if queue_build is not None else {}),
     }, ensure_ascii=False, indent=2))
-    return 0 if report["status"] == "PASS" else 1
+    if report["status"] != "PASS":
+        return 1
+    if queue_build is not None and queue_build["status"] != "PASS":
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
