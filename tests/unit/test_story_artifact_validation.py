@@ -257,5 +257,55 @@ class StoryConceptValidationTests(unittest.TestCase):
         self.assertTrue(any("genre" in e for e in validate("story_concept", self.valid)))
 
 
+
+class DialogueScriptValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "script_id": "script-1", "language": "zh-CN",
+            "scenes": [{
+                "scene_id": "scene-1", "sequence": 1, "setting_context": "Kitchen, late night",
+                "beats": [
+                    {"beat_id": "beat-1", "sequence": 1, "speaker_id": "character-1",
+                     "delivery_intent": "Conceal concern", "text": "你还没睡？",
+                     "subtext": "I heard the noise too.", "response_to_beat_ids": [],
+                     "performance_notes": "Quietly, without turning around."},
+                    {"beat_id": "beat-2", "sequence": 2, "speaker_id": "character-2",
+                     "delivery_intent": "Deflect", "text": "马上就睡。",
+                     "subtext": "I do not want to explain.", "response_to_beat_ids": ["beat-1"],
+                     "performance_notes": "A short pause before answering."},
+                ],
+            }],
+        }
+
+    def test_valid_dialogue_script_passes(self):
+        self.assertEqual(validate("dialogue_script", self.valid), [])
+
+    def test_dialogue_rejects_unknown_response_beat(self):
+        self.valid["scenes"][0]["beats"][1]["response_to_beat_ids"] = ["missing"]
+        self.assertTrue(any("unknown response beat" in e for e in validate("dialogue_script", self.valid)))
+
+    def test_dialogue_response_must_point_to_earlier_beat(self):
+        self.valid["scenes"][0]["beats"][0]["response_to_beat_ids"] = ["beat-2"]
+        self.assertTrue(any("response target must occur earlier" in e for e in validate("dialogue_script", self.valid)))
+
+    def test_dialogue_rejects_duplicate_ids_and_sequence_gaps(self):
+        beats = self.valid["scenes"][0]["beats"]
+        beats[1]["beat_id"] = "beat-1"
+        beats[1]["sequence"] = 3
+        errors = validate("dialogue_script", self.valid)
+        self.assertTrue(any("beat_id values must be unique" in e for e in errors))
+        self.assertTrue(any("contiguous from 1" in e for e in errors))
+
+    def test_empty_line_must_be_marked_nonverbal(self):
+        self.valid["scenes"][0]["beats"][0]["text"] = ""
+        self.assertTrue(any("explicitly nonverbal" in e for e in validate("dialogue_script", self.valid)))
+
+    def test_nonverbal_beat_can_have_empty_dialogue(self):
+        beat = self.valid["scenes"][0]["beats"][0]
+        beat["text"] = ""
+        beat["is_nonverbal"] = True
+        self.assertEqual(validate("dialogue_script", self.valid), [])
+
+
 if __name__ == "__main__":
     unittest.main()
