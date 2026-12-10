@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/temporal-review-input.schema.json",
+  "title": "Human-authored temporal video quality review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "timeline_id",
+    "timeline_version",
+    "timeline_sha256",
+    "video_sha256",
+    "manifest_sha256",
+    "reviewer_ref",
+    "reviewed_at_utc",
+    "assessments"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeline_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "reviewer_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewed_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "assessments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clip_id",
+          "shot_id",
+          "sequence_sha256",
+          "categories"
+        ],
+        "properties": {
+          "clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "categories": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "motion_coherence",
+              "physical_plausibility",
+              "temporal_stability",
+              "anatomy_geometry_stability",
+              "prompt_adherence",
+              "style_fidelity"
+            ],
+            "properties": {
+              "motion_coherence": {
+                "$ref": "#/$defs/assessment"
+              },
+              "physical_plausibility": {
+                "$ref": "#/$defs/assessment"
+              },
+              "temporal_stability": {
+                "$ref": "#/$defs/assessment"
+              },
+              "anatomy_geometry_stability": {
+                "$ref": "#/$defs/assessment"
+              },
+              "prompt_adherence": {
+                "$ref": "#/$defs/assessment"
+              },
+              "style_fidelity": {
+                "$ref": "#/$defs/assessment"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "FAIL",
+                  "BLOCKED",
+                  "NOT RUN"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "notes"
+            ],
+            "properties": {
+              "notes": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
