@@ -10,6 +10,7 @@ from typing import Any
 
 from tools.video_task_queue import QueueError, _read, transition_task
 from tools.video_generation_router import dispatch_request
+from tools.media_archive import archive_video
 
 
 class WorkerError(RuntimeError):
@@ -73,6 +74,70 @@ def dispatch_queued_task(
     return {"task": updated, "dispatch_record": str(record_path), "provider_call_allowed": platform in {"jimeng_visual", "volcengine_ark"}}
 
 
+
+def poll_queued_task(
+    queue_path: Path,
+    task_id: str,
+    download_dir: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    data = _read(queue_path)
+    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+    if task is None:
+        raise WorkerError(f"unknown task_id: {task_id}")
+    if task["status"] not in {"SUBMITTED", "RUNNING"}:
+        raise WorkerError(f"task must be SUBMITTED or RUNNING, not {task['status']}")
+    provider_task_id = task.get("provider_task_id")
+    if not provider_task_id:
+        raise WorkerError("provider_task_id is missing; manual handoff tasks cannot be polled here")
+
+    if task["platform"] == "jimeng_visual":
+        from adapters.jimeng_visual import query_video, download_video
+        result = query_video(provider_task_id)
+    elif task["platform"] == "volcengine_ark":
+        from adapters.volcengine_video import query_video, download_video
+        result = query_video(provider_task_id)
+    else:
+        raise WorkerError("only direct Jimeng and Ark provider tasks support API polling")
+
+    provider_status = result.get("status")
+    if provider_status == "QUEUED":
+        return {"task": task, "provider_status": provider_status, "media_archived": False}
+    if provider_status == "RUNNING":
+        updated = task if task["status"] == "RUNNING" else transition_task(
+            queue_path, task_id, "RUNNING", note="Provider reports generation in progress."
+        )
+        return {"task": updated, "provider_status": provider_status, "media_archived": False}
+    if provider_status == "FAILED":
+        updated = transition_task(
+            queue_path, task_id, "FAILED",
+            note=f"Provider reports terminal failure ({result.get('provider_status', 'failed')}).",
+            retryable=False,
+        )
+        return {"task": updated, "provider_status": provider_status, "media_archived": False}
+    if provider_status != "SUCCEEDED":
+        return {"task": task, "provider_status": provider_status or "UNKNOWN", "media_archived": False}
+
+    video_url = result.get("video_url")
+    if not video_url:
+        raise WorkerError("provider reports success but did not return a video URL")
+    token = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+    download_dir.mkdir(parents=True, exist_ok=True)
+    downloaded = download_dir / f"{token}.provider.mp4"
+    if not downloaded.exists():
+        download_video(video_url, downloaded)
+    archived = archive_video(
+        downloaded, archive_root, task["project_id"], task["shot_id"],
+        task["platform"], provider_task_id,
+    )
+    updated = transition_task(
+        queue_path, task_id, "SUCCEEDED",
+        note="Provider completed; media downloaded, probed, hash-addressed, and archived.",
+        result_path=archived["video_path"],
+    )
+    return {"task": updated, "provider_status": provider_status, "media_archived": True,
+            "archive": archived}
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -81,12 +146,20 @@ def main() -> int:
     dispatch.add_argument("--task-id", required=True)
     dispatch.add_argument("--output-dir", required=True, type=Path)
     dispatch.add_argument("--allow-live-submit", action="store_true")
+    poll = sub.add_parser("poll")
+    poll.add_argument("--queue", required=True, type=Path)
+    poll.add_argument("--task-id", required=True)
+    poll.add_argument("--download-dir", required=True, type=Path)
+    poll.add_argument("--archive-root", required=True, type=Path)
     args = parser.parse_args()
     try:
-        result = dispatch_queued_task(
-            args.queue, args.task_id, args.output_dir,
-            allow_live_submit=args.allow_live_submit,
-        )
+        if args.command == "dispatch":
+            result = dispatch_queued_task(
+                args.queue, args.task_id, args.output_dir,
+                allow_live_submit=args.allow_live_submit,
+            )
+        else:
+            result = poll_queued_task(args.queue, args.task_id, args.download_dir, args.archive_root)
     except (OSError, ValueError, QueueError, WorkerError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
