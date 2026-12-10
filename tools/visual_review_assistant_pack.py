@@ -184,7 +184,7 @@ def write_packet(packet: dict[str, Any], output: Path, overwrite: bool = False) 
     fd, temp_name = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(packet, ensure_ascii=False, indent=2) + "\\n")
+            handle.write(json.dumps(packet, ensure_ascii=False, indent=2) + "\n")
         if output.exists() and not overwrite:
             raise VisualReviewPackError(f"output appeared during write: {output}")
         Path(temp_name).replace(output)
