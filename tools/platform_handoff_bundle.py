@@ -111,11 +111,17 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
                 "whose current adapter accepts text prompts only; reference asset upload is not implemented"
             )
     elif platform == "kling_api":
-        if request.get("reference_assets"):
+        kling_assets = request.get("reference_assets", [])
+        unsupported_assets = [asset for asset in kling_assets if asset.get("kind") != "first_frame"]
+        if unsupported_assets:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) targets kling_api, "
-                "whose current adapter does not yet implement Kling Omni reference assets"
+                "whose current adapter supports only first_frame reference assets; Kling Omni reference assets are not implemented"
             )
+        if len(kling_assets) > 1:
+            raise PlatformBundleError("kling_api accepts only one first-frame image")
+        if kling_assets and request.get("first_frame_path"):
+            raise PlatformBundleError("provide Kling first frame through first_frame_path or reference_assets, not both")
         if "seed" in request:
             raise PlatformBundleError("kling_api does not currently expose a seed parameter")
         duration=request.get("duration_seconds")
