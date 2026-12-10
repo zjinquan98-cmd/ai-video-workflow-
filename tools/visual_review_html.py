@@ -70,6 +70,13 @@ def build_review_html(
     template = build_decision_template(packet_path, candidates_path)
     manifest_root = manifest_path.parent.resolve()
     manifest_samples = {item["sample_id"]: item for item in manifest["samples"]}
+    if len(manifest_samples) != len(manifest["samples"]):
+        raise ReviewHtmlError("frame manifest contains duplicate sample IDs")
+    packet_sample_ids = [frame.get("sample_id") for frame in packet["frames"]]
+    if len(packet_sample_ids) != len(set(packet_sample_ids)) or set(packet_sample_ids) != set(manifest_samples):
+        raise ReviewHtmlError("packet must cover every manifest sample exactly once")
+    if packet.get("frame_count") != len(packet["frames"]):
+        raise ReviewHtmlError("packet frame_count does not match its frames array")
     total_bytes = 0
     frames: dict[str, dict[str, Any]] = {}
     for frame in packet["frames"]:
@@ -97,9 +104,13 @@ def build_review_html(
             raise ReviewHtmlError(f"frame is not a valid fully decodable JPEG ({sample_id}): {exc}") from exc
         if dimensions["width"] != source["width"] or dimensions["height"] != source["height"]:
             raise ReviewHtmlError(f"decoded frame dimensions mismatch: {sample_id}")
-        encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
+        image_bytes = image_path.read_bytes()
+        if len(image_bytes) != size or hashlib.sha256(image_bytes).hexdigest() != source["sha256"]:
+            raise ReviewHtmlError(f"frame image changed while building worksheet: {sample_id}")
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        frame_data = {key: value for key, value in frame.items() if key != "image_path"}
         frames[sample_id] = {
-            **frame,
+            **frame_data,
             "image_data_url": "data:image/jpeg;base64," + encoded,
         }
 
