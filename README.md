@@ -80,6 +80,8 @@ ai-video-workflow/
 ├── contracts/
 │   ├── module-envelope.schema.json
 │   ├── video-generation-request.schema.json
+│   ├── video-generation-manifest.schema.json
+│   ├── shot-audio-context.schema.json
 │   ├── module-execution-request.schema.json
 │   ├── module-catalog.json
 │   ├── workflow-run-plan.schema.json
@@ -101,6 +103,10 @@ ai-video-workflow/
 ├── tools/
 │   ├── module_executor.py
 │   ├── workflow_runner.py
+│   ├── shot_request_builder.py
+│   ├── video_task_queue.py
+│   ├── video_task_worker.py
+│   ├── media_archive.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -121,7 +127,9 @@ ai-video-workflow/
 │   ├── module-execution-request.example.json
 │   ├── workflow-run-plan.example.json
 │   ├── full-production-workflow-plan.example.json
-│   └── video-generation-request.example.json
+│   ├── video-generation-request.example.json
+│   ├── video-generation-manifest.example.json
+│   └── shot-audio-context.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -286,3 +294,18 @@ Runtime discovery and invocation of skills in a real Codex project, AI/model-bac
 ## Codex skill installation
 
 Canonical skill specifications are stored under `skills/<skill-name>/SKILL.md`. Project-level discovery copies are stored under `.agents/skills/<skill-name>/SKILL.md`. Keep each pair byte-for-byte synchronized. Repository presence alone does not prove that a Codex runtime has discovered or invoked the skills.
+
+
+## M04/M05 per-shot generation queue
+
+The workflow runner can optionally compile a local per-shot queue after M04 and M05 both return PASS:
+
+```bash
+python -m tools.workflow_runner \\
+  --plan examples/full-production-workflow-plan.example.json \\
+  --adapter-command path/to/your-adapter-command.json \\
+  --output-root runs/project-001 \\
+  --build-video-queue
+```
+
+M04 must emit a `video_generation_requests` manifest with shot-specific visual continuity; M05 receives that exact manifest and emits `shot_audio_context` for the same ordered shot IDs. The compiler verifies both persisted payload hashes and merges the M05 sound/synchronization plan into each normalized request. The runner writes a queue and a separate queue-build report; this step is local-only and never submits paid provider jobs. The live-submit worker remains a separate explicit action. See [Video Platform Integration](docs/video-platform-integration.md).
