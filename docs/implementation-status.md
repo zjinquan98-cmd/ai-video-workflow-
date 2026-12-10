@@ -293,3 +293,13 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Added six explicit human quality categories per clip: motion coherence, physical plausibility, temporal stability, anatomy/geometry stability, prompt adherence and style fidelity. Every FAIL/BLOCKED/NOT RUN requires notes. AI output is not involved and no automated visual-quality verdict is claimed.
 - M07 now accepts the temporal manifest, human-authored review input and validated report, rebuilds the current temporal frame evidence, checks every image/HTML artifact, and regenerates the review report before accepting the check.
 - Added schemas, unit tests, and FFmpeg integration fixtures. CI verification for this temporal-review increment is pending; fixtures are synthetic and do not constitute a real Muse video review.
+
+### Dense temporal motion and cut-boundary review (2026-12-10)
+- Extended the existing canonical `tools.temporal_review` workflow rather than creating a parallel review system. It retains the five summary frames per clip and adds default 0.5-second motion samples throughout each video clip.
+- For adjacent hard cuts on the same track, adds a 0.5-second window on either side at 0.1-second intervals (up to 11 frames per cut). Gaps, overlaps and transitions are not silently treated as hard cuts.
+- The temporal manifest now binds each dense frame to video/timeline/source archive identity, clip/shot/track, render/source timestamps, purpose, optional cut-boundary ID, JPEG SHA-256, byte size and decoded dimensions. The offline HTML presents ordered motion and cut-boundary sequences.
+- Human review validation and M07 release-time verification check the dense frame bytes and deterministically rebuild the complete manifest using its recorded sampling profile. The default frame cap is 5,000; exceeding it blocks rather than silently dropping evidence.
+- Integrated the temporal evidence builder into `media_acceptance_pipeline` when a source archive is supplied. It creates `temporal-review/temporal-review-manifest.json` and `temporal-review/temporal-review.html`; it does not create human judgments.
+- This is still sampled evidence, not frame-by-frame motion analysis. It cannot independently judge motion coherence, physical plausibility, camera movement, transition quality, prompt adherence or audio. Human playback and review remain mandatory.
+- CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+
