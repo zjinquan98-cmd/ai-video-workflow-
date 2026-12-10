@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tools.media_frame_sampler import probe_frame, FrameSamplerError
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -101,6 +103,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         manifest = json.loads((output_dir / "frame-evidence-manifest.json").read_text(encoding="utf-8"))
         frame_path = output_dir / manifest["samples"][0]["image_file"]
         self.assertEqual(frame_path.read_bytes()[:3], b"\xff\xd8\xff")
+        decoded_dimensions = probe_frame(frame_path)
+        self.assertEqual(decoded_dimensions, {"width": 160, "height": 120})
         self.assertEqual(len(manifest["samples"][0]["sha256"]), 64)
         self.assertEqual(manifest["samples"][0]["width"], 160)
         self.assertEqual(manifest["samples"][0]["height"], 120)
@@ -222,6 +226,12 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
         review_gate_report = json.loads(review_release_path.read_text(encoding="utf-8"))
         self.assertEqual(review_gate_report["status"], "REVIEW_REQUIRED")
+
+    def test_frame_integrity_probe_rejects_non_jpeg_bytes_using_real_ffmpeg(self):
+        invalid = self.directory / "not-a-jpeg.jpg"
+        invalid.write_bytes(b"This is not a JPEG image, despite the extension.")
+        with self.assertRaises(FrameSamplerError):
+            probe_frame(invalid)
 
     def test_media_qc_reports_detected_black_freeze_and_silence_segments(self):
         output_path = self.directory / "technical-qc.json"
