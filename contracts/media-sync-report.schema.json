@@ -17,7 +17,8 @@
     "event_count",
     "pass_count",
     "fail_count",
-    "results"
+    "results",
+    "video_sha256"
   ],
   "properties": {
     "report_version": {
@@ -297,6 +298,10 @@
           }
         }
       }
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }
