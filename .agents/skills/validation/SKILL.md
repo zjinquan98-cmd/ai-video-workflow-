@@ -224,3 +224,17 @@ python -m tools.validate_artifact --schema media_technical_qc_report --input pat
 ```
 
 The report identifies black intervals, freeze intervals, silence intervals, and sample-level audio volume statistics. Any detected interval yields `REVIEW_REQUIRED`, not an automatic defect: intentional black, silence, and static shots must be dispositioned by a reviewer. Sample peak is not true peak or loudness-standard compliance.
+
+## Evidence-linked Visual Review
+
+After extracting frames, reviewers must assess each frame across identity, wardrobe, props, screen direction, eyeline, spatial continuity, lighting, and camera continuity. Create review JSON conforming to `contracts/visual-review-input.schema.json`, then run:
+
+```bash
+python -m tools.visual_review_validator \
+  --manifest path/to/frame-evidence/frame-evidence-manifest.json \
+  --review path/to/visual-review-input.json \
+  --output path/to/visual-review-report.json
+python -m tools.validate_artifact --schema visual_review_report --input path/to/visual-review-report.json
+```
+
+The validator checks exact frame IDs and SHA-256 values, re-hashes the actual frame files, requires one review per extracted frame, and blocks a PASS if any category is FAIL, BLOCKED, or NOT RUN. It validates reviewer-authored findings; it does not itself recognize visual content.
