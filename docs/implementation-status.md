@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest completed full CI run:** [Run #803](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48570854179) — PASS (419 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.797 seconds).  
-**CI-tested commit:** `5217de3610ca6b1721c39713d2f48c26fbd69651`  
+**Latest completed full CI run:** [Run #805](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48572643527) — PASS (421 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.212 seconds).  
+**CI-tested commit:** `5501f0f96deefe38bbd168af7fb47ffcbdb2f170`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -441,3 +441,12 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - Scope boundary: these checks validate queue/worker serialization and recoverable archive orchestration. They do not inspect or accept the user's MP4 files, verify Muse UI/credits, or constitute a real-media M07 PASS.
 
 - Orphan-video crash-window recovery is implemented and covered by matching-hash, tampered-byte rejection, worker-level, and full multi-asset retry tests; see the #791–#794 evidence above.
+
+
+### Stage 7 — video task queue symlink-path hardening (2026-12-10)
+
+- Hardened `tools/video_task_queue.py` to reject queue and lock paths whose own path or any parent component is a symbolic link. The lock file is opened with `O_NOFOLLOW` where supported; cleanup checks the lock file's device/inode identity before unlinking so a replaced lock file is not removed accidentally.
+- Queue reads, writes, and creation perform the path checks; writes recheck after parent-directory creation. This is layered symlink protection, not a claim that every possible concurrent directory-replacement TOCTOU race is eliminated.
+- Added regression tests for a symlinked queue parent, symlinked queue file, and symlinked lock file; the lock test verifies the external target remains unchanged and the symlink remains present.
+- CI #805 passed on `5501f0f96deefe38bbd168af7fb47ffcbdb2f170`: 421 unit/artifact tests, 10 FFmpeg integration tests (71.014 seconds), and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.212 seconds). [Run #805](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48572643527).
+- Scope boundary: these tests validate the repository's synthetic/local queue and media fixtures. They do not inspect the user's uploaded MP4s, verify live Muse/即梦/LibTV behavior, or establish human visual/audio acceptance. Real-media M07 acceptance remains NOT VERIFIED; Stage 7 remains OPEN.
