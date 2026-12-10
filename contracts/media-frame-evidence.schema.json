@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/media-frame-evidence.schema.json",
+  "title": "Extracted media frame evidence manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "project_id",
+    "video_asset_id",
+    "video_file_name",
+    "generated_at_utc",
+    "media",
+    "sample_count",
+    "samples",
+    "review_boundary"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_versions",
+        "container_format",
+        "duration_seconds",
+        "codec",
+        "width",
+        "height",
+        "frame_rate",
+        "time_base"
+      ],
+      "properties": {
+        "tool_versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ffmpeg",
+            "ffprobe"
+          ],
+          "properties": {
+            "ffmpeg": {
+              "type": "string"
+            },
+            "ffprobe": {
+              "type": "string"
+            }
+          }
+        },
+        "container_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame_rate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time_base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sample_id",
+          "shot_id",
+          "timestamp_seconds",
+          "purpose",
+          "image_file",
+          "sha256",
+          "file_size_bytes",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "purpose": {
+            "enum": [
+              "shot_start",
+              "shot_midpoint",
+              "shot_end",
+              "visual_event",
+              "continuity_check",
+              "custom"
+            ]
+          },
+          "image_file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "file_size_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "review_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
