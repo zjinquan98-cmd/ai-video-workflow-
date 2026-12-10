@@ -82,7 +82,7 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
                 verify_timeline_assets(self.timeline, self.archive)
 
     def test_blocks_asset_bytes_changed_after_archiving(self):
-        self.media.write_bytes(b"tampered-bytes")
+        self.media.write_bytes(b"X" * self.media.stat().st_size)
         with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
             with self.assertRaisesRegex(TimelineAssetProvenanceError, "SHA-256"):
                 verify_timeline_assets(self.timeline, self.archive)
