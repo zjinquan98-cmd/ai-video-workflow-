@@ -227,6 +227,13 @@ def _run_trusted_m07_release_gate(
     timeline_input = unique_input("edit_timeline")
     continuity_input = unique_input("cross_shot_continuity_sequence")
     audio_input = unique_input("audio_review_input")
+    expected_sources = {
+        "edited_video": "M06",
+        "export_manifest": "M06",
+        "edit_timeline": "M06",
+        "cross_shot_continuity_sequence": "M04",
+        "audio_review_input": "EXTERNAL",
+    }
     for item, label in (
         (video_input, "edited_video"),
         (export_input, "export_manifest"),
@@ -235,8 +242,12 @@ def _run_trusted_m07_release_gate(
         (audio_input, "audio_review_input"),
     ):
         ref = item.get("reference", {})
-        if ref.get("source_module_id") == "EXTERNAL" and label not in {"audio_review_input"}:
-            fail(f"{label} must come from its declared production module")
+        expected_source = expected_sources[label]
+        if ref.get("source_module_id") != expected_source:
+            fail(
+                f"{label} source_module_id must be {expected_source}, "
+                f"got {ref.get('source_module_id')!r}"
+            )
 
     try:
         video = json.loads(video_input["content_text"])
