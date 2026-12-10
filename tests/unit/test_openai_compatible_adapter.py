@@ -17,6 +17,8 @@ class MockHandler(BaseHTTPRequestHandler):
             "authorization": self.headers.get("Authorization"),
             "body": json.loads(body.decode("utf-8")),
             "path": self.path,
+            "referer": self.headers.get("HTTP-Referer"),
+            "title": self.headers.get("X-Title"),
         }
         module_result = {
             "envelope": {"project_id": "p1", "module_id": "M01"},
@@ -55,11 +57,15 @@ class ProviderAdapterTests(unittest.TestCase):
                 "AI_VIDEO_API_KEY": "test-secret",
                 "AI_VIDEO_MODEL": "test/model",
                 "AI_VIDEO_API_BASE_URL": self.base_url,
+                "AI_VIDEO_HTTP_REFERER": "https://example.test",
+                "AI_VIDEO_APP_TITLE": "AI Video Workflow",
             },
         )
         captured = MockHandler.captured
         self.assertEqual(captured["authorization"], "Bearer test-secret")
         self.assertEqual(captured["path"], "/v1/chat/completions")
+        self.assertEqual(captured["referer"], "https://example.test")
+        self.assertEqual(captured["title"], "AI Video Workflow")
         self.assertEqual(captured["body"]["response_format"], {"type": "json_object"})
         self.assertEqual(result["adapter_metadata"]["model"], "test/model")
         self.assertEqual(result["envelope"]["module_id"], "M01")
