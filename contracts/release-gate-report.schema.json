@@ -103,7 +103,8 @@
               "audio_video_sync",
               "technical_media_qc",
               "shot_media_acceptance",
-              "render_provenance"
+              "render_provenance",
+              "source_render_frame_comparison"
             ]
           },
           "status": {
