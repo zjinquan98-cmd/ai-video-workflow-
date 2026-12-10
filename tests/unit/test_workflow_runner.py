@@ -81,6 +81,26 @@ class WorkflowRunnerTests(unittest.TestCase):
         plan = json.loads((ROOT / "examples" / "full-production-workflow-plan.example.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             root = Path(directory)
+            video_fixture = root / "fixture-final.mp4"
+            video_fixture_bytes = b"synthetic MP4 fixture bytes; not playable media"
+            video_fixture.write_bytes(video_fixture_bytes)
+            video_fixture_ref = root / "video-fixture-reference.json"
+            video_fixture_ref.write_text(json.dumps({
+                "file_path": str(video_fixture.relative_to(ROOT)),
+                "file_name": video_fixture.name,
+                "video_asset_id": "video001",
+                "size_bytes": len(video_fixture_bytes),
+                "sha256": __import__("hashlib").sha256(video_fixture_bytes).hexdigest(),
+            }), encoding="utf-8")
+            plan["tasks"][-2]["input_artifacts"] = [{
+                "artifact_id": "external-test-video-fixture-reference",
+                "artifact_type": "test_video_fixture_reference",
+                "version": "1.0.0",
+                "source_module_id": "EXTERNAL",
+                "source_task_id": "synthetic-video-fixture",
+                "content_ref": str(video_fixture_ref.relative_to(ROOT)),
+                "media_type": "application/json",
+            }]
             audio_review_input = root / "audio-review-input-fixture.json"
             audio_categories = [
                 "dialogue_accuracy", "speaker_attribution", "intelligibility_pronunciation",
@@ -125,6 +145,12 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "'source_task_id':req['task_id'],'content_ref':'placeholder'})\n"
                 "  payloads[artifact_id]={'fixture_only':True,'module_id':module,"
                 "'artifact_type':artifact_type}\n"
+                "if module=='M06':\n"
+                "  vr=next(item for item in data['input_artifacts'] if item['reference']['artifact_type']=='test_video_fixture_reference')\n"
+                "  vf=json.loads(vr['content_text'])\n"
+                "  vid='m06-edited-video'; eid='m06-export-manifest'\n"
+                "  payloads[vid]={'report_version':'1.0.0','project_id':req['project_id'],'video_asset_id':vf['video_asset_id'],'file_name':vf['file_name'],'file_path':vf['file_path'],'media_type':'video/mp4','size_bytes':vf['size_bytes'],'sha256':vf['sha256']}\n"
+                "  payloads[eid]={'report_version':'1.0.0','project_id':req['project_id'],'video_asset_id':vf['video_asset_id'],'edited_video_artifact_id':vid,'file_name':vf['file_name'],'media_type':'video/mp4','size_bytes':vf['size_bytes'],'sha256':vf['sha256'],'exported_at_utc':'2026-12-10T12:00:00+00:00','delivery':{'container':'mp4','video_codec':'h264','audio_codec':'aac','width':1920,'height':1080,'frame_rate_fps':30.0,'duration_seconds':10.0}}\n"
                 "if module=='M07':\n"
                 "  ai=json.loads(audio_inputs[0]['content_text'])\n"
                 "  cats=['dialogue_accuracy','speaker_attribution','intelligibility_pronunciation','voice_consistency','foley_effects_realism_timing','ambience_continuity','music_balance','clipping_distortion_noise','stereo_channel_integrity','audio_video_sync_perceived']\n"
