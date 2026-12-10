@@ -15,6 +15,7 @@ from tools.visual_review_validator import validate_visual_review
 from tools.frame_sample_plan_builder import build_frame_sample_plan, FramePlanBuildError
 from tools.media_frame_sampler import probe_frame, FrameSamplerError
 from tools.validate_artifact import validate as validate_artifact
+from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
 
 
 class ReleaseGateError(RuntimeError):
@@ -188,6 +189,27 @@ def _frame_plan_provenance_check(
 
 
 
+
+def _timeline_asset_provenance_check(
+    timeline_path: Path | None, asset_archive_dir: Path | None
+) -> dict[str, str]:
+    if asset_archive_dir is None:
+        return _check("timeline_asset_provenance", "NOT RUN", "No source asset archive directory supplied.")
+    if timeline_path is None:
+        return _check("timeline_asset_provenance", "NOT RUN", "No approved M06 edit timeline supplied for source asset verification.")
+    if timeline_path.is_symlink() or not timeline_path.is_file():
+        return _check("timeline_asset_provenance", "BLOCKED", "M06 edit timeline is missing or is a symlink.")
+    try:
+        timeline = _read_json(timeline_path, "M06 edit timeline")
+        report = verify_timeline_assets(timeline, asset_archive_dir)
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, TimelineAssetProvenanceError) as exc:
+        return _check("timeline_asset_provenance", "BLOCKED", f"Timeline source asset verification failed: {exc}")
+    return _check(
+        "timeline_asset_provenance", "PASS",
+        f"Verified {report['verified_clip_count']} video clip source references against archive identity, version, SHA-256, and measured source intervals."
+    )
+
+
 def _visual_review_provenance_check(
     frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
 ) -> dict[str, str]:
@@ -257,6 +279,7 @@ def build_release_report(
     visual_review_input_path: Path | None = None,
     edit_timeline_path: Path | None = None,
     frame_sample_plan_path: Path | None = None,
+    asset_archive_dir: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -340,6 +363,7 @@ def build_release_report(
             ),
         ),
         _frame_plan_provenance_check(edit_timeline_path, frame_sample_plan_path, frame_manifest),
+        _timeline_asset_provenance_check(edit_timeline_path, asset_archive_dir),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
@@ -392,6 +416,7 @@ def main() -> int:
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
     parser.add_argument("--shot-acceptance-dir", type=Path, help="project archive directory containing one <shot_id>/shot-acceptance.json per ordered shot")
+    parser.add_argument("--asset-archive-dir", type=Path, help="project archive root containing hash-addressed source assets referenced by the M06 timeline")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -413,7 +438,7 @@ def main() -> int:
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
             args.shot_acceptance_dir, args.visual_review_input,
-            args.edit_timeline, args.frame_sample_plan,
+            args.edit_timeline, args.frame_sample_plan, args.asset_archive_dir,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
