@@ -20,7 +20,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator
 
+
+ROOT = Path(__file__).resolve().parents[1]
+MARKER_SCHEMA = ROOT / "contracts/sync-marker-set.schema.json"
+REPORT_SCHEMA = ROOT / "contracts/media-sync-report.schema.json"
 WINDOW_MS = 10
 EXTRACT_SAMPLE_RATE = 16_000
 
@@ -59,16 +64,15 @@ def probe_media(video_path: Path) -> dict[str, Any]:
     if not audio_streams:
         raise MediaToolError("input has no audio stream")
     fmt = payload.get("format", {})
-    duration_values = [
-        float(value) for value in (
-            fmt.get("duration"),
-            video_streams[0].get("duration"),
-            audio_streams[0].get("duration"),
-        ) if value not in (None, "N/A", "")
-    ]
+    video_duration = video_streams[0].get("duration") or fmt.get("duration")
+    duration_value = (
+        float(video_duration)
+        if video_duration not in (None, "N/A", "")
+        else None
+    )
     return {
         "container_format": fmt.get("format_name"),
-        "duration_seconds": max(duration_values) if duration_values else None,
+        "duration_seconds": duration_value,
         "video": {
             "codec": video_streams[0].get("codec_name"),
             "width": video_streams[0].get("width"),
@@ -187,9 +191,25 @@ def evaluate_marker(marker: dict[str, Any], detection: dict[str, Any]) -> dict[s
     return result
 
 
+def _validate_json_schema(schema_path: Path, payload: dict[str, Any], label: str) -> None:
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = sorted(
+        Draft202012Validator(schema).iter_errors(payload),
+        key=lambda item: list(map(str, item.absolute_path)),
+    )
+    if errors:
+        details = "; ".join(
+            f"{'/'.join(map(str, error.absolute_path)) or '/'}: {error.message}"
+            for error in errors
+        )
+        raise ValueError(f"{label} schema validation failed: {details}")
+
+
 def validate_markers(payload: dict[str, Any]) -> None:
-    if not isinstance(payload, dict) or not isinstance(payload.get("markers"), list) or not payload["markers"]:
-        raise ValueError("marker input must be an object with a non-empty markers array")
+    if not isinstance(payload, dict):
+        raise ValueError("marker input root must be an object")
+    _validate_json_schema(MARKER_SCHEMA, payload, "marker input")
     if not payload.get("project_id") or not payload.get("video_asset_id"):
         raise ValueError("project_id and video_asset_id are required")
     ids = [item.get("event_id") for item in payload["markers"]]
@@ -263,6 +283,7 @@ def main() -> int:
     try:
         payload = json.loads(args.markers.read_text(encoding="utf-8"))
         report = analyze(args.video, payload)
+        _validate_json_schema(REPORT_SCHEMA, report, "measurement report")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.output.with_name(args.output.name + ".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
