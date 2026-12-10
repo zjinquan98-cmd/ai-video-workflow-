@@ -271,6 +271,9 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
         self.assertEqual(release_report["pass_count"], 14)
+        temporal_check = next(item for item in release_report["checks"] if item["check_id"] == "temporal_video_quality_review")
+        self.assertEqual(temporal_check["status"], "PASS")
+        self.assertIn("temporal evidence frames", temporal_check["details"])
         plan_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_plan_provenance")
         self.assertEqual(plan_check["status"], "PASS")
         provenance_check = next(item for item in release_report["checks"] if item["check_id"] == "visual_review_provenance")
@@ -314,6 +317,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
         review_gate_report = json.loads(review_release_path.read_text(encoding="utf-8"))
         self.assertEqual(review_gate_report["status"], "REVIEW_REQUIRED")
+        temporal_review_check = next(item for item in review_gate_report["checks"] if item["check_id"] == "temporal_video_quality_review")
+        self.assertEqual(temporal_review_check["status"], "PASS")
 
         def run_clean_release(output_name):
             output = self.directory / output_name
