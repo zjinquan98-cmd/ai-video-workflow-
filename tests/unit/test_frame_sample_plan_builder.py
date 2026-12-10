@@ -59,7 +59,7 @@ class FrameSamplePlanBuilderTests(unittest.TestCase):
     def test_rejects_non_positive_duration_and_unsafe_identifiers(self):
         timeline = self.timeline()
         timeline["tracks"][0]["clips"][0]["timeline_end"] = 100
-        with self.assertRaisesRegex(FramePlanBuildError, "non-positive"):
+        with self.assertRaisesRegex(FramePlanBuildError, "timeline_end must be greater than timeline_start"):
             build_frame_sample_plan(timeline, "final-video")
         timeline = self.timeline()
         timeline["tracks"][0]["clips"][0]["clip_id"] = "../unsafe"
