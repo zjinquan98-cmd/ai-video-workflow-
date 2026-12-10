@@ -117,8 +117,12 @@ def transition_task(
         task["attempts"] += 1
     if new_status == "SUBMITTED" and not provider_task_id:
         raise QueueError("SUBMITTED requires a provider_task_id")
-    if new_status == "SUCCEEDED" and not result_path:
-        raise QueueError("SUCCEEDED requires a verified result_path")
+    if new_status == "SUCCEEDED":
+        if not result_path:
+            raise QueueError("SUCCEEDED requires a verified result_path")
+        result_file = Path(result_path)
+        if not result_file.is_file() or result_file.is_symlink():
+            raise QueueError("SUCCEEDED result_path must point to an existing regular media file")
     if new_status == "FAILED" and retryable and old != "SUBMITTING":
         raise QueueError("retryable may only be asserted for a failure before provider submission")
     task.update({"status": new_status, "retryable": bool(retryable) if new_status == "FAILED" else False,
