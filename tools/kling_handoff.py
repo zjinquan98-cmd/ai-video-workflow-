@@ -71,6 +71,7 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
         lines.extend([
             f"## Shot {number}: {request['shot_id']}", "",
             f"- Shot ID: {request['shot_id']}", f"- Request SHA-256: {digest}",
+            f"- Canonical prompt UTF-8 SHA-256: {prompt_digest}",
             f"- Requested duration: {request.get('duration_seconds', 'not specified')} seconds",
             f"- Requested aspect ratio: {request.get('aspect_ratio', 'not specified')}",
             f"- Requested resolution: {request.get('resolution', 'use available default; report it')}",
