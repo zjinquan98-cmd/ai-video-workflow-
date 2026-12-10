@@ -31,7 +31,7 @@ The canonical M04 prompt remains the source of truth. Platform adaptation must b
 ## Immediate compatibility findings
 
 - The project has a strong canonical prompt and continuity structure, and the Muse/Kling consumer handoff builders explicitly preserve the prompt.
-- The normalized route compiler correctly fails closed for several unsupported provider controls. This is preferable to silent parameter loss.
+- The normalized route compiler now loads `contracts/provider-capabilities.json` at runtime and fails closed when a requested control is explicitly unsupported. Manual routes retain canonical prompts and record unknown/UI-dependent capabilities as preflight requirements in the handoff manifest. The manifest records the capability-contract version and SHA-256, making the applied contract auditable. Reference asset kinds are checked against route capabilities instead of being silently discarded.
 - The direct 即梦 Visual route is materially narrower than the canonical production prompt: duration, resolution, and native-audio controls are not exposed in the current normalized bundle contract; arbitrary reference assets are not supported; the current prompt limit is 800 characters.
 - Ark Seedance supports more generation options than the current Visual route but does not yet upload reference assets.
 - Kling API supports first-frame input but not the full Omni/reference-video/voice/editing feature set in the normalized adapter.
@@ -42,10 +42,10 @@ The canonical M04 prompt remains the source of truth. Platform adaptation must b
 | Gate | Status |
 |---|---|
 | Static inspection of provider docs, prompt skill, handoff builders, request compiler, and adapters | COMPLETE |
-| Route-specific capability and unsupported-input matrix | COMPLETE |
+| Route-specific capability and unsupported-input matrix | COMPLETE |\n| Runtime enforcement of machine-readable capability contract | IMPLEMENTED; CI PENDING |\n| Capability contract hash/version and manual-route preflight notes in manifest | IMPLEMENTED; CI PENDING |
 | Canonical-prompt preservation policy | COMPLETE |
 | Live account UI verification for current model/settings/cost | NOT RUN |
 | Live provider generation | NOT RUN |
 | Real generated output comparison against canonical prompt | NOT RUN |
 
-**Conclusion:** Prompt handoff and local adapter plumbing exist, but the five routes do not have equivalent capabilities. The next safe engineering task is to add explicit, testable per-route capability declarations and adaptation provenance to the request compiler. Do not claim cross-platform prompt equivalence until those checks and real-media reviews are complete.
+**Conclusion:** Prompt handoff and local adapter plumbing exist, but the five routes do not have equivalent capabilities. Per-route capability declarations are now consumed by the request compiler, and adaptation provenance is recorded in the manifest. Regression tests cover unsupported Ark/Kling/Jimeng inputs, Kling first-frame handling, manual-route prompt preservation, and preflight annotations. The latest CI run is pending; this implementation is not yet marked test-passed. Do not claim cross-platform prompt equivalence until CI and real-media reviews are complete.
