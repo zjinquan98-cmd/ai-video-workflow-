@@ -269,3 +269,12 @@ Evidence boundary:
 - The follow-up integration fix passed all three release-gate scenarios (clean PASS, review-required, and clean rerun). Earlier failures are retained as failed runs and are not represented as passing.
 
 The approved M06 timeline must include a `delivery` profile declaring at least container, video codec, resolution, and frame rate. The receipt probes the final MP4 and checks these fields against actual ffprobe metadata; optional declared audio codec, sample rate, and channel count are also enforced. Missing or mismatched delivery specifications block receipt creation.
+
+### Paired source-to-render frame evidence (2026-12-10)
+- Added `tools/source_render_frame_compare.py` to extract deterministic source/final pairs at 5%, 50%, and 95% of each M06 video clip. Source and output timestamps are independently mapped from source and timeline intervals.
+- Each pair records clip/shot/asset/version identity, source asset SHA-256, source/render timestamps, and independent JPEG hashes, byte sizes, and decoded dimensions. The manifest also binds the exact timeline and final MP4 hashes.
+- Generates a self-contained offline HTML side-by-side worksheet. Integrated it into `media_acceptance_pipeline` when the source archive is provided; otherwise the stage is explicitly NOT RUN.
+- Added a JSON Schema contract, validator registration, unit tests for timestamp mapping/tamper detection/unsafe IDs, and an FFmpeg integration assertion for six pairs across two clips.
+- The comparison does not automatically score similarity or prove transitions/motion/audio/edit semantics. Human visual review remains required.
+- CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+
