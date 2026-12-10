@@ -265,6 +265,16 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--output", str(render_receipt_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(render_receipt.returncode, 0, render_receipt.stdout + render_receipt.stderr)
+            comparison_dir = root / "source-render-comparison"
+            comparison = subprocess.run([
+                __import__("sys").executable, "-m", "tools.source_render_frame_compare",
+                "--video", str(video),
+                "--timeline", str(timeline_path),
+                "--archive-root", str(archive_root),
+                "--output-dir", str(comparison_dir),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+            comparison_manifest_path = comparison_dir / "source-render-frame-comparison.json"
 
             release_path = root / "m07-release-gate-report.json"
             release_result = subprocess.run([
@@ -281,6 +291,7 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--shot-acceptance-dir", str(acceptance_root),
                 "--asset-archive-dir", str(archive_root),
                 "--render-receipt", str(render_receipt_path),
+                "--source-render-comparison", str(comparison_manifest_path),
                 "--output", str(release_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
