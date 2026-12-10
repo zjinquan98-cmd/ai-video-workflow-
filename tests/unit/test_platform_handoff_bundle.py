@@ -142,5 +142,28 @@ class PlatformHandoffBundleTests(unittest.TestCase):
                 compile_bundle(linked, root / "bundle")
 
 
+    def test_machine_readable_provider_capability_contract_matches_routes(self):
+        root = Path(__file__).resolve().parents[2]
+        contract = json.loads((root / "contracts" / "provider-capabilities.json").read_text(encoding="utf-8"))
+        request_schema = json.loads((root / "contracts" / "video-generation-request.schema.json").read_text(encoding="utf-8"))
+        routes = contract["routes"]
+        self.assertEqual(set(routes), set(request_schema["properties"]["platform"]["enum"]))
+        self.assertTrue(contract["policy"]["canonical_prompt_immutable"])
+        self.assertEqual(contract["policy"]["unsupported_fields"], "reject")
+        self.assertFalse(contract["policy"]["live_submission_default"])
+        for route, spec in routes.items():
+            self.assertIn(spec["mode"], {"manual_handoff", "guarded_api"})
+            self.assertEqual(spec["prompt"]["preservation"], "verbatim")
+            for capability, status in spec["controls"].items():
+                self.assertIn(status, {"supported", "unsupported", "unknown", "manual_ui_dependent"})
+            if spec["mode"] == "manual_handoff":
+                self.assertTrue(all(value in {"unknown", "manual_ui_dependent"} for value in spec["controls"].values()))
+        jimeng = routes["jimeng_visual"]
+        self.assertEqual(jimeng["prompt"]["maximum_characters"], 800)
+        self.assertEqual(jimeng["controls"]["duration"], "unsupported")
+        self.assertEqual(routes["volcengine_ark"]["controls"]["reference_images"], "unsupported")
+        self.assertEqual(routes["kling_api"]["controls"]["first_frame"], "supported")
+        self.assertEqual(routes["kling_api"]["controls"]["reference_video"], "unsupported")
+
 if __name__ == "__main__":
     unittest.main()
