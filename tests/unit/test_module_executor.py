@@ -26,7 +26,7 @@ def adapter_script(path: Path, *, wrong_project=False, wrong_output=False):
             "evidence_refs":["adapter-fixture://result"]
         }]
     }
-    response={"envelope":envelope,"artifact_payloads":{"story001":{"title":"Fixture story","beats":["A","B"]}}}
+    response={"envelope":envelope,"artifact_payloads":{"story001":{"title":"Fixture story","beats":["A","B"]}},"adapter_metadata":{"provider_protocol":"synthetic-test","model":"fixture-model"}}
     path.write_text(
         "import json,sys\n"
         "sys.stdin.read()\n"
@@ -54,6 +54,7 @@ class ModuleExecutorTests(unittest.TestCase):
             artifact_path=output/envelope["artifacts"][0]["content_ref"]
             self.assertTrue(artifact_path.is_file())
             self.assertEqual(record["status"],"PASS")
+            self.assertEqual(record["adapter_metadata"]["model"],"fixture-model")
             self.assertEqual(len(envelope["artifacts"][0]["sha256"]),64)
             self.assertEqual(json.loads(artifact_path.read_text(encoding="utf-8"))["title"],"Fixture story")
 
