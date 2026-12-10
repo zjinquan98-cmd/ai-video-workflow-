@@ -77,3 +77,56 @@ python -m adapters.volcengine_video download --video-url "https://..." --output 
 The provider's generated media URL is time-limited (the official task query documentation currently states 24 hours for video URLs). The downloader does not forward the Ark API bearer token to the media host, streams the response with a 500 MiB safety limit, and calculates SHA-256. Run ffprobe/FFmpeg media QC after download.
 
 **Important:** CI uses a local HTTP fixture only. It does not call Ark, spend credits, prove model access, or generate a real video. The exact model ID and account entitlement must be confirmed in the Ark console. The current adapter does not yet upload reference images, orchestrate polling, implement retry/backoff, or connect directly to the seven-module workflow runner.
+
+## Direct 即梦 Visual API (official AK/SK SDK route)
+
+This is the direct 即梦 Visual API integration, separate from the Ark Bearer-token Seedance adapter. It uses the official Volcengine Python SDK to perform request signing; do not put an Ark API key in these settings.
+
+Install the optional SDK dependency:
+
+```bash
+python -m pip install -r requirements-video.txt
+```
+
+Configure local environment variables (never commit real values):
+
+```dotenv
+VOLCENGINE_ACCESS_KEY=your-access-key
+VOLCENGINE_SECRET_KEY=your-secret-key
+JIMENG_VIDEO_REQ_KEY=jimeng_ti2v_v30_pro
+```
+
+Check configuration without making a network request:
+
+```bash
+python -m adapters.jimeng_visual check-config
+```
+
+Submit text-to-video:
+
+```bash
+python -m adapters.jimeng_visual submit --prompt-file prompt.txt --aspect-ratio 16:9
+```
+
+Submit first-frame image-to-video (JPEG or PNG, maximum 4.7 MiB):
+
+```bash
+python -m adapters.jimeng_visual submit --prompt-file prompt.txt --image first-frame.png --aspect-ratio 16:9
+```
+
+Query or wait for the asynchronous result:
+
+```bash
+python -m adapters.jimeng_visual status --task-id YOUR_TASK_ID
+python -m adapters.jimeng_visual wait --task-id YOUR_TASK_ID --poll-interval 10 --max-wait 900
+```
+
+Download the returned HTTPS video URL:
+
+```bash
+python -m adapters.jimeng_visual download --video-url "https://..." --output runs/jimeng.mp4
+```
+
+The default request key `jimeng_ti2v_v30_pro` is a documented API Explorer value, not a guarantee that this product is enabled for your account. Check the current Volcengine console and current product lifecycle before any paid call. The integration tests inject a fake official-SDK service; they do not sign a live request or generate media.
+
+Official references: [即梦视频 3.0 Pro interface](https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh), [official Volcengine Python SDK example](https://github.com/volcengine/volc-sdk-python/blob/main/volcengine/example/visual/cv_sync2async_submit_task.py).
