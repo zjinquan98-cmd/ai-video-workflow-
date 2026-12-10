@@ -173,6 +173,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
             "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
             "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--shot-acceptance-dir", str(acceptance_root),
@@ -181,7 +182,9 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 8)
+        self.assertEqual(release_report["pass_count"], 9)
+        provenance_check = next(item for item in release_report["checks"] if item["check_id"] == "visual_review_provenance")
+        self.assertEqual(provenance_check["status"], "PASS")
         integrity_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_evidence_integrity")
         self.assertEqual(integrity_check["status"], "PASS")
 
