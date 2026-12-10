@@ -165,6 +165,16 @@ def _validate_m07_pass_claim(
             fail(f"release_gate_report {field} does not match the supplied reviewer input")
     if audio_payload.get("status") != "PASS":
         fail(f"audio_review_report status is {audio_payload.get('status')!r}, not PASS")
+    if audio_payload.get("failed_assessments"):
+        fail("audio_review_report has failed, blocked, or not-run assessments")
+    for category, counts in audio_payload.get("category_summary", {}).items():
+        if (
+            counts.get("PASS") != 1
+            or counts.get("FAIL") != 0
+            or counts.get("BLOCKED") != 0
+            or counts.get("NOT RUN") != 0
+        ):
+            fail(f"audio_review_report category {category!r} is not fully PASS")
     if audio_payload.get("review_input_sha256") != audio_inputs[0].get("content_sha256"):
         fail("audio_review_report review_input_sha256 does not match the exact input file bytes")
 
