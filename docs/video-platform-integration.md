@@ -60,7 +60,7 @@ Minimum normalized response fields:
 ## Implementation sequence
 
 1. Keep the current OpenAI-compatible text adapter for structured planning tasks only; it is not a video renderer.
-2. Extend the initial Volcengine Ark adapter after selecting the exact model and confirming account access. Current implementation supports API-key auth, text prompt submission, task status normalization, HTTPS media download and redacted errors; reference-image upload, polling orchestration, retry/backoff and live smoke test remain pending.
+2. Extend the initial Volcengine Ark adapter after selecting the exact model and confirming account access. Current implementation supports API-key auth, text prompt submission, task status normalization, bounded polling, HTTPS media download and redacted errors; reference-image upload, retry/backoff and live smoke test remain pending.
 3. Provide LibTV setup documentation and a plugin capability check for a compatible Codex/agent runtime. Do not emulate its private API.
 4. For Muse, generate a clean manual handoff package (prompt, references, shot metadata, continuity constraints) until Meta publishes a supported video-generation API or an explicitly approved official integration.
 5. Normalize downloaded outputs into the existing media evidence, synchronization, QC and release-gate pipeline.
