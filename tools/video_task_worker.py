@@ -180,6 +180,14 @@ def complete_manual_task(
 
 
 
+def _sha256_path(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _archive_or_reuse_manual_asset(
     source: Path,
     archive_root: Path,
@@ -209,8 +217,8 @@ def _archive_or_reuse_manual_asset(
         archived_path = destination_dir / file_name
         if archived_path.is_symlink() or not archived_path.is_file():
             raise WorkerError("existing asset manifest points to a missing or unsafe video")
-        source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
-        archived_hash = hashlib.sha256(archived_path.read_bytes()).hexdigest()
+        source_hash = _sha256_path(source)
+        archived_hash = _sha256_path(archived_path)
         expected = {
             "project_id": task["project_id"],
             "shot_id": task["shot_id"],
@@ -218,11 +226,35 @@ def _archive_or_reuse_manual_asset(
             "asset_version": asset["asset_version"],
             "asset_role": asset["asset_role"],
             "parent_asset_id": asset.get("parent_asset_id"),
+            "platform": task["platform"],
         }
         if any(manifest.get(key) != value for key, value in expected.items()):
             raise WorkerError("existing archived asset identity/role/version conflicts with import manifest")
-        if source_hash != archived_hash or archived_hash != manifest["sha256"]:
+        if source_hash != archived_hash or archived_hash != manifest["sha256"] or archived_path.stat().st_size != manifest["size_bytes"]:
             raise WorkerError("existing archived asset bytes differ from the incoming file or manifest")
+        parent_asset_id = manifest.get("parent_asset_id")
+        if parent_asset_id is not None:
+            parent_dir = (
+                archive_root / task["project_id"] / task["shot_id"]
+                if parent_asset_id == "source"
+                else archive_root / task["project_id"] / task["shot_id"] / "assets" / parent_asset_id
+            )
+            parent_manifest_path = parent_dir / "media-manifest.json"
+            if parent_manifest_path.is_symlink() or not parent_manifest_path.is_file():
+                raise WorkerError("existing derivative parent manifest is missing or unsafe")
+            parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
+            parent_errors = validate_artifact("media_archive_manifest", parent_manifest)
+            if parent_errors:
+                raise WorkerError("existing derivative parent manifest is invalid: " + "; ".join(parent_errors))
+            parent_name = parent_manifest["file_name"]
+            if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
+                raise WorkerError("existing derivative parent manifest has an unsafe file name")
+            parent_file = parent_dir / parent_name
+            if parent_file.is_symlink() or not parent_file.is_file():
+                raise WorkerError("existing derivative parent file is missing or unsafe")
+            parent_hash = _sha256_path(parent_file)
+            if parent_hash != parent_manifest["sha256"] or parent_hash != manifest.get("parent_asset_sha256"):
+                raise WorkerError("existing derivative parent SHA-256 no longer matches its lineage record")
         return {
             "video_path": str(archived_path),
             "manifest_path": str(manifest_path),
@@ -269,6 +301,7 @@ def _complete_manual_task_assets(
             "asset_version": archived["asset_version"],
             "asset_role": archived["asset_role"],
             "parent_asset_id": archived.get("parent_asset_id"),
+            "parent_asset_sha256": archived.get("parent_asset_sha256"),
             "video_path": archived["video_path"],
             "manifest_path": archived["manifest_path"],
             "sha256": archived["sha256"],
