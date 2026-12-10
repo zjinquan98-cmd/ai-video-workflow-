@@ -126,6 +126,16 @@ class VideoGenerationRouterTests(unittest.TestCase):
             with self.assertRaisesRegex(VideoRoutingError, "no declared capability"):
                 dispatch_request(request, Path(tmp) / "undeclared.json", allow_live_submit=True)
 
+    def test_manual_route_accepts_unknown_seed_and_dynamic_range_for_preflight(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("muse")
+            request["seed"] = 12345
+            request["dynamic_range"] = "sdr"
+            record = dispatch_request(request, Path(tmp) / "muse-unknown-controls.json")
+        self.assertEqual(record["canonical_request"]["seed"], 12345)
+        self.assertEqual(record["canonical_request"]["dynamic_range"], "sdr")
+        self.assertEqual(record["result"]["status"], "MANUAL_HANDOFF")
+
     def test_router_record_preserves_canonical_request_and_contract_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("muse")
