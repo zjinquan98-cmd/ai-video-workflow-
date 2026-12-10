@@ -119,7 +119,7 @@ def submit_video(
     cfg = load_config(environ)
     form: dict[str, Any] = {
         "req_key": cfg["req_key"],
-        "prompt": prompt.strip(),
+        "prompt": prompt,
         "aspect_ratio": aspect_ratio,
         "seed": seed,
     }
