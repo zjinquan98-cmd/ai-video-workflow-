@@ -37,6 +37,7 @@ SCHEMAS = {
     "character_motivation_map": ROOT / "contracts/character-motivation-map.schema.json",
     "story_concept": ROOT / "contracts/story-concept.schema.json",
     "dialogue_script": ROOT / "contracts/dialogue-script.schema.json",
+    "narrative_constraints": ROOT / "contracts/narrative-constraints.schema.json",
 }
 
 
@@ -215,6 +216,22 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         errors.append(f"scenes[{scene_index}].beats[{beat_index}] cannot respond to itself")
                     elif by_id[response_id].get("sequence", 0) >= beat.get("sequence", 0):
                         errors.append(f"scenes[{scene_index}].beats[{beat_index}] response target must occur earlier")
+
+    elif schema_name == "narrative_constraints":
+        constraints = data.get("constraints", [])
+        ids = [item.get("constraint_id") for item in constraints if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("constraint_id values must be unique")
+        critical_categories = {"character_identity", "wardrobe", "prop_state", "spatial_continuity", "temporal_continuity", "physical_realism"}
+        for index, item in enumerate(constraints):
+            if not isinstance(item, dict):
+                continue
+            if item.get("severity") == "critical" and item.get("validation_method", "").strip().lower() in {"none", "not applicable", "n/a"}:
+                errors.append(f"constraints[{index}] critical constraints must declare a concrete validation_method")
+            if item.get("category") in critical_categories and not item.get("applies_to_ids"):
+                errors.append(f"constraints[{index}] continuity/identity constraints must identify applies_to_ids")
+            if item.get("enforcement_method", "").strip().lower() in {"none", "unspecified", "tbd"}:
+                errors.append(f"constraints[{index}] must specify an enforcement_method")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
