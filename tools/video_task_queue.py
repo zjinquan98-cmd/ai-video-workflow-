@@ -35,6 +35,21 @@ class QueueError(RuntimeError):
     pass
 
 
+def _path_has_symlink_component(path: Path) -> bool:
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def _ensure_safe_queue_path(path: Path, label: str = "queue path") -> None:
+    if _path_has_symlink_component(path):
+        raise QueueError(f"{label} must not be a symlink or traverse symlinked parents: {path}")
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -43,11 +58,15 @@ def _now() -> str:
 @contextmanager
 def _queue_lock(path: Path):
     """Acquire a short-lived inter-process lock; stale locks require operator reconciliation."""
+    _ensure_safe_queue_path(path)
     lock_path = path.with_name(path.name + ".lock")
+    _ensure_safe_queue_path(lock_path, "queue lock path")
     deadline = time.monotonic() + 2.0
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
     while True:
         try:
-            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | nofollow, 0o600)
+            lock_identity = os.fstat(fd)
             break
         except FileExistsError as exc:
             if time.monotonic() >= deadline:
@@ -63,11 +82,14 @@ def _queue_lock(path: Path):
         yield
     finally:
         try:
-            lock_path.unlink()
+            current = lock_path.lstat()
+            if (current.st_dev, current.st_ino) == (lock_identity.st_dev, lock_identity.st_ino):
+                lock_path.unlink()
         except FileNotFoundError:
             pass
 
 def _read(path: Path) -> dict[str, Any]:
+    _ensure_safe_queue_path(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -78,7 +100,9 @@ def _read(path: Path) -> dict[str, Any]:
 
 
 def _write(path: Path, data: dict[str, Any]) -> None:
+    _ensure_safe_queue_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_safe_queue_path(path)
     fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -91,6 +115,7 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 
 
 def create_queue(path: Path, requests: list[dict[str, Any]], max_attempts: int = 2) -> dict[str, Any]:
+    _ensure_safe_queue_path(path)
     if path.exists():
         raise QueueError(f"queue already exists: {path}")
     if not requests:
