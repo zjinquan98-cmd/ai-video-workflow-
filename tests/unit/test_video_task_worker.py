@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import create_queue, _read
-from tools.video_task_worker import WorkerError, dispatch_queued_task
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -46,6 +46,46 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 result = dispatch_queued_task(queue, "p1::s1", root / "out", allow_live_submit=True)
             self.assertEqual(result["task"]["status"], "SUBMITTED")
             self.assertEqual(_read(queue)["tasks"][0]["provider_task_id"], "provider-42")
+
+
+    def test_poll_running_updates_state_without_downloading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("volcengine_ark")])
+            from tools.video_task_queue import transition_task
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "SUBMITTED", provider_task_id="ark-1")
+            with patch("adapters.volcengine_video.query_video", return_value={"status": "RUNNING"}), \\
+                 patch("adapters.volcengine_video.download_video") as download:
+                result = poll_queued_task(queue, "p1::s1", root / "downloads", root / "archive")
+            self.assertEqual(result["task"]["status"], "RUNNING")
+            download.assert_not_called()
+
+    def test_poll_success_downloads_archives_and_marks_verified_file_succeeded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("volcengine_ark")])
+            from tools.video_task_queue import transition_task
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "SUBMITTED", provider_task_id="ark-1")
+            def fake_download(url, destination):
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(b"downloaded-video")
+            archived_file = root / "archive" / "p1" / "s1" / "source.mp4"
+            def fake_archive(*args, **kwargs):
+                archived_file.parent.mkdir(parents=True, exist_ok=True)
+                archived_file.write_bytes(b"downloaded-video")
+                return {"video_path": str(archived_file), "sha256": "a" * 64}
+            with patch("adapters.volcengine_video.query_video", return_value={
+                "status": "SUCCEEDED", "video_url": "https://media.example/video.mp4"
+            }), patch("adapters.volcengine_video.download_video", side_effect=fake_download), \\
+                 patch("tools.video_task_worker.archive_video", side_effect=fake_archive):
+                result = poll_queued_task(queue, "p1::s1", root / "downloads", root / "archive")
+            self.assertTrue(result["media_archived"])
+            self.assertEqual(result["task"]["status"], "SUCCEEDED")
+            self.assertTrue(archived_file.is_file())
 
     def test_dispatch_exception_is_not_automatically_retryable(self):
         with tempfile.TemporaryDirectory() as tmp:
