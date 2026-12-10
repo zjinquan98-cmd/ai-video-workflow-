@@ -144,7 +144,7 @@ def _build_video_queue(
             "paid_generation_submitted": False,
         }
     temporary = report_path.with_name(report_path.name + ".tmp")
-    temporary.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(report_path)
     return result
 
