@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140)  
-**Verified commit:** `ac088f7bc90d3f022567b668d48d5a42f6b234b4`
+**Latest verified CI run:** [Run #414](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48481294479)  
+**Verified commit:** `e0d7892d98412af5f641d489b007ee14c0fdb1dc`
 
 ## Implemented
 
@@ -19,6 +19,8 @@
 
 
 ### Workflow foundation
+- The per-shot task queue serializes state transitions with an exclusive lock file and uses an expected-state compare when claiming PENDING → SUBMITTING. Concurrent workers cannot both claim the same shot. Lock contention fails closed; a stale lock is never auto-deleted because an ambiguous provider submission must be reconciled before retry.
+
 - Provider-neutral external module executor: `tools/module_executor.py`.
 - Catalog-driven multi-module orchestrator: `tools/workflow_runner.py`.
   - Includes a no-network `--dry-run` preflight that checks all required producer modules appear earlier in the plan.
@@ -93,10 +95,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 241 tests | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
+| Complete unit suite | PASS — 243 tests | [Run #414](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48481294479) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #414](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48481294479) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.199 seconds | [Run #411](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48480523140) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.422 seconds | [Run #414](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48481294479) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
