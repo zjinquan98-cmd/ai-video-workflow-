@@ -1,0 +1,49 @@
+{
+  "plan_version": "1.0.0",
+  "workflow_id": "full-production-example",
+  "project_id": "production-project-001",
+  "tasks": [
+    {
+      "task_id": "story-design",
+      "module_id": "M01",
+      "module_version": "1.0.0",
+      "user_instruction": "Create a complete causal short-film narrative: premise, theme, protagonist goals, motivation, conflict, escalation, climax, resolution, scene breakdown, and narrative constraints. Produce every required M01 artifact."
+    },
+    {
+      "task_id": "character-design",
+      "module_id": "M02",
+      "module_version": "1.0.0",
+      "user_instruction": "Using M01 outputs, define every character's stable identity signature, appearance, costume, accessories, physical condition, motivation, relationships, prop ownership, and per-shot continuity states. Produce all required M02 artifacts."
+    },
+    {
+      "task_id": "cinematography-design",
+      "module_id": "M03",
+      "module_version": "1.0.0",
+      "user_instruction": "Using M01 outputs, create a complete ordered shot plan with lens, framing, camera position/path/speed, lighting, spatial anchors, axis, screen direction, eyelines, and per-shot contexts. Produce all required M03 artifacts."
+    },
+    {
+      "task_id": "video-prompt-engineering",
+      "module_id": "M04",
+      "module_version": "1.0.0",
+      "user_instruction": "Combine M02 and M03 artifacts using the continuity merger. Create production-grade Chinese timecoded video prompts with causal action, character/prop state, camera movement, lighting, physical behavior, and audio cues. Run strict continuity validation and produce all required M04 outputs."
+    },
+    {
+      "task_id": "audio-design",
+      "module_id": "M05",
+      "module_version": "1.0.0",
+      "user_instruction": "Design dialogue, voice performance, ambience, foley, sound effects, music, and timecoded audio cues from the approved story and video prompts. Do not claim actual audio generation or mixing unless an available media service truly performs it. Produce all required M05 outputs."
+    },
+    {
+      "task_id": "editing-assembly",
+      "module_id": "M06",
+      "module_version": "1.0.0",
+      "user_instruction": "Create a coherent edit timeline using approved shot and audio artifacts. Preserve cross-shot continuity, transitions, pacing, and sync markers. If actual media rendering or audio mixing is unavailable, mark those actions BLOCKED rather than inventing exported files. Produce all required M06 outputs."
+    },
+    {
+      "task_id": "quality-validation",
+      "module_id": "M07",
+      "module_version": "1.0.0",
+      "user_instruction": "Validate all upstream artifacts. For an actual rendered video, extract frame evidence, complete reviewer-linked visual checks, measure A/V onset, run technical media QC, and create the evidence-aggregated release gate. If actual media or reviewer evidence is absent, mark the relevant checks NOT RUN or BLOCKED. Produce all required M07 outputs."
+    }
+  ]
+}
