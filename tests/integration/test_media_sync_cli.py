@@ -1,0 +1,83 @@
+"""Real ffmpeg/ffprobe integration test using a generated audiovisual fixture."""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe not installed")
+class MediaSyncCliIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.directory = Path(cls.temp.name)
+        cls.video = cls.directory / "known-event.mp4"
+        command = [
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x120:r=25:d=1",
+            "-f", "lavfi", "-i", "color=c=white:s=160x120:r=25:d=1",
+            "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.5",
+            "-filter_complex",
+            "[0:v][1:v]concat=n=2:v=1:a=0[v];[2:a]adelay=1000,apad=pad_dur=0.5[a]",
+            "-map", "[v]", "-map", "[a]", "-t", "2",
+            "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", str(cls.video),
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise RuntimeError(f"could not create synthetic AV fixture: {result.stderr}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def run_analyzer(self, visual_time, name):
+        marker_path = self.directory / f"{name}.markers.json"
+        output_path = self.directory / f"{name}.report.json"
+        marker_path.write_text(json.dumps({
+            "project_id": "synthetic-integration",
+            "video_asset_id": "known-event-v1",
+            "markers": [{
+                "event_id": "VISUAL-EVENT-1",
+                "cue_id": "AUDIO-CUE-1",
+                "visual_event_time_seconds": visual_time,
+                "expected_offset_seconds": 0.0,
+                "tolerance_ms": 100,
+                "threshold_dbfs": -30.0,
+                "min_duration_ms": 30,
+                "search_before_ms": 100,
+                "search_after_ms": 400,
+                "review_note": "Synthetic fixture transition at 1.0s; used only for integration testing."
+            }]
+        }), encoding="utf-8")
+        result = subprocess.run([
+            sys.executable, "-m", "tools.media_sync_analyzer",
+            "--video", str(self.video),
+            "--markers", str(marker_path),
+            "--output", str(output_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        return result, json.loads(output_path.read_text(encoding="utf-8"))
+
+    def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
+        result, report = self.run_analyzer(1.0, "aligned")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["measurement_method"], "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker")
+        self.assertTrue(report["results"][0]["detection"]["detected"])
+        self.assertLessEqual(abs(report["results"][0]["deviation_from_expected_ms"]), 100)
+        self.assertIn("ffmpeg", report["media"]["tool_versions"])
+
+    def test_actual_ffmpeg_extraction_detects_missing_event_in_search_window(self):
+        result, report = self.run_analyzer(0.2, "missing")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["fail_count"], 1)
+        self.assertFalse(report["results"][0]["detection"]["detected"])
+
+
+if __name__ == "__main__":
+    unittest.main()
