@@ -4,29 +4,156 @@
   "title": "Normalized Video Generation Request",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "project_id", "shot_id", "platform", "prompt"],
+  "required": [
+    "schema_version",
+    "project_id",
+    "shot_id",
+    "platform",
+    "prompt"
+  ],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
-    "project_id": {"type": "string", "minLength": 1, "maxLength": 128},
-    "shot_id": {"type": "string", "minLength": 1, "maxLength": 128},
-    "platform": {"enum": ["jimeng_visual", "volcengine_ark", "muse", "libtv"]},
-    "prompt": {"type": "string", "minLength": 1, "maxLength": 20000},
-    "aspect_ratio": {"enum": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]},
-    "duration_seconds": {"type": "integer", "minimum": 2, "maximum": 30},
-    "resolution": {"enum": ["480p", "720p", "1080p", "4k"]},
-    "seed": {"type": "integer", "minimum": -1, "maximum": 18446744073709551615},
-    "first_frame_path": {"type": "string", "minLength": 1, "maxLength": 1024},
-    "generate_audio": {"type": "boolean"},
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "shot_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "platform": {
+      "enum": [
+        "jimeng_visual",
+        "volcengine_ark",
+        "muse",
+        "libtv"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "aspect_ratio": {
+      "enum": [
+        "16:9",
+        "4:3",
+        "1:1",
+        "3:4",
+        "9:16",
+        "21:9"
+      ]
+    },
+    "duration_seconds": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 30
+    },
+    "resolution": {
+      "enum": [
+        "480p",
+        "720p",
+        "1080p",
+        "4k"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 18446744073709552000
+    },
+    "first_frame_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "generate_audio": {
+      "type": "boolean"
+    },
     "reference_assets": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "path"],
+        "required": [
+          "kind",
+          "path"
+        ],
         "properties": {
-          "kind": {"enum": ["first_frame", "reference_image", "reference_video", "audio"]},
-          "path": {"type": "string", "minLength": 1, "maxLength": 1024},
-          "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+          "kind": {
+            "enum": [
+              "first_frame",
+              "reference_image",
+              "reference_video",
+              "audio"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          }
+        }
+      }
+    },
+    "continuity_context": {
+      "$ref": "#/$defs/continuityContext"
+    }
+  },
+  "$defs": {
+    "continuityContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "character_identity_and_state",
+        "wardrobe_and_accessories",
+        "props_and_ownership",
+        "spatial_blocking",
+        "camera_and_lens",
+        "lighting_and_exposure",
+        "audio_and_sync",
+        "continuity_constraints"
+      ],
+      "properties": {
+        "character_identity_and_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wardrobe_and_accessories": {
+          "type": "string",
+          "minLength": 1
+        },
+        "props_and_ownership": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spatial_blocking": {
+          "type": "string",
+          "minLength": 1
+        },
+        "camera_and_lens": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lighting_and_exposure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audio_and_sync": {
+          "type": "string",
+          "minLength": 1
+        },
+        "continuity_constraints": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }
