@@ -195,7 +195,7 @@ class SourceRenderFrameCompareTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["pairs"][0]["source_frame"]["sha256"] = "0" * 64
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaisesRegex(SourceRenderComparisonError, "stale or altered"):
+            with self.assertRaisesRegex(SourceRenderComparisonError, "paired frame bytes changed"):
                 verify_source_render_comparison(
                     manifest_path, self.video, self.timeline_path, self.archive
                 )
