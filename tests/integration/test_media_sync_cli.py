@@ -177,7 +177,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 {"aspect_ratio": "PASS", "audio_stream": "PASS", "duration_observation": "INFO"},
             )
             write_acceptance_report(
-                acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
+                acceptance, acceptance_root / shot_id / "shot-acceptance.json"
             )
             archived_video_paths.append(Path(archived["video_path"]))
         release_path = self.directory / "release-gate-report.json"
