@@ -56,7 +56,13 @@ def probe(video_path: Path) -> dict[str, Any]:
     video = videos[0]
     duration_raw = video.get("duration") or fmt.get("duration")
     duration = float(duration_raw) if duration_raw not in (None, "N/A", "") else None
+    ffmpeg_version = _run(["ffmpeg", "-version"])
+    ffprobe_version = _run(["ffprobe", "-version"])
     return {
+        "tool_versions": {
+            "ffmpeg": ffmpeg_version.stdout.splitlines()[0] if ffmpeg_version.stdout else "unknown",
+            "ffprobe": ffprobe_version.stdout.splitlines()[0] if ffprobe_version.stdout else "unknown",
+        },
         "container_format": fmt.get("format_name"),
         "duration_seconds": duration,
         "video": {
