@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/media-acceptance-pipeline-report.schema.json",
+  "title": "Prepared media acceptance pipeline report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_version", "project_id", "video_asset_id", "video_file_name", "generated_at_utc", "status", "stages", "technical_qc_finding_count", "frame_count", "vision_batch_count", "provider_submission_performed", "credits_or_cost_may_have_been_incurred", "release_decision_made", "artifacts", "acceptance_boundary"],
+  "properties": {
+    "report_version": {"const": "1.0.0"},
+    "project_id": {"type": "string", "minLength": 1},
+    "video_asset_id": {"type": "string", "minLength": 1},
+    "video_file_name": {"type": "string", "minLength": 1},
+    "generated_at_utc": {"type": "string", "format": "date-time"},
+    "status": {"const": "READY_FOR_HUMAN_REVIEW"},
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edit_timeline_validation", "continuity_sequence_validation", "technical_media_qc", "frame_evidence_extraction", "visual_review_packet", "vision_provider_submission", "human_visual_review", "release_decision"],
+      "properties": {
+        "edit_timeline_validation": {"const": "PASS"},
+        "continuity_sequence_validation": {"const": "PASS"},
+        "technical_media_qc": {"enum": ["PASS", "REVIEW_REQUIRED"]},
+        "frame_evidence_extraction": {"const": "PASS"},
+        "visual_review_packet": {"const": "READY"},
+        "vision_provider_submission": {"const": "NOT RUN"},
+        "human_visual_review": {"const": "NOT RUN"},
+        "release_decision": {"const": "NOT MADE"}
+      }
+    },
+    "technical_qc_finding_count": {"type": "integer", "minimum": 0},
+    "frame_count": {"type": "integer", "minimum": 1},
+    "vision_batch_count": {"type": "integer", "minimum": 1},
+    "provider_submission_performed": {"const": false},
+    "credits_or_cost_may_have_been_incurred": {"const": false},
+    "release_decision_made": {"const": false},
+    "artifacts": {"type": "object", "additionalProperties": {"type": "string"}},
+    "acceptance_boundary": {"type": "string", "minLength": 1}
+  }
+}
