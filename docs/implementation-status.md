@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #661](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48531802987)  
-**Verified code commit:** `aabd484655998b22ec73fea390f87dea2c6ea7cd`
+**Latest verified CI run:** [Run #663](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48532017681)  
+**Verified code commit:** `877b010b20f5cf25c52bdd1da696bca6c703205f`
 
 ## Implemented
 
@@ -276,7 +276,7 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Generates a self-contained offline HTML side-by-side worksheet. Integrated it into `media_acceptance_pipeline` when the source archive is provided; otherwise the stage is explicitly NOT RUN.
 - Added a JSON Schema contract, validator registration, unit tests for timestamp mapping/tamper detection/unsafe IDs, and an FFmpeg integration assertion for six pairs across two clips.
 - The comparison does not automatically score similarity or prove transitions/motion/audio/edit semantics. Human visual review remains required.
-- Verified in GitHub Actions run #625: 352 unit tests, 9 FFmpeg integration tests, and continuity scale stress test passed. The stress fixture covered 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.852 seconds.
+- Verified in GitHub Actions run #625: 352 unit tests, 9 FFmpeg integration tests, and continuity scale stress test passed. The stress fixture covered 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.994 seconds.
 ### Release-time paired source/render evidence revalidation (2026-12-10)
 
 - Added deterministic revalidation to `tools/source_render_frame_compare.py`: it checks every stored source/final JPEG's path, size, SHA-256 and decoded dimensions; checks the side-by-side HTML artifact's SHA-256 and size; then rebuilds all pairs from the current final MP4, M06 timeline and hash-verified source archive in a temporary directory and compares the complete regenerated manifest.
@@ -301,5 +301,5 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Human review validation and M07 release-time verification check the dense frame bytes and deterministically rebuild the complete manifest using its recorded sampling profile. The default frame cap is 5,000; exceeding it blocks rather than silently dropping evidence.
 - Integrated the temporal evidence builder into `media_acceptance_pipeline` when a source archive is supplied. It creates `temporal-review/temporal-review-manifest.json` and `temporal-review/temporal-review.html`; it does not create human judgments.
 - This is still sampled evidence, not frame-by-frame motion analysis. It cannot independently judge motion coherence, physical plausibility, camera movement, transition quality, prompt adherence or audio. Human playback and review remain mandatory.
-- Verified by GitHub Actions run #661: 361 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The M07 integration path revalidated temporal evidence on clean and review-required release paths. Fixtures are synthetic and do not constitute a real Muse video review.
+- Verified by GitHub Actions run #663: 362 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The M07 integration path revalidated temporal evidence on clean and review-required release paths. Fixtures are synthetic and do not constitute a real Muse video review.
 
