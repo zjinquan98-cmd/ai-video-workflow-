@@ -229,7 +229,7 @@ def archive_video(
     fd, manifest_temp_name = tempfile.mkstemp(prefix="manifest-", suffix=".tmp", dir=destination_dir)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n")
+            handle.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         Path(manifest_temp_name).replace(manifest_path)
