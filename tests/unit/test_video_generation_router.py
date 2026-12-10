@@ -128,6 +128,23 @@ class VideoGenerationRouterTests(unittest.TestCase):
             with self.assertRaisesRegex(VideoRoutingError, "derives aspect ratio from the first frame"):
                 dispatch_request(request, Path(tmp) / "kling.json", allow_live_submit=True)
 
+    def test_kling_routes_to_official_adapter_with_options_and_first_frame(self):
+        expected = {"platform": "kling", "provider_task_id": "k-1", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "first.png").write_bytes(b"image-bytes")
+            request = self.request("kling_api")
+            request.update({"duration_seconds": 10, "resolution": "1080p",
+                            "generate_audio": True, "dynamic_range": "sdr",
+                            "first_frame_path": "first.png"})
+            with patch("adapters.kling_video.submit_video", return_value=expected) as submit:
+                record = dispatch_request(request, root / "kling.json", repo_root=root, allow_live_submit=True)
+        self.assertEqual(record["result"], expected)
+        self.assertEqual(submit.call_args.args[1], {"duration": 10, "resolution": "1080p",
+                         "generate_audio": True, "dynamic_range": "sdr"})
+        self.assertEqual(submit.call_args.kwargs["first_frame_path"], root / "first.png")
+        self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
+
     def test_kling_accepts_first_frame_reference_asset_and_maps_it_to_adapter(self):
         expected = {"platform": "kling", "provider_task_id": "k-asset", "status": "SUBMITTED"}
         with tempfile.TemporaryDirectory() as tmp:
