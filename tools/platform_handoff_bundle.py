@@ -221,6 +221,7 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
                 "platform": request["platform"],
                 "shot_id": request["shot_id"],
                 "sha256": _digest(request),
+                "canonical_prompt_sha256": hashlib.sha256(request["prompt"].encode("utf-8")).hexdigest(),
             }
             for request in requests
         ],
