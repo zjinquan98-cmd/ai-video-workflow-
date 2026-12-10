@@ -33,6 +33,7 @@ SCHEMAS = {
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
     "shot_media_acceptance": ROOT / "contracts/shot-media-acceptance.schema.json",
     "media_archive_manifest": ROOT / "contracts/media-archive-manifest.schema.json",
+    "manual_media_import_manifest": ROOT / "contracts/manual-media-import-manifest.schema.json",
     "render_provenance_receipt": ROOT / "contracts/render-provenance-receipt.schema.json",
     "source_render_frame_comparison": ROOT / "contracts/source-render-frame-comparison.schema.json",
     "temporal_review_manifest": ROOT / "contracts/temporal-review-manifest.schema.json",
