@@ -183,7 +183,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
 
             self.assertEqual(recovered["task"]["status"], "SUCCEEDED")
             self.assertTrue(recovered["archive"]["reused_existing"])
-            self.assertEqual(recovered["archive"]["provider_task_id"] if "provider_task_id" in recovered["archive"] else "ark-1", "ark-1")
+            self.assertEqual(recovered["archive"]["provider_task_id"], "ark-1")
             self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
             download.assert_called_once()
 

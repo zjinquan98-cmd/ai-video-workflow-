@@ -89,7 +89,7 @@ def dispatch_queued_task(
 
 
 
-def poll_queued_task(
+def _poll_queued_task_unlocked(
     queue_path: Path,
     task_id: str,
     download_dir: Path,
@@ -165,6 +165,19 @@ def poll_queued_task(
     return {"task": updated, "provider_status": provider_status, "media_archived": True,
             "archive": archived, "acceptance": acceptance,
             "acceptance_report": str(acceptance_path)}
+
+
+def poll_queued_task(
+    queue_path: Path,
+    task_id: str,
+    download_dir: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    """Serialize provider polling and archival for one task."""
+    token = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+    lock_target = queue_path.with_name(queue_path.name + f".{token}.provider-poll")
+    with _queue_lock(lock_target):
+        return _poll_queued_task_unlocked(queue_path, task_id, download_dir, archive_root)
 
 
 def _write_or_reuse_acceptance_report(report: dict[str, Any], destination: Path) -> Path:
@@ -333,6 +346,7 @@ def _archive_or_reuse_asset(
             "sha256": manifest["sha256"],
             "media": manifest["media"],
             "reused_existing": True,
+            "provider_task_id": manifest.get("provider_task_id"),
         }
     if destination_dir.exists():
         expected_video = destination_dir / ("source" + source.suffix.lower())
@@ -350,7 +364,8 @@ def _archive_or_reuse_asset(
         asset_role=asset["asset_role"],
         parent_asset_id=asset.get("parent_asset_id"),
     )
-    return {**archived, "reused_existing": False}
+    return {**archived, "reused_existing": False,
+            "provider_task_id": asset.get("provider_task_id")}
 
 
 def _complete_manual_task_assets_unlocked(
