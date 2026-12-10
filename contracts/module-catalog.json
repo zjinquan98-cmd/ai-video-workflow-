@@ -277,6 +277,7 @@
     "story_concept": "contracts/story-concept.schema.json",
     "dialogue_script": "contracts/dialogue-script.schema.json",
     "narrative_constraints": "contracts/narrative-constraints.schema.json",
-    "character_bible": "contracts/character-bible.schema.json"
+    "character_bible": "contracts/character-bible.schema.json",
+    "voice_identity_spec": "contracts/voice-identity-spec.schema.json"
   }
 }
