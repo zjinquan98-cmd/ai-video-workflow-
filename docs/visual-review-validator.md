@@ -119,7 +119,7 @@ python -m tools.vision_review_batch \\
   --resume --submit
 ```
 
-Each batch records its packet hash, sample IDs, image byte total, attempt count, provider response ID/model, reported usage, candidate-response hash, and state. Completed batches are verified and skipped on resume. Once every batch succeeds, the runner writes `combined-candidate-findings.json` in the exact candidate response shape accepted by the human-confirmation compiler. Pass that combined file to `tools.visual_review_human_confirm`; it is not reviewer input and does not carry category PASS/FAIL decisions.
+Each batch records its packet hash, sample IDs, image byte total, attempt count, provider response ID/model, reported usage, candidate-response hash, and state. Completed batches are verified and skipped on resume. An exclusive sibling lock prevents two processes from submitting the same workspace concurrently; a crash leaves the lock in place and requires manual reconciliation before removal. Once every batch succeeds, the runner writes `combined-candidate-findings.json` in the exact candidate response shape accepted by the human-confirmation compiler. Pass that combined file to `tools.visual_review_human_confirm`; it is not reviewer input and does not carry category PASS/FAIL decisions.
 
 **Ambiguous failure handling:** the runner durably records `SUBMITTING` before network I/O. If a request raises an exception or the process exits during submission, its outcome is treated as `UNKNOWN`/reconciliation-required. It is never automatically resent. Inspect the provider console and billing/task history first. If a human decides to retry that exact batch, the command requires both the batch ID and explicit duplicate-charge acknowledgement:
 
