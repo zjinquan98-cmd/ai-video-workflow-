@@ -13,7 +13,7 @@ def adapter_script(path: Path, *, wrong_project=False, wrong_output=False):
     envelope = {
         "schema_version":"1.0.0","project_id":"wrong-project" if wrong_project else "p1",
         "task_id":"t1","module_id":"M01","status":"PASS","contract_version":"1.0.0",
-        "module_version":"test-adapter","input_artifacts":[],
+        "module_version":"1.0.0","input_artifacts":[],
         "artifacts":[{
             "artifact_id":"story001","artifact_type":"story_concept" if not wrong_output else "unknown_output",
             "title":"Test story","version":"1.0.0","source_module_id":"M01",
