@@ -1,4 +1,4 @@
-"""M04-to-queue compilation tests; fixtures are local and never call providers."""
+"""M04/M05-to-queue compilation tests; fixtures are local and never call providers."""
 import hashlib
 import json
 import tempfile
@@ -21,10 +21,29 @@ CONTEXT = {
 }
 
 
-def fixture(root: Path, *, status="PASS", module_id="M04", payload=None):
-    task_dir = root / "m04-task"
+def write_artifact(root, module_id, artifact_type, filename, payload):
+    task_dir = root / module_id.lower() / "task"
     artifact_dir = task_dir / "artifacts"
     artifact_dir.mkdir(parents=True)
+    payload_path = artifact_dir / filename
+    payload_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    envelope = {
+        "project_id": "project-001",
+        "module_id": module_id,
+        "status": "PASS",
+        "artifacts": [{
+            "artifact_id": filename.replace(".json", ""),
+            "artifact_type": artifact_type,
+            "content_ref": f"artifacts/{filename}",
+            "sha256": hashlib.sha256(payload_path.read_bytes()).hexdigest()
+        }]
+    }
+    envelope_path = task_dir / "module-envelope.json"
+    envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
+    return envelope_path, payload_path
+
+
+def fixtures(root, *, m04_status="PASS", m05_status="PASS", audio_shot_id="shot-001", payload=None):
     if payload is None:
         payload = {
             "schema_version": "1.0.0",
@@ -36,66 +55,71 @@ def fixture(root: Path, *, status="PASS", module_id="M04", payload=None):
                 "platform_options": {"aspect_ratio": "16:9"}
             }]
         }
-    payload_path = artifact_dir / "shot-requests.json"
-    payload_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    digest = hashlib.sha256(payload_path.read_bytes()).hexdigest()
-    envelope = {
+    m04, m04_payload = write_artifact(root, "M04", "video_generation_requests", "shot-requests.json", payload)
+    m05_payload = {
+        "schema_version": "1.0.0",
         "project_id": "project-001",
-        "module_id": module_id,
-        "status": status,
-        "artifacts": [{
-            "artifact_id": "shot-requests",
-            "artifact_type": "video_generation_requests",
-            "content_ref": "artifacts/shot-requests.json",
-            "sha256": digest
+        "shots": [{
+            "shot_id": audio_shot_id,
+            "audio_and_sync": "Continuous refrigerator room tone; ceramic mug contact aligned to hand contact at 00:04.2.",
+            "cue_ids": ["cue-roomtone-01", "cue-ceramic-02"],
+            "mix_notes": "Keep ambience natural and low; no music."
         }]
     }
-    envelope_path = task_dir / "module-envelope.json"
-    envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
-    return envelope_path, payload_path
+    m05, _ = write_artifact(root, "M05", "shot_audio_context", "shot-audio-context.json", m05_payload)
+    for path, status in ((m04, m04_status), (m05, m05_status)):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["status"] = status
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload_path = path.parent / data["artifacts"][0]["content_ref"]
+        data["artifacts"][0]["sha256"] = hashlib.sha256(payload_path.read_bytes()).hexdigest()
+        path.write_text(json.dumps(data), encoding="utf-8")
+    return m04, m05, m04_payload
 
 
 class ShotRequestBuilderTests(unittest.TestCase):
-    def test_compiles_m04_artifact_and_preserves_all_continuity_fields_into_queue(self):
+    def test_compiles_m04_visual_and_m05_audio_context_into_queue(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            envelope, _ = fixture(root)
+            m04, m05, _ = fixtures(root)
             output = root / "requests.json"
-            requests = compile_m04_artifact(envelope, output)
+            requests = compile_m04_artifact(m04, m05, output)
             self.assertEqual(len(requests), 1)
             request = requests[0]
             self.assertEqual(request["project_id"], "project-001")
-            self.assertEqual(request["continuity_context"], CONTEXT)
+            self.assertEqual(request["continuity_context"]["character_identity_and_state"], CONTEXT["character_identity_and_state"])
+            self.assertIn("M05 APPROVED SHOT AUDIO PLAN", request["continuity_context"]["audio_and_sync"])
+            self.assertEqual(request["audio_cue_ids"], ["cue-roomtone-01", "cue-ceramic-02"])
             self.assertIn("[CHARACTER IDENTITY AND STATE]", request["prompt"])
-            self.assertIn(CONTEXT["props_and_ownership"], request["prompt"])
+            self.assertIn("ceramic mug contact aligned", request["prompt"])
             queue_path = root / "queue.json"
             queue = create_queue(queue_path, requests)
             self.assertEqual(queue["task_count"], 1)
             queued = _read(queue_path)["tasks"][0]["request"]
-            self.assertEqual(queued["continuity_context"], CONTEXT)
-            self.assertIn("[AUDIO AND SYNCHRONIZATION]", queued["prompt"])
+            self.assertEqual(queued["continuity_context"], request["continuity_context"])
+            self.assertEqual(queued["audio_cue_ids"], request["audio_cue_ids"])
 
-    def test_rejects_non_pass_or_wrong_module_envelope(self):
+    def test_rejects_non_pass_or_wrong_module_envelopes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            envelope, _ = fixture(root, status="BLOCKED")
-            with self.assertRaisesRegex(ShotBuildError, "PASS"):
-                compile_m04_artifact(envelope, root / "out.json")
+            m04, m05, _ = fixtures(root, m04_status="BLOCKED")
+            with self.assertRaisesRegex(ShotBuildError, "M04 envelope must have PASS"):
+                compile_m04_artifact(m04, m05, root / "out.json")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            envelope, _ = fixture(root, module_id="M03")
-            with self.assertRaisesRegex(ShotBuildError, "M04"):
-                compile_m04_artifact(envelope, root / "out.json")
+            m04, m05, _ = fixtures(root, m05_status="NOT RUN")
+            with self.assertRaisesRegex(ShotBuildError, "M05 envelope must have PASS"):
+                compile_m04_artifact(m04, m05, root / "out.json")
 
     def test_rejects_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            envelope, payload = fixture(root)
-            payload.write_text(payload.read_text(encoding="utf-8") + " ", encoding="utf-8")
-            with self.assertRaisesRegex(ShotBuildError, "SHA-256"):
-                compile_m04_artifact(envelope, root / "out.json")
+            m04, m05, payload_path = fixtures(root)
+            payload_path.write_text(payload_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+            with self.assertRaisesRegex(ShotBuildError, "M04 artifact SHA-256"):
+                compile_m04_artifact(m04, m05, root / "out.json")
 
-    def test_rejects_missing_continuity_fields(self):
+    def test_rejects_missing_visual_continuity_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             payload = {
@@ -107,34 +131,41 @@ class ShotRequestBuilderTests(unittest.TestCase):
                     }
                 }]
             }
-            envelope, _ = fixture(root, payload=payload)
-            with self.assertRaisesRegex(ShotBuildError, "manifest invalid"):
-                compile_m04_artifact(envelope, root / "out.json")
+            m04, m05, _ = fixtures(root, payload=payload)
+            with self.assertRaisesRegex(ShotBuildError, "M04 video-generation manifest invalid"):
+                compile_m04_artifact(m04, m05, root / "out.json")
+
+    def test_rejects_audio_shot_set_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            m04, m05, _ = fixtures(root, audio_shot_id="shot-999")
+            with self.assertRaisesRegex(ShotBuildError, "shot IDs must match"):
+                compile_m04_artifact(m04, m05, root / "out.json")
 
     def test_rejects_duplicate_shot_ids_and_unsafe_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shot = {"shot_id": "shot-001", "platform": "muse", "prompt": "A shot.",
                     "continuity_context": CONTEXT}
-            envelope, _ = fixture(root, payload={"schema_version": "1.0.0", "shots": [shot, shot]})
+            m04, m05, _ = fixtures(root, payload={"schema_version": "1.0.0", "shots": [shot, shot]})
             with self.assertRaisesRegex(ShotBuildError, "duplicate"):
-                compile_m04_artifact(envelope, root / "out.json")
+                compile_m04_artifact(m04, m05, root / "out.json")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shot = {"shot_id": "../escape", "platform": "muse", "prompt": "A shot.",
                     "continuity_context": CONTEXT}
-            envelope, _ = fixture(root, payload={"schema_version": "1.0.0", "shots": [shot]})
+            m04, m05, _ = fixtures(root, payload={"schema_version": "1.0.0", "shots": [shot]})
             with self.assertRaisesRegex(ShotBuildError, "unsafe"):
-                compile_m04_artifact(envelope, root / "out.json")
+                compile_m04_artifact(m04, m05, root / "out.json")
 
     def test_refuses_to_overwrite_compiled_requests(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            envelope, _ = fixture(root)
+            m04, m05, _ = fixtures(root)
             output = root / "out.json"
             output.write_text("[]", encoding="utf-8")
             with self.assertRaisesRegex(ShotBuildError, "already exists"):
-                compile_m04_artifact(envelope, output)
+                compile_m04_artifact(m04, m05, output)
 
 
 if __name__ == "__main__":
