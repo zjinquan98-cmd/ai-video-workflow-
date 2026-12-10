@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from tools.media_acceptance_pipeline import run_acceptance_pipeline
+from tools.media_archive import archive_video
 from tools.visual_review_human_confirm import compile_human_review, sha256_file
 from tools.visual_review_validator import validate_visual_review
 
@@ -50,12 +51,20 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             timeline_path.write_text(json.dumps(timeline), encoding="utf-8")
             continuity_path = ROOT / "examples" / "continuity-sequence.example.json"
             output_dir = root / "acceptance-run"
+            archive_root = root / "source-archive"
+            archive_root.mkdir()
+            archive_video(video, archive_root, "continuity-demo", "SH01", "test",
+                          asset_id="asset01", asset_version="1", asset_role="render")
+            archive_video(video, archive_root, "continuity-demo", "SH02", "test",
+                          asset_id="asset02", asset_version="1", asset_role="render")
 
             report = run_acceptance_pipeline(
-                video, timeline_path, continuity_path, output_dir, "pipeline-e2e-video"
+                video, timeline_path, continuity_path, output_dir, "pipeline-e2e-video",
+                asset_archive_root=archive_root,
             )
 
             self.assertEqual(report["status"], "READY_FOR_HUMAN_REVIEW")
+            self.assertEqual(report["stages"]["timeline_asset_provenance"], "PASS")
             self.assertEqual(report["frame_count"], 6)
             qc_report = json.loads(
                 (output_dir / "media-technical-qc-report.json").read_text(encoding="utf-8")
@@ -67,6 +76,8 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             self.assertFalse(report["credits_or_cost_may_have_been_incurred"])
             self.assertFalse(report["release_decision_made"])
             self.assertTrue((output_dir / "media-technical-qc-report.json").is_file())
+            provenance = json.loads((output_dir / "timeline-asset-provenance-report.json").read_text(encoding="utf-8"))
+            self.assertEqual(provenance["verified_clip_count"], 2)
             self.assertTrue((output_dir / "frame-evidence" / "frame-evidence-manifest.json").is_file())
             self.assertTrue((output_dir / "frame-evidence" / "visual-review-assistant-packet.json").is_file())
             manual_candidates = json.loads(
