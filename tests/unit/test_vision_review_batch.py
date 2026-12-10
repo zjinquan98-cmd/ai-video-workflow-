@@ -174,9 +174,10 @@ class VisionReviewBatchTests(unittest.TestCase):
             self.assertEqual(manifest["human_review_workspace_sha256"], hashlib.sha256(html_path.read_bytes()).hexdigest())
             self.assertEqual(build.call_count, 1)
             with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
-                resumed = run_batch_review(
-                    packet, workspace, resume=True, frame_manifest_path=manifest_path
-                )
+                with patch("tools.vision_review_batch.validate_artifact", return_value=[]):
+                    resumed = run_batch_review(
+                        packet, workspace, resume=True, frame_manifest_path=manifest_path
+                    )
             self.assertEqual(resumed["human_review_workspace_status"], "READY")
 
     def test_auto_html_generation_requires_manifest_hash_to_match_packet(self):
