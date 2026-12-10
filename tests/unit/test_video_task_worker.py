@@ -415,6 +415,67 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(result["sha256"], __import__("hashlib").sha256(source.read_bytes()).hexdigest())
             self.assertFalse(result["reused_existing"])
 
+    def test_manual_batch_recovers_after_source_video_commit_before_manifest(self):
+        from tools.media_archive import archive_video as real_archive_video
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            (media_root / "source-10s.mp4").write_bytes(b"ten-second source bytes")
+            (media_root / "cut-5s.mp4").write_bytes(b"five-second cut bytes")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{
+                    "task_id": "p1::s1",
+                    "assets": [
+                        {"video_file": "source-10s.mp4", "asset_id": "source", "asset_role": "source"},
+                        {"video_file": "cut-5s.mp4", "asset_id": "cut-5s", "asset_role": "derivative",
+                         "parent_asset_id": "source"},
+                    ],
+                }],
+            }), encoding="utf-8")
+            interrupted = False
+            archive_calls = []
+
+            def archive_with_crash_window(source, archive_root, project_id, shot_id, platform, provider_task_id, **kwargs):
+                nonlocal interrupted
+                archive_calls.append(kwargs.get("asset_id", "source"))
+                result = real_archive_video(
+                    source, archive_root, project_id, shot_id, platform, provider_task_id, **kwargs
+                )
+                if kwargs.get("asset_id", "source") == "source" and not interrupted:
+                    Path(result["manifest_path"]).unlink()
+                    interrupted = True
+                    raise OSError("simulated process crash after video commit before manifest commit")
+                return result
+
+            with patch("tools.media_archive.probe", return_value={
+                "duration_seconds": 10.0,
+                "video": {"width": 1280, "height": 720},
+                "audio": {"codec": "aac"},
+            }):
+                with patch("tools.video_task_worker.archive_video", side_effect=archive_with_crash_window):
+                    first = complete_manual_batch(queue, manifest, media_root, root / "archive")
+                    self.assertEqual(first["status"], "ERROR")
+                    self.assertTrue((root / "archive" / "p1" / "s1" / "source.mp4").is_file())
+                    self.assertFalse((root / "archive" / "p1" / "s1" / "media-manifest.json").exists())
+                    self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+                    with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                        with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                            second = complete_manual_batch(queue, manifest, media_root, root / "archive")
+
+            self.assertEqual(second["status"], "COMPLETED", second)
+            self.assertEqual(archive_calls, ["source", "source", "cut-5s"])
+            self.assertTrue((root / "archive" / "p1" / "s1" / "media-manifest.json").is_file())
+            self.assertTrue((root / "archive" / "p1" / "s1" / "assets" / "cut-5s" / "media-manifest.json").is_file())
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
     def test_manual_batch_resumes_after_partial_asset_archive_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
