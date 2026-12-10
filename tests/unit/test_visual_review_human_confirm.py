@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 
 from tools.visual_review_human_confirm import (
-    build_decision_template, compile_human_review, HumanConfirmationError, sha256_file
+    build_decision_template, compile_human_review, HumanConfirmationError, sha256_file, write_review_input
 )
-from tools.visual_review_validator import CATEGORIES
+from tools.visual_review_validator import CATEGORIES, validate_visual_review
 
 
 class VisualReviewHumanConfirmTests(unittest.TestCase):
@@ -125,6 +125,16 @@ class VisualReviewHumanConfirmTests(unittest.TestCase):
         self.assertEqual(result["reviewer_ref"], "reviewer-01")
         self.assertEqual(result["assessments"][0]["categories"]["wardrobe"]["status"], "FAIL")
         self.assertEqual(result["assessments"][0]["categories"]["eyeline"]["status"], "BLOCKED")
+
+    def test_compiled_input_runs_through_existing_visual_review_validator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest, packet, candidates, decisions, _, _ = self.make_fixture(Path(directory))
+            payload = compile_human_review(packet, candidates, decisions, manifest)
+            review_input = Path(directory) / "visual-review-input.json"
+            write_review_input(payload, review_input)
+            report = validate_visual_review(manifest, review_input)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["failed_assessments"][0]["category"], "wardrobe")
 
     def test_every_candidate_must_have_human_disposition(self):
         with tempfile.TemporaryDirectory() as directory:
