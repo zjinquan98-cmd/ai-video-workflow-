@@ -42,9 +42,9 @@ class KlingVideoAdapterTests(unittest.TestCase):
 
     def test_text_submit_uses_official_endpoint_auth_and_settings(self):
         response=FakeResponse(json.dumps({"code":0,"request_id":"r1","data":{"id":"task-1","status":"submitted"}}))
+        canonical_prompt="  A continuous scene\nwith exact line breaks.  "
         with patch("adapters.kling_video.urlopen",return_value=response) as call:
-            canonical_prompt="  A continuous scene\nwith exact line breaks.  "
-        result=submit_video(canonical_prompt,{"duration":10,"resolution":"1080p",
+            result=submit_video(canonical_prompt,{"duration":10,"resolution":"1080p",
                 "aspect_ratio":"16:9","generate_audio":True,"dynamic_range":"sdr"},
                 environ=self.env(),allow_live_submit=True)
         req=call.call_args.args[0]; body=json.loads(req.data.decode())
