@@ -42,7 +42,7 @@ SCHEMAS = {
     "audio_review_input": ROOT / "contracts/audio-review-input.schema.json",
     "audio_review_report": ROOT / "contracts/audio-review-report.schema.json",
     "edited_video": ROOT / "contracts/edited-video.schema.json",
-    "export_manifest": ROOT / "contracts/export-manifest.schema.json",
+    "export_manifest": ROOT / "contracts/export-manifest.schema.json",    "release_gate_execution_manifest": ROOT / "contracts/release-gate-execution-manifest.schema.json",
     "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
     "workflow_run_plan": ROOT / "contracts/workflow-run-plan.schema.json",
     "workflow_run_report": ROOT / "contracts/workflow-run-report.schema.json",
