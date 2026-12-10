@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest completed full CI run:** [Run #807](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48573726474) — PASS (422 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.971 seconds).  
-**CI-tested commit:** `33ef981445858d251b90ae6a52e6ae660b12ccb0`  
+**Latest completed full CI run:** [Run #810](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48575088569) — PASS (436 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 2.007 seconds).  
+**CI-tested commit:** `44d858cd63823b07fecd471aca843ee406e9cf07`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -462,3 +462,6 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - Official docs reviewed: Kling 4.0 text-to-video, Omni API, authentication, and developer quick start. Pricing depends on model/settings/input/output duration; HDR may add a per-second fee. Verify current account pricing before every live request.
 - CI #807 passed on `33ef981445858d251b90ae6a52e6ae660b12ccb0`: 422 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.971 seconds). [Run #807](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48573726474).
 - Scope boundary: these are mocked API protocol tests, not live Kling account validation or paid generation. Real provider access and real-media visual/audio acceptance remain NOT VERIFIED.
+
+
+- Interim Kling validation note: CI #811 failed in the new Flash-capability test because the fixture combined `720p + HDR`, which correctly triggers the general Kling HDR rule (HDR requires 1080p/4K) before the Flash-specific SDR-only rule. The test fixture is corrected to use `1080p + HDR`, isolating the Flash-specific restriction. No production assertion is being weakened. [Run #811](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48575393630).

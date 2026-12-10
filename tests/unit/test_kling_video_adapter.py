@@ -105,7 +105,7 @@ class KlingVideoAdapterTests(unittest.TestCase):
         env=self.env(KLING_VIDEO_MODEL="kling-4.0-flash")
         for opts,msg in [({"duration":21},"maximum duration of 20"),
                          ({"resolution":"1080p"},"720p only"),
-                         ({"resolution":"720p","dynamic_range":"hdr"},"SDR only")]:
+                         ({"resolution":"1080p","dynamic_range":"hdr"},"SDR only")]:
             with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
                 submit_video("A clip",opts,environ=env,allow_live_submit=True)
 
