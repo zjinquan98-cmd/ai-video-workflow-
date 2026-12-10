@@ -87,7 +87,7 @@ def _parse_response(response: Any) -> dict[str, Any]:
 
 
 def _image_b64(image_path: Path) -> str:
-    if not image_path.is_file():
+    if image_path.is_symlink() or not image_path.is_file():
         raise JimengAdapterError(f"reference image not found: {image_path}")
     raw = image_path.read_bytes()
     if not raw or len(raw) > int(4.7 * 1024 * 1024):
@@ -112,9 +112,9 @@ def submit_video(
         raise JimengAdapterError("prompt must be non-empty")
     if len(prompt) > 800:
         raise JimengAdapterError("prompt exceeds the documented 800-character limit")
-    if aspect_ratio not in ASPECT_RATIOS:
+    if not isinstance(aspect_ratio, str) or aspect_ratio not in ASPECT_RATIOS:
         raise JimengAdapterError("unsupported aspect_ratio")
-    if not isinstance(seed, int) or seed < -1 or seed > (2**64 - 1):
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < -1 or seed > (2**64 - 1):
         raise JimengAdapterError("seed must be -1 or an unsigned 64-bit integer")
     cfg = load_config(environ)
     form: dict[str, Any] = {
