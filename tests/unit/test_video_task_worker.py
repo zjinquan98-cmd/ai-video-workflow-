@@ -292,11 +292,17 @@ class VideoTaskWorkerTests(unittest.TestCase):
 
             def fake_archive(source, archive_root, task, asset):
                 calls.append((source.name, asset["asset_id"], asset.get("parent_asset_id")))
-                video_path = archive_root / task["project_id"] / task["shot_id"] / "assets" / asset["asset_id"] / source.name
+                video_dir = (
+                    archive_root / task["project_id"] / task["shot_id"]
+                    if asset["asset_id"] == "source"
+                    else archive_root / task["project_id"] / task["shot_id"] / "assets" / asset["asset_id"]
+                )
+                video_path = video_dir / source.name
                 video_path.parent.mkdir(parents=True, exist_ok=True)
                 video_path.write_bytes(source.read_bytes())
+                self.assertTrue(video_path.is_file(), f"fake archive did not create {video_path}")
                 return {
-                    "video_path": str(video_path),
+                    "video_path": str(video_path.resolve()),
                     "manifest_path": str(video_path.parent / "media-manifest.json"),
                     "asset_id": asset["asset_id"], "asset_version": asset["asset_version"],
                     "asset_role": asset["asset_role"], "parent_asset_id": asset.get("parent_asset_id"),
