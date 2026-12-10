@@ -133,6 +133,24 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--silence-min-seconds", "10",
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
+        acceptance_root = self.directory / "shot-acceptance"
+        video_hash = __import__("hashlib").sha256(self.video.read_bytes()).hexdigest()
+        for shot_id in ("SH01", "SH02"):
+            shot_dir = acceptance_root / shot_id
+            shot_dir.mkdir(parents=True)
+            archived_shot = shot_dir / "source.mp4"
+            archived_shot.write_bytes(self.video.read_bytes())
+            (shot_dir / "shot-acceptance.json").write_text(json.dumps({
+                "report_version": "1.0.0",
+                "project_id": "continuity-demo",
+                "shot_id": shot_id,
+                "platform": "muse",
+                "archive_sha256": video_hash,
+                "archive_video_path": str(archived_shot),
+                "status": "PASS",
+                "scope": "metadata-only",
+                "checks": []
+            }), encoding="utf-8")
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
@@ -142,12 +160,13 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--visual-review-report", str(review_report),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
+            "--shot-acceptance-dir", str(acceptance_root),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 5)
+        self.assertEqual(release_report["pass_count"], 6)
 
         review_qc_path = self.directory / "release-qc-review.json"
         review_qc = subprocess.run([
@@ -170,6 +189,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--visual-review-report", str(review_report),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(review_qc_path),
+            "--shot-acceptance-dir", str(acceptance_root),
             "--output", str(review_release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
