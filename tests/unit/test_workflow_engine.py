@@ -117,6 +117,27 @@ def video_prompt_envelope(artifact_types=None):
     return envelope
 
 
+def audio_envelope(artifact_types=None):
+    artifact_types = artifact_types or ["dialogue_track_plan", "audio_cue_sheet", "sync_reference_set", "audio_mix_spec"]
+    envelope = producer_envelope()
+    envelope["module_id"] = "M05"
+    envelope["task_id"] = "audio-task-001"
+    envelope["artifacts"] = [
+        {
+            "artifact_id": f"audio-artifact-{index}",
+            "artifact_type": artifact_type,
+            "title": artifact_type.replace("_", " ").title(),
+            "version": "1.0.0",
+            "source_module_id": "M05",
+            "source_task_id": "audio-task-001",
+            "content_ref": f"artifacts/{artifact_type}.json",
+            "media_type": "application/json",
+        }
+        for index, artifact_type in enumerate(artifact_types)
+    ]
+    return envelope
+
+
 class WorkflowEngineTests(unittest.TestCase):
     def setUp(self):
         self.engine = WorkflowEngine()
@@ -202,6 +223,17 @@ class WorkflowEngineTests(unittest.TestCase):
         result = self.engine.check_handoff(character_envelope(), "M04")
         self.assertEqual(result["status"], "PASS")
         self.assertIn("character_continuity_sequence", result["required_artifact_types"])
+
+
+    def test_audio_to_video_prompt_native_audio_handoff_passes(self):
+        result = self.engine.check_handoff(audio_envelope(), "M04")
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["required_artifact_types"], ["audio_cue_sheet"])
+
+    def test_audio_to_video_prompt_handoff_requires_cue_sheet(self):
+        envelope = audio_envelope(["dialogue_track_plan", "sync_reference_set"])
+        with self.assertRaisesRegex(WorkflowError, "audio_cue_sheet"):
+            self.engine.check_handoff(envelope, "M04")
 
     def test_undeclared_edge_is_rejected(self):
         with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
