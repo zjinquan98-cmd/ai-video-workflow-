@@ -52,6 +52,11 @@ class WorkflowEngine:
                 errors.append(
                     f"artifacts[{index}] source_module_id must match envelope module_id {module_id}"
                 )
+            if artifact["source_task_id"] != envelope["task_id"]:
+                errors.append(
+                    f"artifacts[{index}] source_task_id must match envelope task_id "
+                    f"{envelope['task_id']}"
+                )
             artifact_id = artifact["artifact_id"]
             if artifact_id in seen:
                 errors.append(f"duplicate artifact_id {artifact_id!r}")
