@@ -43,7 +43,7 @@
       "task_id": "quality-validation",
       "module_id": "M07",
       "module_version": "1.0.0",
-      "user_instruction": "Validate all upstream artifacts. For an actual rendered video, extract frame evidence, complete reviewer-linked visual checks, measure A/V onset, run technical media QC, and create the evidence-aggregated release gate. If actual media or reviewer evidence is absent, mark the relevant checks NOT RUN or BLOCKED. Produce all required M07 outputs."
+      "user_instruction": "Validate all upstream artifacts. For an actual rendered video, extract frame evidence, complete reviewer-linked visual checks, measure A/V onset, run technical media QC, and complete a full-duration human audio listening review. Generate audio-review-report.json with tools.audio_review_validator, then pass both --audio-review-input and --audio-review-report to tools.release_gate when the original checklist and validated report are available. If actual media or reviewer evidence is absent, mark the relevant checks NOT RUN or BLOCKED; missing audio review evidence must prevent release PASS. Produce all required M07 outputs."
     }
   ]
 }
