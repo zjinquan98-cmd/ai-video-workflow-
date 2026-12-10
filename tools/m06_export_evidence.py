@@ -29,8 +29,17 @@ def _workspace_video(video_path: Path, workspace_root: Path) -> tuple[Path, str]
         raise M06ExportEvidenceError(f"workspace root does not exist: {exc}") from exc
     if not root.is_dir():
         raise M06ExportEvidenceError("workspace root must be a directory")
-    if video_path.is_symlink():
-        raise M06ExportEvidenceError("video must not be a symlink")
+    lexical_video_path = video_path if video_path.is_absolute() else Path.cwd() / video_path
+    lexical_video_path = Path(os.path.abspath(lexical_video_path))
+    try:
+        lexical_relative = lexical_video_path.relative_to(root)
+    except ValueError as exc:
+        raise M06ExportEvidenceError("video path must be located inside the declared workspace") from exc
+    cursor = root
+    for part in lexical_relative.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise M06ExportEvidenceError("video path must not traverse symlinks")
     try:
         video = video_path.resolve(strict=True)
     except OSError as exc:
