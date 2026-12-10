@@ -68,7 +68,9 @@ jobs:
         run: python -m unittest discover -s tests/unit -v
 
       - name: Run media synchronization integration tests
+        timeout-minutes: 15
         run: python -m unittest discover -s tests/integration -v
 
       - name: Run continuity scale stress test
+        timeout-minutes: 3
         run: python tests/stress/test_continuity_scale.py
