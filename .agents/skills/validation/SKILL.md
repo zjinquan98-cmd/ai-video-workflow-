@@ -253,9 +253,13 @@ python -m tools.release_gate \
   --video path/to/rendered-video.mp4 \
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \
+  --edit-timeline path/to/edit-timeline.json \
+  --frame-sample-plan path/to/frame-sample-plan.json \
   --visual-review-report path/to/visual-review-report.json \
+  --visual-review-input path/to/visual-review-input.json \
   --media-sync-report path/to/media-sync-report.json \
   --technical-qc-report path/to/media-technical-qc-report.json \
+  --shot-acceptance-dir path/to/media-archive/PROJECT_ID \
   --output path/to/release-gate-report.json
 ```
 
