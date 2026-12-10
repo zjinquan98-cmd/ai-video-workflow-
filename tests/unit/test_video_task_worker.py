@@ -389,6 +389,73 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(assets[1]["acceptance_status"], "NOT RUN")
             self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
 
+    def test_manual_batch_resumes_after_partial_asset_archive_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            (media_root / "source.mp4").write_bytes(b"source bytes")
+            (media_root / "cut.mp4").write_bytes(b"cut bytes")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{
+                    "task_id": "p1::s1",
+                    "assets": [
+                        {"video_file": "source.mp4", "asset_id": "source", "asset_role": "source"},
+                        {"video_file": "cut.mp4", "asset_id": "cut-5s", "asset_role": "derivative",
+                         "parent_asset_id": "source"},
+                    ],
+                }],
+            }), encoding="utf-8")
+            archived = {}
+            calls = []
+
+            def fake_archive(source, archive_root, task, asset):
+                asset_id = asset["asset_id"]
+                calls.append(asset_id)
+                if asset_id == "cut-5s" and "cut-5s" not in archived:
+                    raise OSError("simulated interruption during derivative archive")
+                reused = asset_id in archived
+                path = root / "archive" / "p1" / "s1"
+                if asset_id != "source":
+                    path = path / "assets" / asset_id
+                video_path = path / source.name
+                path.mkdir(parents=True, exist_ok=True)
+                video_path.write_bytes(source.read_bytes())
+                record = {
+                    "asset_id": asset_id,
+                    "asset_version": asset["asset_version"],
+                    "asset_role": asset["asset_role"],
+                    "parent_asset_id": asset.get("parent_asset_id"),
+                    "parent_asset_sha256": "a" * 64 if asset_id != "source" else None,
+                    "video_path": str(video_path),
+                    "manifest_path": str(path / "media-manifest.json"),
+                    "sha256": "a" * 64 if asset_id == "source" else "b" * 64,
+                    "size_bytes": source.stat().st_size,
+                    "media": {"duration_seconds": 10.0 if asset_id == "source" else 5.0},
+                    "reused_existing": reused,
+                }
+                archived[asset_id] = record
+                return record
+
+            with patch("tools.video_task_worker._archive_or_reuse_manual_asset", side_effect=fake_archive):
+                first = complete_manual_batch(queue, manifest, media_root, root / "archive")
+                self.assertEqual(first["status"], "ERROR")
+                self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        second = complete_manual_batch(queue, manifest, media_root, root / "archive")
+
+            self.assertEqual(second["status"], "COMPLETED", second)
+            self.assertEqual(calls, ["source", "cut-5s", "source", "cut-5s"])
+            self.assertTrue(second["results"][0]["assets"][0]["reused_existing"])
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
     def test_manual_batch_rejects_derivative_without_prior_or_archived_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
