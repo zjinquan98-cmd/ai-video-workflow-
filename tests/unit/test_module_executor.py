@@ -224,7 +224,7 @@ class ModuleExecutorTests(unittest.TestCase):
             root = Path(tmp)
             envelope, payloads, request = m06_pass_claim_fixture(root)
             payloads["video"]["file_path"] = "../outside.mp4"
-            with self.assertRaisesRegex(ModuleExecutionError, "escapes the repository workspace"):
+            with self.assertRaisesRegex(ModuleExecutionError, "normalized repository-relative path"):
                 _validate_m06_media_delivery(envelope, payloads, request, root)
 
     def test_m06_pass_rejects_export_manifest_identity_mismatch(self):
