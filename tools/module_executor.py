@@ -127,8 +127,8 @@ def _validate_m06_media_delivery(
         fail("export_manifest edited_video_artifact_id does not reference the exact edited_video artifact")
 
     relative = Path(video["file_path"])
-    if relative.is_absolute():
-        fail("edited_video file_path must be repository-relative")
+    if relative.is_absolute() or "\\" in video["file_path"] or ".." in relative.parts:
+        fail("edited_video file_path must be a normalized repository-relative path without traversal")
     candidate = repo_root / relative
     try:
         resolved_root = repo_root.resolve(strict=True)
