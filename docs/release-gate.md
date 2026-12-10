@@ -128,3 +128,20 @@ Receipt creation fails closed if ffprobe metadata does not match the approved de
 The receipt records the complete timeline snapshot and SHA-256, final MP4 SHA-256/size/probe metadata, every referenced source clip and trim interval, and the operator-declared renderer name/version. It validates the resulting file's declared technical profile, not visual edit semantics. It cannot independently prove that the renderer consumed the timeline or that the exported frames correspond to each listed clip; that stronger claim requires renderer-generated logs or a signed native project/render manifest.
 
 The approved M06 timeline must include a `delivery` profile declaring at least container, video codec, resolution, and frame rate. The receipt probes the final MP4 and checks these fields against actual ffprobe metadata; optional declared audio codec, sample rate, and channel count are also enforced. Missing or mismatched delivery specifications block receipt creation.
+## Paired source-to-render frame evidence
+
+Generate a paired comparison workspace from the final MP4, approved timeline, and hash-addressed source archive:
+
+```bash
+python -m tools.source_render_frame_compare \
+  --video path/to/final.mp4 \
+  --timeline path/to/approved-edit-timeline.json \
+  --archive-root runs/archive \
+  --output-dir runs/review/source-render-pairs
+```
+
+This extracts source and final frames at 5%, 50%, and 95% of every video clip, with independent source/render timestamps. It writes the JSON manifest, hash-addressed JPEG pairs, and a side-by-side HTML review page. The manifest binds the timeline and final MP4 hashes and records source asset identity/version/hash.
+
+Pass the manifest to M07 with `--source-render-comparison runs/review/source-render-pairs/source-render-frame-comparison.json`. At release time, M07 verifies every stored JPEG and the HTML artifact, checks their hashes and decoded dimensions, then rebuilds all source/final pairs from the current MP4, timeline and archive in a temporary workspace and byte-compares the regenerated evidence with the submitted manifest. Missing evidence is NOT RUN; stale or non-reproducible evidence is BLOCKED.
+
+A PASS on this check means the paired evidence is authentic and reproducible from the current inputs. It does **not** mean the source and final images should be identical or that the edit is creatively correct. Human visual review remains responsible for judging clip selection, framing, transitions, continuity and intended changes.
