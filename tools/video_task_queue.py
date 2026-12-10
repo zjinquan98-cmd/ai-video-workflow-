@@ -94,6 +94,8 @@ def _read(path: Path) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise QueueError(f"cannot read queue file: {type(exc).__name__}") from exc
+    if not isinstance(data, dict):
+        raise QueueError("unsupported or malformed queue file")
     if data.get("queue_version") != QUEUE_VERSION or not isinstance(data.get("tasks"), list):
         raise QueueError("unsupported or malformed queue file")
     return data
