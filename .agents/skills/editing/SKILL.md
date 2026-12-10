@@ -189,3 +189,11 @@ python -m tools.frame_sample_plan_builder \
 
 The builder places three review samples inside each video clip (near start, midpoint, near end), converting the timeline's declared seconds, milliseconds, or frame timebase. Pass the generated plan to the M07 frame sampler against the actual final rendered video. This preserves a deterministic link from final-timeline samples to M04 shot IDs. Sampling and hashing prove evidence provenance only; visual judgments still require actual frame review.
 
+## Machine-verifiable final-video handoff
+
+When M06 has rendered an actual final MP4, it must emit exactly one `edited_video` artifact and exactly one `export_manifest` artifact.
+
+- The `edited_video` payload must validate against `contracts/edited-video.schema.json`. Its `file_path` is repository-workspace-relative, points to the actual regular MP4 file, and carries the current byte size and SHA-256.
+- The `export_manifest` payload must validate against `contracts/export-manifest.schema.json`, identify the exact `edited_video` artifact ID, and repeat its project, video asset, filename, media type, byte size, and SHA-256. It also records the declared delivery profile.
+- M06's executor independently resolves the path inside the repository workspace, rejects symlinks and path escapes, and recomputes file size and SHA-256 before accepting a PASS envelope.
+- A plan, remote URL, filename alone, placeholder, or claimed hash is not a rendered-video artifact. If the actual MP4 is unavailable, M06 must return BLOCKED or NOT RUN rather than fabricate these artifacts.
