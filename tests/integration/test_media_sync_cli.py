@@ -181,7 +181,9 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 7)
+        self.assertEqual(release_report["pass_count"], 8)
+        integrity_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_evidence_integrity")
+        self.assertEqual(integrity_check["status"], "PASS")
 
         review_qc_path = self.directory / "release-qc-review.json"
         review_qc = subprocess.run([
