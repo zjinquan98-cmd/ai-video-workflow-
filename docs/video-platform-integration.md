@@ -43,6 +43,20 @@ python -m tools.video_generation_router --request examples/video-generation-requ
 
 The router currently accepts only the Jimeng first-frame path via `first_frame_path`; generic reference assets and Ark image upload are blocked until the upload paths are implemented. The router records the request hash and normalized adapter response, but it is not yet wired into `workflow_runner.py`.
 
+## Meta Muse copy-ready handoff compiler
+
+The normalized M04/M05 shot requests can be compiled into one Markdown task package for the user's confirmed Meta Muse agent. This is a handoff artifact, not a Muse API adapter:
+
+```bash
+python -m tools.muse_handoff \
+  --requests runs/project-001/video-generation-requests.json \
+  --output runs/project-001/muse-video-handoff.md
+```
+
+The compiler accepts one Muse request object or a non-empty array of Muse requests from one project. It validates every request against the normalized request schema, rejects duplicate shot IDs and mixed projects, preserves canonical prompts and structured continuity/audio context, records a request SHA-256 per shot, and includes reference-asset locators. It does not upload files: Muse must confirm whether each reference is accessible and ask the user to upload it if not.
+
+The handoff instructs Muse to check the active VM type and account-level video-generation availability before acting. It distinguishes Confidential VM from standard Secure VM, requires explicit user approval before any credit-consuming action, and requires real submission/download evidence. The compiler itself does not access Muse, submit generation, spend credits, or establish that Muse Video is enabled.
+
 ## Canonical adapter contract
 
 A platform adapter should consume a platform-neutral shot-generation request and return a normalized task record. It must not rewrite or silently truncate the canonical prompt.
