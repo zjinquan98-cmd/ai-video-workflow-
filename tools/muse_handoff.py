@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,18 @@ from tools.video_generation_router import validate_request, VideoRoutingError
 
 class MuseHandoffError(RuntimeError):
     pass
+
+
+def _fenced_block(content: str, language: str = "") -> str:
+    """Choose a Markdown fence absent from content so canonical text stays byte-for-byte intact."""
+    candidates = []
+    for marker in ("\`", "~"):
+        runs = re.findall(re.escape(marker) + r"+", content)
+        longest = max((len(run) for run in runs), default=0)
+        candidates.append((max(3, longest + 1), marker))
+    width, marker = min(candidates)
+    fence = marker * width
+    return f"{fence}{language}\\n{content}\\n{fence}"
 
 
 def _safe_json(value: Any) -> str:
