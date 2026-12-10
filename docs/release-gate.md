@@ -197,3 +197,11 @@ python -m tools.audio_review_validator \\
 ```
 
 Then pass both files to `tools.release_gate.py` using `--audio-review-input` and `--audio-review-report`. The validator checks the video filename and SHA-256, confirms an audio stream and matching full playback duration, and validates the ten-category checklist. The current implementation reviews the first audio stream (ordinal 0). A missing input/report is NOT RUN and prevents release PASS. The validator verifies evidence binding and completeness, not the reviewer's honesty or the correctness of subjective judgments.
+
+## Trusted module-executor enforcement
+
+When M07 is run through `tools.module_executor`, the adapter's own release decision is not accepted as authoritative. A PASS request requires an EXTERNAL `release_gate_execution_manifest` input validated by `contracts/release-gate-execution-manifest.schema.json`. See `examples/release-gate-execution-manifest.example.json` for the exact path fields.
+
+The executor derives the final MP4 from the hash-verified M06 `edited_video` artifact and confirms it against M06's `export_manifest`; the manifest cannot override the video path. It resolves all evidence paths inside the repository workspace, rejects symlinks/path traversal, checks M07 evidence payloads against the addressed files, and invokes `build_release_report()` in-process. The generated report replaces the adapter-supplied `release_gate_report`. A non-PASS result, absent manifest, missing evidence, or changed input prevents M07 PASS.
+
+The standalone CLI documented above remains useful for manual diagnostics. It is not a substitute for this executor-side invocation in a module execution.
