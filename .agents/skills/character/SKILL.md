@@ -692,5 +692,8 @@ Treat character continuity as a compact visual identity bible that can be reused
 - For a simple single-shot prompt, do not create a large character ledger. For multi-shot stories or transfers/interactions, use the full state timeline.
 - Ask only for missing identity information that cannot safely be assumed; otherwise label assumptions clearly.
 
+
+- For a simple one-shot task, keep the character passport and state note compact. If the task proceeds through the typed M04/M06/M07 pipeline, still emit the minimum valid M02 continuity-sequence artifact required by the catalog; do not expand it into a multi-shot ledger unless recurring shots or meaningful state changes justify that detail.
+
 Creator-facing delivery: reusable character passport, wardrobe/prop state, scene-specific state, and a short continuity lock paragraph ready to paste into a video prompt.
 
