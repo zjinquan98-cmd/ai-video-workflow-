@@ -148,7 +148,7 @@ class WorkflowRunnerTests(unittest.TestCase):
             output = root / "seven-module-output"
             report = run_workflow(plan, ["python", str(adapter)], output, repo_root=ROOT)
 
-            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["status"], "PASS", report["tasks"])
             self.assertEqual(report["task_count"], 7)
             self.assertEqual(report["pass_count"], 7)
             self.assertEqual(report["blocked_count"], 0)
