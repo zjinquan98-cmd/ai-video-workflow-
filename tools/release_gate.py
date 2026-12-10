@@ -18,6 +18,7 @@ from tools.validate_artifact import validate as validate_artifact
 from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
 from tools.render_provenance import verify_render_receipt, RenderProvenanceError
 from tools.source_render_frame_compare import verify_source_render_comparison, SourceRenderComparisonError
+from tools.temporal_review import verify_temporal_evidence, validate_temporal_review, TemporalReviewError
 
 
 class ReleaseGateError(RuntimeError):
@@ -260,6 +261,38 @@ def _source_render_comparison_check(
     )
 
 
+
+def _temporal_review_check(
+    manifest_path: Path | None,
+    review_input_path: Path | None,
+    review_report_path: Path | None,
+    video_path: Path,
+    timeline_path: Path | None,
+    asset_archive_dir: Path | None,
+) -> dict[str, str]:
+    if manifest_path is None or review_input_path is None or review_report_path is None:
+        return _check("temporal_video_quality_review", "NOT RUN", "Temporal evidence, human review input, and validated report are all required.")
+    if timeline_path is None or asset_archive_dir is None:
+        return _check("temporal_video_quality_review", "BLOCKED", "Temporal review requires the approved timeline and source asset archive.")
+    try:
+        verified = verify_temporal_evidence(manifest_path, video_path, timeline_path, asset_archive_dir)
+        expected = validate_temporal_review(manifest_path, review_input_path)
+        submitted = _read_json(review_report_path, "temporal video quality review report")
+        errors = validate_artifact("temporal_review_report", submitted)
+        if errors:
+            raise TemporalReviewError("temporal report contract invalid: " + "; ".join(errors))
+        comparable = {key: value for key, value in expected.items() if key != "generated_at_utc"}
+        received = {key: value for key, value in submitted.items() if key != "generated_at_utc"}
+        if comparable != received:
+            return _check("temporal_video_quality_review", "FAIL", "Submitted temporal review report does not reproduce from the current manifest and reviewer input.")
+    except (OSError, ValueError, KeyError, TypeError, FrameSamplerError, TimelineAssetProvenanceError, TemporalReviewError) as exc:
+        return _check("temporal_video_quality_review", "BLOCKED", f"Temporal review revalidation failed: {exc}")
+    return _check(
+        "temporal_video_quality_review", expected["status"],
+        f"Rebuilt {verified['frame_count']} temporal evidence frames across {verified['clip_count']} clips and revalidated six human quality categories per clip. Reviewer status: {expected['status']}."
+    )
+
+
 def _visual_review_provenance_check(
     frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
 ) -> dict[str, str]:
@@ -332,6 +365,9 @@ def build_release_report(
     asset_archive_dir: Path | None = None,
     render_receipt_path: Path | None = None,
     source_render_comparison_path: Path | None = None,
+    temporal_review_manifest_path: Path | None = None,
+    temporal_review_input_path: Path | None = None,
+    temporal_review_report_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -418,6 +454,7 @@ def build_release_report(
         _timeline_asset_provenance_check(edit_timeline_path, asset_archive_dir),
         _render_provenance_check(render_receipt_path, video_path, edit_timeline_path, asset_archive_dir),
         _source_render_comparison_check(source_render_comparison_path, video_path, edit_timeline_path, asset_archive_dir),
+        _temporal_review_check(temporal_review_manifest_path, temporal_review_input_path, temporal_review_report_path, video_path, edit_timeline_path, asset_archive_dir),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
@@ -473,6 +510,9 @@ def main() -> int:
     parser.add_argument("--asset-archive-dir", type=Path, help="project archive root containing hash-addressed source assets referenced by the M06 timeline")
     parser.add_argument("--render-receipt", type=Path, help="post-render receipt binding final MP4 bytes, approved timeline bytes, and current source asset hashes")
     parser.add_argument("--source-render-comparison", type=Path, help="source-render-frame-comparison.json; release gate deterministically rebuilds every paired frame")
+    parser.add_argument("--temporal-review-manifest", type=Path, help="hash-bound five-frame-per-clip temporal review evidence manifest")
+    parser.add_argument("--temporal-review-input", type=Path, help="human-authored temporal quality assessments")
+    parser.add_argument("--temporal-review-report", type=Path, help="validated temporal quality review report")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -486,6 +526,9 @@ def main() -> int:
             *([args.frame_sample_plan.resolve()] if args.frame_sample_plan is not None else []),
             *([args.render_receipt.resolve()] if args.render_receipt is not None else []),
             *([args.source_render_comparison.resolve()] if args.source_render_comparison is not None else []),
+            *([args.temporal_review_manifest.resolve()] if args.temporal_review_manifest is not None else []),
+            *([args.temporal_review_input.resolve()] if args.temporal_review_input is not None else []),
+            *([args.temporal_review_report.resolve()] if args.temporal_review_report is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -498,6 +541,7 @@ def main() -> int:
             args.shot_acceptance_dir, args.visual_review_input,
             args.edit_timeline, args.frame_sample_plan, args.asset_archive_dir,
             args.render_receipt, args.source_render_comparison,
+            args.temporal_review_manifest, args.temporal_review_input, args.temporal_review_report,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
