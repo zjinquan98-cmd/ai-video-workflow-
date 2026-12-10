@@ -205,24 +205,27 @@ def download_video(video_url:str,destination:Path,environ:dict[str,str] | None=N
     temp=destination.with_name(destination.name+".part")
     digest=hashlib.sha256()
     total=0
+    temp_created=False
     try:
-        with urlopen(req,timeout=cfg["timeout"]) as response,temp.open("xb") as handle:
-            declared=response.headers.get("Content-Length")
-            if declared and int(declared)>MAX_VIDEO_BYTES:
-                raise KlingAdapterError("video exceeds 500 MiB download limit")
-            while True:
-                chunk=response.read(1024*1024)
-                if not chunk: break
-                total+=len(chunk)
-                if total>MAX_VIDEO_BYTES:
+        with urlopen(req,timeout=cfg["timeout"]) as response:
+            with temp.open("xb") as handle:
+                temp_created=True
+                declared=response.headers.get("Content-Length")
+                if declared and int(declared)>MAX_VIDEO_BYTES:
                     raise KlingAdapterError("video exceeds 500 MiB download limit")
-                digest.update(chunk); handle.write(chunk)
+                while True:
+                    chunk=response.read(1024*1024)
+                    if not chunk: break
+                    total+=len(chunk)
+                    if total>MAX_VIDEO_BYTES:
+                        raise KlingAdapterError("video exceeds 500 MiB download limit")
+                    digest.update(chunk); handle.write(chunk)
         if total==0: raise KlingAdapterError("downloaded video is empty")
         temp.replace(destination)
     except (HTTPError,URLError,TimeoutError) as exc:
         raise KlingAdapterError(f"video download failed: {type(exc).__name__}") from exc
     finally:
-        if temp.exists(): temp.unlink()
+        if temp_created and temp.exists(): temp.unlink()
     return {"path":str(destination),"size_bytes":total,"sha256":digest.hexdigest()}
 
 def main() -> int:
