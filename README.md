@@ -160,7 +160,7 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #187](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415): **121 unit tests and 2 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified both an aligned audio onset and a missing event. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.179 seconds**.
+The latest verified CI run is [Run #201](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750): **126 unit tests and 3 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.402 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
