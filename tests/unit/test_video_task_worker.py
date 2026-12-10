@@ -1,4 +1,5 @@
 """Tests for guarded queue dispatch; all provider calls are mocked."""
+import json
 import tempfile
 import threading
 import unittest
