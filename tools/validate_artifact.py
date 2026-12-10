@@ -29,6 +29,7 @@ SCHEMAS = {
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
+    "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
 }
 
 
