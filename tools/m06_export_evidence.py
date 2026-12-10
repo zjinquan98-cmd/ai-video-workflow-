@@ -178,6 +178,9 @@ def main() -> int:
     try:
         if args.edited_video_output.resolve() == args.export_manifest_output.resolve():
             raise M06ExportEvidenceError("the two evidence outputs must use different paths")
+        for output_path in (args.edited_video_output, args.export_manifest_output):
+            if output_path.exists() or output_path.is_symlink():
+                raise M06ExportEvidenceError(f"output already exists: {output_path}")
         edited_video, export_manifest = build_m06_export_evidence(
             args.video, args.workspace_root, args.project_id,
             args.video_asset_id, args.edited_video_artifact_id,
