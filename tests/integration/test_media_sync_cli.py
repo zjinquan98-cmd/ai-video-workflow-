@@ -90,6 +90,34 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(manifest["samples"][0]["width"], 160)
         self.assertEqual(manifest["samples"][0]["height"], 120)
 
+        categories = (
+            "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+            "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity"
+        )
+        review_path = self.directory / "frame-review.json"
+        review_path.write_text(json.dumps({
+            "project_id": manifest["project_id"],
+            "video_asset_id": manifest["video_asset_id"],
+            "reviewer_ref": "integration-reviewer",
+            "reviewed_at_utc": "2026-12-10T00:00:00+00:00",
+            "assessments": [{
+                "sample_id": manifest["samples"][0]["sample_id"],
+                "sha256": manifest["samples"][0]["sha256"],
+                "categories": {category: {"status": "PASS"} for category in categories}
+            }]
+        }), encoding="utf-8")
+        review_report = self.directory / "visual-review-report.json"
+        review_result = subprocess.run([
+            sys.executable, "-m", "tools.visual_review_validator",
+            "--manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--review", str(review_path),
+            "--output", str(review_report),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(review_result.returncode, 0, review_result.stdout + review_result.stderr)
+        visual_report = json.loads(review_report.read_text(encoding="utf-8"))
+        self.assertEqual(visual_report["status"], "PASS")
+        self.assertEqual(visual_report["category_summary"]["camera_continuity"]["PASS"], 1)
+
     def test_media_qc_reports_detected_black_freeze_and_silence_segments(self):
         output_path = self.directory / "technical-qc.json"
         result = subprocess.run([
