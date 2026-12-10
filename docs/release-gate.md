@@ -11,6 +11,7 @@ The release gate requires:
 5. M07 technical QC report from the same target video.
 6. One identity-matched, hash-verified per-shot media acceptance report for every shot in the ordered continuity sequence.
 7. A hash-verified M06 timeline-to-source-asset provenance check against the project's archive.
+8. A post-render receipt binding the final MP4 bytes, approved timeline bytes, source asset hashes, and measured output delivery metadata.
 
 ## Run
 
@@ -35,6 +36,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
 - Timeline asset provenance: verifies every video clip's source asset ID and explicit version against the archive, re-hashes the actual archived bytes, probes measured media duration, and checks source trim bounds and source-to-timeline duration mapping. Missing archive input is NOT RUN and prevents release PASS; mismatches or tampering are BLOCKED.
+- Render provenance: revalidates the receipt's final-video filename/size/SHA-256, approved timeline SHA-256/version, current source asset hashes, measured duration, and output container/codec/resolution/frame-rate/audio metadata against the timeline's declared `delivery` profile. Missing receipt is NOT RUN and prevents release PASS; any mismatch is BLOCKED. Renderer name/version remains operator-declared; this is not a cryptographic renderer attestation or proof that a specific application executed the timeline.
 - Frame-plan provenance: rebuilds the deterministic frame sample plan from the supplied M06 timeline and compares it with both the supplied plan and every extracted manifest sample (sample ID, shot ID, purpose, and timestamp). Missing inputs are NOT RUN and prevent release PASS; malformed inputs are BLOCKED; mismatches are FAIL.
 - Frame evidence integrity: re-checks every extracted image on disk, including safe in-directory paths, non-symlink files, unique sample/image IDs, file sizes, SHA-256 hashes, sample-count consistency, and timestamps inside the source duration. Missing/unsafe files or malformed metadata are BLOCKED; byte/size tampering is FAIL.
 - Frame-to-shot coverage: requires each approved shot ID to have extracted `shot_start`, `shot_midpoint`, and `shot_end` frames; missing coverage is BLOCKED and evidence for an unapproved shot ID is FAIL.
@@ -103,3 +105,24 @@ The command records the final MP4 filename, byte size, SHA-256 and measured dura
 Pass `--render-receipt path/to/render-provenance-receipt.json` to the release gate. At release time, the gate recomputes the final MP4 and timeline hashes, re-probes duration, and re-verifies every referenced source asset. Missing receipts are NOT RUN and prevent release PASS; stale or mismatched receipts are BLOCKED.
 
 **Evidence boundary:** this is a post-render operator record, not a cryptographically signed renderer log. It proves that the exact final file, exact timeline file and current source hashes match the receipt. The renderer name/version is operator-declared. It does not independently prove that the editor actually consumed that timeline, that each frame was rendered from the declared source interval, or that transitions/audio edits were visually and audibly executed as intended. Those require renderer-native project/export logs or frame/audio comparison evidence and human review.
+
+
+## Post-render receipt and delivery-profile verification
+
+The approved M06 timeline must declare a `delivery` profile containing `container`, `video_codec`, `resolution`, and `frame_rate_fps`. Add `audio_codec`, `audio_sample_rate_hz`, and `channel_count` when those are required.
+
+After rendering, create a receipt from the actual output file:
+
+```bash
+python -m tools.render_provenance \
+  --video path/to/rendered-video.mp4 \
+  --timeline path/to/edit-timeline.json \
+  --archive-root runs/archive \
+  --renderer "Renderer name" \
+  --renderer-version "version" \
+  --output path/to/render-provenance-receipt.json
+```
+
+Receipt creation fails closed if ffprobe metadata does not match the approved delivery profile, if the final duration differs from the timeline, or if any source asset hash/version/trim check fails. At release time, `--render-receipt` causes the gate to recompute the final file hash and probe the file again; changing the final MP4, timeline, or any source asset invalidates the receipt.
+
+The receipt records the complete timeline snapshot and SHA-256, final MP4 SHA-256/size/probe metadata, every referenced source clip and trim interval, and the operator-declared renderer name/version. It validates the resulting file's declared technical profile, not visual edit semantics. It cannot independently prove that the renderer consumed the timeline or that the exported frames correspond to each listed clip; that stronger claim requires renderer-generated logs or a signed native project/render manifest.
