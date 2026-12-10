@@ -163,15 +163,19 @@ class WorkflowEngine:
                 raise WorkflowError(
                     f"artifact {artifact_id} content_ref does not resolve to a file inside repository root: {raw_ref}"
                 )
-            try:
-                raw_bytes = candidate.read_bytes()
-            except OSError as exc:
-                raise WorkflowError(
-                    f"artifact {artifact_id} content_ref cannot be read: {exc}"
-                ) from exc
             expected_hash = artifact.get("sha256")
-            if expected_hash and hashlib.sha256(raw_bytes).hexdigest().lower() != expected_hash.lower():
-                raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
+            if expected_hash:
+                digest = hashlib.sha256()
+                try:
+                    with candidate.open("rb") as content_file:
+                        for chunk in iter(lambda: content_file.read(1024 * 1024), b""):
+                            digest.update(chunk)
+                except OSError as exc:
+                    raise WorkflowError(
+                        f"artifact {artifact_id} content_ref cannot be read: {exc}"
+                    ) from exc
+                if digest.hexdigest().lower() != expected_hash.lower():
+                    raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
             schema_path = schema_paths.get(artifact["artifact_type"])
             media_type = artifact.get("media_type", "").lower()
             is_json = bool(schema_path) or media_type == "application/json" or media_type.endswith("+json") or candidate.suffix.lower() == ".json"
@@ -179,8 +183,8 @@ class WorkflowEngine:
                 binary_integrity_only.append(artifact_id)
                 continue
             try:
-                payload = json.loads(raw_bytes.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                payload = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise WorkflowError(
                     f"artifact {artifact_id} content_ref is not readable UTF-8 JSON: {exc}"
                 ) from exc
