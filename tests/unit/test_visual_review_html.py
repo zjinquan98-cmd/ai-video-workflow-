@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from test_visual_review_human_confirm import VisualReviewHumanConfirmTests
 from tools.visual_review_html import build_review_html, write_review_html, ReviewHtmlError
+from tools.validate_artifact import validate as validate_artifact
 
 
 class VisualReviewHtmlTests(unittest.TestCase):
@@ -41,6 +42,50 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("DRAFT_VERSION=1", page)
             self.assertIn('JSON.stringify(payload,null,2)+"\\n"', page)
             self.assertIn("仅恢复填写内容，不代表审核完成或通过", page)
+
+    def _draft_fixture(self):
+        categories = {
+            name: {"status": "", "notes": ""}
+            for name in (
+                "character_identity", "wardrobe", "prop_continuity",
+                "screen_direction", "eyeline", "spatial_continuity",
+                "lighting_continuity", "camera_continuity",
+            )
+        }
+        return {
+            "draft_version": 1,
+            "project_id": "p1",
+            "video_asset_id": "v1",
+            "packet_sha256": "a" * 64,
+            "frame_manifest_sha256": "b" * 64,
+            "candidates_sha256": "c" * 64,
+            "saved_at_utc": "2026-12-10T00:00:00+00:00",
+            "reviewer_ref": "",
+            "candidate_findings": [{"disposition": "", "reviewer_notes": "partial note"}],
+            "unobservable_acknowledgements": [],
+            "assessments": {"s01": categories},
+        }
+
+    def test_partial_review_draft_is_valid_without_becoming_final_decisions(self):
+        draft = self._draft_fixture()
+        self.assertEqual(validate_artifact("visual_review_draft", draft), [])
+        self.assertNotIn("reviewed_at_utc", draft)
+        self.assertNotIn("human_review_input", draft)
+
+    def test_review_draft_schema_rejects_wrong_version_and_invalid_hash(self):
+        draft = self._draft_fixture()
+        draft["draft_version"] = 2
+        self.assertTrue(validate_artifact("visual_review_draft", draft))
+        draft = self._draft_fixture()
+        draft["packet_sha256"] = "not-a-sha256"
+        self.assertTrue(validate_artifact("visual_review_draft", draft))
+
+    def test_review_draft_schema_requires_all_eight_categories_per_frame(self):
+        draft = self._draft_fixture()
+        del draft["assessments"]["s01"]["wardrobe"]
+        errors = validate_artifact("visual_review_draft", draft)
+        self.assertTrue(errors)
+        self.assertTrue(any("wardrobe" in error for error in errors))
 
     def test_tampered_frame_is_rejected_before_html_creation(self):
         with tempfile.TemporaryDirectory() as directory:
