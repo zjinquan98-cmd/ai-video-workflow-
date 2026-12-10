@@ -22,7 +22,9 @@ python -m tools.media_acceptance_pipeline \
   --output-dir path/to/acceptance-run
 ```
 
-The output package contains objective technical QC, a deterministic frame sample plan, hash-addressed JPEG evidence, an evidence-linked visual-review packet, and a prepared vision-review workspace.
+The output package contains objective technical QC, a deterministic frame sample plan, hash-addressed JPEG evidence, an evidence-linked visual-review packet, an offline human-review HTML worksheet, an explicitly empty manual candidate file, and a prepared vision-review workspace.
+
+The HTML worksheet embeds the sampled frames and approved continuity context for local, offline review. Its candidate list is intentionally empty: no vision model was called and no AI findings are implied. A reviewer can assess the eight continuity categories per frame, export the human decision JSON, and then validate/compile it with the existing human-confirmation tools. The worksheet does not make a release decision.
 
 ## Safety and acceptance boundaries
 
@@ -30,7 +32,7 @@ The output package contains objective technical QC, a deterministic frame sample
 - It does not spend provider credits, transmit media, or make a release decision.
 - The pipeline report status `READY_FOR_HUMAN_REVIEW` is never an overall quality PASS.
 - Technical QC may independently be `REVIEW_REQUIRED`; the pipeline still packages evidence for review.
-- Visual AI suggestions are not final findings. Human review and confirmation remain mandatory.
+- The generated offline worksheet contains no AI findings; it is a manual review surface only. Visual AI suggestions, if separately obtained later, are not final findings. Human review and confirmation remain mandatory.
 - The continuity engine validates structured state/event lineage; it does not inspect pixels or prove that the video matches the continuity plan.
 - The audio sync analyzer remains a separate measured-event workflow because it requires reviewer-authored visual event markers.
 
