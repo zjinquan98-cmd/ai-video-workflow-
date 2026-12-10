@@ -10,6 +10,7 @@ The release gate requires:
 4. M07 media sync report measured from the target video's audio track.
 5. M07 technical QC report from the same target video.
 6. One identity-matched, hash-verified per-shot media acceptance report for every shot in the ordered continuity sequence.
+7. A hash-verified M06 timeline-to-source-asset provenance check against the project's archive.
 
 ## Run
 
@@ -33,6 +34,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
+- Timeline asset provenance: verifies every video clip's source asset ID and explicit version against the archive, re-hashes the actual archived bytes, probes measured media duration, and checks source trim bounds and source-to-timeline duration mapping. Missing archive input is NOT RUN and prevents release PASS; mismatches or tampering are BLOCKED.
 - Frame-plan provenance: rebuilds the deterministic frame sample plan from the supplied M06 timeline and compares it with both the supplied plan and every extracted manifest sample (sample ID, shot ID, purpose, and timestamp). Missing inputs are NOT RUN and prevent release PASS; malformed inputs are BLOCKED; mismatches are FAIL.
 - Frame evidence integrity: re-checks every extracted image on disk, including safe in-directory paths, non-symlink files, unique sample/image IDs, file sizes, SHA-256 hashes, sample-count consistency, and timestamps inside the source duration. Missing/unsafe files or malformed metadata are BLOCKED; byte/size tampering is FAIL.
 - Frame-to-shot coverage: requires each approved shot ID to have extracted `shot_start`, `shot_midpoint`, and `shot_end` frames; missing coverage is BLOCKED and evidence for an unapproved shot ID is FAIL.
