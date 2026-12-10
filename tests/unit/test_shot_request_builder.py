@@ -154,7 +154,7 @@ class ShotRequestBuilderTests(unittest.TestCase):
             root = Path(tmp)
             shot = {"shot_id": "../escape", "platform": "muse", "prompt": "A shot.",
                     "continuity_context": CONTEXT}
-            m04, m05, _ = fixtures(root, payload={"schema_version": "1.0.0", "shots": [shot]})
+            m04, m05, _ = fixtures(root, audio_shot_id="../escape", payload={"schema_version": "1.0.0", "shots": [shot]})
             with self.assertRaisesRegex(ShotBuildError, "unsafe"):
                 compile_m04_artifact(m04, m05, root / "out.json")
 
