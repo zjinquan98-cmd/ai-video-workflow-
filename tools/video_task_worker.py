@@ -176,8 +176,16 @@ def _complete_manual_task_unlocked(
         raise WorkerError(f"task must be MANUAL_HANDOFF, not {task['status']}")
     if task["platform"] not in {"muse", "libtv", "kling"}:
         raise WorkerError("manual completion is only for Muse, LibTV, and Kling web-app handoff tasks")
-    archived = archive_video(
-        video_path, archive_root, task["project_id"], task["shot_id"], task["platform"], None
+    archived = _archive_or_reuse_manual_asset(
+        video_path,
+        archive_root,
+        task,
+        {
+            "asset_id": "source",
+            "asset_version": "1",
+            "asset_role": "source",
+            "parent_asset_id": None,
+        },
     )
     acceptance = evaluate_shot_media(task["request"], archived)
     acceptance_path = write_acceptance_report(

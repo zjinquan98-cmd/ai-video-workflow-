@@ -189,7 +189,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
             transition_task(queue,"p1::s1","MANUAL_HANDOFF",note="Kling web UI handoff")
             source=root/"kling-result.mp4"; source.write_bytes(b"actual-kling-video")
             archived=root/"archive"/"p1"/"s1"/"source.mp4"
-            def fake_archive(video,archive_root,project_id,shot_id,platform,provider_task_id):
+            def fake_archive(video,archive_root,project_id,shot_id,platform,provider_task_id,**kwargs):
                 self.assertEqual(platform,"kling"); self.assertIsNone(provider_task_id)
                 archived.parent.mkdir(parents=True,exist_ok=True); archived.write_bytes(source.read_bytes())
                 return {"video_path":str(archived),"manifest_path":str(archived.parent/"media-manifest.json"),
@@ -212,7 +212,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
             source.write_bytes(b"actual-media-placeholder")
             archived = root / "archive" / "p1" / "s1" / "source.mp4"
 
-            def fake_archive(video, archive_root, project_id, shot_id, platform, provider_task_id):
+            def fake_archive(video, archive_root, project_id, shot_id, platform, provider_task_id, **kwargs):
                 self.assertEqual(video, source)
                 self.assertEqual(platform, "muse")
                 self.assertIsNone(provider_task_id)
@@ -228,6 +228,49 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertFalse(result["provider_api_call_performed"])
             self.assertIsNone(_read(queue)["tasks"][0]["provider_task_id"])
             self.assertTrue(archived.is_file())
+
+    def test_single_manual_completion_recovers_after_acceptance_report_write_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("kling")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            source = root / "kling-result.mp4"
+            source.write_bytes(b"stable manual video bytes")
+            archive_root = root / "archive"
+            report_calls = []
+
+            def fail_once(acceptance, report_path):
+                report_calls.append(report_path)
+                if len(report_calls) == 1:
+                    raise OSError("simulated acceptance report disk failure")
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(json.dumps(acceptance), encoding="utf-8")
+                return report_path
+
+            probe_result = {
+                "duration_seconds": 5.0,
+                "video": {"width": 1280, "height": 720},
+                "audio": {"codec": "aac"},
+            }
+            with patch("tools.media_archive.probe", return_value=probe_result):
+                with patch("tools.video_task_worker.write_acceptance_report", side_effect=fail_once):
+                    with self.assertRaisesRegex(OSError, "simulated acceptance report"):
+                        complete_manual_task(queue, "p1::s1", source, archive_root)
+                    self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
+                    archived_video = archive_root / "p1" / "s1" / "source.mp4"
+                    archived_manifest = archive_root / "p1" / "s1" / "media-manifest.json"
+                    self.assertTrue(archived_video.is_file())
+                    self.assertTrue(archived_manifest.is_file())
+
+                    recovered = complete_manual_task(queue, "p1::s1", source, archive_root)
+
+            self.assertEqual(recovered["task"]["status"], "SUCCEEDED")
+            self.assertTrue(recovered["archive"]["reused_existing"])
+            self.assertEqual(len(report_calls), 2)
+            self.assertTrue(Path(recovered["acceptance_report"]).is_file())
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
 
     def test_manual_batch_imports_multiple_real_files_and_preserves_shot_mapping(self):
         with tempfile.TemporaryDirectory() as tmp:
