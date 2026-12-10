@@ -2,17 +2,24 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #247](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48459210817)  
-**Verified commit:** `fd0853f18bca2563c1eb336ac4376d27bd8c655f`
+**Latest verified CI run:** [Run #263](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614)  
+**Verified commit:** `032559e72ef6829273541b66d86830a97e8bd24c`
 
 ## Implemented
 
 ### Workflow foundation
+- Provider-neutral external module executor: `tools/module_executor.py`.
+  - Loads the canonical skill instructions and declared input artifact contents.
+  - Invokes a configured external adapter using an explicit argv array (no shell).
+  - Validates returned envelope identity, module output types, input provenance, and PASS evidence.
+  - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
+  - Protects existing output directories and never stores adapter environment variables or credentials.
+  - Only the adapter protocol is implemented; no real AI provider adapter is configured or executed.
 - Seven canonical skill specifications and seven byte-for-byte synchronized `.agents/skills/` project copies.
 - Versioned module exchange envelope, seven-module catalog, typed artifact outputs, and handoff rules.
 - Executable artifact validator: `tools/validate_artifact.py`.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
-- Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, and media evidence.
+- Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, media evidence, and external module execution requests.
 
 ### Cross-shot continuity
 - `tools/continuity_engine.py` validates character identity/state lineage, event-backed costume/accessory/physical/action/scene/position changes, prop ownership/transfers/state/location/presence, axis crossings, screen direction, eyelines, anchors, camera paths, action-cut blocking, lighting, and lens changes.
@@ -35,24 +42,26 @@
 - Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
 - Release aggregation: `contracts/release-gate-report.schema.json`.
-- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, and M02/M03 continuity examples.
+- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, `examples/module-execution-request.example.json`, and M02/M03 continuity examples.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #247 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #247 |
-| Continuity engine, merger, and routing tests | PASS | Run #247 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #247 |
-| Complete unit suite | PASS — 142 tests | [Run #48459210817](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48459210817) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48459210817](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48459210817) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #247 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.036 seconds | Run #247 |
+| Seven skill copies synchronized | PASS | Run #263 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #263 |
+| Continuity engine, merger, and routing tests | PASS | Run #263 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #263 |
+| Complete unit suite | PASS — 150 tests | [Run #48460367614](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48460367614](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #263 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.642 seconds | Run #263 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
 ## Partially implemented
+
+| External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
 
 | Capability | Current scope | Remaining work |
 |---|---|---|
