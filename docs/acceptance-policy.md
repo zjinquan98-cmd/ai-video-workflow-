@@ -172,3 +172,9 @@ Every acceptance report must contain:
 10. Current Policy Status
 
 This document establishes the acceptance rules. It does not claim that any test has already been executed or passed.
+
+11. Actual Media Audio-Onset Measurement
+
+For a rendered video with audio, reviewers may supply frame-reviewed visual event timestamps in a `sync_marker_set`. Run `python -m tools.media_sync_analyzer --video <video> --markers <markers.json> --output <report.json>`. The tool uses ffprobe/ffmpeg to inspect the actual media and measure sustained audio waveform onset. The report records measured offsets, thresholds, tolerances, media stream metadata, and explicit limitations. Validate it with `python -m tools.validate_artifact --schema media_sync_report --input <report.json>`.
+
+The visual event timestamp is human-reviewed input. The tool does not infer video events, recognize speech, or measure lip/phoneme alignment. A passing onset measurement is not a full lip-sync or audiovisual quality PASS.
