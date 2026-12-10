@@ -1,0 +1,54 @@
+{
+  "project_id": "REPLACE_PROJECT_ID",
+  "video_asset_id": "REPLACE_FINAL_VIDEO_ASSET_ID",
+  "video_file_name": "REPLACE_FINAL_VIDEO_FILENAME.mp4",
+  "video_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "audio_stream_ordinal": 0,
+  "reviewer_ref": "REPLACE_REVIEWER_REFERENCE",
+  "reviewed_at_utc": "2026-12-10T00:00:00Z",
+  "playback_completed": true,
+  "reviewed_duration_seconds": 1,
+  "playback_method": "REPLACE with actual playback device and method after full-duration listening",
+  "assessments": {
+    "dialogue_accuracy": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "speaker_attribution": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "intelligibility_pronunciation": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "voice_consistency": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "foley_effects_realism_timing": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "ambience_continuity": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "music_balance": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "clipping_distortion_noise": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "stereo_channel_integrity": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    },
+    "audio_video_sync_perceived": {
+      "status": "NOT RUN",
+      "notes": "Not reviewed. Replace with PASS/FAIL/BLOCKED and reviewer evidence after full-duration listening."
+    }
+  }
+}
