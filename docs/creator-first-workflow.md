@@ -45,11 +45,16 @@ Use for multi-scene stories, multiple recurring characters, complex interactions
 2. Character: lock stable identity and track changing costume, prop, and physical states.
 3. Cinematography: define blocking, spatial anchors, screen direction, camera path, lens intention, and lighting.
 4. Video prompt: compile a timecoded prompt without changing approved upstream decisions.
-5. Audio: specify speaker ownership, delivery, ambience, Foley, music, and timing.
-6. Editing: define sequence, pacing, transitions, and audio bridges.
-7. Validation: review the actual available prompt/media and report defects with evidence and corrections.
+5. **Audio (M05):** consume M04's timed shot instructions; finalize speaker ownership, dialogue performance, ambience, Foley, music, and cue timing. The approved dialogue wording remains owned by the story/user, and voice identity remains grounded in M02.
+6. **Conditional prompt revision:** if the selected generator must render native audio from the prompt, return M05's approved audio cues to M04 for a final prompt compilation. M04 may add only supported audio instructions; it must preserve approved dialogue, story, visual actions, and timing. Increment the prompt-package version and record the consumed M05 artifact. If audio will be generated/mixed in post, skip this revision.
+7. **Editing (M06):** define sequence, pacing, transitions, and audio bridges using the approved M04 and M05 artifacts.
+8. **Validation (M07):** review the actual available prompt/media and report defects with evidence and corrections.
 
 Not every project needs every stage. Route by actual risk, not by a mandatory checklist.
+
+### Minimal internal artifacts for simple shots
+
+The creator-facing workflow may stay lightweight, but the catalog-declared handoffs remain authoritative when a task proceeds into M04/M06/M07. For a simple one-shot task, satisfy the typed continuity contract with the smallest valid one-shot records: one character/prop state sequence where applicable and one spatial shot/context record, using empty non-applicable maps/arrays as the schema requires. Do not expand these into a multi-shot ledger, large character dossier, or creator-visible JSON report. For multi-shot work or meaningful state changes, use the full ordered state/event records and spatial contexts. A one-shot task that stops at a copy-ready prompt and does not enter the structured downstream pipeline need not manufacture release artifacts.
 
 ## Prompt compilation standard
 
