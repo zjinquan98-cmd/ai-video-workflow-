@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from tools.visual_review_candidate_aggregate import aggregate_candidates
+
 from adapters.openai_compatible_vision_review import (
     MAX_FRAMES, MAX_IMAGE_BYTES, MAX_TOTAL_IMAGE_BYTES,
     VisionReviewAdapterError, call_vision_review, prepare_vision_request,
@@ -156,6 +158,8 @@ def _prepare_workspace(packet_path: Path, workspace: Path) -> dict[str, Any]:
             "status": "PREPARED",
             "batches": batch_entries,
             "combined_candidate_file": "combined-candidate-findings.json",
+            "deduplicated_candidate_file": "deduplicated-candidate-findings.json",
+            "candidate_review_index_file": "candidate-review-index.json",
             "provider_submission_performed": False,
             "credits_or_cost_may_have_been_incurred": False,
         }
@@ -207,7 +211,9 @@ def _update_run_status(manifest: dict[str, Any]) -> None:
         manifest["status"] = "PARTIAL"
 
 
-def _write_combined_candidates(workspace: Path, manifest: dict[str, Any]) -> None:
+def _write_combined_candidates(
+    workspace: Path, manifest: dict[str, Any], source_packet_path: Path
+) -> None:
     findings: list[dict[str, Any]] = []
     unobservable: list[dict[str, Any]] = []
     for entry in manifest["batches"]:
@@ -217,8 +223,29 @@ def _write_combined_candidates(workspace: Path, manifest: dict[str, Any]) -> Non
         findings.extend(result["findings"])
         unobservable.extend(result["unobservable_categories"])
     payload = {"findings": findings, "unobservable_categories": unobservable}
-    _write_json_atomic(workspace / manifest["combined_candidate_file"], payload)
-    manifest["combined_candidate_sha256"] = _sha256_file(workspace / manifest["combined_candidate_file"])
+    combined_path = workspace / manifest["combined_candidate_file"]
+    if manifest.get("combined_candidate_sha256"):
+        if not combined_path.is_file() or combined_path.is_symlink() or _sha256_file(combined_path) != manifest["combined_candidate_sha256"]:
+            raise VisionBatchError("combined candidate file changed since it was recorded")
+    else:
+        _write_json_atomic(combined_path, payload)
+        manifest["combined_candidate_sha256"] = _sha256_file(combined_path)
+
+    deduplicated, review_index = aggregate_candidates(source_packet_path, combined_path)
+    deduplicated_path = workspace / "deduplicated-candidate-findings.json"
+    index_path = workspace / "candidate-review-index.json"
+    if manifest.get("deduplicated_candidate_sha256"):
+        if not deduplicated_path.is_file() or deduplicated_path.is_symlink() or _sha256_file(deduplicated_path) != manifest["deduplicated_candidate_sha256"]:
+            raise VisionBatchError("deduplicated candidate file changed since it was recorded")
+        if not index_path.is_file() or index_path.is_symlink() or _sha256_file(index_path) != manifest.get("candidate_review_index_sha256"):
+            raise VisionBatchError("candidate review index changed since it was recorded")
+    else:
+        _write_json_atomic(deduplicated_path, deduplicated)
+        _write_json_atomic(index_path, review_index)
+        manifest["deduplicated_candidate_sha256"] = _sha256_file(deduplicated_path)
+        manifest["candidate_review_index_sha256"] = _sha256_file(index_path)
+        manifest["deduplicated_candidate_file"] = deduplicated_path.name
+        manifest["candidate_review_index_file"] = index_path.name
 
 
 def _run_batch_review_locked(
@@ -301,7 +328,7 @@ def _run_batch_review_locked(
         _write_json_atomic(manifest_path, manifest)
 
     if all(entry["status"] == "SUCCEEDED" for entry in manifest["batches"]):
-        _write_combined_candidates(workspace, manifest)
+        _write_combined_candidates(workspace, manifest, packet_path)
     _update_run_status(manifest)
     _write_json_atomic(manifest_path, manifest)
     return manifest
