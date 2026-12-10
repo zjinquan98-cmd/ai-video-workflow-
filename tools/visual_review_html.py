@@ -150,10 +150,35 @@ button:disabled{opacity:.4}.bar{display:flex;gap:10px;align-items:center;flex-wr
 .item{border-top:1px solid #e5e9ee;padding-top:10px;margin-top:10px}.muted{color:#5c6875;font-size:13px;white-space:pre-wrap}
 .badge{display:inline-block;border-radius:99px;padding:3px 8px;background:#eef2f6;font-size:12px}
 footer{padding:20px 0;color:#5c6875;font-size:12px}
+button,select,input,textarea{touch-action:manipulation}
+button{min-height:44px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #77aaf0;outline-offset:2px}
+#jump-target{max-width:100%;min-height:44px}
+#draft-status{min-height:20px;padding-top:4px}
+@media(max-width:640px){
+ header{padding:8px 10px}
+ header .bar{gap:7px}
+ header .bar>div:first-child{flex:1 1 100%;min-width:0}
+ header .bar>button{flex:1 1 calc(50% - 8px);padding:10px 8px;font-size:14px}
+ header .bar>#progress{flex:1 1 100%;text-align:left}
+ main{padding:10px}
+ .card{padding:11px;margin:10px 0;border-radius:10px}
+ h1{font-size:18px}
+ h2{font-size:16px}
+ h3{font-size:14px}
+ img{max-height:52vh;margin:8px 0}
+ input,select,textarea{font-size:16px;padding:11px}
+ textarea{min-height:88px}
+ .grid{grid-template-columns:1fr}
+ .item{padding-top:12px;margin-top:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ html{scroll-behavior:smooth}
+}
 </style>
 </head>
 <body>
-<header><div class="bar"><div style="flex:1"><h1>人工视觉审核工作页</h1><div id="summary" class="meta"></div></div><div id="progress" class="progress"></div><button id="save-draft" type="button">导出审核草稿</button><button id="load-draft" type="button">导入审核草稿</button><input id="draft-file" type="file" accept="application/json,.json" hidden><button id="export">导出人工审核 JSON</button></div><div id="draft-status" class="meta" aria-live="polite"></div></header>
+<header><div class="bar"><div style="flex:1"><h1>人工视觉审核工作页</h1><div id="summary" class="meta"></div></div><div id="progress" class="progress"></div><button id="save-draft" type="button">导出审核草稿</button><button id="load-draft" type="button">导入审核草稿</button><input id="draft-file" type="file" accept="application/json,.json" hidden><button id="export">导出人工审核 JSON</button></div><div id="draft-status" class="meta" role="status" aria-live="polite"></div><div class="bar" aria-label="审核内容快速定位"><label for="jump-target" style="margin:0;white-space:nowrap">快速定位</label><select id="jump-target" aria-label="选择要跳转的审核区域"><option value="reviewer">审核人信息</option><option value="findings">AI 候选问题</option><option value="unobservable">无法观察项目</option><option value="frames">逐帧连续性审核</option></select><button id="jump-button" type="button">跳转</button></div></header>
 <main>
 <div class="notice">本页面离线运行。AI 建议不是事实，必须由人工逐项判断。页面不会联网、不会自动判定成片合格，也不会直接修改 M07 发布门禁。</div>
 <section class="card">
@@ -271,11 +296,15 @@ function exportDecisions(){
   frameAssessments.push({sample_id:id,sha256:D.frames[id].sha256,categories});
  }
  const payload={project_id:D.project_id,video_asset_id:D.video_asset_id,packet_sha256:D.packet_sha256,reviewer_ref:reviewer,reviewed_at_utc:new Date().toISOString(),candidate_findings,unobservable_acknowledgements,assessments:frameAssessments};
+ if(!confirm("即将导出正式人工审核决定。请确认你已逐项查看所有帧和八类审核结果。导出不代表 M07 通过，仍需命令行校验。继续吗？"))return;
+ const exportButton=$("export");if(exportButton.disabled)return;exportButton.disabled=true;
  const blob=new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"});
  const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="human-decisions.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  alert("已导出 human-decisions.json。请将其与原始证据文件一起保存，并运行命令行校验。");
+ exportButton.disabled=false;
 }
 $("export").addEventListener("click",exportDecisions);
+$("jump-button").addEventListener("click",()=>{const target=$("jump-target").value;const node=$(target);if(node)node.scrollIntoView({behavior:"smooth",block:"start"});});
 $("save-draft").addEventListener("click",exportDraft);
 $("load-draft").addEventListener("click",()=>$("draft-file").click());
 $("draft-file").addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(file)importDraftFile(file);e.target.value="";});
