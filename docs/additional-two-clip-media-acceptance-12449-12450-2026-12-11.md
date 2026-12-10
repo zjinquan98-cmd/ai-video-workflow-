@@ -61,3 +61,15 @@ The very high waveform correlation supports near-duplicate audio content over th
 6. **Human audio listening, speech transcription, dialogue correctness, lip-sync, and provider-side generation verification:** **NOT RUN**.
 
 **Bottom line:** The two files are not two wholly independent audiovisual samples over their full durations. Their first five seconds are near-duplicates by both visual and waveform measurements. The 10-second file then continues with a distinct second five-second segment. Do not claim independent generation without provider-side provenance.
+
+
+## Repository regression run
+
+The report commit was validated by GitHub Actions Run 940 (`48626095484`), which completed with conclusion **SUCCESS**:
+
+- Manual import concurrency regression: 4 tests passed.
+- Unit and artifact validation: 516 tests passed.
+- Media synchronization integration: 11 tests passed.
+- Continuity stress test: PASS for 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events; zero errors.
+
+The stress test uses synthetic structured data and is not a live provider or real-media test. This run validates the PR #2 branch at its exact report commit; it does not validate the separate PR #1 conditional-audio router changes.
