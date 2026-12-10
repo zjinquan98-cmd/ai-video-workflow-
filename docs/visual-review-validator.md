@@ -184,9 +184,11 @@ python -m tools.visual_review_human_confirm \\
   --output runs/archive/PROJECT/video/visual-review-input.json
 ```
 
-The HTML is self-contained and offline: it has no external scripts, fonts, stylesheets, analytics, or network requests. JPEGs are embedded only after manifest identity, SHA-256, byte size, actual JPEG decoding, and dimensions are checked. Limits are 200 frames, 10 MiB per image, and 100 MiB total embedded image bytes. Existing output files are never overwritten. The browser page does not persist drafts automatically; export the JSON and keep it with the source evidence. A page reload loses unexported decisions.
+The HTML is self-contained and offline: it has no external scripts, fonts, stylesheets, analytics, or network requests. JPEGs are embedded only after manifest identity, SHA-256, byte size, actual JPEG decoding, and dimensions are checked. Limits are 200 frames, 10 MiB per image, and 100 MiB total embedded image bytes. Existing output files are never overwritten. The browser page attempts best-effort local autosave; for durable recovery, export the partial JSON draft and keep it with the source evidence.
 
 The browser worksheet is a convenience interface, not a validator or release gate. It cannot infer correctness, approve AI suggestions, or produce the final visual-review report by itself. The exported JSON must pass `visual_review_human_confirm`, then the reviewer-authored input must pass the existing visual-review validator and M07 provenance checks.
+
+The worksheet now supports version-1 partial drafts through JSON export/import and best-effort localStorage autosave. The portable JSON draft is the recommended recovery mechanism; browser-local data is limited to the same browser profile and may be cleared by browser storage cleanup. Drafts bind project/video identity and the packet, frame-manifest, and candidate-file SHA-256 values. A draft restores only partial form state; it is not a human decision export and cannot bypass the confirmation compiler, visual-review validator, or M07 provenance checks.
 
 
 ## Resumable offline review drafts
