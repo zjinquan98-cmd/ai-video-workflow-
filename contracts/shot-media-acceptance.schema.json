@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/shot-media-acceptance.schema.json",
+  "title": "Per-shot media metadata acceptance report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_version", "project_id", "shot_id", "platform", "archive_sha256", "archive_video_path", "status", "scope", "checks"],
+  "properties": {
+    "report_version": {"const": "1.0.0"},
+    "project_id": {"type": "string", "minLength": 1},
+    "shot_id": {"type": "string", "minLength": 1},
+    "platform": {"enum": ["jimeng_visual", "volcengine_ark", "muse", "libtv"]},
+    "archive_sha256": {"type": ["string", "null"]},
+    "archive_video_path": {"type": ["string", "null"]},
+    "status": {"enum": ["PASS", "REVIEW_REQUIRED"]},
+    "scope": {"type": "string", "minLength": 1},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status", "expected", "observed", "detail"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "status": {"enum": ["PASS", "REVIEW_REQUIRED", "INFO"]},
+          "expected": {},
+          "observed": {},
+          "detail": {"type": "string"}
+        }
+      }
+    }
+  }
+}
