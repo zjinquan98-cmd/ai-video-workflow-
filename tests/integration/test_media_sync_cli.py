@@ -65,17 +65,32 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def test_frame_sampler_extracts_hash_addressed_review_frame(self):
         plan_path = self.directory / "frame-plan.json"
         output_dir = self.directory / "frame-evidence"
-        plan_path.write_text(json.dumps({
+        timeline_path = self.directory / "edit-timeline.json"
+        timeline_path.write_text(json.dumps({
             "project_id": "continuity-demo",
-            "video_asset_id": "known-event-v1",
-            "samples": [{
-                "sample_id": "shot01_transition",
-                "shot_id": "shot01",
-                "timestamp_seconds": 1.0,
-                "purpose": "visual_event",
-                "review_note": "Synthetic black-to-white transition."
+            "timeline_id": "integration-timeline",
+            "timeline_version": "1",
+            "timebase": {"unit": "seconds"},
+            "tracks": [{
+                "track_id": "V1",
+                "track_type": "video",
+                "clips": [
+                    {"clip_id": "clip01", "shot_id": "SH01", "source_asset_id": "asset01",
+                     "source_asset_version": "1", "source_in": 0, "source_out": 1,
+                     "timeline_start": 0, "timeline_end": 1},
+                    {"clip_id": "clip02", "shot_id": "SH02", "source_asset_id": "asset02",
+                     "source_asset_version": "1", "source_in": 0, "source_out": 1,
+                     "timeline_start": 1, "timeline_end": 2}
+                ]
             }]
         }), encoding="utf-8")
+        build_plan = subprocess.run([
+            sys.executable, "-m", "tools.frame_sample_plan_builder",
+            "--timeline", str(timeline_path),
+            "--video-asset-id", "known-event-v1",
+            "--output", str(plan_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(build_plan.returncode, 0, build_plan.stdout + build_plan.stderr)
         result = subprocess.run([
             sys.executable, "-m", "tools.media_frame_sampler",
             "--video", str(self.video),
@@ -102,10 +117,10 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "reviewer_ref": "integration-reviewer",
             "reviewed_at_utc": "2026-12-10T00:00:00+00:00",
             "assessments": [{
-                "sample_id": manifest["samples"][0]["sample_id"],
-                "sha256": manifest["samples"][0]["sha256"],
+                "sample_id": sample["sample_id"],
+                "sha256": sample["sha256"],
                 "categories": {category: {"status": "PASS"} for category in categories}
-            }]
+            } for sample in manifest["samples"]]
         }), encoding="utf-8")
         review_report = self.directory / "visual-review-report.json"
         review_result = subprocess.run([
@@ -117,7 +132,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(review_result.returncode, 0, review_result.stdout + review_result.stderr)
         visual_report = json.loads(review_report.read_text(encoding="utf-8"))
         self.assertEqual(visual_report["status"], "PASS")
-        self.assertEqual(visual_report["category_summary"]["camera_continuity"]["PASS"], 1)
+        self.assertEqual(visual_report["category_summary"]["camera_continuity"]["PASS"], 6)
 
         sync_result, _ = self.run_analyzer(1.0, "release-sync")
         self.assertEqual(sync_result.returncode, 0, sync_result.stdout + sync_result.stderr)
@@ -166,7 +181,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 6)
+        self.assertEqual(release_report["pass_count"], 7)
 
         review_qc_path = self.directory / "release-qc-review.json"
         review_qc = subprocess.run([
