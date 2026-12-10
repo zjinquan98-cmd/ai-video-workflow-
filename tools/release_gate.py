@@ -50,6 +50,33 @@ def _check(check_id: str, status: str, details: str) -> dict[str, str]:
     return {"check_id": check_id, "status": status, "details": details}
 
 
+def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | None) -> dict[str, str]:
+    if acceptance_dir is None:
+        return _check("shot_media_acceptance", "NOT RUN", "No per-shot acceptance directory supplied.")
+    if acceptance_dir.is_symlink() or not acceptance_dir.is_dir():
+        return _check("shot_media_acceptance", "BLOCKED", "Per-shot acceptance directory is missing or is a symlink.")
+    shot_order = continuity.get("shot_order")
+    if not isinstance(shot_order, list) or not shot_order:
+        return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence has no ordered shot IDs.")
+    reports = []
+    for shot_id in shot_order:
+        report_path = acceptance_dir / shot_id / "shot-acceptance.json"
+        if report_path.is_symlink() or not report_path.is_file():
+            return _check("shot_media_acceptance", "BLOCKED", f"Missing or unsafe acceptance report for shot {shot_id}.")
+        report = _read_json(report_path, f"shot acceptance report for {shot_id}")
+        errors = validate_artifact("shot_media_acceptance", report)
+        if errors:
+            return _check("shot_media_acceptance", "BLOCKED", f"Invalid acceptance report for shot {shot_id}: " + "; ".join(errors))
+        if report.get("project_id") != continuity.get("project_id") or report.get("shot_id") != shot_id:
+            return _check("shot_media_acceptance", "FAIL", f"Project/shot identity mismatch in acceptance report for {shot_id}.")
+        reports.append(report)
+    review_ids = [report["shot_id"] for report in reports if report["status"] == "REVIEW_REQUIRED"]
+    status = "REVIEW_REQUIRED" if review_ids else "PASS"
+    detail = f"{len(reports)} of {len(shot_order)} ordered shots have identity-matched metadata acceptance reports."
+    if review_ids:
+        detail += " Review required for: " + ", ".join(review_ids) + "."
+    return _check("shot_media_acceptance", status, detail)
+
 def build_release_report(
     video_path: Path,
     continuity_path: Path,
@@ -57,6 +84,7 @@ def build_release_report(
     visual_review_path: Path,
     sync_report_path: Path,
     technical_qc_path: Path,
+    shot_acceptance_dir: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -154,6 +182,7 @@ def build_release_report(
             technical_qc["status"],
             f"{technical_qc['finding_count']} black/freeze/silence intervals detected; review required for intentional intervals.",
         ),
+        _shot_acceptance_check(continuity, shot_acceptance_dir),
     ]
     statuses = [item["status"] for item in checks]
     return {
@@ -183,6 +212,7 @@ def main() -> int:
     parser.add_argument("--visual-review-report", required=True, type=Path)
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
+    parser.add_argument("--shot-acceptance-dir", type=Path, help="project archive directory containing one <shot_id>/shot-acceptance.json per ordered shot")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -200,6 +230,7 @@ def main() -> int:
         report = build_release_report(
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
+            args.shot_acceptance_dir,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
