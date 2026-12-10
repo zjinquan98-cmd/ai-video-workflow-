@@ -179,6 +179,67 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                     self.assertEqual(payload["upstream_artifact_types"], [item["artifact_type"] for item in consumer_inputs])
                     self.assertEqual(hashlib.sha256(output_path.read_bytes()).hexdigest(), output_ref["sha256"])
 
+            # INT-003 / INT-004: execute M02 and M03 outputs into M04.
+            staged_m04 = workspace / "repo-m04"
+            staged_m04.mkdir()
+            import shutil
+            shutil.copytree(ROOT / "contracts", staged_m04 / "contracts")
+            shutil.copytree(ROOT / "skills", staged_m04 / "skills")
+            shutil.copytree(workspace / "m02-output", staged_m04 / "m02-output")
+            shutil.copytree(workspace / "m03-output", staged_m04 / "m03-output")
+
+            m04_inputs = []
+            for producer_id, required_types in (
+                ("M02", {"character_bible", "character_continuity_sheet", "prop_state_ledger", "character_continuity_sequence"}),
+                ("M03", {"shot_list", "camera_plan", "lighting_plan", "spatial_continuity_map", "shot_spatial_sequence"}),
+            ):
+                producer_dir = workspace / f"{producer_id.lower()}-output"
+                producer_envelope = json.loads((producer_dir / "module-envelope.json").read_text(encoding="utf-8"))
+                handoff = WorkflowEngine(root=staged_m04).check_handoff(producer_envelope, "M04")
+                self.assertEqual(handoff["status"], "PASS")
+                self.assertEqual(set(handoff["required_artifact_types"]), required_types)
+                available = {item["artifact_type"]: item for item in producer_envelope["artifacts"]}
+                self.assertTrue(required_types.issubset(available))
+                for artifact_type in sorted(required_types):
+                    item = available[artifact_type]
+                    m04_inputs.append({
+                        "artifact_id": item["artifact_id"],
+                        "artifact_type": item["artifact_type"],
+                        "version": item["version"],
+                        "source_module_id": item["source_module_id"],
+                        "source_task_id": item["source_task_id"],
+                        "content_ref": f"{producer_id.lower()}-output/{item['content_ref']}",
+                        "media_type": item["media_type"],
+                    })
+
+            m04_record = execute_module(
+                request_for("M04", "task-m04", m04_inputs),
+                command,
+                workspace / "m04-output",
+                repo_root=staged_m04,
+            )
+            self.assertEqual(m04_record["status"], "PASS")
+            self.assertEqual(m04_record["artifact_count"], len(
+                next(item for item in CATALOG["modules"] if item["module_id"] == "M04")["produces"]
+            ))
+            m04_envelope = json.loads(
+                (workspace / "m04-output" / "module-envelope.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                {item["artifact_type"] for item in m04_envelope["input_artifacts"]},
+                {item["artifact_type"] for item in m04_inputs},
+            )
+            for artifact in m04_envelope["artifacts"]:
+                artifact_path = workspace / "m04-output" / artifact["content_ref"]
+                payload = json.loads(artifact_path.read_text(encoding="utf-8"))
+                self.assertEqual(payload["producer_module_id"], "M04")
+                self.assertEqual(payload["consumed_input_count"], len(m04_inputs))
+                self.assertEqual(
+                    set(payload["upstream_artifact_types"]),
+                    {item["artifact_type"] for item in m04_inputs},
+                )
+                self.assertEqual(hashlib.sha256(artifact_path.read_bytes()).hexdigest(), artifact["sha256"])
+
 
 if __name__ == "__main__":
     unittest.main()
