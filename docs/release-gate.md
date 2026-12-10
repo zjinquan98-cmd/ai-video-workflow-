@@ -8,6 +8,7 @@ The release gate requires:
 2. Approved M06 edit timeline, the deterministic frame sample plan rebuilt from it, and the M07 frame evidence manifest extracted from the target video.
 3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes, plus the original reviewer-authored assessment input for release-time revalidation.
 4. M07 media sync report measured from the target video's audio track.
+5. A full-duration human listening review bound to the exact final video SHA-256, with all ten audio-quality categories assessed.
 5. M07 technical QC report from the same target video.
 6. One identity-matched, hash-verified per-shot media acceptance report for every shot in the ordered continuity sequence.
 7. A hash-verified M06 timeline-to-source-asset provenance check against the project's archive.
@@ -43,6 +44,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 - Visual-review provenance: re-runs the visual-review validator against the original reviewer input and current frame manifest, then compares the regenerated report with the submitted report. Missing input is NOT RUN (therefore no release PASS); invalid/missing input is BLOCKED; report/input disagreement is FAIL.
 - Visual review: requires a schema-valid reviewer report tied to the exact extracted frames.
 - A/V sync: requires the media sync report's measured events to pass declared tolerances.
+- Human audio listening review: revalidates the original full-duration listening checklist against the exact final video SHA-256 and compares it with the submitted report. It requires dialogue accuracy, speaker attribution, intelligibility/pronunciation, voice consistency, Foley/effects, ambience continuity, music balance, clipping/distortion/noise, channel integrity, and perceived A/V sync to be assessed. Missing evidence is NOT RUN; stale or mismatched video/reports are BLOCKED or FAIL. This subjective review supplements, and does not replace, measured onset, stream, and technical QC checks.
 - Technical media QC: requires no unresolved black/freeze/silence findings. Any detected interval yields REVIEW_REQUIRED until reviewed and dispositioned outside this gate.
 
 Overall status precedence is FAIL, BLOCKED, NOT RUN, REVIEW_REQUIRED, then PASS. The gate writes a report even when a check does not pass, so unresolved work remains visible.
@@ -179,3 +181,19 @@ The human-authored temporal review input remains required for a temporal review 
 
 The denser samples improve visibility but do not provide full frame-by-frame analysis. Brief defects between samples, transitions, speed ramps, overlays, camera movement, and audio remain subject to direct playback and human review. See `docs/temporal-video-quality-review.md`.
 
+
+
+## Full-duration human audio listening review
+
+M07 requires both `--audio-review-input` and `--audio-review-report` for a release PASS. Start from `examples/audio-review-input.example.json`, replace every project/video/reviewer field, and bind `video_sha256` to the exact final MP4. A reviewer must listen to the complete final video at normal speed, record the playback method and duration, and assess all ten required categories. For a category that genuinely does not apply (for example, speaker attribution when the approved project contains no speech), record PASS and explain the N/A basis in notes; do not leave a category unassessed.
+
+Validate and create the report:
+
+```bash
+python -m tools.audio_review_validator \\
+  --video path/to/final.mp4 \\
+  --review examples-or-project/audio-review-input.json \\
+  --output path/to/audio-review-report.json
+```
+
+Then pass both files to `tools.release_gate.py` using `--audio-review-input` and `--audio-review-report`. The validator checks the video filename and SHA-256, confirms an audio stream and matching full playback duration, and validates the ten-category checklist. The current implementation reviews the first audio stream (ordinal 0). A missing input/report is NOT RUN and prevents release PASS. The validator verifies evidence binding and completeness, not the reviewer's honesty or the correctness of subjective judgments.
