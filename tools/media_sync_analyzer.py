@@ -22,6 +22,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from tools.validate_artifact import validate as validate_artifact
+from tools.media_hash import sha256_file
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -259,6 +260,7 @@ def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
         "project_id": marker_payload["project_id"],
         "video_asset_id": marker_payload["video_asset_id"],
         "video_file_name": video_path.name,
+        "video_sha256": sha256_file(video_path),
         "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
         "measured_at_utc": datetime.now(timezone.utc).isoformat(),
         "media": media,
