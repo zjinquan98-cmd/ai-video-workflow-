@@ -198,3 +198,18 @@ python -m tools.workflow_runner \\
 ```
 
 When M04 and M05 have both returned PASS, the runner writes `video-generation-requests.json`, `video-queue.json`, and `video-queue-build-report.json` under the workflow output root. If either producer is blocked or the manifest/audio shot sets disagree, the sidecar report is BLOCKED and no provider job is submitted. This flag never enables paid generation; direct provider dispatch still needs the separate worker opt-in.
+
+
+## Manual Muse/LibTV result completion
+
+After you have generated and downloaded the actual video in Muse or LibTV, close the manual handoff through the worker rather than editing queue JSON by hand:
+
+```bash
+python -m tools.video_task_worker complete-manual \\
+  --queue runs/project-001/video-queue.json \\
+  --task-id project-001::shot-001 \\
+  --video runs/downloads/muse-shot-001.mp4 \\
+  --archive-root runs/media-archive
+```
+
+This command accepts only a queue item already in `MANUAL_HANDOFF` for Muse or LibTV. It probes the supplied file with ffprobe, archives the original bytes without re-encoding, computes SHA-256, writes the media manifest, and only then marks the queue item `SUCCEEDED`. It does not invent a provider task ID or make an API call. If the file is not a valid probeable video or the archive step fails, the queue item remains in manual handoff for reconciliation.
