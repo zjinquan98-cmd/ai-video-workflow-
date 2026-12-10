@@ -62,6 +62,9 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             self.assertTrue((output_dir / "media-technical-qc-report.json").is_file())
             self.assertTrue((output_dir / "frame-evidence" / "frame-evidence-manifest.json").is_file())
             self.assertTrue((output_dir / "frame-evidence" / "visual-review-assistant-packet.json").is_file())
+            self.assertTrue((output_dir / "manual-review-candidates.json").is_file())
+            self.assertTrue((output_dir / "human-review-workspace.html").is_file())
+            self.assertIn("人工视觉审核工作页", (output_dir / "human-review-workspace.html").read_text(encoding="utf-8"))
             batch_manifest = json.loads(
                 (output_dir / "vision-review-workspace" / "run-manifest.json").read_text(encoding="utf-8")
             )
