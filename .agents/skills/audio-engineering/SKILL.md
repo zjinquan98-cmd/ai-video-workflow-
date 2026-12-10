@@ -27,6 +27,20 @@ Audio is part of the narrative and physical world, not an independent decorative
 
 Every important sound must have a defined source, timing, spatial relationship, and narrative purpose.
 
+## Mandatory upstream readiness gate
+
+Before starting structured M05 work, run:
+
+```bash
+python -m tools.workflow_engine check-readiness \
+  --producer-envelope path/to/M01-envelope.json \
+  --producer-envelope path/to/M02-envelope.json \
+  --producer-envelope path/to/M04-envelope.json \
+  --consumer M05
+```
+
+M05 requires story/dialogue constraints, character voice identity, and M04 timed visual instructions before structured audio design. The gate checks declared producer envelopes, PASS status, project identity, and required artifact types only; it does not execute the skill or validate the full contents of referenced artifacts. Continue with the domain-specific validators and manual/tool checks required by this skill.
+
 2. Core Principles
 
 2.1 Narrative-driven sound
