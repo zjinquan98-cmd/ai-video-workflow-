@@ -60,7 +60,7 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_submit_creates_async_task_and_sends_auth(self):
-        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5}, self.env)
+        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5}, self.env, allow_live_submit=True)
         self.assertEqual(result["provider_task_id"], "task-123")
         self.assertEqual(result["status"], "SUBMITTED")
         self.assertEqual(Handler.captured["path"], "/api/v3/contents/generations/tasks")
@@ -118,11 +118,15 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         self.assertNotIn("local-test-secret", json.dumps(result))
         self.assertFalse(result["network_request_performed"])
 
+    def test_paid_submit_requires_explicit_opt_in_before_network(self):
+        with self.assertRaisesRegex(VideoAdapterError, "paid video submission is disabled"):
+            submit_video("test", environ=self.env)
+
     def test_rejects_empty_prompt_and_unknown_options(self):
         with self.assertRaisesRegex(VideoAdapterError, "non-empty"):
-            submit_video(" ", environ=self.env)
+            submit_video(" ", environ=self.env, allow_live_submit=True)
         with self.assertRaisesRegex(VideoAdapterError, "unsupported"):
-            submit_video("test", {"imaginary_parameter": True}, self.env)
+            submit_video("test", {"imaginary_parameter": True}, self.env, allow_live_submit=True)
 
     def test_rejects_unsafe_task_id_and_non_https_media_url(self):
         with self.assertRaisesRegex(VideoAdapterError, "task_id"):
