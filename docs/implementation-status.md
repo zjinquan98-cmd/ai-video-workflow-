@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #159](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429975081)  
-**Verified commit:** `573f4ad10a070a57987c8f6342f5091f42474c0a`
+**Latest verified CI run:** [Run #187](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415)  
+**Verified commit:** `e20a576d5b80b41af3ebb067e95aaf6cb45afa41`
 
 ## Implemented
 
@@ -50,17 +50,18 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #159 |
-| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #159 |
-| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #159 |
-| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #159 |
-| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #159 |
-| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #159 |
-| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #159 |
-| Complete unit suite | PASS — 110 tests | [Run #48429975081](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429975081) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 0.970 seconds | [Run #48429975081](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429975081) |
+| Seven canonical skills and seven project copies match | PASS | Run #187 |
+| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #187 |
+| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #187 |
+| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #187 |
+| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #187 |
+| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #187 |
+| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #187 |
+| Complete unit suite | PASS — 121 tests | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
+| Real ffmpeg/ffprobe media sync CLI integration | PASS — 2 tests: aligned event and missing event detection on generated synthetic MP4 | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.179 seconds | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
 
-The scale test uses synthetic structured JSON. It is a real execution/performance test of the validator, not a live creative-module or generated-media test.
+The continuity scale test uses synthetic structured JSON. The media integration test generates a synthetic MP4 and exercises the real ffprobe/ffmpeg extraction and waveform analyzer; it is not a test of a user-produced video or a live AI creative-module workflow.
 
 ## Not yet implemented or verified
 
@@ -85,7 +86,7 @@ Install dependencies:
 python -m pip install -r requirements-dev.txt
 ```
 
-Run unit tests, real-media integration tests, and the scale test:
+Run unit tests, ffmpeg integration tests, and the scale test:
 
 ```bash
 python -m unittest discover -s tests/unit -v
@@ -131,4 +132,4 @@ python -m tools.workflow_engine check-handoff --producer-envelope path/to/produc
 
 A merger or continuity-engine PASS means that the submitted JSON records satisfy the implemented schemas and semantic rules. `COMPLETE_STRUCTURED` means shot specs and explicit spatial context categories were supplied for every ordered shot. Neither result proves that generated footage visually matches the records.
 
-The media analyzer measures audio onset from the actual audio track but relies on reviewer-authored visual timestamps and a configured RMS threshold; it does not infer visual events or align phonemes. A media-sync PASS is not full lip-sync acceptance. An `evidence_ref` is checked for presence and linkage only; the continuity engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, visual media inspection, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
+The media analyzer measures audio onset from the actual audio track but relies on reviewer-authored visual timestamps and a configured RMS threshold; it does not infer visual events or align phonemes. A media-sync PASS is not full lip-sync acceptance. An `evidence_ref` is checked for presence and linkage only; the continuity engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, automated visual event detection, phoneme/lip-sync alignment, visual continuity review of generated footage, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
