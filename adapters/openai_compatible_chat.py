@@ -79,7 +79,7 @@ def call_chat_completions(
     if referer:
         headers["HTTP-Referer"] = referer
     if app_title:
-        headers["X-OpenRouter-Title"] = app_title
+        headers["X-Title"] = app_title
 
     request = Request(
         base_url + "/chat/completions",
