@@ -25,14 +25,14 @@ class FakeVisualService:
 
 class JimengVisualAdapterTests(unittest.TestCase):
     def setUp(self):
-        self.env = {"VOLCENGINE_ACCESS_KEY": "ak-test", "VOLCENGINE_SECRET_KEY": "sk-test"}
+        self.env = {"VOLCENGINE_ACCESS_KEY": "ak-test", "VOLCENGINE_SECRET_KEY": "sk-test", "JIMENG_VIDEO_REQ_KEY": "jimeng-test-enabled"}
     def factory_for(self, service):
         return lambda config: service
 
     def test_submit_text_prompt_and_normalize_task_id(self):
         service = FakeVisualService([{"code": 10000, "data": {"task_id": "task-1"}}])
         result = submit_video("雨夜街头，手持镜头跟随人物", environ=self.env,
-                              service_factory=self.factory_for(service))
+                              service_factory=self.factory_for(service), allow_live_submit=True)
         self.assertEqual(result["provider_task_id"], "task-1")
         self.assertEqual(service.submitted["req_key"], "jimeng_ti2v_v30_pro")
         self.assertEqual(service.submitted["aspect_ratio"], "16:9")
@@ -44,7 +44,7 @@ class JimengVisualAdapterTests(unittest.TestCase):
             raw = b"\x89PNG\r\n\x1a\n" + b"image-data"
             path.write_bytes(raw)
             submit_video("镜头缓慢推进", image_path=path, environ=self.env,
-                         service_factory=self.factory_for(service))
+                         service_factory=self.factory_for(service), allow_live_submit=True)
         encoded = service.submitted["binary_data_base64"][0]
         self.assertEqual(base64.b64decode(encoded), raw)
 
@@ -71,13 +71,13 @@ class JimengVisualAdapterTests(unittest.TestCase):
         service = FakeVisualService([])
         factory = self.factory_for(service)
         with self.assertRaisesRegex(JimengAdapterError, "non-empty"):
-            submit_video(" ", environ=self.env, service_factory=factory)
+            submit_video(" ", environ=self.env, service_factory=factory, allow_live_submit=True)
         with self.assertRaisesRegex(JimengAdapterError, "800-character"):
-            submit_video("x" * 801, environ=self.env, service_factory=factory)
+            submit_video("x" * 801, environ=self.env, service_factory=factory, allow_live_submit=True)
         with self.assertRaisesRegex(JimengAdapterError, "aspect_ratio"):
-            submit_video("test", aspect_ratio="2:1", environ=self.env, service_factory=factory)
+            submit_video("test", aspect_ratio="2:1", environ=self.env, service_factory=factory, allow_live_submit=True)
         with self.assertRaisesRegex(JimengAdapterError, "seed"):
-            submit_video("test", seed=-2, environ=self.env, service_factory=factory)
+            submit_video("test", seed=-2, environ=self.env, service_factory=factory, allow_live_submit=True)
         with self.assertRaisesRegex(JimengAdapterError, "task_id"):
             query_video("../bad", self.env, factory)
 
@@ -88,10 +88,21 @@ class JimengVisualAdapterTests(unittest.TestCase):
         self.assertNotIn("sk-test", rendered)
         self.assertFalse(result["network_request_performed"])
 
+    def test_paid_submit_requires_explicit_opt_in_before_provider_factory(self):
+        factory = lambda config: self.fail("provider factory must not be called without opt-in")
+        with self.assertRaisesRegex(JimengAdapterError, "paid video submission is disabled"):
+            submit_video("test", environ=self.env, service_factory=factory)
+
+    def test_model_req_key_must_be_explicitly_configured(self):
+        env = dict(self.env)
+        env.pop("JIMENG_VIDEO_REQ_KEY")
+        with self.assertRaisesRegex(JimengAdapterError, "currently enabled product"):
+            sanitized_config(env)
+
     def test_non_success_api_code_is_rejected(self):
         service = FakeVisualService([{"code": 20001, "message": "bad request", "request_id": "r1"}])
         with self.assertRaisesRegex(JimengAdapterError, "code=20001"):
-            submit_video("test", environ=self.env, service_factory=self.factory_for(service))
+            submit_video("test", environ=self.env, service_factory=self.factory_for(service), allow_live_submit=True)
 
 
 if __name__ == "__main__":
