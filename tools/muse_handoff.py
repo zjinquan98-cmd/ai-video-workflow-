@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -174,7 +175,7 @@ def compile_handoff(input_path: Path, output_path: Path) -> dict[str, Any]:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary_name = tempfile.mkstemp(prefix="muse-handoff-", suffix=".tmp", dir=output_path.parent)
     try:
-        with open(fd, "w", encoding="utf-8", closefd=True) as handle:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(markdown)
         Path(temporary_name).replace(output_path)
     finally:
