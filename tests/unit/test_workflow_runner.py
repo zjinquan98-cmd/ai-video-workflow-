@@ -110,7 +110,7 @@ class WorkflowRunnerTests(unittest.TestCase):
             ]
             audio_input_payload = {
                 "project_id": plan["project_id"], "video_asset_id": "video001",
-                "video_file_name": "fixture-final.mp4", "video_sha256": "a" * 64,
+                "video_file_name": "fixture-final.mp4", "video_sha256": __import__("hashlib").sha256(video_fixture_bytes).hexdigest(),
                 "audio_stream_ordinal": 0, "reviewer_ref": "synthetic-reviewer-fixture",
                 "reviewed_at_utc": "2026-12-10T12:00:00+00:00",
                 "playback_completed": True, "reviewed_duration_seconds": 10.0,
