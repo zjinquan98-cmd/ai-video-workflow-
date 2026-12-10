@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check, _audio_listening_review_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check, _audio_listening_review_check, _path_has_symlink_component
 from tools.validate_artifact import validate
 
 
@@ -45,6 +45,19 @@ class ReleaseGateUnitTests(unittest.TestCase):
                     root / "review.json", root / "sync.json", root / "qc.json",
                 )
 
+
+    def test_release_output_path_guard_detects_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-output"
+            real.mkdir()
+            linked = root / "linked-output"
+            try:
+                linked.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            self.assertTrue(_path_has_symlink_component(linked / "release.json"))
+            self.assertFalse(_path_has_symlink_component(real / "release.json"))
 
     def test_shot_acceptance_blocks_acceptance_root_through_symlinked_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
