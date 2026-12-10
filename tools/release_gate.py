@@ -122,7 +122,7 @@ def _frame_evidence_integrity_check(manifest_path: Path, frame_manifest: dict[st
     evidence_root = manifest_path.parent.resolve()
     for sample in samples:
         image_name = sample.get("image_file")
-        if not isinstance(image_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg", image_name):
+        if not isinstance(image_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.jpg", image_name):
             return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest contains an unsafe image filename.")
         image_path = manifest_path.parent / image_name
         if image_path.is_symlink():
