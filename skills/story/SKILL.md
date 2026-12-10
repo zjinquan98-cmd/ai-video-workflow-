@@ -401,6 +401,16 @@ python -m tools.validate_artifact --schema story_concept --input path/to/story-c
 
 The concept contract records the premise, logline, genre, theme, dramatic question, synopsis, tone, audience, target duration, narrative perspective, emotional promise, production constraints, and evidence reference. The schema rejects empty or materially underdeveloped concept statements and synopsis, invalid duration, and duplicate genre/tone tags. It checks completeness and basic structure only; originality, clarity, emotional force, and feasibility still require human narrative review.
 
+7.5 Machine-Validated Dialogue Script
+
+When producing a structured `dialogue_script`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema dialogue_script --input path/to/dialogue-script.json
+```
+
+Dialogue is organized by scene and ordered beats. Each beat records speaker identity, delivery intent, spoken text, subtext, response-to references, and performance notes. Response references must resolve to earlier beats in the same scene; beat IDs and sequence numbers must be unique and contiguous. Empty spoken text must be explicitly marked as nonverbal. This prevents broken dialogue threading and ambiguous silent beats, but does not judge voice authenticity, subtext quality, timing, or performance; those require review against character motivation and scene intent.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
