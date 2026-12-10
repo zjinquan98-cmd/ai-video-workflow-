@@ -35,8 +35,10 @@ def archive_video(
     for label, value in (("project_id", project_id), ("shot_id", shot_id), ("platform", platform)):
         if not isinstance(value, str) or not SAFE_ID.fullmatch(value):
             raise MediaArchiveError(f"{label} must be a safe filesystem identifier")
+    if source.is_symlink():
+        raise MediaArchiveError("source must be an existing regular file, not a symlink")
     source = source.resolve()
-    if not source.is_file() or source.is_symlink():
+    if not source.is_file():
         raise MediaArchiveError("source must be an existing regular file, not a symlink")
     if source.suffix.lower() not in ALLOWED_SUFFIXES:
         raise MediaArchiveError("unsupported video file extension")
