@@ -246,6 +246,37 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(temporal_validate.returncode, 0, temporal_validate.stdout + temporal_validate.stderr)
 
+        # Synthetic reviewer fixture exercises the gate wiring only; it is not real human listening evidence.
+        from tools.media_sync_analyzer import probe_media
+        audio_review_input_path = self.directory / "audio-review-input.json"
+        audio_review_report_path = self.directory / "audio-review-report.json"
+        audio_categories = (
+            "dialogue_accuracy", "speaker_attribution", "intelligibility_pronunciation",
+            "voice_consistency", "foley_effects_realism_timing", "ambience_continuity",
+            "music_balance", "clipping_distortion_noise", "stereo_channel_integrity",
+            "audio_video_sync_perceived",
+        )
+        audio_review_input_path.write_text(json.dumps({
+            "project_id": "continuity-demo",
+            "video_asset_id": "known-event-v1",
+            "video_file_name": self.video.name,
+            "video_sha256": __import__("hashlib").sha256(self.video.read_bytes()).hexdigest(),
+            "audio_stream_ordinal": 0,
+            "reviewer_ref": "synthetic-integration-fixture-not-human",
+            "reviewed_at_utc": "2026-12-10T00:00:00Z",
+            "playback_completed": True,
+            "reviewed_duration_seconds": probe_media(self.video)["duration_seconds"],
+            "playback_method": "Synthetic integration fixture; no human listening performed.",
+            "assessments": {category: {"status": "PASS"} for category in audio_categories},
+        }), encoding="utf-8")
+        audio_review_validate = subprocess.run([
+            sys.executable, "-m", "tools.audio_review_validator",
+            "--video", str(self.video),
+            "--review", str(audio_review_input_path),
+            "--output", str(audio_review_report_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(audio_review_validate.returncode, 0, audio_review_validate.stdout + audio_review_validate.stderr)
+
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
@@ -265,12 +296,16 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--temporal-review-manifest", str(temporal_manifest_path),
             "--temporal-review-input", str(temporal_input_path),
             "--temporal-review-report", str(temporal_report_path),
+            "--audio-review-input", str(audio_review_input_path),
+            "--audio-review-report", str(audio_review_report_path),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 14)
+        self.assertEqual(release_report["pass_count"], 15)
+        audio_check = next(item for item in release_report["checks"] if item["check_id"] == "audio_listening_review")
+        self.assertEqual(audio_check["status"], "PASS")
         temporal_check = next(item for item in release_report["checks"] if item["check_id"] == "temporal_video_quality_review")
         self.assertEqual(temporal_check["status"], "PASS")
         self.assertIn("temporal evidence frames", temporal_check["details"])
@@ -312,6 +347,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--temporal-review-manifest", str(temporal_manifest_path),
             "--temporal-review-input", str(temporal_input_path),
             "--temporal-review-report", str(temporal_report_path),
+            "--audio-review-input", str(audio_review_input_path),
+            "--audio-review-report", str(audio_review_report_path),
             "--output", str(review_release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
@@ -340,6 +377,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "--temporal-review-manifest", str(temporal_manifest_path),
                 "--temporal-review-input", str(temporal_input_path),
                 "--temporal-review-report", str(temporal_report_path),
+            "--audio-review-input", str(audio_review_input_path),
+            "--audio-review-report", str(audio_review_report_path),
                 "--output", str(output),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
