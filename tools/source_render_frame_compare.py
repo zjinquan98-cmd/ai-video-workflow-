@@ -200,6 +200,47 @@ def build_source_render_comparison(
         raise
 
 
+def verify_source_render_comparison(
+    manifest_path: Path,
+    video_path: Path,
+    timeline_path: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    """Rebuild paired frame evidence and compare it byte-for-byte with the submitted manifest."""
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise SourceRenderComparisonError("source-render comparison manifest is missing or unsafe")
+    output_dir = manifest_path.parent
+    html_path = output_dir / "source-render-frame-comparison.html"
+    if output_dir.is_symlink() or html_path.is_symlink() or not html_path.is_file():
+        raise SourceRenderComparisonError("source-render comparison HTML review artifact is missing or unsafe")
+    try:
+        submitted = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SourceRenderComparisonError(f"cannot read source-render comparison manifest: {exc}") from exc
+    errors = validate_artifact("source_render_frame_comparison", submitted)
+    if errors:
+        raise SourceRenderComparisonError("comparison manifest contract invalid: " + "; ".join(errors))
+    with tempfile.TemporaryDirectory(prefix="source-render-recheck-") as temporary:
+        rebuilt = build_source_render_comparison(
+            video_path, timeline_path, archive_root, Path(temporary) / "rebuilt"
+        )
+    comparable = dict(submitted)
+    comparable.pop("generated_at_utc", None)
+    rebuilt_comparable = dict(rebuilt)
+    rebuilt_comparable.pop("generated_at_utc", None)
+    if comparable != rebuilt_comparable:
+        raise SourceRenderComparisonError(
+            "paired source/render frame evidence is stale or does not reproduce from current media and timeline"
+        )
+    return {
+        "status": "PASS",
+        "source_clip_count": rebuilt["source_clip_count"],
+        "pair_count": rebuilt["pair_count"],
+        "timeline_sha256": rebuilt["timeline_sha256"],
+        "video_sha256": rebuilt["rendered_video_sha256"],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path)
