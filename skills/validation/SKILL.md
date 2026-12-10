@@ -238,3 +238,20 @@ python -m tools.validate_artifact --schema visual_review_report --input path/to/
 ```
 
 The validator checks exact frame IDs and SHA-256 values, re-hashes the actual frame files, requires one review per extracted frame, and blocks a PASS if any category is FAIL, BLOCKED, or NOT RUN. It validates reviewer-authored findings; it does not itself recognize visual content.
+
+## Final Evidence-aggregated Release Gate
+
+After M04 continuity, frame extraction/review, audio onset measurement, and technical media QC are complete, execute the M07 release gate:
+
+```bash
+python -m tools.release_gate \
+  --video path/to/rendered-video.mp4 \
+  --continuity-sequence path/to/cross-shot-continuity-sequence.json \
+  --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \
+  --visual-review-report path/to/visual-review-report.json \
+  --media-sync-report path/to/media-sync-report.json \
+  --technical-qc-report path/to/media-technical-qc-report.json \
+  --output path/to/release-gate-report.json
+```
+
+The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
