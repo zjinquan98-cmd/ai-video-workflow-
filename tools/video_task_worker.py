@@ -586,7 +586,7 @@ def complete_manual_batch(
                         queue_path, task_id, assets[0]["path"], archive_root
                     )
                 else:
-                    result = _complete_manual_task_assets(
+                    result = _complete_manual_task_assets_unlocked(
                         queue_path, task_id, assets, archive_root
                     )
             results.append({
