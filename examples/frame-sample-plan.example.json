@@ -1,0 +1,27 @@
+{
+  "project_id": "example-project-001",
+  "video_asset_id": "render-v001",
+  "samples": [
+    {
+      "sample_id": "shot01_start",
+      "shot_id": "shot01",
+      "timestamp_seconds": 0,
+      "purpose": "shot_start",
+      "review_note": "Example only; replace with an actual reviewed shot boundary."
+    },
+    {
+      "sample_id": "shot01_mid",
+      "shot_id": "shot01",
+      "timestamp_seconds": 1.5,
+      "purpose": "shot_midpoint",
+      "review_note": "Example only; replace with actual project timecode."
+    },
+    {
+      "sample_id": "shot01_end",
+      "shot_id": "shot01",
+      "timestamp_seconds": 2.9,
+      "purpose": "shot_end",
+      "review_note": "Example only; must be earlier than actual video duration."
+    }
+  ]
+}
