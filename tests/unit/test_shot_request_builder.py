@@ -135,6 +135,44 @@ class ShotRequestBuilderTests(unittest.TestCase):
             with self.assertRaisesRegex(ShotBuildError, "M04 video-generation manifest invalid"):
                 compile_m04_artifact(m04, m05, root / "out.json")
 
+    def test_rejects_invalid_m05_audio_context_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            m04, m05, _ = fixtures(root)
+            envelope = json.loads(m05.read_text(encoding="utf-8"))
+            payload_path = m05.parent / envelope["artifacts"][0]["content_ref"]
+            payload = json.loads(payload_path.read_text(encoding="utf-8"))
+            payload["shots"][0].pop("audio_and_sync")
+            payload_path.write_text(json.dumps(payload), encoding="utf-8")
+            envelope["artifacts"][0]["sha256"] = hashlib.sha256(payload_path.read_bytes()).hexdigest()
+            m05.write_text(json.dumps(envelope), encoding="utf-8")
+            with self.assertRaisesRegex(ShotBuildError, "M05 shot audio context invalid"):
+                compile_m04_artifact(m04, m05, root / "out.json")
+
+    def test_rejects_m05_artifact_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            m04, m05, _ = fixtures(root)
+            envelope = json.loads(m05.read_text(encoding="utf-8"))
+            payload_path = m05.parent / envelope["artifacts"][0]["content_ref"]
+            payload_path.write_text(payload_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+            with self.assertRaisesRegex(ShotBuildError, "M05 artifact SHA-256"):
+                compile_m04_artifact(m04, m05, root / "out.json")
+
+    def test_rejects_m04_m05_project_id_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            m04, m05, _ = fixtures(root)
+            envelope = json.loads(m05.read_text(encoding="utf-8"))
+            payload_path = m05.parent / envelope["artifacts"][0]["content_ref"]
+            payload = json.loads(payload_path.read_text(encoding="utf-8"))
+            payload["project_id"] = "different-project"
+            payload_path.write_text(json.dumps(payload), encoding="utf-8")
+            envelope["artifacts"][0]["sha256"] = hashlib.sha256(payload_path.read_bytes()).hexdigest()
+            m05.write_text(json.dumps(envelope), encoding="utf-8")
+            with self.assertRaisesRegex(ShotBuildError, "project_id values must match exactly"):
+                compile_m04_artifact(m04, m05, root / "out.json")
+
     def test_rejects_audio_shot_set_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
