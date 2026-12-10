@@ -164,7 +164,7 @@
         "audio_cue_sheet"
       ],
       "condition_id": "native_audio_generation",
-      "condition": "Invoke only when the selected video generator must create native audio from the final prompt; skip for post-produced audio."
+      "condition": "Set true only when native-audio generation is explicitly selected and the exact model/interface capability has been verified; skip for post-produced audio or unknown/unsupported capability."
     },
     {
       "from": "M04",
