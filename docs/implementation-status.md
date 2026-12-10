@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #675](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48537409254) — PASS (364 unit/artifact tests, 9 FFmpeg integration tests, continuity stress test PASS).  
-**CI-tested commit:** `b1c3f0cca82196ee1e4d76fdc49354371ec8236f`  
-**Current main documentation commits:** `e7185917eb05259bcda5b5f2e7e764ae651ceb46`, `803f041a11d59a43d31f07bae3b6c13b4473c7ce` (documentation-only; not yet covered by a later CI run).
+**Latest full CI run:** [Run #678](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48538444651) — PASS (364 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
+**CI-tested commit:** `91917a779ea8a81d3e8498f00a3eced3a799cbf7`  
+**Scope:** unit/artifact validation, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
 
@@ -304,3 +304,12 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - This is still sampled evidence, not frame-by-frame motion analysis. It cannot independently judge motion coherence, physical plausibility, camera movement, transition quality, prompt adherence or audio. Human playback and review remain mandatory.
 - Verified by GitHub Actions run #663: 362 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The M07 integration path revalidated temporal evidence on clean and review-required release paths. Fixtures are synthetic and do not constitute a real Muse video review.
 
+
+
+### Muse quota-evidence reconciliation and handoff regression (2026-12-10)
+
+- Updated `tools/muse_handoff.py` to include the user-reported live account test: 10-second generation succeeded while weekly free quota showed 100% used; Additional Tokens UI changed from 999M to 997M; user reported no purchase or cash payment.
+- The handoff explicitly limits this evidence to the one account/test. Exact token debit, per-video price, current balance and future availability remain UNKNOWN; it requires fresh UI preflight and explicit approval before any potentially credit-consuming action.
+- Updated `tests/unit/test_muse_handoff.py` to assert the corrected evidence and uncertainty boundaries.
+- CI run #678 passed on `91917a779ea8a81d3e8498f00a3eced3a799cbf7`: 364 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS.
+- This verifies the handoff compiler and its regression test only. It does not access Muse, submit a generation, inspect the user's MP4 bytes, or complete visual/audio acceptance.
