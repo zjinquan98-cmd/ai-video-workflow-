@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,26 @@ class QueueError(RuntimeError):
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+
+
+@contextmanager
+def _queue_lock(path: Path):
+    """Fail-fast inter-process lock; stale locks require explicit operator reconciliation."""
+    lock_path = path.with_name(path.name + ".lock")
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise QueueError(f"queue is locked by another operation: {lock_path}; inspect and reconcile any stale lock before removing it") from exc
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"pid": os.getpid(), "created_at_utc": _now()}, handle)
+            handle.write("\\n")
+        yield
+    finally:
+        try:
+            lock_path.unlink()
+        except FileNotFoundError:
+            pass
 
 def _read(path: Path) -> dict[str, Any]:
     try:
@@ -103,58 +124,63 @@ def transition_task(
     path: Path, task_id: str, new_status: str, *, note: str = "",
     provider_task_id: str | None = None, result_path: str | None = None,
     retryable: bool = False, dispatch_record_path: str | None = None,
+    expected_status: str | None = None,
 ) -> dict[str, Any]:
-    data = _read(path)
-    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
-    if task is None:
-        raise QueueError(f"unknown task_id: {task_id}")
-    old = task["status"]
-    if new_status not in TRANSITIONS.get(old, set()):
-        raise QueueError(f"invalid task transition: {old} -> {new_status}")
-    if old == "PENDING" and new_status == "SUBMITTING":
-        if task["attempts"] >= task["max_attempts"]:
-            raise QueueError("maximum attempts reached")
-        task["attempts"] += 1
-    if new_status == "SUBMITTED" and not provider_task_id:
-        raise QueueError("SUBMITTED requires a provider_task_id")
-    if new_status == "SUCCEEDED":
-        if not result_path:
-            raise QueueError("SUCCEEDED requires a verified result_path")
-        result_file = Path(result_path)
-        if not result_file.is_file() or result_file.is_symlink():
-            raise QueueError("SUCCEEDED result_path must point to an existing regular media file")
-    if new_status == "FAILED" and retryable and old != "SUBMITTING":
-        raise QueueError("retryable may only be asserted for a failure before provider submission")
-    task.update({"status": new_status, "retryable": bool(retryable) if new_status == "FAILED" else False,
-                 "provider_task_id": provider_task_id or task.get("provider_task_id"),
-                 "result_path": result_path or task.get("result_path"),
-                 "dispatch_record_path": dispatch_record_path or task.get("dispatch_record_path"),
-                 "error": note if new_status == "FAILED" else None})
-    task["history"].append({"status": new_status, "at_utc": _now(), "note": note})
-    data["updated_at_utc"] = _now()
-    _write(path, data)
-    return task
+    with _queue_lock(path):
+        data = _read(path)
+        task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+        if task is None:
+            raise QueueError(f"unknown task_id: {task_id}")
+        old = task["status"]
+        if expected_status is not None and old != expected_status:
+            raise QueueError(f"task claim conflict: expected {expected_status}, found {old}")
+        if new_status not in TRANSITIONS.get(old, set()):
+            raise QueueError(f"invalid task transition: {old} -> {new_status}")
+        if old == "PENDING" and new_status == "SUBMITTING":
+            if task["attempts"] >= task["max_attempts"]:
+                raise QueueError("maximum attempts reached")
+            task["attempts"] += 1
+        if new_status == "SUBMITTED" and not provider_task_id:
+            raise QueueError("SUBMITTED requires a provider_task_id")
+        if new_status == "SUCCEEDED":
+            if not result_path:
+                raise QueueError("SUCCEEDED requires a verified result_path")
+            result_file = Path(result_path)
+            if not result_file.is_file() or result_file.is_symlink():
+                raise QueueError("SUCCEEDED result_path must point to an existing regular media file")
+        if new_status == "FAILED" and retryable and old != "SUBMITTING":
+            raise QueueError("retryable may only be asserted for a failure before provider submission")
+        task.update({"status": new_status, "retryable": bool(retryable) if new_status == "FAILED" else False,
+                     "provider_task_id": provider_task_id or task.get("provider_task_id"),
+                     "result_path": result_path or task.get("result_path"),
+                     "dispatch_record_path": dispatch_record_path or task.get("dispatch_record_path"),
+                     "error": note if new_status == "FAILED" else None})
+        task["history"].append({"status": new_status, "at_utc": _now(), "note": note})
+        data["updated_at_utc"] = _now()
+        _write(path, data)
+        return task
 
 
 def retry_task(path: Path, task_id: str, *, confirm_no_provider_task: bool = False) -> dict[str, Any]:
     if confirm_no_provider_task is not True:
         raise QueueError("retry requires explicit confirmation that no provider task was created")
-    data = _read(path)
-    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
-    if task is None:
-        raise QueueError(f"unknown task_id: {task_id}")
-    if task["status"] != "FAILED" or not task["retryable"]:
-        raise QueueError("only confirmed pre-submission failures may be retried")
-    if task["attempts"] >= task["max_attempts"]:
-        raise QueueError("maximum attempts reached")
-    task["status"] = "PENDING"
-    task["retryable"] = False
-    task["error"] = None
-    task["history"].append({"status": "PENDING", "at_utc": _now(),
-                            "note": "Explicit retry after confirming no provider task exists."})
-    data["updated_at_utc"] = _now()
-    _write(path, data)
-    return task
+    with _queue_lock(path):
+        data = _read(path)
+        task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+        if task is None:
+            raise QueueError(f"unknown task_id: {task_id}")
+        if task["status"] != "FAILED" or not task["retryable"]:
+            raise QueueError("only confirmed pre-submission failures may be retried")
+        if task["attempts"] >= task["max_attempts"]:
+            raise QueueError("maximum attempts reached")
+        task["status"] = "PENDING"
+        task["retryable"] = False
+        task["error"] = None
+        task["history"].append({"status": "PENDING", "at_utc": _now(),
+                                "note": "Explicit retry after confirming no provider task exists."})
+        data["updated_at_utc"] = _now()
+        _write(path, data)
+        return task
 
 
 def main() -> int:
