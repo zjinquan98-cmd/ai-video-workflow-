@@ -132,6 +132,10 @@ python -m tools.validate_artifact --schema media_sync_report --input path/to/med
 
 The analyzer uses ffprobe/ffmpeg to extract the actual audio track and measure RMS onset against reviewer-supplied visual timestamps. It does not infer visual events or measure phoneme-level lip sync. A successful synthetic integration test does not mean a production video has been inspected.
 
+The frame sampler extracts timestamped frames with SHA-256 evidence. The visual review validator requires human-authored PASS/FAIL/BLOCKED/NOT RUN assessments for identity, wardrobe, props, screen direction, eyeline, spatial, lighting, and camera continuity, tied to the exact frame hashes. It validates evidence integrity and completeness, not the semantic correctness of the review.
+
+The technical QC analyzer detects black intervals, frozen frames, silence, and sample-level volume. Findings require editorial disposition and are not automatically defects.
+
 ## Frame evidence collection
 
 After reviewing the shot list, prepare a frame-sample plan and extract representative frames from the actual rendered video:
@@ -189,7 +193,7 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #201](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750): **126 unit tests and 3 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.402 seconds**.
+The latest verified CI run is [Run #223](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48457633052): **135 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.434 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
