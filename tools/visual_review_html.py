@@ -223,7 +223,9 @@ function candidateCard(container,item,index,kind){
   card.append(el("p","",item.observation));card.append(el("p","muted","证据描述："+item.evidence_detail));
  }else{card.append(el("div","badge",item.category));card.append(el("p","",item.reason));}
  const choice=select(kind==="finding"?["CONFIRMED","REJECTED","NEEDS_RECHECK"]:["ACKNOWLEDGED","DISAGREE"],"请选择人工结论");
+ choice.setAttribute("aria-label",kind==="finding"?"AI 建议 #"+(index+1)+"：人工结论":"不可观察项目 #"+(index+1)+"：人工结论");
  const notes=textarea();notes.placeholder="必填：说明判断依据";
+ notes.setAttribute("aria-label",kind==="finding"?"AI 建议 #"+(index+1)+"：审核备注":"不可观察项目 #"+(index+1)+"：审核备注");
  card.append(el("label","","人工结论"));card.append(choice);card.append(el("label","","审核备注（必填）"));card.append(notes);
  const state={choice,notes};(kind==="finding"?findingsState:unobservableState).push(state);
  choice.addEventListener("change",updateProgress);notes.addEventListener("input",updateProgress);container.append(card);
@@ -242,9 +244,11 @@ for(const id of frameIds){
  card.append(el("details",""));const details=card.lastChild;details.append(el("summary","","查看批准的连续性上下文"));const pre=el("pre","muted",JSON.stringify(context,null,2));details.append(pre);
  assessments[id]={};
  for(const cat of D.categories){
-  const wrap=el("div","item");wrap.append(el("h3","",cat));
+  const wrap=el("div","item");wrap.setAttribute("role","group");wrap.setAttribute("aria-label",cat+"：连续性审核");wrap.append(el("h3","",cat));
   const status=select(["PASS","FAIL","BLOCKED","NOT RUN"],"选择人工评估");
+  status.setAttribute("aria-label",cat+"：人工评估状态");
   const notes=textarea();notes.placeholder="FAIL / BLOCKED / NOT RUN 必须填写依据";
+  notes.setAttribute("aria-label",cat+"：审核备注");
   wrap.append(status,notes);card.append(wrap);assessments[id][cat]={status,notes};
   status.addEventListener("change",updateProgress);notes.addEventListener("input",updateProgress);
  }
