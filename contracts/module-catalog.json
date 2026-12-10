@@ -274,6 +274,7 @@
     "shot_media_acceptance": "contracts/shot-media-acceptance.schema.json",
     "frame_sample_plan": "contracts/frame-sample-plan.schema.json",
     "edited_video": "contracts/edited-video.schema.json",
-    "export_manifest": "contracts/export-manifest.schema.json"
+    "export_manifest": "contracts/export-manifest.schema.json",
+    "release_gate_execution_manifest": "contracts/release-gate-execution-manifest.schema.json"
   }
 }
