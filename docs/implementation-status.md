@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #372](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476612656)  
-**Verified commit:** `6e358dd789b9ea62678e0c1815c6f248d9fc6aa5`
+**Latest verified CI run:** [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132)  
+**Verified commit:** `18f178cb7404608b09391b00465840ec2908aab8`
 
 ## Implemented
 
@@ -88,10 +88,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 228 tests | [Run #372](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476612656) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #372](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476612656) |
+| Complete unit suite | PASS — 228 tests | [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.611 seconds | Run #372 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.401 seconds | Run #373 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
