@@ -834,3 +834,8 @@ This is an actual audio-track measurement when run against a real rendered file.
 ## Per-shot audio continuity handoff to video generation
 
 In addition to the cue sheet and synchronization references, M05 must emit exactly one `shot_audio_context` artifact conforming to `contracts/shot-audio-context.schema.json`. It must contain exactly one entry for every M04 shot ID, with no missing, extra, or duplicate shots. Each entry summarizes the approved dialogue, ambience, Foley, effects, music policy, visible sound-source timing, synchronization points, and any intentional silence. Include the relevant `cue_ids`; use an empty list only when the shot intentionally has no cues and explain that decision in `audio_and_sync`. Do not claim measured synchronization unless it was measured against actual media.
+
+
+## Exact shot alignment with M04
+
+Consume the M04 `video_generation_requests` artifact passed through the module handoff. Use its ordered `shot_id` set as the authoritative video-generation shot set. Emit one `shot_audio_context` entry for every M04 shot, including intentional-silence entries; do not invent extra shots, omit shots, or rename IDs. This artifact is required for local queue compilation, which rejects any mismatch.
