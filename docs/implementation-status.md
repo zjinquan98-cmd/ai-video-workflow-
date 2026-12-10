@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #694](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48543313210) — PASS (374 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
-**CI-tested commit:** `06dcca8a0b678564a20979b49b1de172bd4c30a2`  
+**Latest full CI run:** [Run #756](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48556752721) — PASS (391 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS in 1.207 seconds).  
+**CI-tested commit:** `8b21a9ef8b9e55b88d9b2b0a200b1b8aca995eee`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
