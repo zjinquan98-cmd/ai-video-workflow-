@@ -154,11 +154,12 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--silence-min-seconds", "10",
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
-        acceptance_root = self.directory / "shot-acceptance"
+        archive_root = self.directory / "archive"
+        acceptance_root = archive_root / "continuity-demo"
         archived_video_paths = []
         for shot_id in ("SH01", "SH02"):
             archived = archive_video(
-                self.video, acceptance_root, "continuity-demo", shot_id, "muse"
+                self.video, archive_root, "continuity-demo", shot_id, "muse"
             )
             request = {
                 "project_id": "continuity-demo",
