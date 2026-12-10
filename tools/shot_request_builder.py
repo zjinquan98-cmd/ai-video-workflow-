@@ -104,7 +104,7 @@ def compile_m04_artifact(envelope_path: Path, audio_envelope_path: Path, output_
     audio_ids = [item["shot_id"] for item in audio_payload["shots"]]
     shot_ids = [item["shot_id"] for item in payload["shots"]]
     if len(audio_ids) != len(set(audio_ids)) or audio_ids != shot_ids:
-        raise ShotBuildError("M05 audio context shot IDs and order must match M04 exactly, with no duplicates")
+        raise ShotBuildError("M05 audio context shot IDs must match M04 exactly and preserve order, with no duplicates")
     audio_by_shot = {item["shot_id"]: item for item in audio_payload["shots"]}
 
     requests: list[dict[str, Any]] = []
