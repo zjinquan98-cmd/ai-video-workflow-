@@ -123,7 +123,7 @@ def compile_m04_artifact(envelope_path: Path, audio_envelope_path: Path, output_
             f"[{CONTEXT_LABELS[key]}]\n{context[key]}"
             for key in CONTEXT_LABELS
         )
-        prompt = shot["prompt"].rstrip() + "\n\n[SHOT-SPECIFIC CONTINUITY CONTRACT]\n" + context_block
+        prompt = shot["prompt"] + "\n\n[SHOT-SPECIFIC CONTINUITY CONTRACT]\n" + context_block
         request: dict[str, Any] = {
             "schema_version": "1.0.0",
             "project_id": project_id,
