@@ -14,6 +14,7 @@ from tools.media_qc_analyzer import probe, MediaQCError
 from tools.validate_artifact import validate as validate_artifact
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+MAX_PARENT_LINEAGE_DEPTH = 32
 
 
 class TimelineAssetProvenanceError(RuntimeError):
@@ -53,8 +54,13 @@ def _verify_parent_chain(
     manifest: dict[str, Any],
     clip_id: str,
     visited: set[str] | None = None,
+    depth: int = 0,
 ) -> None:
-    """Verify every archived ancestor and reject cycles in the asset lineage."""
+    """Verify every archived ancestor and reject cycles or excessive lineage depth."""
+    if depth > MAX_PARENT_LINEAGE_DEPTH:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: asset parent lineage exceeds maximum depth {MAX_PARENT_LINEAGE_DEPTH}"
+        )
     visited = set() if visited is None else visited
     if asset_id in visited:
         raise TimelineAssetProvenanceError(
@@ -137,7 +143,7 @@ def _verify_parent_chain(
             f"clip {clip_id}: parent asset SHA-256 differs from child lineage or parent manifest"
         )
     _verify_parent_chain(
-        root, project_id, shot_id, parent_id, parent_manifest, clip_id, visited
+        root, project_id, shot_id, parent_id, parent_manifest, clip_id, visited, depth + 1
     )
 
 
