@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a validated M04 shot-request artifact into queue-ready provider requests."""
+"""Compile verified M04 shot prompts and M05 audio context into queue-ready requests."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,7 @@ from tools.video_generation_router import validate_request, VideoRoutingError
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_SCHEMA = ROOT / "contracts" / "video-generation-manifest.schema.json"
+AUDIO_SCHEMA = ROOT / "contracts" / "shot-audio-context.schema.json"
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 CONTEXT_LABELS = {
     "character_identity_and_state": "CHARACTER IDENTITY AND STATE",
@@ -42,6 +43,33 @@ def _load_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def _verified_module_payload(envelope_path: Path, module_id: str, artifact_type: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    envelope = _load_json(envelope_path)
+    if envelope.get("module_id") != module_id:
+        raise ShotBuildError(f"source envelope must belong to {module_id}")
+    if envelope.get("status") != "PASS":
+        raise ShotBuildError(f"{module_id} envelope must have PASS status before queue compilation")
+    matches = [item for item in envelope.get("artifacts", []) if item.get("artifact_type") == artifact_type]
+    if len(matches) != 1:
+        raise ShotBuildError(f"{module_id} envelope must declare exactly one {artifact_type} artifact")
+    artifact = matches[0]
+    relative = Path(artifact.get("content_ref", ""))
+    if relative.is_absolute():
+        raise ShotBuildError(f"{module_id} artifact content_ref must be relative to its task output directory")
+    task_root = envelope_path.parent.resolve()
+    candidate_path = task_root / relative
+    if candidate_path.is_symlink():
+        raise ShotBuildError(f"{module_id} artifact payload must not be a symlink")
+    payload_path = candidate_path.resolve()
+    if task_root not in payload_path.parents or not payload_path.is_file():
+        raise ShotBuildError(f"{module_id} artifact payload is missing or escapes its task output directory")
+    expected_hash = artifact.get("sha256")
+    actual_hash = hashlib.sha256(payload_path.read_bytes()).hexdigest()
+    if not expected_hash or expected_hash.lower() != actual_hash:
+        raise ShotBuildError(f"{module_id} artifact SHA-256 does not match the persisted payload")
+    return envelope, _load_json(payload_path)
+
+
 def _validate_manifest(payload: dict[str, Any]) -> None:
     schema = json.loads(MANIFEST_SCHEMA.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -56,43 +84,40 @@ def _validate_manifest(payload: dict[str, Any]) -> None:
         raise ShotBuildError("M04 manifest contains duplicate shot_id values")
 
 
-def compile_m04_artifact(envelope_path: Path, output_path: Path) -> list[dict[str, Any]]:
-    envelope = _load_json(envelope_path)
-    if envelope.get("module_id") != "M04":
-        raise ShotBuildError("source envelope must belong to M04")
-    if envelope.get("status") != "PASS":
-        raise ShotBuildError("M04 envelope must have PASS status before queue compilation")
+def compile_m04_artifact(envelope_path: Path, audio_envelope_path: Path, output_path: Path) -> list[dict[str, Any]]:
+    envelope, payload = _verified_module_payload(envelope_path, "M04", "video_generation_requests")
+    audio_envelope, audio_payload = _verified_module_payload(audio_envelope_path, "M05", "shot_audio_context")
     project_id = envelope.get("project_id")
     if not isinstance(project_id, str) or not project_id:
         raise ShotBuildError("M04 envelope has no valid project_id")
+    if audio_envelope.get("project_id") != project_id or audio_payload.get("project_id") != project_id:
+        raise ShotBuildError("M04 and M05 project_id values must match exactly")
 
-    matches = [item for item in envelope.get("artifacts", [])
-               if item.get("artifact_type") == "video_generation_requests"]
-    if len(matches) != 1:
-        raise ShotBuildError("M04 envelope must declare exactly one video_generation_requests artifact")
-    artifact = matches[0]
-    relative = Path(artifact.get("content_ref", ""))
-    if relative.is_absolute():
-        raise ShotBuildError("M04 artifact content_ref must be relative to its task output directory")
-    task_root = envelope_path.parent.resolve()
-    candidate_path = task_root / relative
-    if candidate_path.is_symlink():
-        raise ShotBuildError("M04 artifact payload must not be a symlink")
-    payload_path = candidate_path.resolve()
-    if task_root not in payload_path.parents or not payload_path.is_file():
-        raise ShotBuildError("M04 artifact payload is missing or escapes its task output directory")
-    expected_hash = artifact.get("sha256")
-    actual_hash = hashlib.sha256(payload_path.read_bytes()).hexdigest()
-    if not expected_hash or expected_hash.lower() != actual_hash:
-        raise ShotBuildError("M04 artifact SHA-256 does not match the persisted payload")
-
-    payload = _load_json(payload_path)
     _validate_manifest(payload)
+    audio_schema = json.loads(AUDIO_SCHEMA.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(audio_schema)
+    audio_errors = list(Draft202012Validator(audio_schema).iter_errors(audio_payload))
+    if audio_errors:
+        raise ShotBuildError("M05 shot audio context invalid: " + "; ".join(
+            f"{'/'.join(map(str, error.absolute_path)) or '/'}: {error.message}" for error in audio_errors
+        ))
+    audio_by_shot = {item["shot_id"]: item for item in audio_payload["shots"]}
+    shot_ids = [item["shot_id"] for item in payload["shots"]]
+    if len(audio_by_shot) != len(audio_payload["shots"]) or set(audio_by_shot) != set(shot_ids):
+        raise ShotBuildError("M05 audio context shot IDs must match M04 shot IDs exactly, with no duplicates")
+
     requests: list[dict[str, Any]] = []
     for shot in payload["shots"]:
         if not SAFE_ID.fullmatch(shot["shot_id"]):
             raise ShotBuildError(f"unsafe shot_id: {shot['shot_id']!r}")
-        context = shot["continuity_context"]
+        context = dict(shot["continuity_context"])
+        audio = audio_by_shot[shot["shot_id"]]
+        cue_ids = audio["cue_ids"]
+        audio_detail = audio["audio_and_sync"]
+        if audio.get("mix_notes"):
+            audio_detail += "\nMix notes: " + audio["mix_notes"]
+        audio_detail += "\nCue IDs: " + (", ".join(cue_ids) if cue_ids else "none (intentional silence)")
+        context["audio_and_sync"] += "\n\nM05 APPROVED SHOT AUDIO PLAN:\n" + audio_detail
         context_block = "\n\n".join(
             f"[{CONTEXT_LABELS[key]}]\n{context[key]}"
             for key in CONTEXT_LABELS
@@ -105,6 +130,7 @@ def compile_m04_artifact(envelope_path: Path, output_path: Path) -> list[dict[st
             "platform": shot["platform"],
             "prompt": prompt,
             "continuity_context": context,
+            "audio_cue_ids": cue_ids,
         }
         request.update(shot.get("platform_options", {}))
         try:
@@ -129,10 +155,11 @@ def compile_m04_artifact(envelope_path: Path, output_path: Path) -> list[dict[st
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--m04-envelope", required=True, type=Path)
+    parser.add_argument("--m05-envelope", required=True, type=Path, help="PASS M05 envelope with shot_audio_context artifact")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        requests = compile_m04_artifact(args.m04_envelope, args.output)
+        requests = compile_m04_artifact(args.m04_envelope, args.m05_envelope, args.output)
     except (OSError, ValueError, ShotBuildError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False))
         return 2
