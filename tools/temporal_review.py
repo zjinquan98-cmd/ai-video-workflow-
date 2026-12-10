@@ -50,7 +50,10 @@ def _sequence_sha256(frames: list[dict[str, Any]]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _write_html(sequences: list[dict[str, Any]], output: Path, root: Path) -> None:
+def _write_html(
+    sequences: list[dict[str, Any]], temporal_samples: list[dict[str, Any]],
+    cut_boundaries: list[dict[str, Any]], output: Path, root: Path,
+) -> None:
     sections = []
     for sequence in sequences:
         cards = []
@@ -66,6 +69,18 @@ def _write_html(sequences: list[dict[str, Any]], output: Path, root: Path) -> No
             f'<p>Timeline {sequence["timeline_start_seconds"]:.3f}s – '
             f'{sequence["timeline_end_seconds"]:.3f}s</p><div class="frames">{"".join(cards)}</div></section>'
         )
+    def temporal_cards(items: list[dict[str, Any]]) -> str:
+        cards = []
+        for frame in items:
+            data = base64.b64encode((root / frame["image_file"]).read_bytes()).decode("ascii")
+            cards.append(
+                f'<figure><figcaption>{html.escape(frame["clip_id"])} · '
+                f'{frame["timestamp_seconds"]:.3f}s · source {frame["source_timestamp_seconds"]:.3f}s</figcaption>'
+                f'<img loading="lazy" src="data:image/jpeg;base64,{data}" alt="dense temporal review frame"></figure>'
+            )
+        return "".join(cards)
+    motion_html = temporal_cards([item for item in temporal_samples if item["purpose"] == "motion_sequence"])
+    boundary_html = temporal_cards([item for item in temporal_samples if item["purpose"] == "cut_boundary"])
     page = (
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -73,18 +88,25 @@ def _write_html(sequences: list[dict[str, Any]], output: Path, root: Path) -> No
         'body{font-family:system-ui,sans-serif;margin:18px;background:#f4f4f4;color:#222}'
         'section{background:#fff;padding:14px;margin:0 0 16px;border-radius:10px}'
         '.frames{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}'
+        '.dense{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}'
         'figure{margin:0;min-width:0}img{width:100%;height:auto;display:block}'
         'figcaption{font-size:12px;font-weight:600;margin:5px 0}'
-        '@media(max-width:700px){.frames{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+        '@media(max-width:700px){.frames{grid-template-columns:repeat(2,minmax(0,1fr))}.dense{grid-template-columns:repeat(2,minmax(0,1fr))}}'
         '</style><h1>视频时间连续性审查</h1>'
-        '<p>每个片段按时间顺序抽取五帧。静态抽帧不能证明完整运动轨迹；请结合原视频播放进行人工判断。</p>'
-        + "".join(sections) + "</html>"
+        '<p>五点镜头摘要之外，增加每 0.5 秒连续采样及剪辑边界前后每 0.1 秒加密采样。请结合原视频播放人工判断。</p>'
+        + "".join(sections)
+        + '<section><h2>连续运动序列</h2><div class="dense">' + motion_html + '</div></section>'
+        + '<section><h2>剪辑边界加密序列</h2><div class="dense">' + boundary_html + '</div></section></html>'
     )
     output.write_text(page, encoding="utf-8")
 
 
 def build_temporal_evidence(
-    video_path: Path, timeline_path: Path, archive_root: Path, output_dir: Path
+    video_path: Path, timeline_path: Path, archive_root: Path, output_dir: Path,
+    motion_interval_seconds: float = 0.5,
+    boundary_window_seconds: float = 0.5,
+    boundary_interval_seconds: float = 0.1,
+    max_temporal_frames: int = 5000,
 ) -> dict[str, Any]:
     for label, path in (("video", video_path), ("timeline", timeline_path)):
         if path.is_symlink() or not path.is_file():
@@ -93,6 +115,14 @@ def build_temporal_evidence(
         raise TemporalReviewError("archive root must be an existing non-symlink directory")
     if output_dir.exists() or output_dir.is_symlink():
         raise TemporalReviewError("temporal evidence output directory must not already exist")
+    if not (0 < motion_interval_seconds <= 10):
+        raise TemporalReviewError("motion interval must be greater than 0 and at most 10 seconds")
+    if not (0 < boundary_window_seconds <= 5):
+        raise TemporalReviewError("boundary window must be greater than 0 and at most 5 seconds")
+    if not (0 < boundary_interval_seconds <= 0.5):
+        raise TemporalReviewError("boundary interval must be greater than 0 and at most 0.5 seconds")
+    if not (1 <= max_temporal_frames <= 10000):
+        raise TemporalReviewError("max temporal frames must be between 1 and 10000")
     timeline = _read_json(timeline_path, "edit timeline")
     errors = validate_artifact("edit_timeline", timeline)
     if errors:
@@ -108,7 +138,12 @@ def build_temporal_evidence(
     scale = _time_scale(timeline["timebase"])
     verified = {item["clip_id"]: item for item in source_report["clips"]}
     clips = [
-        clip for track in timeline["tracks"] if track["track_type"] == "video"
+        {**clip, "track_id": track["track_id"],
+         "start_seconds": float(clip["timeline_start"]) * scale,
+         "end_seconds": float(clip["timeline_end"]) * scale,
+         "source_start_seconds": float(clip["source_in"]) * scale,
+         "source_end_seconds": float(clip["source_out"]) * scale}
+        for track in timeline["tracks"] if track["track_type"] == "video"
         for clip in track["clips"]
     ]
     if not clips or len(verified) != len(clips):
@@ -120,8 +155,7 @@ def build_temporal_evidence(
         clip_id, shot_id = clip["clip_id"], clip.get("shot_id", "")
         if not SAFE_ID.fullmatch(clip_id) or not SAFE_ID.fullmatch(shot_id):
             raise TemporalReviewError(f"unsafe clip/shot ID: {clip_id!r}/{shot_id!r}")
-        start = float(clip["timeline_start"]) * scale
-        end = float(clip["timeline_end"]) * scale
+        start, end = clip["start_seconds"], clip["end_seconds"]
         if end <= start or end > float(duration) + 0.001:
             raise TemporalReviewError(f"clip {clip_id} timeline interval is outside final video duration")
         frames = []
@@ -129,31 +163,104 @@ def build_temporal_evidence(
             timestamp = round(start + (end - start) * fraction, 6)
             image_name = f"{clip_id}_{label.replace('%','pct')}.jpg"
             image_path = output_dir / image_name
-            extract_frame(video_path, timestamp, image_path)
-            dimensions = probe_frame(image_path)
+            try:
+                extract_frame(video_path, timestamp, image_path)
+                dimensions = probe_frame(image_path)
+            except FrameSamplerError as exc:
+                raise TemporalReviewError(f"cannot extract summary frame for {clip_id}: {exc}") from exc
             frames.append({
-                "position": label,
-                "timestamp_seconds": timestamp,
-                "image_file": image_name,
-                "sha256": sha256_file(image_path),
-                "file_size_bytes": image_path.stat().st_size,
-                **dimensions,
+                "position": label, "timestamp_seconds": timestamp,
+                "image_file": image_name, "sha256": sha256_file(image_path),
+                "file_size_bytes": image_path.stat().st_size, **dimensions,
             })
         source = verified[clip_id]
         sequences.append({
-            "clip_id": clip_id,
-            "shot_id": shot_id,
-            "asset_id": source["asset_id"],
-            "asset_version": source["asset_version"],
+            "clip_id": clip_id, "shot_id": shot_id,
+            "asset_id": source["asset_id"], "asset_version": source["asset_version"],
             "source_asset_sha256": source["sha256"],
             "timeline_start_seconds": round(start, 6),
             "timeline_end_seconds": round(end, 6),
-            "sequence_sha256": _sequence_sha256(frames),
-            "frames": frames,
+            "sequence_sha256": _sequence_sha256(frames), "frames": frames,
         })
         frame_count += len(frames)
+
+    temporal_plan: dict[int, dict[str, Any]] = {}
+    def add_temporal_sample(timestamp: float, purpose: str, boundary_id: str | None = None) -> None:
+        timestamp = round(timestamp, 6)
+        if timestamp < 0 or timestamp >= float(duration):
+            return
+        active = [clip for clip in clips if clip["start_seconds"] <= timestamp < clip["end_seconds"]]
+        if not active:
+            return
+        active.sort(key=lambda item: (item["start_seconds"], item["track_id"], item["clip_id"]))
+        clip = active[-1]
+        fraction = (timestamp - clip["start_seconds"]) / (clip["end_seconds"] - clip["start_seconds"])
+        source_timestamp = clip["source_start_seconds"] + (
+            clip["source_end_seconds"] - clip["source_start_seconds"]
+        ) * fraction
+        key = int(round(timestamp * 1_000_000))
+        previous = temporal_plan.get(key)
+        if previous is None or purpose == "cut_boundary":
+            temporal_plan[key] = {
+                "clip_id": clip["clip_id"], "shot_id": clip["shot_id"],
+                "track_id": clip["track_id"], "purpose": purpose,
+                "timestamp_seconds": timestamp,
+                "source_timestamp_seconds": round(source_timestamp, 6),
+                "boundary_id": boundary_id,
+            }
+    for clip in clips:
+        count = int((clip["end_seconds"] - clip["start_seconds"]) // motion_interval_seconds) + 1
+        for index in range(count):
+            add_temporal_sample(clip["start_seconds"] + index * motion_interval_seconds, "motion_sequence")
+    boundaries = []
+    by_track: dict[str, list[dict[str, Any]]] = {}
+    for clip in clips:
+        by_track.setdefault(clip["track_id"], []).append(clip)
+    for track_clips in by_track.values():
+        track_clips.sort(key=lambda item: (item["start_seconds"], item["end_seconds"], item["clip_id"]))
+        for outgoing, incoming in zip(track_clips, track_clips[1:]):
+            if abs(outgoing["end_seconds"] - incoming["start_seconds"]) > 0.001:
+                continue
+            boundary = (outgoing["end_seconds"] + incoming["start_seconds"]) / 2
+            boundary_id = f'{outgoing["clip_id"]}_to_{incoming["clip_id"]}'
+            steps = int(round(boundary_window_seconds / boundary_interval_seconds))
+            before_count = len(temporal_plan)
+            for index in range(-steps, steps + 1):
+                add_temporal_sample(
+                    boundary + index * boundary_interval_seconds,
+                    "cut_boundary", boundary_id,
+                )
+            boundary_frames = sum(1 for item in temporal_plan.values() if item["boundary_id"] == boundary_id)
+            boundaries.append({
+                "boundary_id": boundary_id,
+                "outgoing_clip_id": outgoing["clip_id"],
+                "incoming_clip_id": incoming["clip_id"],
+                "boundary_seconds": round(boundary, 6),
+                "frame_count": boundary_frames,
+            })
+    temporal_items = [temporal_plan[key] for key in sorted(temporal_plan)]
+    if len(temporal_items) > max_temporal_frames:
+        raise TemporalReviewError(
+            f"temporal sample plan contains {len(temporal_items)} frames, exceeding "
+            f"max_temporal_frames={max_temporal_frames}; increase interval or reduce boundary density"
+        )
+    temporal_samples = []
+    for index, item in enumerate(temporal_items):
+        image_name = f"temporal_{index:06d}.jpg"
+        image_path = output_dir / image_name
+        try:
+            extract_frame(video_path, item["timestamp_seconds"], image_path)
+            dimensions = probe_frame(image_path)
+        except FrameSamplerError as exc:
+            raise TemporalReviewError(
+                f"cannot extract/decode temporal frame at {item['timestamp_seconds']:.3f}s: {exc}"
+            ) from exc
+        temporal_samples.append({
+            **item, "image_file": image_name, "sha256": sha256_file(image_path),
+            "file_size_bytes": image_path.stat().st_size, **dimensions,
+        })
     html_path = output_dir / "temporal-review.html"
-    _write_html(sequences, html_path, output_dir)
+    _write_html(sequences, temporal_samples, boundaries, html_path, output_dir)
     manifest = {
         "manifest_version": "1.0.0",
         "project_id": timeline["project_id"],
@@ -165,16 +272,23 @@ def build_temporal_evidence(
         "clip_count": len(clips),
         "sequence_count": len(sequences),
         "frame_count": frame_count,
+        "temporal_sample_count": len(temporal_samples),
+        "cut_boundary_frame_count": sum(1 for item in temporal_samples if item["purpose"] == "cut_boundary"),
+        "motion_interval_seconds": motion_interval_seconds,
+        "boundary_window_seconds": boundary_window_seconds,
+        "boundary_interval_seconds": boundary_interval_seconds,
+        "temporal_samples": temporal_samples,
+        "cut_boundaries": boundaries,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "review_html": {
-            "file_name": html_path.name,
-            "sha256": sha256_file(html_path),
+            "file_name": html_path.name, "sha256": sha256_file(html_path),
             "file_size_bytes": html_path.stat().st_size,
         },
         "sequences": sequences,
         "review_boundary": (
-            "Five ordered still frames per clip provide temporal sampling evidence only. "
-            "They do not prove continuous motion, physical correctness, prompt adherence, or visual quality."
+            "Five ordered summary frames per clip plus dense temporal and cut-boundary samples "
+            "provide evidence for human review only. They do not prove complete motion, physical "
+            "correctness, prompt adherence, camera quality, or visual equivalence."
         ),
     }
     errors = validate_artifact("temporal_review_manifest", manifest)
