@@ -186,7 +186,7 @@ def _frame_plan_provenance_check(
 ) -> dict[str, str]:
     if timeline_path is None or plan_path is None:
         return _check("frame_plan_provenance", "NOT RUN", "Approved M06 edit timeline or generated frame sample plan was not supplied.")
-    if timeline_path.is_symlink() or plan_path.is_symlink() or not timeline_path.is_file() or not plan_path.is_file():
+    if _path_has_symlink_component(timeline_path) or _path_has_symlink_component(plan_path) or not timeline_path.is_file() or not plan_path.is_file():
         return _check("frame_plan_provenance", "BLOCKED", "Edit timeline or frame sample plan is missing or is a symlink.")
     try:
         timeline = _read_json(timeline_path, "approved M06 edit timeline")
@@ -220,7 +220,7 @@ def _timeline_asset_provenance_check(
         return _check("timeline_asset_provenance", "NOT RUN", "No source asset archive directory supplied.")
     if timeline_path is None:
         return _check("timeline_asset_provenance", "NOT RUN", "No approved M06 edit timeline supplied for source asset verification.")
-    if timeline_path.is_symlink() or not timeline_path.is_file():
+    if _path_has_symlink_component(timeline_path) or not timeline_path.is_file():
         return _check("timeline_asset_provenance", "BLOCKED", "M06 edit timeline is missing or is a symlink.")
     try:
         timeline = _read_json(timeline_path, "M06 edit timeline")
@@ -245,7 +245,7 @@ def _render_provenance_check(
         return _check("render_provenance", "NOT RUN", "No post-render provenance receipt supplied.")
     if timeline_path is None or asset_archive_dir is None:
         return _check("render_provenance", "BLOCKED", "Render receipt requires the approved timeline and source asset archive.")
-    if receipt_path.is_symlink() or not receipt_path.is_file():
+    if _path_has_symlink_component(receipt_path) or not receipt_path.is_file():
         return _check("render_provenance", "BLOCKED", "Render provenance receipt is missing or is a symlink.")
     try:
         receipt = _read_json(receipt_path, "render provenance receipt")
@@ -269,6 +269,8 @@ def _source_render_comparison_check(
         return _check("source_render_frame_comparison", "NOT RUN", "No paired source/render frame comparison manifest supplied.")
     if timeline_path is None or asset_archive_dir is None:
         return _check("source_render_frame_comparison", "BLOCKED", "Paired frame comparison requires the approved timeline and source archive.")
+    if _path_has_symlink_component(manifest_path) or _path_has_symlink_component(timeline_path) or _path_has_symlink_component(asset_archive_dir):
+        return _check("source_render_frame_comparison", "BLOCKED", "Paired frame evidence paths must not traverse symlinked parents.")
     try:
         verified = verify_source_render_comparison(
             manifest_path, video_path, timeline_path, asset_archive_dir
@@ -294,6 +296,8 @@ def _temporal_review_check(
         return _check("temporal_video_quality_review", "NOT RUN", "Temporal evidence, human review input, and validated report are all required.")
     if timeline_path is None or asset_archive_dir is None:
         return _check("temporal_video_quality_review", "BLOCKED", "Temporal review requires the approved timeline and source asset archive.")
+    if any(_path_has_symlink_component(path) for path in (manifest_path, review_input_path, review_report_path, timeline_path, asset_archive_dir)):
+        return _check("temporal_video_quality_review", "BLOCKED", "Temporal review paths must not traverse symlinked parents.")
     try:
         verified = verify_temporal_evidence(manifest_path, video_path, timeline_path, asset_archive_dir)
         expected = validate_temporal_review(manifest_path, review_input_path)
@@ -318,7 +322,7 @@ def _visual_review_provenance_check(
 ) -> dict[str, str]:
     if review_input_path is None:
         return _check("visual_review_provenance", "NOT RUN", "No reviewer-authored input file supplied for release-time revalidation.")
-    if review_input_path.is_symlink() or not review_input_path.is_file():
+    if _path_has_symlink_component(review_input_path) or not review_input_path.is_file():
         return _check("visual_review_provenance", "BLOCKED", "Reviewer input file is missing or is a symlink.")
     try:
         expected = validate_visual_review(frame_manifest_path, review_input_path)
@@ -346,7 +350,7 @@ def _audio_listening_review_check(
             "A reviewer-authored full-duration listening input and validated report are both required.",
         )
     for label, path in (("audio review report", review_report_path), ("audio review input", review_input_path)):
-        if path.is_symlink() or not path.is_file():
+        if _path_has_symlink_component(path) or not path.is_file():
             return _check("audio_listening_review", "BLOCKED", f"{label} is missing or is a symlink.")
     try:
         expected = validate_audio_review(video_path, review_input_path)
