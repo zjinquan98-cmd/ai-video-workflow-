@@ -78,8 +78,11 @@ ai-video-workflow/
 │   ├── continuity-sequence.schema.json
 │   ├── shot-spatial-sequence.schema.json
 │   ├── audio-cue.schema.json
-│   └── edit-timeline.schema.json
+│   ├── edit-timeline.schema.json
+│   ├── sync-marker-set.schema.json
+│   └── media-sync-report.schema.json
 ├── tools/
+│   ├── media_sync_analyzer.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -87,7 +90,8 @@ ai-video-workflow/
 ├── examples/
 │   ├── continuity-sequence.example.json
 │   ├── character-continuity-sequence.example.json
-│   └── shot-spatial-sequence.example.json
+│   ├── shot-spatial-sequence.example.json
+│   └── sync-marker-set.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -95,6 +99,7 @@ ai-video-workflow/
 │   ├── module-interface-contracts.md
 │   ├── workflow-engine.md
 │   ├── continuity-engine.md
+│   ├── media-sync-analyzer.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
@@ -129,14 +134,15 @@ Install development dependencies:
 python -m pip install -r requirements-dev.txt
 ```
 
-Run unit tests and the deterministic scale test:
+Run unit tests, the ffmpeg media integration tests, and the deterministic scale test:
 
 ```bash
 python -m unittest discover -s tests/unit -v
+python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #159](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48429975081): **110 unit tests passed**. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **0.970 seconds**.
+The latest verified CI run is [Run #187](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415): **121 unit tests and 2 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified both an aligned audio onset and a missing event. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.179 seconds**.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
@@ -149,7 +155,7 @@ Test results use four explicit states:
 - **BLOCKED** — execution was prevented by a documented blocker.
 - **NOT RUN** — not executed.
 
-Runtime discovery and invocation of skills in a real Codex project, AI/model-backed module execution, automatic retrieval/persistence of live module artifacts, generated-video visual inspection, rendering, audio mixing, and independent A/V measurement remain unimplemented or unverified. See [Implementation Status](docs/implementation-status.md) for exact evidence and outstanding boundaries.
+Runtime discovery and invocation of skills in a real Codex project, AI/model-backed module execution, automatic retrieval/persistence of live module artifacts, automated visual event detection, phoneme/lip-sync alignment, generated-video visual continuity review, rendering, and audio mixing remain unimplemented or unverified. Audio onset measurement is implemented but still requires reviewer-supplied visual timestamps. See [Implementation Status](docs/implementation-status.md) for exact evidence and outstanding boundaries.
 
 ## Codex skill installation
 
