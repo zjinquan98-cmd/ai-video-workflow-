@@ -271,6 +271,7 @@
     "visual_review_report": "contracts/visual-review-report.schema.json",
     "release_gate_report": "contracts/release-gate-report.schema.json",
     "causal_chain": "contracts/causal-chain.schema.json",
-    "narrative_outline": "contracts/narrative-outline.schema.json"
+    "narrative_outline": "contracts/narrative-outline.schema.json",
+    "scene_breakdown": "contracts/scene-breakdown.schema.json"
   }
 }
