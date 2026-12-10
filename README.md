@@ -72,6 +72,7 @@ ai-video-workflow/
 ├── skills/                         # Canonical skill specifications
 ├── contracts/
 │   ├── module-envelope.schema.json
+│   ├── module-execution-request.schema.json
 │   ├── module-catalog.json
 │   ├── shot-spec.schema.json
 │   ├── character-continuity.schema.json
@@ -88,6 +89,7 @@ ai-video-workflow/
 │   ├── media-technical-qc-report.schema.json
 │   └── release-gate-report.schema.json
 ├── tools/
+│   ├── module_executor.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -116,6 +118,7 @@ ai-video-workflow/
 │   ├── media-technical-qc.md
 │   ├── visual-review-validator.md
 │   ├── release-gate.md
+│   ├── module-executor.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
@@ -185,6 +188,19 @@ python -m tools.validate_artifact --schema visual_review_report --input path/to/
 ```
 
 The tool verifies frame hashes and complete review coverage. It validates human-authored assessments; it is not an automated vision model.
+
+## External module adapter
+
+`tools/module_executor.py` can invoke a configured external agent process, provide the selected skill and declared inputs, validate its module envelope, persist JSON artifact payloads, and calculate their SHA-256 values. It uses a JSON argv array without a shell and does not store credentials.
+
+```bash
+python -m tools.module_executor \
+  --request path/to/module-request.json \
+  --adapter-command path/to/adapter-command.json \
+  --output-dir path/to/module-output
+```
+
+No real AI provider adapter is bundled or configured; repository tests use a synthetic local adapter. See [Module Executor](docs/module-executor.md).
 
 ## Evidence-aggregated release gate
 
