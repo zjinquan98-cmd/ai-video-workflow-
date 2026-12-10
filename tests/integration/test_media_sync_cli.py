@@ -39,7 +39,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
-            "project_id": "synthetic-integration",
+            "project_id": "continuity-demo",
             "video_asset_id": "known-event-v1",
             "markers": [{
                 "event_id": "VISUAL-EVENT-1",
@@ -66,7 +66,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         plan_path = self.directory / "frame-plan.json"
         output_dir = self.directory / "frame-evidence"
         plan_path.write_text(json.dumps({
-            "project_id": "synthetic-integration",
+            "project_id": "continuity-demo",
             "video_asset_id": "known-event-v1",
             "samples": [{
                 "sample_id": "shot01_transition",
@@ -119,12 +119,69 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(visual_report["status"], "PASS")
         self.assertEqual(visual_report["category_summary"]["camera_continuity"]["PASS"], 1)
 
+        sync_result, _ = self.run_analyzer(1.0, "release-sync")
+        self.assertEqual(sync_result.returncode, 0, sync_result.stdout + sync_result.stderr)
+        clean_qc_path = self.directory / "release-qc-clean.json"
+        clean_qc = subprocess.run([
+            sys.executable, "-m", "tools.media_qc_analyzer",
+            "--video", str(self.video),
+            "--project-id", "continuity-demo",
+            "--video-asset-id", "known-event-v1",
+            "--output", str(clean_qc_path),
+            "--black-min-seconds", "10",
+            "--freeze-min-seconds", "10",
+            "--silence-min-seconds", "10",
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
+        release_path = self.directory / "release-gate-report.json"
+        release = subprocess.run([
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+            "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--visual-review-report", str(review_report),
+            "--media-sync-report", str(self.directory / "release-sync.report.json"),
+            "--technical-qc-report", str(clean_qc_path),
+            "--output", str(release_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
+        release_report = json.loads(release_path.read_text(encoding="utf-8"))
+        self.assertEqual(release_report["status"], "PASS")
+        self.assertEqual(release_report["pass_count"], 5)
+
+        review_qc_path = self.directory / "release-qc-review.json"
+        review_qc = subprocess.run([
+            sys.executable, "-m", "tools.media_qc_analyzer",
+            "--video", str(self.video),
+            "--project-id", "continuity-demo",
+            "--video-asset-id", "known-event-v1",
+            "--output", str(review_qc_path),
+            "--black-min-seconds", "0.2",
+            "--freeze-min-seconds", "0.4",
+            "--silence-min-seconds", "0.2",
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(review_qc.returncode, 1, review_qc.stdout + review_qc.stderr)
+        review_release_path = self.directory / "release-review-required.json"
+        review_release = subprocess.run([
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+            "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--visual-review-report", str(review_report),
+            "--media-sync-report", str(self.directory / "release-sync.report.json"),
+            "--technical-qc-report", str(review_qc_path),
+            "--output", str(review_release_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
+        review_gate_report = json.loads(review_release_path.read_text(encoding="utf-8"))
+        self.assertEqual(review_gate_report["status"], "REVIEW_REQUIRED")
+
     def test_media_qc_reports_detected_black_freeze_and_silence_segments(self):
         output_path = self.directory / "technical-qc.json"
         result = subprocess.run([
             sys.executable, "-m", "tools.media_qc_analyzer",
             "--video", str(self.video),
-            "--project-id", "synthetic-integration",
+            "--project-id", "continuity-demo",
             "--video-asset-id", "known-event-v1",
             "--output", str(output_path),
             "--black-min-seconds", "0.2",
