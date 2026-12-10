@@ -154,6 +154,14 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(PlatformBundleError, "reference asset kind: reference_video"):
             build_bundle([kling])
 
+    def test_bundle_accepts_kling_first_frame_reference_asset(self):
+        request = self.request("kling_api", "shot-kling")
+        request.pop("aspect_ratio")
+        request["reference_assets"] = [{"kind": "first_frame", "path": "refs/first.png"}]
+        outputs = build_bundle([request])
+        direct = json.loads(outputs["direct-provider-requests.json"])
+        self.assertEqual(direct[0]["reference_assets"][0]["kind"], "first_frame")
+
     def test_capability_contract_accepts_kling_first_frame_without_explicit_ratio(self):
         request = self.request("kling_api", "shot-kling")
         request.pop("aspect_ratio")
