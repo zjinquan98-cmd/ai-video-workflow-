@@ -96,7 +96,8 @@
               "structured_continuity",
               "visual_review",
               "audio_video_sync",
-              "technical_media_qc"
+              "technical_media_qc",
+              "shot_media_acceptance"
             ]
           },
           "status": {
