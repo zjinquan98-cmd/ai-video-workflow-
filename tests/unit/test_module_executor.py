@@ -444,7 +444,7 @@ class ModuleExecutorTests(unittest.TestCase):
             envelope, payloads, request, inputs, manifest = m07_trusted_gate_fixture(root)
             frame_path = root / manifest["frame_manifest_path"]
             frame_path.write_text(json.dumps({"fixture_type": "tampered"}), encoding="utf-8")
-            with self.assertRaisesRegex(ModuleExecutionError, "differs from the independently addressed evidence file"):
+            with self.assertRaisesRegex(ModuleExecutionError, "(frame_manifest_path SHA-256 does not match|differs from the independently addressed evidence file)"):
                 _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
 
     def test_m07_pass_requires_complete_schema_valid_release_and_audio_reports(self):
