@@ -73,6 +73,14 @@ class ModuleContractTests(unittest.TestCase):
         }
         self.assertEqual(validate("workflow_run_plan", example), [])
 
+    def test_m07_skill_passes_both_audio_review_evidence_files_to_release_gate(self):
+        for relative in ("skills/validation/SKILL.md", ".agents/skills/validation/SKILL.md"):
+            content = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(skill=relative):
+                self.assertIn("--audio-review-input path/to/audio-review-input.json", content)
+                self.assertIn("--audio-review-report path/to/audio-review-report.json", content)
+                self.assertIn("audio_review_validator", content)
+
     def test_module_execution_request_schema_is_valid_and_registered(self):
         from jsonschema import Draft202012Validator
         schema = json.loads((ROOT / "contracts" / "module-execution-request.schema.json").read_text(encoding="utf-8"))
