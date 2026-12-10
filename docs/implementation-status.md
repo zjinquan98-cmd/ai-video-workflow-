@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469914959)  
-**Verified commit:** `cc3897e898db9cb0d1a41a8d954c4c8620143d3b`
+**Latest verified CI run:** [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48470149383)  
+**Verified commit:** `1ada337129f702aca43549cdc2f09f29ab66097c`
 
 ## Implemented
 
@@ -48,6 +48,8 @@
 - Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, media evidence, external module execution requests, and workflow run plans/reports.
 
 
+- `tools/video_task_worker.py` dispatches guarded direct provider requests, polls asynchronous tasks, downloads media, archives the original bytes, and only marks a task SUCCEEDED when a real archived file exists. Its `complete-manual` command also probes and archives an actual Muse/LibTV result file before closing a manual handoff, without inventing a provider task ID.
+
 ### M04/M05 per-shot queue handoff
 - `contracts/video-generation-manifest.schema.json` defines one canonical prompt and platform per shot, with required character, wardrobe, prop, spatial, camera, lighting, audio, and continuity context.
 - M04 declares `video_generation_requests` and passes it to M05 through the catalog handoff.
@@ -86,10 +88,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 212 tests | [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #350](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| Complete unit suite | PASS — 214 tests | [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.174 seconds | Run #350 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 2.002 seconds | Run #352 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
