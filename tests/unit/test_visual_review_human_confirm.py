@@ -66,6 +66,7 @@ class VisualReviewHumanConfirmTests(unittest.TestCase):
         packet = {
             "packet_version": "1.0.0", "project_id": "p1", "video_asset_id": "v1",
             "frame_manifest_sha256": sha256_file(manifest_path),
+            "frame_count": 1,
             "frames": [{
                 "sample_id": "s01", "shot_id": "shot01", "image_file": image.name,
                 "image_path": str(image.resolve()), "sha256": digest,
