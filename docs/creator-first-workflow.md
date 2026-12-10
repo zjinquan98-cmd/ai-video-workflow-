@@ -122,3 +122,7 @@ For a review request:
 - **NOT RUN**: the check was not executed.
 
 Never convert a prompt-design pass, static test, synthetic fixture, or uninspected generated result into a claim that the finished video is correct.
+
+## Seedance-specific adaptation
+
+When Seedance is the target, route prompt compilation through [Seedance Model Adapter](seedance-model-adapter.md). Select the actual task mode first (text-to-video, image-to-video, reference-to-video, edit, extension, or first/last frame), map supplied assets to explicit roles, and verify model-version/interface limits before stating them. The creator-facing output remains a copy-ready prompt; model-specific notes are included only when useful.
