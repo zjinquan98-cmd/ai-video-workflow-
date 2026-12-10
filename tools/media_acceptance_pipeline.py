@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Build a local, no-provider-call media acceptance package from a rendered video."""
+from __future__ import annotations
+
+import argparse
+import json
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from tools.continuity_engine import ContinuityEngine
+from tools.frame_sample_plan_builder import build_frame_sample_plan, write_plan
+from tools.media_frame_sampler import sample_frames
+from tools.media_qc_analyzer import analyze as analyze_media
+from tools.validate_artifact import validate as validate_artifact
+from tools.vision_review_batch import run_batch_review
+from tools.visual_review_assistant_pack import build_packet, write_packet
+
+
+class MediaAcceptancePipelineError(RuntimeError):
+    pass
+
+
+def _read_object(path: Path, label: str) -> dict[str, Any]:
+    if path.is_symlink() or not path.is_file():
+        raise MediaAcceptancePipelineError(f"{label} must be a regular non-symlink file: {path}")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MediaAcceptancePipelineError(f"cannot read {label}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise MediaAcceptancePipelineError(f"{label} root must be a JSON object")
+    return value
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent,
+        prefix=path.name + ".", suffix=".tmp", delete=False,
+    ) as handle:
+        temporary = Path(handle.name)
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+        handle.flush()
+    temporary.replace(path)
+
+
+def run_acceptance_pipeline(
+    video_path: Path,
+    timeline_path: Path,
+    continuity_path: Path,
+    output_dir: Path,
+    video_asset_id: str,
+) -> dict[str, Any]:
+    """Create technical QC, sampled frames, and a prepared offline visual-review workspace.
+
+    This function deliberately does not call a vision provider, submit images, spend credits,
+    or make a release decision. Provider submission remains a separate explicit operation.
+    """
+    for label, path in (("video", video_path), ("edit timeline", timeline_path),
+                        ("continuity sequence", continuity_path)):
+        if path.is_symlink() or not path.is_file():
+            raise MediaAcceptancePipelineError(f"{label} must be a regular non-symlink file: {path}")
+    if not isinstance(video_asset_id, str) or not video_asset_id.strip():
+        raise MediaAcceptancePipelineError("video_asset_id must be a non-empty string")
+    if output_dir.exists() or output_dir.is_symlink():
+        raise MediaAcceptancePipelineError(f"output directory already exists: {output_dir}")
+
+    timeline = _read_object(timeline_path, "edit timeline")
+    continuity = _read_object(continuity_path, "continuity sequence")
+    timeline_errors = validate_artifact("edit_timeline", timeline)
+    if timeline_errors:
+        raise MediaAcceptancePipelineError("edit timeline contract invalid: " + "; ".join(timeline_errors))
+    continuity_errors = ContinuityEngine().validate_sequence(continuity)
+    if continuity_errors:
+        raise MediaAcceptancePipelineError("continuity sequence invalid: " + "; ".join(continuity_errors))
+    project_id = timeline["project_id"]
+    if continuity["project_id"] != project_id:
+        raise MediaAcceptancePipelineError("project_id mismatch between edit timeline and continuity sequence")
+
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir()
+    try:
+        plan_path = output_dir / "frame-sample-plan.json"
+        qc_path = output_dir / "media-technical-qc-report.json"
+        frames_dir = output_dir / "frame-evidence"
+        packet_path = output_dir / "visual-review-assistant-packet.json"
+        vision_workspace = output_dir / "vision-review-workspace"
+
+        plan = build_frame_sample_plan(timeline, video_asset_id)
+        write_plan(plan, plan_path)
+
+        qc_report = analyze_media(
+            video_path, project_id, video_asset_id,
+            black_min_seconds=0.5, freeze_min_seconds=1.0,
+            silence_min_seconds=0.5, silence_threshold_db=-50.0,
+        )
+        qc_errors = validate_artifact("media_technical_qc_report", qc_report)
+        if qc_errors:
+            raise MediaAcceptancePipelineError("technical QC report invalid: " + "; ".join(qc_errors))
+        _write_json(qc_path, qc_report)
+
+        frame_manifest = sample_frames(video_path, plan, frames_dir)
+        manifest_path = frames_dir / "frame-evidence-manifest.json"
+
+        packet = build_packet(manifest_path, continuity_path)
+        write_packet(packet, packet_path)
+
+        batch_manifest = run_batch_review(
+            packet_path, vision_workspace,
+            submit=False,
+            frame_manifest_path=manifest_path,
+        )
+
+        report = {
+            "report_version": "1.0.0",
+            "project_id": project_id,
+            "video_asset_id": video_asset_id,
+            "video_file_name": video_path.name,
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "status": "READY_FOR_HUMAN_REVIEW",
+            "stages": {
+                "edit_timeline_validation": "PASS",
+                "continuity_sequence_validation": "PASS",
+                "technical_media_qc": qc_report["status"],
+                "frame_evidence_extraction": "PASS",
+                "visual_review_packet": "READY",
+                "vision_provider_submission": "NOT RUN",
+                "human_visual_review": "NOT RUN",
+                "release_decision": "NOT MADE",
+            },
+            "technical_qc_finding_count": qc_report["finding_count"],
+            "frame_count": frame_manifest["sample_count"],
+            "vision_batch_count": batch_manifest["batch_count"],
+            "provider_submission_performed": bool(batch_manifest["provider_submission_performed"]),
+            "credits_or_cost_may_have_been_incurred": bool(batch_manifest.get("credits_or_cost_may_have_been_incurred", False)),
+            "release_decision_made": False,
+            "artifacts": {
+                "technical_qc_report": qc_path.name,
+                "frame_sample_plan": plan_path.name,
+                "frame_evidence_manifest": str(manifest_path.relative_to(output_dir)),
+                "visual_review_packet": packet_path.name,
+                "vision_review_workspace": vision_workspace.name,
+            },
+            "acceptance_boundary": (
+                "READY_FOR_HUMAN_REVIEW is a preparation status, not an overall quality PASS. "
+                "AI vision candidates require explicit human confirmation. No provider request "
+                "was submitted and no release decision was made."
+            ),
+        }
+        errors = validate_artifact("media_acceptance_pipeline_report", report)
+        if errors:
+            raise MediaAcceptancePipelineError("pipeline report invalid: " + "; ".join(errors))
+        _write_json(output_dir / "media-acceptance-pipeline-report.json", report)
+        return report
+    except Exception:
+        # Preserve evidence from a failed run for diagnosis; never silently delete user data.
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video", required=True, type=Path)
+    parser.add_argument("--timeline", required=True, type=Path)
+    parser.add_argument("--continuity-sequence", required=True, type=Path)
+    parser.add_argument("--video-asset-id", required=True)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        report = run_acceptance_pipeline(
+            args.video, args.timeline, args.continuity_sequence,
+            args.output_dir, args.video_asset_id,
+        )
+    except (OSError, ValueError, KeyError, TypeError, MediaAcceptancePipelineError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({
+        "status": report["status"],
+        "frame_count": report["frame_count"],
+        "technical_qc_status": report["stages"]["technical_media_qc"],
+        "provider_submission_performed": report["provider_submission_performed"],
+        "report": str(args.output_dir / "media-acceptance-pipeline-report.json"),
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
