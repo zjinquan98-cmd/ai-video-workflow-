@@ -21,10 +21,13 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         }
 
     def test_splits_muse_libtv_and_direct_requests(self):
+        jimeng = self.request("jimeng_visual", "shot-03")
+        jimeng.pop("duration_seconds")
+        jimeng.pop("generate_audio")
         requests = [
             self.request("muse", "shot-01"),
             self.request("libtv", "shot-02"),
-            self.request("jimeng_visual", "shot-03"),
+            jimeng,
             self.request("volcengine_ark", "shot-04"),
         ]
         outputs = build_bundle(requests)
@@ -49,6 +52,34 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         ])
         self.assertIn("Canonical prompt for shot-01. Preserve verbatim.", outputs["muse-handoff.md"])
         self.assertIn("Canonical prompt for shot-02. Preserve verbatim.", outputs["libtv-handoff.md"])
+
+
+    def test_rejects_unsupported_jimeng_options_during_bundle_preflight(self):
+        request = self.request("jimeng_visual")
+        with self.assertRaisesRegex(PlatformBundleError, "does not currently expose.*duration_seconds"):
+            build_bundle([request])
+
+    def test_rejects_jimeng_reference_assets_during_bundle_preflight(self):
+        request = self.request("jimeng_visual")
+        request.pop("duration_seconds")
+        request.pop("generate_audio")
+        request["reference_assets"] = [{"kind": "reference_image", "path": "refs/actor.png"}]
+        with self.assertRaisesRegex(PlatformBundleError, "reference_assets"):
+            build_bundle([request])
+
+    def test_rejects_overlong_jimeng_prompt_during_bundle_preflight(self):
+        request = self.request("jimeng_visual")
+        request.pop("duration_seconds")
+        request.pop("generate_audio")
+        request["prompt"] = "x" * 801
+        with self.assertRaisesRegex(PlatformBundleError, "800 characters"):
+            build_bundle([request])
+
+    def test_rejects_ark_reference_assets_during_bundle_preflight(self):
+        request = self.request("volcengine_ark")
+        request["first_frame_path"] = "refs/first.png"
+        with self.assertRaisesRegex(PlatformBundleError, "text prompts only"):
+            build_bundle([request])
 
     def test_rejects_duplicate_shots_and_mixed_projects(self):
         request = self.request("muse", "shot-01")
