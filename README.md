@@ -70,6 +70,7 @@ The merger requires exact project ID and shot-order agreement, one shot spec and
 ai-video-workflow/
 ├── adapters/                         # External provider adapters
 │   ├── openai_compatible_chat.py
+│   ├── jimeng_visual.py
 │   └── volcengine_video.py
 ├── .env.example                       # Placeholder-only local provider template
 ├── .gitignore
