@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from tools.media_frame_sampler import extract_frame, probe_frame
+from tools.media_frame_sampler import extract_frame, probe_frame, FrameSamplerError
 from tools.media_hash import sha256_file
 from tools.timeline_asset_provenance import (
     TimelineAssetProvenanceError, _time_scale, verify_timeline_assets,
@@ -145,10 +145,15 @@ def build_source_render_comparison(
                 render_name = f"{pair_id}_render.jpg"
                 source_frame = output_dir / source_name
                 render_frame = output_dir / render_name
-                extract_frame(source_path, source_timestamp, source_frame)
-                extract_frame(video_path, render_timestamp, render_frame)
-                source_dimensions = probe_frame(source_frame)
-                render_dimensions = probe_frame(render_frame)
+                try:
+                    extract_frame(source_path, source_timestamp, source_frame)
+                    extract_frame(video_path, render_timestamp, render_frame)
+                    source_dimensions = probe_frame(source_frame)
+                    render_dimensions = probe_frame(render_frame)
+                except FrameSamplerError as exc:
+                    raise SourceRenderComparisonError(
+                        f"cannot extract or decode paired frames for clip {clip_id}: {exc}"
+                    ) from exc
                 entries.append({
                     "pair_id": pair_id,
                     "clip_id": clip_id,
