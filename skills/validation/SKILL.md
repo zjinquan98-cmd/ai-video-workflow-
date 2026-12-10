@@ -255,3 +255,16 @@ python -m tools.release_gate \
 ```
 
 The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
+
+## External Module Execution Adapter
+
+When an actual external agent adapter is configured, execute a module with:
+
+```bash
+python -m tools.module_executor \
+  --request path/to/module-request.json \
+  --adapter-command path/to/adapter-command.json \
+  --output-dir path/to/module-output
+```
+
+The executor provides the canonical skill instructions and declared inputs, validates the returned envelope against the module catalog, and persists JSON outputs with SHA-256 hashes. It uses a no-shell argv protocol. The adapter inherits environment variables but the executor does not save credentials. A synthetic adapter test is not proof of a real AI provider integration.
