@@ -5,12 +5,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.module_executor import (
     execute_module,
     ModuleExecutionError,
     _validate_m07_pass_claim,
     _validate_m06_media_delivery,
+    _run_trusted_m07_release_gate,
     M07_REQUIRED_RELEASE_CHECKS,
 )
 
@@ -189,6 +191,132 @@ def m06_pass_claim_fixture(repo_root):
     return envelope, {"video": video, "export": export}, request
 
 
+def m07_trusted_gate_fixture(repo_root):
+    envelope, payloads, request, inputs = m07_pass_claim_fixture()
+    video_bytes = b"synthetic non-playable MP4 bytes for trusted gate wiring test"
+    video_path = repo_root / "renders" / "trusted-final.mp4"
+    video_path.parent.mkdir(parents=True)
+    video_path.write_bytes(video_bytes)
+    video_hash = hashlib.sha256(video_bytes).hexdigest()
+
+    audio_input = json.loads(inputs[0]["content_text"])
+    audio_input.update({
+        "video_file_name": video_path.name,
+        "video_sha256": video_hash,
+    })
+    audio_text = json.dumps(audio_input, sort_keys=True)
+    audio_hash = hashlib.sha256(audio_text.encode("utf-8")).hexdigest()
+    audio_path = repo_root / "review" / "audio-input.json"
+    audio_path.parent.mkdir(parents=True)
+    audio_path.write_text(audio_text, encoding="utf-8")
+    inputs = [{
+        "reference": {
+            "artifact_id": "external-audio",
+            "artifact_type": "audio_review_input",
+            "source_module_id": "EXTERNAL",
+            "content_ref": str(audio_path.relative_to(repo_root)),
+        },
+        "content_text": audio_text,
+        "content_sha256": audio_hash,
+    }]
+
+    video = {
+        "report_version": "1.0.0", "project_id": "p1", "video_asset_id": "video001",
+        "file_name": video_path.name, "file_path": str(video_path.relative_to(repo_root)),
+        "media_type": "video/mp4", "size_bytes": len(video_bytes), "sha256": video_hash,
+    }
+    export = {
+        "report_version": "1.0.0", "project_id": "p1", "video_asset_id": "video001",
+        "edited_video_artifact_id": "m06-video", "file_name": video_path.name,
+        "media_type": "video/mp4", "size_bytes": len(video_bytes), "sha256": video_hash,
+        "exported_at_utc": "2026-12-10T12:00:00+00:00",
+        "delivery": {
+            "container": "mp4", "video_codec": "h264", "audio_codec": "aac",
+            "width": 1920, "height": 1080, "frame_rate_fps": 30.0, "duration_seconds": 10.0,
+        },
+    }
+    for artifact_id, artifact_type, module, payload, filename in [
+        ("m06-video", "edited_video", "M06", video, "edited-video.json"),
+        ("m06-export", "export_manifest", "M06", export, "export-manifest.json"),
+        ("m06-timeline", "edit_timeline", "M06", {"fixture": True}, "edit-timeline.json"),
+        ("m04-continuity", "cross_shot_continuity_sequence", "M04", {"fixture": True}, "continuity.json"),
+    ]:
+        path = repo_root / "inputs" / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        inputs.append({
+            "reference": {
+                "artifact_id": artifact_id, "artifact_type": artifact_type,
+                "source_module_id": module, "content_ref": str(path.relative_to(repo_root)),
+            },
+            "content_text": json.dumps(payload),
+            "content_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        })
+
+    output_types = [
+        ("frame", "media_frame_evidence", "frame_manifest_path"),
+        ("visual", "visual_review_report", "visual_review_report_path"),
+        ("sync", "media_sync_report", "media_sync_report_path"),
+        ("qc", "media_technical_qc_report", "technical_qc_report_path"),
+        ("plan", "frame_sample_plan", "frame_sample_plan_path"),
+    ]
+    manifest = {
+        "manifest_version": "1.0.0", "project_id": "p1", "video_asset_id": "video001",
+        "video_sha256": video_hash,
+        "visual_review_input_path": "evidence/visual-review-input.json",
+        "asset_archive_dir": "archive/assets",
+        "render_receipt_path": "evidence/render-receipt.json",
+        "source_render_comparison_path": "evidence/source-render-comparison.json",
+        "temporal_review_manifest_path": "evidence/temporal-manifest.json",
+        "temporal_review_input_path": "evidence/temporal-input.json",
+        "temporal_review_report_path": "evidence/temporal-report.json",
+        "shot_acceptance_dir": "archive/shot-acceptance",
+    }
+    payloads = {}
+    artifacts = []
+    for artifact_id, artifact_type, field in output_types:
+        payload = {"fixture_type": artifact_type}
+        path = repo_root / "evidence" / f"{artifact_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        manifest[field] = str(path.relative_to(repo_root))
+        payloads[artifact_id] = payload
+        artifacts.append({"artifact_id": artifact_id, "artifact_type": artifact_type})
+    for field in (
+        "visual_review_input_path", "render_receipt_path", "source_render_comparison_path",
+        "temporal_review_manifest_path", "temporal_review_input_path", "temporal_review_report_path",
+    ):
+        path = repo_root / manifest[field]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"fixture": field}), encoding="utf-8")
+    for field in ("asset_archive_dir", "shot_acceptance_dir"):
+        (repo_root / manifest[field]).mkdir(parents=True, exist_ok=True)
+
+    audio_report = payloads_audio = m07_pass_claim_fixture()[1]["audio"]
+    audio_report["video_file_name"] = video_path.name
+    audio_report["video_sha256"] = video_hash
+    audio_report["review_input_sha256"] = audio_hash
+    payloads["audio"] = audio_report
+    artifacts.extend([
+        {"artifact_id": "audio", "artifact_type": "audio_review_report"},
+        {"artifact_id": "gate", "artifact_type": "release_gate_report"},
+    ])
+    payloads["gate"] = {"adapter_claim": "untrusted"}
+    envelope["artifacts"] = artifacts
+    manifest_text = json.dumps(manifest)
+    inputs.append({
+        "reference": {
+            "artifact_id": "external-gate-manifest",
+            "artifact_type": "release_gate_execution_manifest",
+            "source_module_id": "EXTERNAL",
+            "content_ref": "inputs/release-gate-execution-manifest.json",
+        },
+        "content_text": manifest_text,
+        "content_sha256": hashlib.sha256(manifest_text.encode("utf-8")).hexdigest(),
+    })
+    return envelope, payloads, request, inputs, manifest
+
+
 class ModuleExecutorTests(unittest.TestCase):
     def test_m06_pass_requires_hash_verified_rendered_video_and_export_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +362,38 @@ class ModuleExecutorTests(unittest.TestCase):
             payloads["export"]["edited_video_artifact_id"] = "other-video"
             with self.assertRaisesRegex(ModuleExecutionError, "does not reference the exact edited_video"):
                 _validate_m06_media_delivery(envelope, payloads, request, root)
+
+    def test_m07_pass_rejects_missing_external_trusted_gate_manifest(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        with self.assertRaisesRegex(ModuleExecutionError, "release_gate_execution_manifest"):
+            _run_trusted_m07_release_gate(envelope, payloads, request, inputs, Path.cwd())
+
+    def test_m07_pass_uses_in_process_gate_result_instead_of_adapter_claim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request, inputs, _ = m07_trusted_gate_fixture(root)
+            trusted_report = m07_pass_claim_fixture()[1]["gate"]
+            with patch("tools.release_gate.build_release_report", return_value=trusted_report) as gate:
+                _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
+            gate.assert_called_once()
+            self.assertEqual(payloads["gate"], trusted_report)
+
+    def test_m07_pass_rejects_nonpass_from_trusted_in_process_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request, inputs, _ = m07_trusted_gate_fixture(root)
+            with patch("tools.release_gate.build_release_report", return_value={"status": "BLOCKED", "checks": []}):
+                with self.assertRaisesRegex(ModuleExecutionError, "trusted release gate status is not PASS"):
+                    _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
+
+    def test_m07_pass_rejects_evidence_file_that_differs_from_adapter_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request, inputs, manifest = m07_trusted_gate_fixture(root)
+            frame_path = root / manifest["frame_manifest_path"]
+            frame_path.write_text(json.dumps({"fixture_type": "tampered"}), encoding="utf-8")
+            with self.assertRaisesRegex(ModuleExecutionError, "differs from the independently addressed evidence file"):
+                _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
 
     def test_m07_pass_requires_complete_schema_valid_release_and_audio_reports(self):
         envelope, payloads, request, inputs = m07_pass_claim_fixture()
