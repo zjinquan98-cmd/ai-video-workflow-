@@ -28,9 +28,9 @@ def adapter_script(path: Path, *, wrong_project=False, wrong_output=False):
     }
     response={"envelope":envelope,"artifact_payloads":{"story001":{"title":"Fixture story","beats":["A","B"]}}}
     path.write_text(
-        "import json,sys\\n"
-        "sys.stdin.read()\\n"
-        "print("+repr(json.dumps(response))+")\\n",
+        "import json,sys\n"
+        "sys.stdin.read()\n"
+        "print("+repr(json.dumps(response))+")\n",
         encoding="utf-8"
     )
 
