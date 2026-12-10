@@ -118,6 +118,57 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["verified_clip_count"], 1)
 
+    def _configure_multilevel_parent_chain(self):
+        self._configure_derivative_parent()
+        shot_dir = self.archive / "p1" / "shot01"
+        source_manifest = json.loads((shot_dir / "media-manifest.json").read_text(encoding="utf-8"))
+        intermediate_dir = shot_dir / "assets" / "intermediate01"
+        intermediate_dir.mkdir(parents=True)
+        intermediate_media = intermediate_dir / "source.mp4"
+        intermediate_media.write_bytes(b"intermediate-derivative-bytes")
+        intermediate_hash = hashlib.sha256(intermediate_media.read_bytes()).hexdigest()
+        intermediate_manifest = {
+            "manifest_version": "1.0.0",
+            "project_id": "p1",
+            "shot_id": "shot01",
+            "asset_id": "intermediate01",
+            "asset_version": "1",
+            "asset_role": "derivative",
+            "parent_asset_id": "source",
+            "parent_asset_sha256": source_manifest["sha256"],
+            "platform": "muse",
+            "provider_task_id": None,
+            "archived_at_utc": "2026-12-10T00:00:00+00:00",
+            "file_name": "source.mp4",
+            "size_bytes": intermediate_media.stat().st_size,
+            "sha256": intermediate_hash,
+            "media": {"duration_seconds": 10.0},
+            "source_file_name": "source.mp4",
+            "reencoded": False,
+        }
+        (intermediate_dir / "media-manifest.json").write_text(
+            json.dumps(intermediate_manifest), encoding="utf-8"
+        )
+        self.manifest["parent_asset_id"] = "intermediate01"
+        self.manifest["parent_asset_sha256"] = intermediate_hash
+        (self.asset_dir / "media-manifest.json").write_text(
+            json.dumps(self.manifest), encoding="utf-8"
+        )
+        self.grandparent_media = shot_dir / source_manifest["file_name"]
+
+    def test_multilevel_parent_chain_is_revalidated(self):
+        self._configure_multilevel_parent_chain()
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            report = verify_timeline_assets(self.timeline, self.archive)
+        self.assertEqual(report["status"], "PASS")
+
+    def test_blocks_tampered_grandparent_in_multilevel_chain(self):
+        self._configure_multilevel_parent_chain()
+        self.grandparent_media.write_bytes(b"X" * self.grandparent_media.stat().st_size)
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "parent asset SHA-256"):
+                verify_timeline_assets(self.timeline, self.archive)
+
     def test_blocks_parent_bytes_changed_after_derivative_archive(self):
         self._configure_derivative_parent()
         self.parent_media.write_bytes(b"X" * self.parent_media.stat().st_size)
