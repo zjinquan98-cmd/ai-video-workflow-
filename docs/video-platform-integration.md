@@ -76,6 +76,10 @@ Minimum normalized response fields:
 - `provider_metadata` with non-secret model/version/request identifiers
 - `warnings` for unsupported options, prompt transformations, and missing evidence
 
+## Queue concurrency and paid-dispatch safety
+
+Queue state transitions use an exclusive sibling lock file and an expected-state check when claiming a PENDING task as SUBMITTING. Concurrent workers cannot both claim the same shot. Lock acquisition fails closed rather than waiting or silently breaking an existing lock. If a process crashes and leaves a `.lock` file, inspect the queue state and provider console first; remove the stale lock only after reconciling whether a provider task was created. Never retry an ambiguous submission.
+
 ## Safety and correctness requirements
 
 1. Never store API keys, cookies, session tokens, or passwords in Git, workflow artifacts, logs, or prompts.
