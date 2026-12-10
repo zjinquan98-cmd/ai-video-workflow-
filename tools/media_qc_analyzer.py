@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import validate as validate_artifact
+from tools.media_hash import sha256_file
 
 BLACK_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
 FREEZE_START_RE = re.compile(r"freeze_start:\s*([0-9.]+)")
@@ -143,6 +144,7 @@ def analyze(video_path: Path, black_min_seconds: float, freeze_min_seconds: floa
     return {
         "report_version": "1.0.0",
         "video_file_name": video_path.name,
+        "video_sha256": sha256_file(video_path),
         "measured_at_utc": datetime.now(timezone.utc).isoformat(),
         "media": media,
         "parameters": {
