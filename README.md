@@ -73,6 +73,7 @@ ai-video-workflow/
 │   ├── jimeng_visual.py
 │   └── volcengine_video.py
 ├── .env.example                       # Placeholder-only local provider template
+├── requirements-video.txt              # Optional official Volcengine Visual SDK dependency
 ├── .gitignore
 ├── .agents/skills/                 # Project-level Codex skill copies
 ├── skills/                         # Canonical skill specifications
