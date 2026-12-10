@@ -9,6 +9,13 @@
 
 ### Workflow foundation
 - Provider-neutral external module executor: `tools/module_executor.py`.
+  - Loads canonical skill instructions and declared input artifact contents.
+  - Invokes a configured external adapter using an explicit argv array (no shell).
+  - Validates returned envelope identity, module output types, input provenance, module version, and PASS evidence.
+  - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
+  - Protects existing output directories and does not store adapter environment variables or credentials.
+  - Only the adapter protocol is implemented; no real AI provider adapter is configured or executed.
+- Provider-neutral external module executor: `tools/module_executor.py`.
   - Loads the canonical skill instructions and declared input artifact contents.
   - Invokes a configured external adapter using an explicit argv array (no shell).
   - Validates returned envelope identity, module output types, input provenance, and PASS evidence.
@@ -60,6 +67,8 @@
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
 ## Partially implemented
+
+| External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
 
 | External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
 
