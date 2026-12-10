@@ -141,6 +141,10 @@ def execute_module(
             raise ModuleExecutionError(f"adapter envelope {key} does not match execution request")
     if envelope.get("input_artifacts") != request["input_artifacts"]:
         raise ModuleExecutionError("adapter envelope input_artifacts differ from the execution request")
+    if envelope.get("module_version") != request["module_version"]:
+        raise ModuleExecutionError("adapter envelope module_version does not match execution request")
+    if envelope.get("contract_version") != engine.catalog["contract_version"]:
+        raise ModuleExecutionError("adapter envelope contract_version does not match module catalog")
 
     artifacts = envelope.get("artifacts", [])
     artifact_ids = [item.get("artifact_id") for item in artifacts]
