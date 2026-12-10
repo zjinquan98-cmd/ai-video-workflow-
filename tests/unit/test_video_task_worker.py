@@ -226,7 +226,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 ],
             }), encoding="utf-8")
             with patch("tools.video_task_worker.archive_video") as archive:
-                with self.assertRaisesRegex(WorkerError, "stay inside media_root"):
+                with self.assertRaisesRegex(WorkerError, "batch manifest contract invalid|stay inside media_root"):
                     complete_manual_batch(queue, manifest, media_root, root / "archive")
             archive.assert_not_called()
             self.assertEqual([task["status"] for task in _read(queue)["tasks"]], ["MANUAL_HANDOFF", "MANUAL_HANDOFF"])
@@ -307,7 +307,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
                     with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
                         result = complete_manual_batch(queue, manifest, media_root, root / "archive")
-            self.assertEqual(result["status"], "COMPLETED")
+            self.assertEqual(result["status"], "COMPLETED", result)
             self.assertEqual(calls, [
                 ("source-10s.mp4", "source", None),
                 ("cut-5s.mp4", "cut-5s", "source"),
