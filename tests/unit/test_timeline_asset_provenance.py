@@ -162,6 +162,23 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
             report = verify_timeline_assets(self.timeline, self.archive)
         self.assertEqual(report["status"], "PASS")
 
+    def test_blocks_cyclic_parent_lineage(self):
+        self._configure_multilevel_parent_chain()
+        intermediate_manifest_path = (
+            self.archive / "p1" / "shot01" / "assets" / "intermediate01" / "media-manifest.json"
+        )
+        intermediate_manifest = json.loads(
+            intermediate_manifest_path.read_text(encoding="utf-8")
+        )
+        intermediate_manifest["parent_asset_id"] = "asset01"
+        intermediate_manifest["parent_asset_sha256"] = self.manifest["sha256"]
+        intermediate_manifest_path.write_text(
+            json.dumps(intermediate_manifest), encoding="utf-8"
+        )
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "cyclic"):
+                verify_timeline_assets(self.timeline, self.archive)
+
     def test_blocks_tampered_grandparent_in_multilevel_chain(self):
         self._configure_multilevel_parent_chain()
         self.grandparent_media.write_bytes(b"X" * self.grandparent_media.stat().st_size)
