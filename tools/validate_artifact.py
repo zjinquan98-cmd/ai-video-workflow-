@@ -39,6 +39,8 @@ SCHEMAS = {
     "temporal_review_manifest": ROOT / "contracts/temporal-review-manifest.schema.json",
     "temporal_review_input": ROOT / "contracts/temporal-review-input.schema.json",
     "temporal_review_report": ROOT / "contracts/temporal-review-report.schema.json",
+    "audio_review_input": ROOT / "contracts/audio-review-input.schema.json",
+    "audio_review_report": ROOT / "contracts/audio-review-report.schema.json",
     "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
     "workflow_run_plan": ROOT / "contracts/workflow-run-plan.schema.json",
     "workflow_run_report": ROOT / "contracts/workflow-run-report.schema.json",
