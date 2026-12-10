@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855)  
-**Verified commit:** `9e829342452a3db035cba5e21696945731a8518a`
+**Latest verified CI run:** [Run #430](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48484178542)  
+**Verified commit:** `e9eef0d68a4bb463b4c0b9f18731825243af6370`
 
 ## Implemented
 
@@ -74,7 +74,7 @@
 - `tools/release_gate.py` rebuilds the frame plan from the supplied M06 edit timeline and compares the approved plan plus every extracted sample's ID, shot ID, purpose, and timestamp. Missing timeline/plan is NOT RUN and prevents release PASS; malformed inputs are BLOCKED; mismatches are FAIL. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics. The canonical editing and validation skills, plus their `.agents/skills/` discovery copies, now require every M06 video clip to carry the authoritative M04 `shot_id`, generate three review samples per clip, and block M07 release when any ordered shot lacks start/midpoint/end frame evidence.
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
-- `tools/release_gate.py` re-verifies every extracted frame image at release time: safe in-directory non-symlink path, unique sample/image identity, byte size, SHA-256, sample-count consistency, and timestamp inside source duration. Tampered frame bytes/sizes FAIL; missing, symlinked, duplicate, malformed, or out-of-range evidence BLOCKS release.
+- `tools/release_gate.py` re-verifies every extracted frame image at release time: safe in-directory non-symlink path, unique sample/image identity, byte size, SHA-256, actual JPEG/MJPEG codec, full FFmpeg decode with `-xerror`, decoded pixel dimensions, sample-count consistency, and timestamp inside source duration. Corrupt/non-JPEG/undecodable evidence BLOCKS release; hash or decoded-dimension mismatches FAIL. `tools.media_frame_sampler.probe_frame` is shared by extraction and release-time verification. CI includes real ffprobe/FFmpeg tests for a generated JPEG and rejection of non-JPEG bytes.
 - `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
 - `tools/release_gate.py` also re-runs `tools.visual_review_validator` against the original reviewer-authored input (`--visual-review-input`) and current frame manifest, then compares the regenerated report to the submitted report. Missing provenance input is NOT RUN and prevents release PASS; invalid input is BLOCKED; report/input disagreement is FAIL.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
@@ -99,10 +99,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 256 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
+| Complete unit suite | PASS — 257 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
+| ffmpeg/ffprobe integration suite | PASS — 5 tests | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.995 seconds | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.966 seconds | [Run #426](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48483615855) |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
