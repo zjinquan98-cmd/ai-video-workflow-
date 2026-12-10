@@ -86,7 +86,7 @@ def run_acceptance_pipeline(
         plan_path = output_dir / "frame-sample-plan.json"
         qc_path = output_dir / "media-technical-qc-report.json"
         frames_dir = output_dir / "frame-evidence"
-        packet_path = output_dir / "visual-review-assistant-packet.json"
+        packet_path = frames_dir / "visual-review-assistant-packet.json"
         vision_workspace = output_dir / "vision-review-workspace"
 
         plan = build_frame_sample_plan(timeline, video_asset_id)
