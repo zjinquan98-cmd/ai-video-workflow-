@@ -680,3 +680,17 @@ End of Skill Specification
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M02` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules. M02 also produces the typed `character_continuity_sequence` artifact defined by `contracts/continuity-sequence.schema.json`; it contains character/prop states and events, not the camera/spatial context owned by M03. Validate its ordered state lineage and event-backed transitions with `python -m tools.continuity_engine --input <sequence.json>`. M04 merges it with M03's `shot_spatial_sequence` to produce the complete combined sequence. A structured-data PASS does not prove that generated footage visually preserves continuity.
+
+## Creator-first operating mode
+
+Treat character continuity as a compact visual identity bible that can be reused in prompts.
+
+- Separate immutable identity (face, hair, body proportions, distinctive features, voice identity) from scene state (clothes, expression, posture, dirt/wetness/injury, location, action).
+- Give every recurring character a concise, copy-ready identity paragraph plus a scene-specific state note. Avoid repeatedly rewriting the same identity in conflicting language.
+- Track costume, accessories, prop ownership, hand occupancy, and physical condition only to the level needed by the number of shots and interactions.
+- When reference images are supplied, describe observable stable traits and preserve them; never claim a generated result matches until the actual result is inspected.
+- For a simple single-shot prompt, do not create a large character ledger. For multi-shot stories or transfers/interactions, use the full state timeline.
+- Ask only for missing identity information that cannot safely be assumed; otherwise label assumptions clearly.
+
+Creator-facing delivery: reusable character passport, wardrobe/prop state, scene-specific state, and a short continuity lock paragraph ready to paste into a video prompt.
+
