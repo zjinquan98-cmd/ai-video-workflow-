@@ -82,6 +82,23 @@ class M06ExportEvidenceTests(unittest.TestCase):
                 "artifact-edited-video-1",
             )
 
+    def test_rejects_symlinked_parent_directory(self):
+        real_dir = self.workspace / "real"
+        real_dir.mkdir()
+        real_video = real_dir / "delivery.mp4"
+        real_video.write_bytes(b"media")
+        link_dir = self.workspace / "linked-dir"
+        try:
+            link_dir.symlink_to(real_dir, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("directory symlinks are unavailable on this runner")
+        with patch("tools.m06_export_evidence.probe", return_value=MEDIA):
+            with self.assertRaisesRegex(M06ExportEvidenceError, "must not traverse symlinks"):
+                build_m06_export_evidence(
+                    link_dir / "delivery.mp4", self.workspace, "project-1",
+                    "video-final", "artifact-edited-video-1",
+                )
+
     def test_rejects_non_mp4_input(self):
         mov = self.workspace / "delivery.mov"
         mov.write_bytes(b"media")
