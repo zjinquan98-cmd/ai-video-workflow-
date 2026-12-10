@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/character-bible.schema.json",
+  "title": "Character Bible",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "bible_id",
+    "version",
+    "characters"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bible_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "character_id",
+          "canonical_name",
+          "role",
+          "age_range",
+          "physical_profile",
+          "distinctive_features",
+          "voice_profile",
+          "personality_traits",
+          "behavioral_patterns",
+          "relationships",
+          "identity_anchors",
+          "evidence_ref"
+        ],
+        "properties": {
+          "character_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "canonical_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "protagonist",
+              "antagonist",
+              "supporting",
+              "minor",
+              "background",
+              "other"
+            ]
+          },
+          "age_range": {
+            "type": "string",
+            "minLength": 1
+          },
+          "physical_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "height_build",
+              "face",
+              "hair",
+              "skin_tone",
+              "posture"
+            ],
+            "properties": {
+              "height_build": {
+                "type": "string",
+                "minLength": 1
+              },
+              "face": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hair": {
+                "type": "string",
+                "minLength": 1
+              },
+              "skin_tone": {
+                "type": "string",
+                "minLength": 1
+              },
+              "posture": {
+                "type": "string",
+                "minLength": 1
+              },
+              "other_features": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "distinctive_features": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "voice_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pitch",
+              "timbre",
+              "accent",
+              "speech_rhythm",
+              "vocal_mannerisms"
+            ],
+            "properties": {
+              "pitch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "timbre": {
+                "type": "string",
+                "minLength": 1
+              },
+              "accent": {
+                "type": "string",
+                "minLength": 1
+              },
+              "speech_rhythm": {
+                "type": "string",
+                "minLength": 1
+              },
+              "vocal_mannerisms": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "personality_traits": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "behavioral_patterns": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "relationships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "other_character_id",
+                "relationship",
+                "dynamic"
+              ],
+              "properties": {
+                "other_character_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "relationship": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dynamic": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "identity_anchors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
