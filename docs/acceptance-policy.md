@@ -205,3 +205,7 @@ A provider-neutral executor may launch a configured external agent process, but 
 ## OpenAI-compatible provider adapter
 
 The optional `adapters/openai_compatible_chat.py` uses the Chat Completions `/chat/completions` endpoint with JSON mode. Provider base URL, model, and API key must be configured explicitly through environment variables. For a gateway such as OpenRouter, use that gateway's documented base URL rather than sending its key to the OpenAI host. Never commit keys or include them in logs or execution records. A local HTTP mock test is not evidence of a live provider integration.
+
+## Multi-module execution
+
+Use `tools/workflow_runner.py` to run module tasks in catalog dependency order. Every consumer must receive the required upstream artifacts from a prior PASS producer; missing or failed handoffs block downstream execution. The runner records each task status and does not continue past a blocked/failed module. Synthetic adapter tests validate orchestration mechanics only; real model-backed execution must be separately configured and evidenced.
