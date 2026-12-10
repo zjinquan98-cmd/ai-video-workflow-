@@ -43,6 +43,8 @@ Each artifact reference must identify:
 
 Produced artifacts additionally carry a human-readable `title`. A SHA-256 digest may be supplied when the underlying bytes are available. Never invent a digest for a remote or unavailable asset.
 
+Reviewer-authored evidence supplied from outside M01–M07 uses `source_module_id: "EXTERNAL"` and a descriptive `source_task_id`; do not misattribute a human review file to a production module. For the M07 audio checklist, use artifact type `audio_review_input` and the registered `contracts/audio-review-input.schema.json`. Its repository-relative `content_ref` is loaded and SHA-256 hashed by the module executor before it is provided to the adapter. M07 must still run `tools.audio_review_validator` against the exact final video and pass both the original input and generated report to `tools.release_gate`.
+
 ## 4. Seven-module artifact registry
 
 | ID | Module | Canonical output types |
