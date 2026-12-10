@@ -51,7 +51,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
 
     def test_direct_provider_routes_require_explicit_live_submit_opt_in(self):
-        for platform in ("jimeng_visual", "volcengine_ark"):
+        for platform in ("jimeng_visual", "volcengine_ark", "kling"):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaisesRegex(VideoRoutingError, "live provider submission is disabled"):
                     dispatch_request(self.request(platform), Path(tmp) / "blocked.json")
@@ -62,6 +62,30 @@ class VideoGenerationRouterTests(unittest.TestCase):
             request["duration_seconds"] = 10
             with self.assertRaisesRegex(VideoRoutingError, "does not currently expose"):
                 dispatch_request(request, Path(tmp) / "unsupported.json", allow_live_submit=True)
+
+    def test_kling_routes_to_official_adapter_with_options_and_first_frame(self):
+        expected = {"platform": "kling", "provider_task_id": "k-1", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "first.png").write_bytes(b"image-bytes")
+            request = self.request("kling")
+            request.update({"duration_seconds": 10, "resolution": "1080p",
+                            "aspect_ratio": "16:9", "generate_audio": True,
+                            "dynamic_range": "sdr", "first_frame_path": "first.png"})
+            with patch("adapters.kling_video.submit_video", return_value=expected) as submit:
+                record = dispatch_request(request, root / "kling.json", repo_root=root, allow_live_submit=True)
+        self.assertEqual(record["result"], expected)
+        self.assertEqual(submit.call_args.args[1], {"aspect_ratio":"16:9","duration":10,
+                         "resolution":"1080p","generate_audio":True,"dynamic_range":"sdr"})
+        self.assertEqual(submit.call_args.kwargs["first_frame_path"], root / "first.png")
+        self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
+
+    def test_kling_blocks_unimplemented_omni_reference_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("kling")
+            request["reference_assets"] = [{"kind":"reference_image","path":"ref.png"}]
+            with self.assertRaisesRegex(VideoRoutingError, "Kling Omni reference assets"):
+                dispatch_request(request, Path(tmp) / "blocked.json", allow_live_submit=True)
 
     def test_ark_routes_with_platform_specific_option_mapping(self):
         expected = {"platform": "volcengine-ark", "provider_task_id": "a-1", "status": "SUBMITTED"}

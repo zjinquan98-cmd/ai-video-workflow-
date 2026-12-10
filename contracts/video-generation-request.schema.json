@@ -30,7 +30,8 @@
         "jimeng_visual",
         "volcengine_ark",
         "muse",
-        "libtv"
+        "libtv",
+        "kling"
       ]
     },
     "prompt": {
@@ -45,7 +46,8 @@
         "1:1",
         "3:4",
         "9:16",
-        "21:9"
+        "21:9",
+        "adaptive"
       ]
     },
     "duration_seconds": {
@@ -113,6 +115,12 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "dynamic_range": {
+      "enum": [
+        "sdr",
+        "hdr"
+      ]
     }
   },
   "$defs": {

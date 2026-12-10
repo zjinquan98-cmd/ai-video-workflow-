@@ -46,7 +46,7 @@ def dispatch_queued_task(
     if task["status"] != "PENDING":
         raise WorkerError(f"task must be PENDING, not {task['status']}")
     platform = task["platform"]
-    if platform in {"jimeng_visual", "volcengine_ark"} and not allow_live_submit:
+    if platform in {"jimeng_visual", "volcengine_ark", "kling"} and not allow_live_submit:
         raise WorkerError(
             "live generation is disabled; pass --allow-live-submit only when you intend to incur provider usage"
         )
@@ -85,7 +85,7 @@ def dispatch_queued_task(
                             note=f"Dispatch outcome requires reconciliation: {type(exc).__name__}: {exc}",
                             retryable=False)
         raise
-    return {"task": updated, "dispatch_record": str(record_path), "provider_call_allowed": platform in {"jimeng_visual", "volcengine_ark"}}
+    return {"task": updated, "dispatch_record": str(record_path), "provider_call_allowed": platform in {"jimeng_visual", "volcengine_ark", "kling"}}
 
 
 
@@ -111,8 +111,11 @@ def poll_queued_task(
     elif task["platform"] == "volcengine_ark":
         from adapters.volcengine_video import query_video, download_video
         result = query_video(provider_task_id)
+    elif task["platform"] == "kling":
+        from adapters.kling_video import query_video, download_video
+        result = query_video(provider_task_id)
     else:
-        raise WorkerError("only direct Jimeng and Ark provider tasks support API polling")
+        raise WorkerError("only direct Jimeng, Ark, and Kling provider tasks support API polling")
 
     provider_status = result.get("status")
     if provider_status == "QUEUED":

@@ -104,6 +104,34 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(result["task"]["status"], "SUBMITTED")
             self.assertEqual(_read(queue)["tasks"][0]["provider_task_id"], "provider-42")
 
+    def test_kling_dispatch_requires_opt_in_and_persists_provider_task_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); queue=root/"queue.json"
+            create_queue(queue,[self.request("kling")])
+            with patch("tools.video_task_worker.dispatch_request") as dispatch:
+                with self.assertRaisesRegex(WorkerError,"live generation is disabled"):
+                    dispatch_queued_task(queue,"p1::s1",root/"out")
+            dispatch.assert_not_called()
+            self.assertEqual(_read(queue)["tasks"][0]["status"],"PENDING")
+            record={"result":{"status":"SUBMITTED","provider_task_id":"kling-task-1"}}
+            with patch("tools.video_task_worker.dispatch_request",return_value=record):
+                result=dispatch_queued_task(queue,"p1::s1",root/"out",allow_live_submit=True)
+            self.assertEqual(result["task"]["status"],"SUBMITTED")
+            self.assertTrue(result["provider_call_allowed"])
+            self.assertEqual(_read(queue)["tasks"][0]["provider_task_id"],"kling-task-1")
+
+    def test_kling_poll_running_updates_state_without_downloading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); queue=root/"queue.json"
+            create_queue(queue,[self.request("kling")])
+            transition_task(queue,"p1::s1","SUBMITTING")
+            transition_task(queue,"p1::s1","SUBMITTED",provider_task_id="kling-task-2")
+            with patch("adapters.kling_video.query_video",return_value={"status":"RUNNING"}):
+                with patch("adapters.kling_video.download_video") as download:
+                    result=poll_queued_task(queue,"p1::s1",root/"downloads",root/"archive")
+            self.assertEqual(result["task"]["status"],"RUNNING")
+            download.assert_not_called()
+
     def test_poll_running_updates_state_without_downloading(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

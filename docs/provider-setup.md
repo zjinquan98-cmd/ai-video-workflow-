@@ -80,6 +80,63 @@ The provider's generated media URL is time-limited (the official task query docu
 
 **Important:** CI uses a local HTTP fixture only. It does not call Ark, spend credits, prove model access, or generate a real video. The exact model ID and account entitlement must be confirmed in the Ark console. The current adapter does not yet upload reference images, orchestrate polling, implement retry/backoff, or connect directly to the seven-module workflow runner.
 
+## Kling AI official video API (Kling 4.0)
+
+This route targets the official Kling developer API, not browser automation of the consumer website. The developer platform uses an API key in the `Authorization: Bearer ...` header and the Singapore endpoint for servers outside mainland China.
+
+1. Sign in at [kling.ai/dev](https://kling.ai/dev).
+2. Confirm API access and sufficient video resource balance. API resource packages/balance are billed separately; do not assume ordinary app credits or a subscription cover API calls.
+3. Create an API key in [Developer Console → API Keys](https://kling.ai/dev/api-key). The key is displayed once; keep it only in your local environment.
+4. Configure `.env`:
+
+```dotenv
+KLING_API_BASE_URL=https://api-singapore.klingai.com
+KLING_API_KEY=your-kling-api-key
+KLING_VIDEO_MODEL=kling-4.0
+KLING_TIMEOUT_SECONDS=60
+```
+
+Check local configuration without a network request:
+
+```bash
+python -m adapters.kling_video check-config
+```
+
+The initial adapter supports Kling 4.0 text-to-video and first-frame image-to-video, task polling, and result download. It maps duration, aspect ratio, resolution, native-audio toggle, and SDR/HDR settings. First-frame input is sent as Base64; only JPEG/PNG files up to 30 MiB are accepted. Kling Omni multi-reference assets, voice/element management, reference videos, and video editing are not yet connected to the normalized adapter.
+
+Example local submission (this command makes a real, potentially billable API call):
+
+```bash
+python -m adapters.kling_video submit --prompt-file prompt.txt --options-json kling-options.json --allow-live-submit
+```
+
+Example options:
+
+```json
+{"duration":10,"resolution":"1080p","aspect_ratio":"16:9","generate_audio":true,"dynamic_range":"sdr"}
+```
+
+Use `--first-frame first.png` for image-to-video. The `--allow-live-submit` flag is mandatory; the router and queue worker independently enforce the same opt-in. HDR may incur an additional per-second fee. The adapter does not estimate or promise a price; check live account pricing before each submission.
+
+Query and wait:
+
+```bash
+python -m adapters.kling_video status --task-id YOUR_TASK_ID
+python -m adapters.kling_video wait --task-id YOUR_TASK_ID --poll-interval 10 --max-wait 900
+```
+
+Kling result URLs are hotlink-protected and retained for a limited period (the current 4.0 documentation states 30 days); download completed output promptly:
+
+```bash
+python -m adapters.kling_video download --video-url "https://..." --output runs/kling.mp4
+```
+
+The downloader never forwards the API key to the media host, enforces a 500 MiB cap, and calculates SHA-256. The queue worker then archives and probes the downloaded file. Metadata acceptance is not human visual/audio review.
+
+CI uses local HTTP mocks only. It does not validate a real API key, entitlement, balance, pricing, or live generation and does not spend credits.
+
+Official references: [Kling API quick start](https://kling.ai/document-api/guides/get-started/quick-start), [authentication](https://kling.ai/document-api/apiReference/commonInfo), [Kling 4.0 text-to-video](https://kling.ai/document-api/api/video/4-0/text-to-video), [Kling 4.0 Omni](https://kling.ai/document-api/api/video/4-0).
+
 ## Direct 即梦 Visual API (official AK/SK SDK route)
 
 This is the direct 即梦 Visual API integration, separate from the Ark Bearer-token Seedance adapter. It uses the official Volcengine Python SDK to perform request signing; do not put an Ark API key in these settings.

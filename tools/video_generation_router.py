@@ -93,6 +93,23 @@ def dispatch_request(
         if "seed" in request:
             options["seed"] = request["seed"]
         result = submit_video(request["prompt"], options or None, allow_live_submit=True)
+    elif platform == "kling":
+        from adapters.kling_video import submit_video
+        if not allow_live_submit:
+            raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
+        if request.get("reference_assets"):
+            raise VideoRoutingError("Kling Omni reference assets are not yet implemented; only an optional first_frame_path is supported")
+        if "seed" in request:
+            raise VideoRoutingError("Kling 4.0 adapter does not currently expose a seed parameter")
+        options = {}
+        for source, target in (("aspect_ratio","aspect_ratio"),("duration_seconds","duration"),
+                               ("resolution","resolution"),("generate_audio","generate_audio"),
+                               ("dynamic_range","dynamic_range")):
+            if source in request:
+                options[target] = request[source]
+        image_path = _safe_local_path(request["first_frame_path"], repo_root) if request.get("first_frame_path") else None
+        result = submit_video(request["prompt"], options or None, first_frame_path=image_path,
+                              allow_live_submit=True)
     else:
         # These routes package work for an external agent/runtime; they do not submit
         # a provider task and must never be reported as a completed generation.

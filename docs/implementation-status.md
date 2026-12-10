@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest completed full CI run:** [Run #805](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48572643527) — PASS (421 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.212 seconds).  
-**CI-tested commit:** `5501f0f96deefe38bbd168af7fb47ffcbdb2f170`  
+**Latest completed full CI run:** [Run #807](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48573726474) — PASS (422 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.971 seconds).  
+**CI-tested commit:** `33ef981445858d251b90ae6a52e6ae660b12ccb0`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -450,3 +450,15 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - Added regression tests for a symlinked queue parent, symlinked queue file, and symlinked lock file; the lock test verifies the external target remains unchanged and the symlink remains present.
 - CI #805 passed on `5501f0f96deefe38bbd168af7fb47ffcbdb2f170`: 421 unit/artifact tests, 10 FFmpeg integration tests (71.014 seconds), and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.212 seconds). [Run #805](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48572643527).
 - Scope boundary: these tests validate the repository's synthetic/local queue and media fixtures. They do not inspect the user's uploaded MP4s, verify live Muse/即梦/LibTV behavior, or establish human visual/audio acceptance. Real-media M07 acceptance remains NOT VERIFIED; Stage 7 remains OPEN.
+
+
+### Stage 6 — Kling 4.0 official API adapter (initial integration)
+
+- Added `adapters/kling_video.py` for the official Kling Singapore API: Kling 4.0 text-to-video, first-frame image-to-video using Base64 input, asynchronous task query/wait, HTTPS result download, SHA-256, billing/usage preservation, and redacted local configuration checks.
+- Added normalized `kling` platform routing and queue-worker dispatch/poll integration. Live submission requires explicit opt-in at the adapter, router, and queue-worker layers. The adapter maps duration, aspect ratio, 720p/1080p/4K, native audio, and SDR/HDR settings; unsupported options are rejected.
+- Initial scope excludes Kling Omni multi-reference assets, voice/element management, reference videos, and video editing. First-frame images are limited to JPEG/PNG up to 30 MiB.
+- Added local-mock tests for auth, request payloads, Base64 image input, task polling, billing fields, download hashing, and prevention of API-key forwarding to media hosts. Router/worker tests cover live-submit opt-in.
+- Official API access requires a separate Kling developer API key and sufficient API resource balance. Consumer-app entitlement does not prove API access. No key has been configured, no live task submitted, and no credits purchased or consumed.
+- Official docs reviewed: Kling 4.0 text-to-video, Omni API, authentication, and developer quick start. Pricing depends on model/settings/input/output duration; HDR may add a per-second fee. Verify current account pricing before every live request.
+- CI #807 passed on `33ef981445858d251b90ae6a52e6ae660b12ccb0`: 422 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.971 seconds). [Run #807](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48573726474).
+- Scope boundary: these are mocked API protocol tests, not live Kling account validation or paid generation. Real provider access and real-media visual/audio acceptance remain NOT VERIFIED.
