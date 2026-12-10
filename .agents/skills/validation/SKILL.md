@@ -255,3 +255,17 @@ python -m tools.release_gate \
 ```
 
 The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
+
+## Creator-first operating mode
+
+Prioritize useful creative feedback over formal paperwork while preserving evidence honesty.
+
+- Review only the actual prompt, reference images, generated frames/video, and audio supplied or accessible. State exactly which materials were inspected.
+- Separate prompt/specification review from generated-media review. A strong prompt cannot prove the model followed it.
+- Report findings as: what works, visible/audible defects, likely cause, severity, and the smallest practical correction to the prompt or edit.
+- For a short task, use a compact checklist. Reserve evidence packages, hashes, schemas, synchronization markers, and release gates for projects that need traceable technical acceptance.
+- Do not infer unseen frames, audio, or model behavior. Mark unavailable checks BLOCKED or NOT RUN rather than PASS.
+- Preserve approved story, character identity, visual style, and continuity when proposing corrections unless the user authorizes a creative change.
+
+Creator-facing delivery: prioritized findings and a revised copy-ready prompt or concrete correction list. Never represent a checklist or synthetic fixture as a real media test.
+
