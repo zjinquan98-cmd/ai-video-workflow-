@@ -112,6 +112,49 @@ class JimengVisualAdapterTests(unittest.TestCase):
             submit_video("test", environ=self.env,
                          service_factory=self.factory_for(missing_id), allow_live_submit=True)
 
+    def test_download_writes_exact_hash_and_cleans_partial_file(self):
+        import hashlib
+        from unittest.mock import patch
+        payload = b"jimeng-video-bytes"
+        class Response:
+            headers = {"Content-Length": str(len(payload))}
+            def __init__(self): self.data = payload
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                chunk, self.data = self.data[:size], self.data[size:]
+                return chunk
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "video.mp4"
+            with patch("urllib.request.urlopen", return_value=Response()) as mocked:
+                result = download_video("https://media.example.test/video.mp4", dest)
+            self.assertIsNone(mocked.call_args.args[0].get_header("Authorization"))
+            self.assertEqual(dest.read_bytes(), payload)
+            self.assertEqual(result["size_bytes"], len(payload))
+            self.assertEqual(result["sha256"], hashlib.sha256(payload).hexdigest())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
+    def test_download_rejects_empty_body_and_oversized_content_length(self):
+        from unittest.mock import patch
+        class Response:
+            def __init__(self, headers): self.headers = headers
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1): return b""
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "video.mp4"
+            with patch("urllib.request.urlopen", return_value=Response({})):
+                with self.assertRaisesRegex(JimengAdapterError, "empty"):
+                    download_video("https://media.example.test/empty.mp4", dest)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+            with patch("urllib.request.urlopen", return_value=Response(
+                    {"Content-Length": str(500 * 1024 * 1024 + 1)})):
+                with self.assertRaisesRegex(JimengAdapterError, "500 MiB"):
+                    download_video("https://media.example.test/large.mp4", dest)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
     def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
         from unittest.mock import patch
         from urllib.error import URLError
