@@ -43,6 +43,49 @@ def _validate_plan(plan: dict[str, Any]) -> None:
             raise ValueError(f"unsafe task_id: {task['task_id']!r}")
 
 
+def preflight_plan(plan: dict[str, Any], engine: WorkflowEngine | None = None) -> dict[str, Any]:
+    """Check task ordering against all catalog handoff dependencies without invoking an adapter."""
+    _validate_plan(plan)
+    workflow = engine or WorkflowEngine(root=ROOT)
+    seen_modules: dict[str, list[str]] = {}
+    task_summaries = []
+    errors = []
+    for task in plan["tasks"]:
+        module_id = task["module_id"]
+        required_producers = []
+        missing_producers = []
+        for edge in workflow.catalog["handoffs"]:
+            if edge["to"] != module_id:
+                continue
+            producer_id = edge["from"]
+            required_producers.append(producer_id)
+            if not seen_modules.get(producer_id):
+                missing_producers.append(producer_id)
+        if missing_producers:
+            errors.append(
+                f"{task['task_id']} ({module_id}) appears before required producer task(s): "
+                + ", ".join(sorted(set(missing_producers)))
+            )
+        task_summaries.append({
+            "task_id": task["task_id"],
+            "module_id": module_id,
+            "required_producers": sorted(set(required_producers)),
+            "declared_outputs": workflow.modules[module_id]["produces"],
+            "ordering_status": "PASS" if not missing_producers else "BLOCKED",
+        })
+        seen_modules.setdefault(module_id, []).append(task["task_id"])
+    return {
+        "status": "PASS" if not errors else "BLOCKED",
+        "workflow_id": plan["workflow_id"],
+        "project_id": plan["project_id"],
+        "task_count": len(plan["tasks"]),
+        "tasks": task_summaries,
+        "errors": errors,
+        "network_requests_performed": False,
+        "adapter_invocations_performed": False,
+    }
+
+
 def _overall_status(records: list[dict[str, Any]]) -> str:
     statuses = [record["status"] for record in records]
     if "FAIL" in statuses:
@@ -72,6 +115,9 @@ def run_workflow(
     timeout_seconds: int = 900,
 ) -> dict[str, Any]:
     _validate_plan(plan)
+    preflight = preflight_plan(plan)
+    if preflight["status"] != "PASS":
+        raise WorkflowRunError("workflow plan dependency preflight blocked: " + "; ".join(preflight["errors"]))
     if not isinstance(adapter_command, list) or not adapter_command or not all(
         isinstance(part, str) and part for part in adapter_command
     ):
@@ -198,12 +244,19 @@ def run_workflow(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", required=True, type=Path)
-    parser.add_argument("--adapter-command", required=True, type=Path)
-    parser.add_argument("--output-root", required=True, type=Path)
+    parser.add_argument("--adapter-command", type=Path)
+    parser.add_argument("--output-root", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=900)
+    parser.add_argument("--dry-run", action="store_true", help="Validate task ordering and dependencies without adapter calls")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        if args.dry_run:
+            preflight = preflight_plan(plan)
+            print(json.dumps(preflight, ensure_ascii=False, indent=2))
+            return 0 if preflight["status"] == "PASS" else 1
+        if args.adapter_command is None or args.output_root is None:
+            raise ValueError("--adapter-command and --output-root are required unless --dry-run is used")
         command = json.loads(args.adapter_command.read_text(encoding="utf-8"))
         report = run_workflow(plan, command, args.output_root, timeout_seconds=args.timeout_seconds)
     except (OSError, json.JSONDecodeError, ValueError, WorkflowRunError) as exc:
