@@ -90,6 +90,23 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(manifest["samples"][0]["width"], 160)
         self.assertEqual(manifest["samples"][0]["height"], 120)
 
+    def test_media_qc_reports_detected_black_freeze_and_silence_segments(self):
+        output_path = self.directory / "technical-qc.json"
+        result = subprocess.run([
+            sys.executable, "-m", "tools.media_qc_analyzer",
+            "--video", str(self.video),
+            "--output", str(output_path),
+            "--black-min-seconds", "0.2",
+            "--freeze-min-seconds", "0.4",
+            "--silence-min-seconds", "0.2",
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        report = json.loads(output_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["status"], "REVIEW_REQUIRED")
+        self.assertGreater(report["finding_count"], 0)
+        self.assertTrue(report["findings"]["black_segments"])
+        self.assertTrue(report["findings"]["silence_segments"])
+
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
