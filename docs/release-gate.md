@@ -1,0 +1,39 @@
+# M07 Evidence-aggregated Release Gate
+
+## Required evidence
+
+The release gate requires:
+
+1. M04 complete structured continuity sequence.
+2. M07 frame evidence manifest extracted from the target video.
+3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes.
+4. M07 media sync report measured from the target video's audio track.
+5. M07 technical QC report from the same target video.
+
+## Run
+
+```bash
+python -m tools.release_gate \\
+  --video path/to/rendered-video.mp4 \\
+  --continuity-sequence path/to/cross-shot-continuity-sequence.json \\
+  --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \\
+  --visual-review-report path/to/visual-review-report.json \\
+  --media-sync-report path/to/media-sync-report.json \\
+  --technical-qc-report path/to/media-technical-qc-report.json \\
+  --output path/to/release-gate-report.json
+python -m tools.validate_artifact --schema release_gate_report --input path/to/release-gate-report.json
+```
+
+## Gate checks
+
+- Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
+- Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
+- Visual review: requires a schema-valid reviewer report tied to the exact extracted frames.
+- A/V sync: requires the media sync report's measured events to pass declared tolerances.
+- Technical media QC: requires no unresolved black/freeze/silence findings. Any detected interval yields REVIEW_REQUIRED until reviewed and dispositioned outside this gate.
+
+Overall status precedence is FAIL, BLOCKED, NOT RUN, REVIEW_REQUIRED, then PASS. The gate writes a report even when a check does not pass, so unresolved work remains visible.
+
+## Acceptance boundary
+
+The gate validates provenance and joins evidence; it does not infer visual event timestamps, judge whether human visual assessments are correct, perform phoneme alignment, or certify creative quality. A synthetic integration PASS validates the gate implementation only. A production release still requires actual project media and human disposition of intentional technical findings.
