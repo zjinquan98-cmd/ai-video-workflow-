@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from tools.media_acceptance_pipeline import run_acceptance_pipeline
+from tools.visual_review_human_confirm import compile_human_review, sha256_file
+from tools.visual_review_validator import validate_visual_review
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -77,6 +79,47 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             self.assertIn("data:image/jpeg;base64,", review_html)
             self.assertIn("本页面离线运行", review_html)
             self.assertEqual(report["artifacts"]["offline_human_review_workspace"], "human-review-workspace.html")
+
+            # Exercise the real human-decision compiler and validator with a
+            # synthetic fixture. This verifies the handoff mechanics only;
+            # it is not evidence of a real person's review or media quality.
+            packet_path = output_dir / "frame-evidence" / "visual-review-assistant-packet.json"
+            manifest_path = output_dir / "frame-evidence" / "frame-evidence-manifest.json"
+            candidates_path = output_dir / "manual-review-candidates.json"
+            packet = json.loads(packet_path.read_text(encoding="utf-8"))
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            categories = (
+                "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+                "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+            )
+            decisions = {
+                "project_id": packet["project_id"],
+                "video_asset_id": packet["video_asset_id"],
+                "packet_sha256": sha256_file(packet_path),
+                "reviewer_ref": "synthetic-integration-fixture",
+                "reviewed_at_utc": "2026-01-01T00:00:00Z",
+                "candidate_findings": [],
+                "unobservable_acknowledgements": [],
+                "assessments": [
+                    {
+                        "sample_id": sample["sample_id"],
+                        "sha256": sample["sha256"],
+                        "categories": {category: {"status": "PASS", "notes": ""} for category in categories},
+                    }
+                    for sample in manifest["samples"]
+                ],
+            }
+            decisions_path = output_dir / "synthetic-human-decisions.json"
+            decisions_path.write_text(json.dumps(decisions), encoding="utf-8")
+            review_input = compile_human_review(
+                packet_path, candidates_path, decisions_path, manifest_path
+            )
+            review_input_path = output_dir / "visual-review-input.json"
+            review_input_path.write_text(json.dumps(review_input), encoding="utf-8")
+            visual_report = validate_visual_review(manifest_path, review_input_path)
+            self.assertEqual(visual_report["status"], "PASS")
+            self.assertEqual(visual_report["sample_count"], report["frame_count"])
+
             batch_manifest = json.loads(
                 (output_dir / "vision-review-workspace" / "run-manifest.json").read_text(encoding="utf-8")
             )
