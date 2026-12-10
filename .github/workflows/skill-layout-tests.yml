@@ -10,6 +10,7 @@ on:
       - "tests/**"
       - "contracts/**"
       - "tools/**"
+      - "adapters/**"
       - "examples/**"
       - "requirements-dev.txt"
       - "docs/module-interface-contracts.md"
