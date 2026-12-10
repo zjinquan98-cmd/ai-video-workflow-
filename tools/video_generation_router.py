@@ -85,7 +85,10 @@ def _safe_local_path(value: str, repo_root: Path) -> Path:
     path = Path(value)
     if path.is_absolute():
         raise VideoRoutingError("reference paths must be repository-relative")
-    resolved = (repo_root / path).resolve()
+    candidate = repo_root / path
+    if candidate.is_symlink():
+        raise VideoRoutingError(f"reference file must not be a symbolic link: {value}")
+    resolved = candidate.resolve()
     if repo_root.resolve() not in resolved.parents or not resolved.is_file():
         raise VideoRoutingError(f"reference file is missing or escapes repository root: {value}")
     return resolved
