@@ -1,0 +1,108 @@
+"""Concurrency regression test for batch vs single manual media import."""
+import json
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.video_task_queue import create_queue, transition_task, _read
+from tools.video_task_worker import complete_manual_batch, complete_manual_task
+
+
+class ManualBatchSingleImportRaceTests(unittest.TestCase):
+    def test_batch_and_single_import_share_one_task_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [{
+                "schema_version": "1.0.0",
+                "project_id": "p1",
+                "shot_id": "s1",
+                "platform": "muse",
+                "prompt": "A continuous shot.",
+            }])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+
+            media_root = root / "incoming"
+            media_root.mkdir()
+            source = media_root / "result.mp4"
+            source.write_bytes(b"one actual imported media payload")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{"task_id": "p1::s1", "video_file": "result.mp4"}],
+            }), encoding="utf-8")
+
+            archive_calls = []
+            archive_guard = threading.Lock()
+
+            def fake_archive(source_path, archive_root, task, asset):
+                with archive_guard:
+                    archive_calls.append(source_path)
+                # Hold the per-task lock long enough for the competing worker
+                # to reach the same import operation.
+                time.sleep(0.08)
+                return {
+                    "video_path": str(root / "archive" / "p1" / "s1" / "source.mp4"),
+                    "manifest_path": str(root / "archive" / "p1" / "s1" / "media-manifest.json"),
+                    "asset_id": "source",
+                    "asset_version": "1",
+                    "asset_role": "source",
+                    "parent_asset_id": None,
+                    "parent_asset_sha256": None,
+                    "sha256": "a" * 64,
+                    "size_bytes": source_path.stat().st_size,
+                    "media": {
+                        "duration_seconds": 5.0,
+                        "video": {"width": 1280, "height": 720},
+                        "audio": {"codec": "aac"},
+                    },
+                    "reused_existing": False,
+                    "provider_task_id": None,
+                }
+
+            start = threading.Barrier(3)
+            outcomes = []
+            outcome_guard = threading.Lock()
+
+            def run_batch():
+                start.wait()
+                result = complete_manual_batch(queue, manifest, media_root, root / "archive")
+                with outcome_guard:
+                    outcomes.append(("batch", result["status"]))
+
+            def run_single():
+                start.wait()
+                try:
+                    result = complete_manual_task(queue, "p1::s1", source, root / "archive")
+                    outcome = ("single", result["task"]["status"])
+                except Exception as exc:
+                    outcome = ("single", type(exc).__name__)
+                with outcome_guard:
+                    outcomes.append(outcome)
+
+            with patch("tools.video_task_worker._archive_or_reuse_asset", side_effect=fake_archive):
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        workers = [
+                            threading.Thread(target=run_batch),
+                            threading.Thread(target=run_single),
+                        ]
+                        for worker in workers:
+                            worker.start()
+                        start.wait()
+                        for worker in workers:
+                            worker.join(timeout=5)
+                        self.assertTrue(all(not worker.is_alive() for worker in workers))
+
+            self.assertEqual(len(archive_calls), 1, "the same task media must be archived only once")
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+            successful = [item for item in outcomes if item[1] in {"COMPLETED", "SUCCEEDED"}]
+            self.assertEqual(len(successful), 1, outcomes)
+
+
+if __name__ == "__main__":
+    unittest.main()
