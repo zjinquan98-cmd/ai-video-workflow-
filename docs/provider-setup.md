@@ -130,3 +130,16 @@ python -m adapters.jimeng_visual download --video-url "https://..." --output run
 The default request key `jimeng_ti2v_v30_pro` is a documented API Explorer value, not a guarantee that this product is enabled for your account. Check the current Volcengine console and current product lifecycle before any paid call. The integration tests inject a fake official-SDK service; they do not sign a live request or generate media.
 
 Official references: [即梦视频 3.0 Pro interface](https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh), [official Volcengine Python SDK example](https://github.com/volcengine/volc-sdk-python/blob/main/volcengine/example/visual/cv_sync2async_submit_task.py).
+
+## LibTV official Codex Agent Plugin
+
+LibTV's official marketplace currently documents this Codex installation flow:
+
+```bash
+codex plugin marketplace add https://github.com/liblib-ai/marketplace.git --ref main
+codex plugin add libtv@libtv
+```
+
+Then create a new Codex task and complete the LibTV OAuth authorization flow in the plugin connection manager. Each user authorizes their own LibTV account. Do not paste LibTV passwords, cookies, or OAuth tokens into this repository.
+
+This repository does not install plugins into a user's Codex runtime and cannot complete the OAuth step from GitHub. Until a real LibTV tool call succeeds in the authorized agent runtime, the router emits `MANUAL_HANDOFF`, not a claimed connected task.
