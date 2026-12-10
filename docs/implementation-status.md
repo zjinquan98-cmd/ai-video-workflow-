@@ -267,3 +267,4 @@ Evidence boundary:
 - Added negative tests for codec, resolution, audio-stream, and missing-profile mismatches.
 - CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
 
+The approved M06 timeline must include a `delivery` profile declaring at least container, video codec, resolution, and frame rate. The receipt probes the final MP4 and checks these fields against actual ffprobe metadata; optional declared audio codec, sample rate, and channel count are also enforced. Missing or mismatched delivery specifications block receipt creation.
