@@ -69,7 +69,7 @@ class VisualReviewAssistantPackTests(unittest.TestCase):
     def test_packet_rejects_tampered_frame_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest, continuity, image = self.make_inputs(Path(directory))
-            image.write_bytes(b"changed")
+            image.write_bytes(b"X" * len(image.read_bytes()))
             with self.assertRaisesRegex(VisualReviewPackError, "SHA-256 mismatch"):
                 build_packet(manifest, continuity)
 
