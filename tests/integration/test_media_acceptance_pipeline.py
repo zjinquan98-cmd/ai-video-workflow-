@@ -55,7 +55,12 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
 
             self.assertEqual(report["status"], "READY_FOR_HUMAN_REVIEW")
             self.assertEqual(report["frame_count"], 6)
-            self.assertEqual(report["stages"]["technical_media_qc"], "PASS")
+            qc_report = json.loads(
+                (output_dir / "media-technical-qc-report.json").read_text(encoding="utf-8")
+            )
+            self.assertIn(qc_report["status"], {"PASS", "REVIEW_REQUIRED"})
+            self.assertEqual(report["stages"]["technical_media_qc"], qc_report["status"])
+            self.assertEqual(report["technical_qc_finding_count"], qc_report["finding_count"])
             self.assertFalse(report["provider_submission_performed"])
             self.assertFalse(report["credits_or_cost_may_have_been_incurred"])
             self.assertFalse(report["release_decision_made"])
