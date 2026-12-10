@@ -52,6 +52,13 @@ def dispatch_request(
     result: dict[str, Any]
     if platform == "jimeng_visual":
         from adapters.jimeng_visual import submit_video
+        unsupported = {"duration_seconds", "resolution", "generate_audio"} & set(request)
+        if unsupported:
+            raise VideoRoutingError(
+                "direct Jimeng adapter does not currently expose: " + ", ".join(sorted(unsupported))
+            )
+        if request.get("reference_assets"):
+            raise VideoRoutingError("direct Jimeng adapter currently accepts only first_frame_path")
         image_path = None
         if request.get("first_frame_path"):
             image_path = _safe_local_path(request["first_frame_path"], repo_root)
