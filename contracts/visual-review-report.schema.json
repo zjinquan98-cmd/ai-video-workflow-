@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/visual-review-report.schema.json",
+  "title": "Validated visual review evidence report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "project_id",
+    "video_asset_id",
+    "reviewer_ref",
+    "reviewed_at_utc",
+    "generated_at_utc",
+    "frame_manifest_sha256",
+    "review_input_sha256",
+    "sample_count",
+    "assessment_count",
+    "category_summary",
+    "failed_assessments",
+    "status",
+    "acceptance_boundary"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewer_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewed_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "frame_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "review_input_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assessment_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "category_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "character_identity",
+        "wardrobe",
+        "prop_continuity",
+        "screen_direction",
+        "eyeline",
+        "spatial_continuity",
+        "lighting_continuity",
+        "camera_continuity"
+      ],
+      "properties": {
+        "character_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "wardrobe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "prop_continuity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "screen_direction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "eyeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "spatial_continuity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "lighting_continuity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "camera_continuity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "BLOCKED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "failed_assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sample_id",
+          "category",
+          "notes"
+        ],
+        "properties": {
+          "sample_id": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "character_identity",
+              "wardrobe",
+              "prop_continuity",
+              "screen_direction",
+              "eyeline",
+              "spatial_continuity",
+              "lighting_continuity",
+              "camera_continuity"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT RUN"
+      ]
+    },
+    "acceptance_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
