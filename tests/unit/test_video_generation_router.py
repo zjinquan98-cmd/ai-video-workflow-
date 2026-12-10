@@ -83,7 +83,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("jimeng_visual")
             request["first_frame_path"] = "../outside.png"
-            with self.assertRaisesRegex(VideoRoutingError, "repository-relative"):
+            with self.assertRaisesRegex(VideoRoutingError, "escapes repository root"):
                 dispatch_request(request, Path(tmp) / "bad.json")
 
 
