@@ -297,7 +297,7 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
             release_report = json.loads(release_path.read_text(encoding="utf-8"))
             self.assertEqual(release_report["status"], "PASS")
-            self.assertEqual(release_report["pass_count"], 12)
+            self.assertEqual(release_report["pass_count"], 13)
             self.assertEqual(release_report["not_run_count"], 0)
 
 
