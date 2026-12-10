@@ -1,0 +1,93 @@
+"""Tests for the unified platform handoff bundle; no provider calls or credit use."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.platform_handoff_bundle import PlatformBundleError, build_bundle, compile_bundle
+
+
+class PlatformHandoffBundleTests(unittest.TestCase):
+    def request(self, platform, shot_id):
+        return {
+            "schema_version": "1.0.0",
+            "project_id": "project-1",
+            "shot_id": shot_id,
+            "platform": platform,
+            "prompt": f"Canonical prompt for {shot_id}. Preserve verbatim.",
+            "aspect_ratio": "16:9",
+            "duration_seconds": 10,
+            "generate_audio": True,
+        }
+
+    def test_splits_muse_libtv_and_direct_requests(self):
+        requests = [
+            self.request("muse", "shot-01"),
+            self.request("libtv", "shot-02"),
+            self.request("jimeng_visual", "shot-03"),
+            self.request("volcengine_ark", "shot-04"),
+        ]
+        outputs = build_bundle(requests)
+        self.assertIn("muse-handoff.md", outputs)
+        self.assertIn("libtv-handoff.md", outputs)
+        self.assertIn("direct-provider-requests.json", outputs)
+        self.assertIn("handoff-manifest.json", outputs)
+        manifest = json.loads(outputs["handoff-manifest.json"])
+        self.assertEqual(manifest["request_count"], 4)
+        self.assertEqual(manifest["platform_counts"], {
+            "jimeng_visual": 1, "libtv": 1, "muse": 1, "volcengine_ark": 1
+        })
+        self.assertFalse(manifest["provider_submission_performed"])
+        self.assertFalse(manifest["credits_spent"])
+        direct = json.loads(outputs["direct-provider-requests.json"])
+        self.assertEqual([item["shot_id"] for item in direct], ["shot-03", "shot-04"])
+
+    def test_preserves_canonical_prompts_in_platform_handoffs(self):
+        outputs = build_bundle([
+            self.request("muse", "shot-01"),
+            self.request("libtv", "shot-02"),
+        ])
+        self.assertIn("Canonical prompt for shot-01. Preserve verbatim.", outputs["muse-handoff.md"])
+        self.assertIn("Canonical prompt for shot-02. Preserve verbatim.", outputs["libtv-handoff.md"])
+
+    def test_rejects_duplicate_shots_and_mixed_projects(self):
+        request = self.request("muse", "shot-01")
+        with self.assertRaisesRegex(PlatformBundleError, "duplicate"):
+            build_bundle([request, request])
+        other = self.request("libtv", "shot-02")
+        other["project_id"] = "project-2"
+        with self.assertRaisesRegex(PlatformBundleError, "same project"):
+            build_bundle([request, other])
+
+    def test_compiles_bundle_atomically_and_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "requests.json"
+            output = root / "handoff"
+            source.write_text(json.dumps([
+                self.request("muse", "shot-01"),
+                self.request("libtv", "shot-02"),
+            ]), encoding="utf-8")
+            result = compile_bundle(source, output)
+            self.assertEqual(result["status"], "PASS")
+            self.assertFalse(result["provider_submission_performed"])
+            self.assertFalse(result["credits_spent"])
+            self.assertTrue((output / "muse-handoff.md").is_file())
+            self.assertTrue((output / "libtv-handoff.md").is_file())
+            self.assertTrue((output / "handoff-manifest.json").is_file())
+            with self.assertRaisesRegex(PlatformBundleError, "already exists"):
+                compile_bundle(source, output)
+
+    def test_rejects_symlink_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text("[]", encoding="utf-8")
+            linked = root / "linked.json"
+            linked.symlink_to(source)
+            with self.assertRaisesRegex(PlatformBundleError, "regular file"):
+                compile_bundle(linked, root / "bundle")
+
+
+if __name__ == "__main__":
+    unittest.main()
