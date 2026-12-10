@@ -82,6 +82,7 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
             "project_id": "p1",
             "video_asset_id": "v1",
             "video_file_name": "render.mp4",
+            "video_sha256": "a" * 64,
             "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
             "measured_at_utc": "2026-12-10T00:00:00+00:00",
             "media": {
