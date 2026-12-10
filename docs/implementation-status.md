@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #791](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48566695231) — PASS (414 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.973 seconds).  
-**CI-tested commit:** `51bfb51677479d9c585b16eba49e03d68b0692fc`  
+**Latest full CI run:** [Run #793](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48567113319) — PASS (415 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.974 seconds).  
+**CI-tested commit:** `6c8ac2058bc03dad17c5880d0c78bae0bae6f457`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -431,7 +431,9 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - CI #788 passed on `9f1a74702929e2d469abcbd7e4e2728c7856c427`: 412 unit/artifact tests, 10 FFmpeg integration tests (101.300 seconds), and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 2.002 seconds).
 - CI #789 and #790 failed while introducing orphan-video recovery because the new manifest writer emitted a literal backslash-n instead of a newline; the parent-manifest JSON parser correctly rejected the malformed file. The writer was corrected, and #791 passed with 414 unit/artifact tests, 10 FFmpeg integration tests, and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.973 seconds).
 - Added orphan-video recovery in `tools/media_archive.py`: if the video exists but its manifest is absent, the archive code verifies that the orphan is a regular non-symlink file, that the destination contains no other unknown entries, and that its size and SHA-256 exactly match the current incoming source before writing a new manifest. Mismatched orphan bytes are rejected. Added matching-recovery and tampered-orphan regression tests.
-- The recovery path was then wired through `_archive_or_reuse_manual_asset`; otherwise the worker's earlier preflight would have rejected the orphan before the archive code could recover it. Added a worker-level regression test. CI #792/#793 are running against the worker integration change; no PASS claim is made for those commits yet.
+- The recovery path was then wired through `_archive_or_reuse_manual_asset`; otherwise the worker's earlier preflight would have rejected the orphan before the archive code could recover it. Added a worker-level regression test.
+- CI #792 passed on `18794f9a7d1ef95bc4842a5caddd44c8c10556a9`: 414 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.414 seconds).
+- CI #793 passed on `6c8ac2058bc03dad17c5880d0c78bae0bae6f457`: 415 unit/artifact tests, 10 FFmpeg integration tests, same continuity stress fixture PASS (1.974 seconds).
 - Scope boundary: these checks validate queue/worker serialization and recoverable archive orchestration. They do not inspect or accept the user's MP4 files, verify Muse UI/credits, or constitute a real-media M07 PASS.
 
 - Remaining recovery boundary under review: a process interruption after the archived video bytes are committed but before the matching media manifest is committed can leave an orphan media file. The current retry path fails closed on such an unrecognized destination; crash-window recovery is not yet implemented or tested.
