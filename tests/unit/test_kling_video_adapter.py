@@ -1,0 +1,115 @@
+"""Tests for the official Kling 4.0 adapter; all network calls use local mocks."""
+import base64
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from adapters.kling_video import KlingAdapterError, download_video, query_video, sanitized_config, submit_video, wait_video
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+        self.headers = {}
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def read(self, size=-1):
+        if isinstance(self.payload, bytes):
+            data, self.payload = self.payload, b""
+            return data
+        data, self.payload = self.payload.encode("utf-8"), ""
+        return data
+
+
+class KlingVideoAdapterTests(unittest.TestCase):
+    def env(self, **extra):
+        return {"KLING_API_KEY":"test-secret","KLING_VIDEO_MODEL":"kling-4.0",
+                "KLING_API_BASE_URL":"http://127.0.0.1:8765",**extra}
+
+    def test_config_redacts_key_without_network(self):
+        result=sanitized_config(self.env())
+        self.assertEqual(result["api_key_display"],"REDACTED")
+        self.assertFalse(result["network_request_performed"])
+
+    def test_submit_requires_explicit_opt_in_before_network(self):
+        with patch("adapters.kling_video.urlopen") as call:
+            with self.assertRaisesRegex(KlingAdapterError,"paid video submission is disabled"):
+                submit_video("A clip",environ=self.env())
+        call.assert_not_called()
+
+    def test_text_submit_uses_official_endpoint_auth_and_settings(self):
+        response=FakeResponse(json.dumps({"code":0,"request_id":"r1","data":{"id":"task-1","status":"submitted"}}))
+        with patch("adapters.kling_video.urlopen",return_value=response) as call:
+            result=submit_video("A continuous scene",{"duration":10,"resolution":"1080p",
+                "aspect_ratio":"16:9","generate_audio":True,"dynamic_range":"sdr"},
+                environ=self.env(),allow_live_submit=True)
+        req=call.call_args.args[0]; body=json.loads(req.data.decode())
+        self.assertEqual(req.full_url,"http://127.0.0.1:8765/text-to-video/kling-4.0")
+        self.assertEqual(req.get_header("Authorization"),"Bearer test-secret")
+        self.assertEqual(body["settings"]["audio"],"native")
+        self.assertEqual(result["provider_task_id"],"task-1")
+
+    def test_image_submit_sends_base64_first_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frame=Path(tmp)/"first.png"; frame.write_bytes(b"png-bytes")
+            response=FakeResponse('{"code":0,"data":{"id":"image-task"}}')
+            with patch("adapters.kling_video.urlopen",return_value=response) as call:
+                result=submit_video("Animate this",{"duration":5},frame,environ=self.env(),allow_live_submit=True)
+            req=call.call_args.args[0]; body=json.loads(req.data.decode())
+            self.assertTrue(req.full_url.endswith("/image-to-video/kling-4.0"))
+            self.assertEqual(base64.b64decode(body["contents"][1]["url"]),b"png-bytes")
+            self.assertEqual(result["provider_task_id"],"image-task")
+
+    def test_query_maps_success_and_preserves_usage_billing(self):
+        payload={"code":0,"data":[{"id":"task-2","status":"succeeded",
+            "outputs":[{"type":"video","url":"https://media.example/v.mp4","duration":"10"}],
+            "usage":{"output_duration":"10"},"billing":[{"amount":"10"}]}]}
+        with patch("adapters.kling_video.urlopen",return_value=FakeResponse(json.dumps(payload))) as call:
+            result=query_video("task-2",self.env())
+        self.assertTrue(call.call_args.args[0].full_url.endswith("/tasks?task_ids=task-2"))
+        self.assertEqual(result["status"],"SUCCEEDED")
+        self.assertEqual(result["video_url"],"https://media.example/v.mp4")
+        self.assertEqual(result["billing"][0]["amount"],"10")
+
+    def test_query_rejects_missing_task_and_unsafe_id(self):
+        with patch("adapters.kling_video.urlopen",return_value=FakeResponse('{"code":0,"data":[]}')):
+            with self.assertRaisesRegex(KlingAdapterError,"no matching task"): query_video("missing",self.env())
+        with self.assertRaisesRegex(KlingAdapterError,"unsupported characters"): query_video("../task",self.env())
+
+    def test_wait_polls_until_terminal_success(self):
+        with patch("adapters.kling_video.query_video",side_effect=[{"status":"RUNNING"},{"status":"SUCCEEDED"}]) as query:
+            with patch("adapters.kling_video.time.sleep"):
+                result=wait_video("task-3",0.01,1,self.env())
+        self.assertEqual(result["status"],"SUCCEEDED"); self.assertEqual(query.call_count,2)
+
+    def test_invalid_model_and_settings_fail_closed(self):
+        with self.assertRaisesRegex(KlingAdapterError,"must be kling-4.0"):
+            sanitized_config(self.env(KLING_VIDEO_MODEL="unknown"))
+        for opts,msg in [({"duration":2},"3 to 30"),({"resolution":"480p"},"720p, 1080p, or 4k"),
+                         ({"resolution":"720p","dynamic_range":"hdr"},"HDR requires"),
+                         ({"seed":1},"unsupported request option")]:
+            with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
+                submit_video("A clip",opts,environ=self.env(),allow_live_submit=True)
+
+    def test_download_hashes_and_does_not_forward_api_key(self):
+        payload=b"video-bytes"
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            with patch("adapters.kling_video.urlopen",return_value=FakeResponse(payload)) as call:
+                result=download_video("https://media.example/v.mp4",dest,self.env())
+            self.assertIsNone(call.call_args.args[0].get_header("Authorization"))
+            self.assertEqual(result["sha256"],hashlib.sha256(payload).hexdigest())
+
+    def test_download_rejects_http_and_existing_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            with self.assertRaisesRegex(KlingAdapterError,"absolute HTTPS"): download_video("http://bad/v",dest,self.env())
+            dest.write_bytes(b"x")
+            with self.assertRaisesRegex(KlingAdapterError,"already exists"): download_video("https://good/v",dest,self.env())
+
+
+if __name__=="__main__":
+    unittest.main()
