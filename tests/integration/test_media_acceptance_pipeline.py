@@ -1,0 +1,75 @@
+"""End-to-end offline media acceptance pipeline using a synthetic local video."""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.media_acceptance_pipeline import run_acceptance_pipeline
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools are required")
+class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
+    def test_real_video_to_offline_review_workspace_without_provider_submission(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            video = root / "synthetic-cut.mp4"
+            generated = subprocess.run([
+                "ffmpeg", "-nostdin", "-v", "error", "-y",
+                "-f", "lavfi", "-i", "color=c=blue:s=160x120:r=25:d=3",
+                "-f", "lavfi", "-i", "color=c=green:s=160x120:r=25:d=3",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=6",
+                "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]",
+                "-map", "[v]", "-map", "2:a", "-t", "6",
+                "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", str(video),
+            ], capture_output=True, text=True, check=False)
+            self.assertEqual(generated.returncode, 0, generated.stderr)
+
+            timeline = {
+                "project_id": "continuity-demo",
+                "timeline_id": "pipeline-e2e",
+                "timeline_version": "1",
+                "timebase": {"unit": "seconds"},
+                "tracks": [{
+                    "track_id": "V1",
+                    "track_type": "video",
+                    "clips": [
+                        {"clip_id": "clip01", "shot_id": "SH01", "source_asset_id": "asset01",
+                         "source_asset_version": "1", "source_in": 0, "source_out": 3,
+                         "timeline_start": 0, "timeline_end": 3},
+                        {"clip_id": "clip02", "shot_id": "SH02", "source_asset_id": "asset02",
+                         "source_asset_version": "1", "source_in": 0, "source_out": 3,
+                         "timeline_start": 3, "timeline_end": 6},
+                    ],
+                }],
+            }
+            timeline_path = root / "edit-timeline.json"
+            timeline_path.write_text(json.dumps(timeline), encoding="utf-8")
+            continuity_path = ROOT / "examples" / "continuity-sequence.example.json"
+            output_dir = root / "acceptance-run"
+
+            report = run_acceptance_pipeline(
+                video, timeline_path, continuity_path, output_dir, "pipeline-e2e-video"
+            )
+
+            self.assertEqual(report["status"], "READY_FOR_HUMAN_REVIEW")
+            self.assertEqual(report["frame_count"], 6)
+            self.assertEqual(report["stages"]["technical_media_qc"], "PASS")
+            self.assertFalse(report["provider_submission_performed"])
+            self.assertFalse(report["credits_or_cost_may_have_been_incurred"])
+            self.assertFalse(report["release_decision_made"])
+            self.assertTrue((output_dir / "media-technical-qc-report.json").is_file())
+            self.assertTrue((output_dir / "frame-evidence" / "frame-evidence-manifest.json").is_file())
+            self.assertTrue((output_dir / "visual-review-assistant-packet.json").is_file())
+            batch_manifest = json.loads(
+                (output_dir / "vision-review-workspace" / "run-manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertFalse(batch_manifest["provider_submission_performed"])
+            self.assertFalse(batch_manifest["credits_or_cost_may_have_been_incurred"])
+
+
+if __name__ == "__main__":
+    unittest.main()
