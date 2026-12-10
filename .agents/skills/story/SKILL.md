@@ -371,6 +371,16 @@ python -m tools.validate_artifact --schema narrative_outline --input path/to/nar
 
 The outline contract requires a dramatic question, declared structure type, ordered beats, scene references, character references, state changes, and causal predecessor references that resolve to earlier beats. Do not invent evidence or claim a semantic PASS if the actual story review was not performed.
 
+7.2 Machine-Validated Scene Breakdown
+
+When producing a structured `scene_breakdown`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema scene_breakdown --input path/to/scene-breakdown.json
+```
+
+Each scene must declare its location, time context, characters, objectives, conflict, key actions, emotional progression, beginning and ending states, narrative function, causal predecessor references, and evidence reference. IDs and sequence numbers must be unique and contiguous; causal predecessors must resolve to earlier scenes. A scene with no state change must be explicitly classified as a transition or other, rather than silently presented as a major dramatic beat. Machine validation checks internal consistency, not artistic merit or whether the referenced evidence genuinely supports the scene.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
