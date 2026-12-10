@@ -62,6 +62,113 @@ def _load_inputs(request: dict[str, Any], repo_root: Path) -> list[dict[str, Any
     return loaded
 
 
+M07_REQUIRED_RELEASE_CHECKS = {
+    "source_media_identity",
+    "frame_plan_provenance",
+    "timeline_asset_provenance",
+    "structured_continuity",
+    "frame_evidence_integrity",
+    "visual_review_provenance",
+    "frame_shot_coverage",
+    "visual_review",
+    "audio_video_sync",
+    "technical_media_qc",
+    "shot_media_acceptance",
+    "render_provenance",
+    "source_render_frame_comparison",
+    "temporal_video_quality_review",
+    "audio_listening_review",
+}
+
+
+def _validate_m07_pass_claim(
+    envelope: dict[str, Any],
+    payloads: dict[str, Any],
+    request: dict[str, Any],
+    inputs: list[dict[str, Any]],
+) -> None:
+    """Require M07 PASS to carry a complete, schema-valid, identity-bound release decision.
+
+    This is an independent contract/consistency check, not a cryptographic
+    attestation that the adapter actually ran the media checks or that a human
+    reviewer was truthful. The adapter process remains outside this executor's
+    trust boundary.
+    """
+    if request.get("module_id") != "M07" or envelope.get("status") != "PASS":
+        return
+
+    def fail(message: str) -> None:
+        raise ModuleExecutionError("M07 PASS claim rejected: " + message)
+
+    artifacts = envelope.get("artifacts", [])
+    gate_refs = [item for item in artifacts if item.get("artifact_type") == "release_gate_report"]
+    audio_refs = [item for item in artifacts if item.get("artifact_type") == "audio_review_report"]
+    if len(gate_refs) != 1:
+        fail("exactly one release_gate_report output is required")
+    if len(audio_refs) != 1:
+        fail("exactly one audio_review_report output is required")
+
+    gate_payload = payloads.get(gate_refs[0].get("artifact_id"))
+    audio_payload = payloads.get(audio_refs[0].get("artifact_id"))
+    if not isinstance(gate_payload, dict):
+        fail("release_gate_report payload must be a JSON object")
+    if not isinstance(audio_payload, dict):
+        fail("audio_review_report payload must be a JSON object")
+
+    gate_errors = validate_artifact("release_gate_report", gate_payload)
+    if gate_errors:
+        fail("release_gate_report contract invalid: " + "; ".join(gate_errors))
+    audio_errors = validate_artifact("audio_review_report", audio_payload)
+    if audio_errors:
+        fail("audio_review_report contract invalid: " + "; ".join(audio_errors))
+
+    if gate_payload.get("status") != "PASS":
+        fail(f"release_gate_report status is {gate_payload.get('status')!r}, not PASS")
+    if gate_payload.get("project_id") != request.get("project_id"):
+        fail("release_gate_report project_id does not match the execution request")
+
+    checks = gate_payload.get("checks", [])
+    check_ids = [item.get("check_id") for item in checks]
+    if len(check_ids) != len(set(check_ids)):
+        fail("release_gate_report contains duplicate check IDs")
+    missing = sorted(M07_REQUIRED_RELEASE_CHECKS - set(check_ids))
+    extra = sorted(set(check_ids) - M07_REQUIRED_RELEASE_CHECKS)
+    if missing or extra:
+        fail(f"release_gate_report check coverage mismatch; missing={missing}, extra={extra}")
+    non_pass = sorted(
+        f"{item.get('check_id')}={item.get('status')}"
+        for item in checks if item.get("status") != "PASS"
+    )
+    if non_pass:
+        fail("release_gate_report contains non-PASS checks: " + ", ".join(non_pass))
+
+    audio_inputs = [
+        item for item in inputs
+        if item.get("reference", {}).get("artifact_type") == "audio_review_input"
+    ]
+    if len(audio_inputs) != 1:
+        fail("exactly one external audio_review_input is required")
+    try:
+        audio_input = json.loads(audio_inputs[0]["content_text"])
+    except (KeyError, json.JSONDecodeError, TypeError) as exc:
+        fail(f"audio_review_input cannot be parsed: {exc}")
+    input_errors = validate_artifact("audio_review_input", audio_input)
+    if input_errors:
+        fail("audio_review_input contract invalid: " + "; ".join(input_errors))
+
+    identity_fields = ("project_id", "video_asset_id", "video_file_name", "video_sha256")
+    for field in identity_fields:
+        expected = audio_input.get(field)
+        if audio_payload.get(field) != expected:
+            fail(f"audio_review_report {field} does not match the supplied reviewer input")
+        if gate_payload.get(field) != expected:
+            fail(f"release_gate_report {field} does not match the supplied reviewer input")
+    if audio_payload.get("status") != "PASS":
+        fail(f"audio_review_report status is {audio_payload.get('status')!r}, not PASS")
+    if audio_payload.get("review_input_sha256") != audio_inputs[0].get("content_sha256"):
+        fail("audio_review_report review_input_sha256 does not match the exact input file bytes")
+
+
 def execute_module(
     request: dict[str, Any],
     adapter_command: list[str],
@@ -168,6 +275,7 @@ def execute_module(
     envelope_errors = engine.validate_envelope(envelope)
     if envelope_errors:
         raise ModuleExecutionError("module envelope rejected: " + "; ".join(envelope_errors))
+    _validate_m07_pass_claim(envelope, payloads, request, inputs)
     for artifact in artifacts:
         if artifact["source_task_id"] != request["task_id"]:
             raise ModuleExecutionError(
