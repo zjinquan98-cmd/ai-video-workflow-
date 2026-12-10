@@ -291,6 +291,20 @@ def m07_trusted_gate_fixture(repo_root):
         path.write_text(json.dumps({"fixture": field}), encoding="utf-8")
     for field in ("asset_archive_dir", "shot_acceptance_dir"):
         (repo_root / manifest[field]).mkdir(parents=True, exist_ok=True)
+    for path_field, hash_field in [
+        ("frame_manifest_path", "frame_manifest_sha256"),
+        ("visual_review_input_path", "visual_review_input_sha256"),
+        ("visual_review_report_path", "visual_review_report_sha256"),
+        ("media_sync_report_path", "media_sync_report_sha256"),
+        ("technical_qc_report_path", "technical_qc_report_sha256"),
+        ("frame_sample_plan_path", "frame_sample_plan_sha256"),
+        ("render_receipt_path", "render_receipt_sha256"),
+        ("source_render_comparison_path", "source_render_comparison_sha256"),
+        ("temporal_review_manifest_path", "temporal_review_manifest_sha256"),
+        ("temporal_review_input_path", "temporal_review_input_sha256"),
+        ("temporal_review_report_path", "temporal_review_report_sha256"),
+    ]:
+        manifest[hash_field] = hashlib.sha256((repo_root / manifest[path_field]).read_bytes()).hexdigest()
 
     audio_report = payloads_audio = m07_pass_claim_fixture()[1]["audio"]
     audio_report["video_file_name"] = video_path.name
