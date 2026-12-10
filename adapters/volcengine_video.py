@@ -96,11 +96,25 @@ def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: di
         "model": cfg["model"],
         "content": [{"type": "text", "text": prompt.strip()}],
     }
-    if options:
+    if options is not None:
+        if not isinstance(options, dict):
+            raise VideoAdapterError("options must be a JSON object")
         allowed = {"ratio", "duration", "resolution", "generate_audio", "seed", "return_last_frame"}
         unknown = set(options) - allowed
         if unknown:
             raise VideoAdapterError("unsupported request option(s): " + ", ".join(sorted(unknown)))
+        if "ratio" in options and (not isinstance(options["ratio"], str) or not options["ratio"].strip()):
+            raise VideoAdapterError("ratio must be a non-empty string")
+        if "duration" in options and (not isinstance(options["duration"], int) or isinstance(options["duration"], bool) or options["duration"] <= 0):
+            raise VideoAdapterError("duration must be a positive integer")
+        if "resolution" in options and (not isinstance(options["resolution"], str) or not options["resolution"].strip()):
+            raise VideoAdapterError("resolution must be a non-empty string")
+        if "generate_audio" in options and not isinstance(options["generate_audio"], bool):
+            raise VideoAdapterError("generate_audio must be a boolean")
+        if "seed" in options and (not isinstance(options["seed"], int) or isinstance(options["seed"], bool) or not 0 <= options["seed"] <= 2**64 - 1):
+            raise VideoAdapterError("seed must be an unsigned 64-bit integer")
+        if "return_last_frame" in options and not isinstance(options["return_last_frame"], bool):
+            raise VideoAdapterError("return_last_frame must be a boolean")
         body.update(options)
     result = _request("POST", cfg["base_url"] + "/contents/generations/tasks", cfg, body)
     task_id = result.get("id")
