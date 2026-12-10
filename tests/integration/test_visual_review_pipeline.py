@@ -315,6 +315,37 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(temporal_validate.returncode, 0, temporal_validate.stdout + temporal_validate.stderr)
 
+            # Synthetic reviewer fixture exercises M07 wiring only; it is not real human listening evidence.
+            from tools.media_sync_analyzer import probe_media
+            audio_review_input_path = root / "audio-review-input.json"
+            audio_review_report_path = root / "audio-review-report.json"
+            audio_categories = (
+                "dialogue_accuracy", "speaker_attribution", "intelligibility_pronunciation",
+                "voice_consistency", "foley_effects_realism_timing", "ambience_continuity",
+                "music_balance", "clipping_distortion_noise", "stereo_channel_integrity",
+                "audio_video_sync_perceived",
+            )
+            audio_review_input_path.write_text(json.dumps({
+                "project_id": "continuity-demo",
+                "video_asset_id": "visual-review-e2e-video",
+                "video_file_name": video.name,
+                "video_sha256": __import__("hashlib").sha256(video.read_bytes()).hexdigest(),
+                "audio_stream_ordinal": 0,
+                "reviewer_ref": "synthetic-integration-fixture-not-human",
+                "reviewed_at_utc": "2026-12-10T00:00:00Z",
+                "playback_completed": True,
+                "reviewed_duration_seconds": probe_media(video)["duration_seconds"],
+                "playback_method": "Synthetic integration fixture; no human listening performed.",
+                "assessments": {category: {"status": "PASS"} for category in audio_categories},
+            }), encoding="utf-8")
+            audio_review_validate = subprocess.run([
+                __import__("sys").executable, "-m", "tools.audio_review_validator",
+                "--video", str(video),
+                "--review", str(audio_review_input_path),
+                "--output", str(audio_review_report_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(audio_review_validate.returncode, 0, audio_review_validate.stdout + audio_review_validate.stderr)
+
             release_path = root / "m07-release-gate-report.json"
             release_result = subprocess.run([
                 __import__("sys").executable, "-m", "tools.release_gate",
@@ -334,12 +365,14 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--temporal-review-manifest", str(temporal_manifest_path),
                 "--temporal-review-input", str(temporal_input_path),
                 "--temporal-review-report", str(temporal_report_path),
+                "--audio-review-input", str(audio_review_input_path),
+                "--audio-review-report", str(audio_review_report_path),
                 "--output", str(release_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
             release_report = json.loads(release_path.read_text(encoding="utf-8"))
             self.assertEqual(release_report["status"], "PASS")
-            self.assertEqual(release_report["pass_count"], 14)
+            self.assertEqual(release_report["pass_count"], 15)
             self.assertEqual(release_report["not_run_count"], 0)
 
 
