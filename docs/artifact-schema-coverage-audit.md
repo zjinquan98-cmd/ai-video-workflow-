@@ -5,8 +5,8 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **20**
-- Types without a catalog schema mapping: **22**
+- Types with catalog schema mappings: **21**
+- Types without a catalog schema mapping: **21**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
@@ -25,6 +25,7 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 
 - `scene_breakdown` → `contracts/scene-breakdown.schema.json`: ordered scenes with objectives, conflict, action, emotional progression, state transitions, and causal predecessor references constrained to earlier scenes.
 - `character_motivation_map` → `contracts/character-motivation-map.schema.json`: character objectives, internal needs, fears, beliefs, stakes, constraints, chronological knowledge, decision logic, conflicts, and arc states.
+- `story_concept` → `contracts/story-concept.schema.json`: premise, logline, genre, theme, dramatic question, synopsis, tone, audience, duration, perspective, emotional promise, and production constraints.
 
 - `causal_chain` → `contracts/causal-chain.schema.json`: unique ordered events, explicit actors, cause references restricted to earlier events, resulting state changes, and evidence references.
 - `narrative_outline` → `contracts/narrative-outline.schema.json`: ordered dramatic beats, scene/character references, state changes, and causal predecessors restricted to earlier beats.
