@@ -90,6 +90,17 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertEqual(submit.call_args.kwargs["first_frame_path"], root / "first.png")
         self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
 
+    def test_kling_accepts_first_frame_reference_asset_and_maps_it_to_adapter(self):
+        expected = {"platform": "kling", "provider_task_id": "k-asset", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "first.png").write_bytes(b"image-bytes")
+            request = self.request("kling_api")
+            request["reference_assets"] = [{"kind": "first_frame", "path": "first.png"}]
+            with patch("adapters.kling_video.submit_video", return_value=expected) as submit:
+                dispatch_request(request, root / "kling-asset.json", repo_root=root, allow_live_submit=True)
+        self.assertEqual(submit.call_args.kwargs["first_frame_path"], root / "first.png")
+
     def test_kling_blocks_unimplemented_omni_reference_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("kling_api")
