@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #467](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48492755743)  
-**Verified commit:** `7ade43a23c57a0b8c7ded3a5251762c8f3250c70`
+**Latest verified CI run:** [Run #472](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48494120105)  
+**Verified commit:** `c4f4f04d2bd7fc9d606dc78d2ca08f751ebdc376`
 
 ## Implemented
 
@@ -100,7 +100,7 @@
 
 ## Executed verification
 
-- Latest visual-review candidate aggregation CI: PASS — 284 unit tests, 6 FFmpeg/ffprobe integration tests, 200-shot continuity stress test 1.981 seconds. [Run #463](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48491954319), code commit `cf746fc52f579ae98e1bf6beb3bc9f1aaafbea62`.
+- Latest offline human-review workspace CI: PASS — 297 unit tests, 7 FFmpeg/ffprobe integration tests (including real JPEG generation, decode, hash verification, and byte-exact HTML embedding), 200-shot continuity stress test 1.979 seconds. [Run #472](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48494120105), code commit `c4f4f04d2bd7fc9d606dc78d2ca08f751ebdc376`.
 
 | Check | Result | Evidence |
 |---|---|---|
