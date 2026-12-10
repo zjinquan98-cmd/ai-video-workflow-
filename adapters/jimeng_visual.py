@@ -208,31 +208,32 @@ def download_video(video_url: str, destination: Path, timeout: int = 60) -> dict
     temp = destination.with_name(destination.name + ".part")
     digest = hashlib.sha256()
     total = 0
+    temp_created = False
     try:
-        # Signed/public media URL: do not attach AK/SK or other credentials.
-        with urlopen(Request(video_url), timeout=timeout) as response, temp.open("xb") as handle:
-            declared = response.headers.get("Content-Length")
-            if declared and int(declared) > 500 * 1024 * 1024:
-                raise JimengAdapterError("video exceeds 500 MiB download limit")
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > 500 * 1024 * 1024:
+        with urlopen(Request(video_url), timeout=timeout) as response:
+            with temp.open("xb") as handle:
+                temp_created = True
+                declared = response.headers.get("Content-Length")
+                if declared and int(declared) > 500 * 1024 * 1024:
                     raise JimengAdapterError("video exceeds 500 MiB download limit")
-                digest.update(chunk)
-                handle.write(chunk)
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > 500 * 1024 * 1024:
+                        raise JimengAdapterError("video exceeds 500 MiB download limit")
+                    digest.update(chunk)
+                    handle.write(chunk)
         if total == 0:
             raise JimengAdapterError("downloaded video is empty")
         temp.replace(destination)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise JimengAdapterError(f"video download failed: {type(exc).__name__}") from exc
     finally:
-        if temp.exists():
+        if temp_created and temp.exists():
             temp.unlink()
     return {"path": str(destination), "size_bytes": total, "sha256": digest.hexdigest()}
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
