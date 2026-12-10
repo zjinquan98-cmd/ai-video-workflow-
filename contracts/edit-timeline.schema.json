@@ -138,6 +138,11 @@
                     "BLOCKED",
                     "NOT RUN"
                   ]
+                },
+                "shot_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 }
               }
             }
