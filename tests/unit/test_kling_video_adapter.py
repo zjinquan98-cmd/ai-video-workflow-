@@ -94,6 +94,17 @@ class KlingVideoAdapterTests(unittest.TestCase):
             with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
                 submit_video("A clip",opts,environ=self.env(),allow_live_submit=True)
 
+    def test_rejects_non_object_options_and_non_string_enums(self):
+        with self.assertRaisesRegex(KlingAdapterError, "JSON object"):
+            submit_video("test", ["duration", 5], environ=self.env(), allow_live_submit=True)
+        for options, message in [
+            ({"aspect_ratio": ["16:9"]}, "aspect_ratio"),
+            ({"resolution": ["1080p"]}, "resolution"),
+            ({"dynamic_range": ["hdr"]}, "dynamic_range"),
+        ]:
+            with self.subTest(options=options), self.assertRaisesRegex(KlingAdapterError, message):
+                submit_video("test", options, environ=self.env(), allow_live_submit=True)
+
     def test_image_to_video_rejects_explicit_aspect_ratio(self):
         with tempfile.TemporaryDirectory() as tmp:
             frame=Path(tmp)/"first.jpg"; frame.write_bytes(b"jpeg-bytes")
