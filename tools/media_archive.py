@@ -34,11 +34,13 @@ def archive_video(
     provider_task_id: str | None = None,
     *,
     asset_id: str = "source",
+    asset_version: str = "1",
     asset_role: str = "source",
     parent_asset_id: str | None = None,
 ) -> dict[str, Any]:
     for label, value in (("project_id", project_id), ("shot_id", shot_id),
-                         ("platform", platform), ("asset_id", asset_id)):
+                         ("platform", platform), ("asset_id", asset_id),
+                         ("asset_version", asset_version)):
         if not isinstance(value, str) or not SAFE_ID.fullmatch(value):
             raise MediaArchiveError(f"{label} must be a safe filesystem identifier")
     if asset_role not in {"source", "derivative", "render"}:
@@ -135,6 +137,7 @@ def archive_video(
             "project_id": project_id,
             "shot_id": shot_id,
             "asset_id": asset_id,
+            "asset_version": asset_version,
             "asset_role": asset_role,
             "parent_asset_id": parent_asset_id,
             "parent_asset_sha256": parent_asset_sha256,
@@ -166,7 +169,7 @@ def archive_video(
             Path(temp_name).unlink()
 
     return {"video_path": str(video_path), "manifest_path": str(manifest_path),
-            "asset_id": asset_id, "asset_role": asset_role,
+            "asset_id": asset_id, "asset_version": asset_version, "asset_role": asset_role,
             "parent_asset_id": parent_asset_id, "parent_asset_sha256": parent_asset_sha256,
             "size_bytes": copied, "sha256": sha, "media": media}
 
@@ -180,13 +183,15 @@ def main() -> int:
     parser.add_argument("--platform", required=True)
     parser.add_argument("--provider-task-id")
     parser.add_argument("--asset-id", default="source", help="Unique media version ID within the shot (default: source)")
+    parser.add_argument("--asset-version", default="1", help="Version identifier referenced by M06 timeline source_asset_version")
     parser.add_argument("--asset-role", choices=["source", "derivative", "render"], default="source")
     parser.add_argument("--parent-asset-id", help="Required for derivative assets, e.g. source")
     args = parser.parse_args()
     try:
         result = archive_video(args.video, args.archive_root, args.project_id, args.shot_id,
                                args.platform, args.provider_task_id,
-                               asset_id=args.asset_id, asset_role=args.asset_role,
+                               asset_id=args.asset_id, asset_version=args.asset_version,
+                               asset_role=args.asset_role,
                                parent_asset_id=args.parent_asset_id)
     except (OSError, MediaArchiveError, ValueError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
