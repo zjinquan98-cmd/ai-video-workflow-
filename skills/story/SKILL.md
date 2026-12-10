@@ -411,6 +411,16 @@ python -m tools.validate_artifact --schema dialogue_script --input path/to/dialo
 
 Dialogue is organized by scene and ordered beats. Each beat records speaker identity, delivery intent, spoken text, subtext, response-to references, and performance notes. Response references must resolve to earlier beats in the same scene; beat IDs and sequence numbers must be unique and contiguous. Empty spoken text must be explicitly marked as nonverbal. This prevents broken dialogue threading and ambiguous silent beats, but does not judge voice authenticity, subtext quality, timing, or performance; those require review against character motivation and scene intent.
 
+7.6 Machine-Validated Narrative Constraints
+
+When producing a structured `narrative_constraints` register, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema narrative_constraints --input path/to/narrative-constraints.json
+```
+
+Declare global point of view, tone, continuity policy, and physical-realism policy, then enumerate constraints with stable IDs, category, scope, rule, severity, rationale, enforcement method, validation method, affected entity IDs, and evidence reference. Constraint IDs must be unique. Critical constraints require a concrete validation method; identity and continuity constraints must name their affected IDs. This register defines production invariants; it does not itself prove compliance. Validate against actual storyboards, prompts, generated media, and edit outputs at later gates.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
