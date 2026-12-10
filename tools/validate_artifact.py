@@ -31,6 +31,8 @@ SCHEMAS = {
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
+    "causal_chain": ROOT / "contracts/causal-chain.schema.json",
+    "narrative_outline": ROOT / "contracts/narrative-outline.schema.json",
 }
 
 
@@ -68,6 +70,58 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         ]
         if len(artifact_ids) != len(set(artifact_ids)):
             errors.append("artifacts contains duplicate artifact_id values")
+
+    elif schema_name == "causal_chain":
+        events = data.get("events", [])
+        ids = [event.get("event_id") for event in events if isinstance(event, dict)]
+        sequences = [event.get("sequence") for event in events if isinstance(event, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("event_id values must be unique")
+        if len(sequences) != len(set(sequences)):
+            errors.append("event sequence values must be unique")
+        if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+            errors.append("event sequence values must be contiguous from 1")
+        known = set(ids)
+        for index, event in enumerate(events):
+            if not isinstance(event, dict):
+                continue
+            for cause_id in event.get("cause_event_ids", []):
+                if cause_id not in known:
+                    errors.append(f"events[{index}] references unknown cause_event_id {cause_id!r}")
+                elif cause_id == event.get("event_id"):
+                    errors.append(f"events[{index}] cannot cite itself as a cause")
+                else:
+                    cause = next((item for item in events if item.get("event_id") == cause_id), None)
+                    if cause and cause.get("sequence", 0) >= event.get("sequence", 0):
+                        errors.append(f"events[{index}] cause {cause_id!r} must precede its consequence")
+        if events and events[0].get("event_type") != "initial_state":
+            errors.append("first causal-chain event must be initial_state")
+        if any(event.get("event_type") == "initial_state" for event in events[1:]):
+            errors.append("initial_state may appear only as the first event")
+
+    elif schema_name == "narrative_outline":
+        beats = data.get("beats", [])
+        ids = [beat.get("beat_id") for beat in beats if isinstance(beat, dict)]
+        sequences = [beat.get("sequence") for beat in beats if isinstance(beat, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("beat_id values must be unique")
+        if len(sequences) != len(set(sequences)):
+            errors.append("beat sequence values must be unique")
+        if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+            errors.append("beat sequence values must be contiguous from 1")
+        known = set(ids)
+        for index, beat in enumerate(beats):
+            if not isinstance(beat, dict):
+                continue
+            for predecessor in beat.get("causal_predecessor_ids", []):
+                if predecessor not in known:
+                    errors.append(f"beats[{index}] references unknown causal predecessor {predecessor!r}")
+                elif predecessor == beat.get("beat_id"):
+                    errors.append(f"beats[{index}] cannot be its own causal predecessor")
+                else:
+                    prior = next((item for item in beats if item.get("beat_id") == predecessor), None)
+                    if prior and prior.get("sequence", 0) >= beat.get("sequence", 0):
+                        errors.append(f"beats[{index}] predecessor {predecessor!r} must occur earlier")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
