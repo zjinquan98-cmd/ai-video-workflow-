@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.workflow_runner import run_workflow, preflight_plan
+from tools.workflow_runner import run_workflow, preflight_plan, _build_video_queue
 from tools.validate_artifact import validate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,6 +101,68 @@ class WorkflowRunnerTests(unittest.TestCase):
             self.assertEqual(report["pass_count"],1)
             self.assertEqual(report["blocked_count"],1)
             self.assertEqual(report["tasks"][1]["status"],"BLOCKED")
+
+
+    def test_optional_queue_stage_uses_m04_and_m05_outputs_without_provider_calls(self):
+        import hashlib
+        from tools.video_task_queue import _read
+
+        context = {
+            "character_identity_and_state": "Same character throughout.",
+            "wardrobe_and_accessories": "Same jacket and accessories.",
+            "props_and_ownership": "Key remains in the right hand.",
+            "spatial_blocking": "Moves from kitchen to hallway, screen-left to screen-right.",
+            "camera_and_lens": "Handheld eye-level medium shot, no cut.",
+            "lighting_and_exposure": "Warm kitchen practical, darker hallway.",
+            "audio_and_sync": "Room tone and footsteps.",
+            "continuity_constraints": "No identity, prop, or spatial discontinuity."
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            successful = {}
+            for module_id, artifact_type, filename, payload in (
+                ("M04", "video_generation_requests", "visual.json", {
+                    "schema_version": "1.0.0",
+                    "shots": [{"shot_id": "shot-01", "platform": "muse",
+                               "prompt": "A continuous naturalistic shot.",
+                               "continuity_context": context}]
+                }),
+                ("M05", "shot_audio_context", "audio.json", {
+                    "schema_version": "1.0.0", "project_id": "project001",
+                    "shots": [{"shot_id": "shot-01",
+                               "audio_and_sync": "Footsteps match visible contact; room tone continuous.",
+                               "cue_ids": ["footstep-01"]}]
+                })
+            ):
+                task_dir = root / module_id
+                artifact_dir = task_dir / "artifacts"
+                artifact_dir.mkdir(parents=True)
+                payload_path = artifact_dir / filename
+                payload_path.write_text(json.dumps(payload), encoding="utf-8")
+                envelope = {
+                    "project_id": "project001", "module_id": module_id, "status": "PASS",
+                    "artifacts": [{
+                        "artifact_id": filename.split(".")[0], "artifact_type": artifact_type,
+                        "content_ref": f"artifacts/{filename}",
+                        "sha256": hashlib.sha256(payload_path.read_bytes()).hexdigest()
+                    }]
+                }
+                (task_dir / "module-envelope.json").write_text(json.dumps(envelope), encoding="utf-8")
+                successful[module_id] = [{
+                    "envelope": envelope, "output_directory": task_dir
+                }]
+            result = _build_video_queue(successful, root)
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["shot_count"], 1)
+            self.assertFalse(result["provider_calls_performed"])
+            queue = _read(root / "video-queue.json")
+            self.assertEqual(queue["tasks"][0]["request"]["audio_cue_ids"], ["footstep-01"])
+
+    def test_optional_queue_stage_blocks_if_m05_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = _build_video_queue({}, Path(tmp))
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertFalse(result["paid_generation_submitted"])
 
     def test_workflow_report_status_cannot_claim_pass_with_blocked_task(self):
         report={
