@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check
 from tools.validate_artifact import validate
 
 
@@ -41,6 +41,51 @@ class ReleaseGateUnitTests(unittest.TestCase):
                     linked, root / "continuity.json", root / "frames.json",
                     root / "review.json", root / "sync.json", root / "qc.json",
                 )
+
+
+    def test_shot_acceptance_gate_requires_every_ordered_shot_report(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            continuity = {"project_id": "p1", "shot_order": ["s1", "s2"]}
+            self.assertEqual(_shot_acceptance_check(continuity, None)["status"], "NOT RUN")
+            self.assertEqual(_shot_acceptance_check(continuity, root / "missing")["status"], "BLOCKED")
+            for shot_id in continuity["shot_order"]:
+                shot_dir = root / shot_id
+                shot_dir.mkdir()
+                report = {
+                    "report_version": "1.0.0", "project_id": "p1",
+                    "shot_id": shot_id, "platform": "muse",
+                    "archive_sha256": "a" * 64,
+                    "archive_video_path": f"archive/p1/{shot_id}/source.mp4",
+                    "status": "PASS", "scope": "metadata-only", "checks": []
+                }
+                (shot_dir / "shot-acceptance.json").write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check(continuity, root)
+            self.assertEqual(result["status"], "PASS")
+            self.assertIn("2 of 2", result["details"])
+
+    def test_shot_acceptance_gate_propagates_review_and_rejects_identity_mismatch(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shot_dir = root / "s1"
+            shot_dir.mkdir()
+            report = {
+                "report_version": "1.0.0", "project_id": "p1",
+                "shot_id": "s1", "platform": "muse",
+                "archive_sha256": "a" * 64,
+                "archive_video_path": "archive/p1/s1/source.mp4",
+                "status": "REVIEW_REQUIRED", "scope": "metadata-only", "checks": []
+            }
+            path = shot_dir / "shot-acceptance.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "REVIEW_REQUIRED")
+            report["shot_id"] = "different-shot"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "FAIL")
 
     def test_fail_takes_precedence(self):
         self.assertEqual(aggregate_status([
