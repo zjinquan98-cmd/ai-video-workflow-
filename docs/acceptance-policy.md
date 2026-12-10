@@ -178,3 +178,11 @@ This document establishes the acceptance rules. It does not claim that any test 
 For a rendered video with audio, reviewers may supply frame-reviewed visual event timestamps in a `sync_marker_set`. Run `python -m tools.media_sync_analyzer --video <video> --markers <markers.json> --output <report.json>`. The tool uses ffprobe/ffmpeg to inspect the actual media and measure sustained audio waveform onset. The report records measured offsets, thresholds, tolerances, media stream metadata, and explicit limitations. Validate it with `python -m tools.validate_artifact --schema media_sync_report --input <report.json>`.
 
 The visual event timestamp is human-reviewed input. The tool does not infer video events, recognize speech, or measure lip/phoneme alignment. A passing onset measurement is not a full lip-sync or audiovisual quality PASS.
+
+## Evidence-linked visual review and objective media QC
+
+For generated footage, extract timestamped frame evidence with `tools/media_frame_sampler.py`. A reviewer-authored report must cover character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting, and camera continuity for every extracted frame. `tools/visual_review_validator.py` verifies exact sample coverage and re-hashes the on-disk frames. It does not independently judge the reviewer’s visual conclusion.
+
+Run `tools/media_qc_analyzer.py` to detect black intervals, frozen frames, silence, and sample-level volume. These are objective observations; intentional editorial intervals require reviewer disposition. Sample peak is not true peak or integrated loudness compliance.
+
+A visual-review PASS means the submitted reviewer assessments all say PASS and are bound to the exact evidence bytes. It is not an automated vision-model PASS. A technical QC PASS means only that the configured FFmpeg filters found no intervals; it does not establish overall media quality.
