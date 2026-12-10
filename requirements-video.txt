@@ -1,0 +1,2 @@
+# Optional runtime dependency for the official Volcengine Visual API adapter.
+volcengine-python-sdk>=1.0.0
