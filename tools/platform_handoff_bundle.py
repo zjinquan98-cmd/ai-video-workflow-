@@ -94,11 +94,17 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
                 f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
                 "which does not currently expose: " + ", ".join(sorted(unsupported))
             )
-        if request.get("reference_assets"):
+        jimeng_assets = request.get("reference_assets", [])
+        unsupported_assets = [asset for asset in jimeng_assets if asset.get("kind") != "first_frame"]
+        if unsupported_assets:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
-                "which currently accepts only first_frame_path, not reference_assets"
+                "which supports only first_frame reference assets"
             )
+        if len(jimeng_assets) > 1:
+            raise PlatformBundleError("jimeng_visual accepts only one first-frame image")
+        if jimeng_assets and request.get("first_frame_path"):
+            raise PlatformBundleError("provide Jimeng first frame through first_frame_path or reference_assets, not both")
         if len(request["prompt"]) > 800:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) prompt exceeds the "
