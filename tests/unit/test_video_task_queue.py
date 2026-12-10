@@ -39,9 +39,11 @@ class VideoTaskQueueTests(unittest.TestCase):
                 transition_task(path, task_id, "SUBMITTED")
             transition_task(path, task_id, "SUBMITTED", provider_task_id="provider-123")
             transition_task(path, task_id, "RUNNING")
-            with self.assertRaisesRegex(QueueError, "verified result_path"):
-                transition_task(path, task_id, "SUCCEEDED")
-            transition_task(path, task_id, "SUCCEEDED", result_path="runs/shot-01.mp4")
+            with self.assertRaisesRegex(QueueError, "existing regular media file"):
+                transition_task(path, task_id, "SUCCEEDED", result_path="missing.mp4")
+            result_file = Path(tmp) / "shot-01.mp4"
+            result_file.write_bytes(b"verified-file-placeholder")
+            transition_task(path, task_id, "SUCCEEDED", result_path=str(result_file))
             self.assertEqual(_read(path)["tasks"][0]["status"], "SUCCEEDED")
 
     def test_manual_handoff_must_not_claim_provider_submission(self):
