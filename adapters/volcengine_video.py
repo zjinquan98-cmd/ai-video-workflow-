@@ -149,25 +149,38 @@ def download_video(video_url: str, destination: Path, environ: dict[str, str] | 
     if destination.exists():
         raise VideoAdapterError(f"destination already exists: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    req = Request(video_url, headers={"Authorization": f"Bearer {cfg['api_key']}"})
+    # The result URL is a provider-issued, time-limited URL. Never forward the
+    # Ark bearer token to the media host (which may be a separate TOS domain).
+    req = Request(video_url)
+    temp = destination.with_name(destination.name + ".part")
+    import hashlib
+    digest = hashlib.sha256()
+    total = 0
+    max_bytes = 500 * 1024 * 1024
     try:
-        with urlopen(req, timeout=cfg["timeout"]) as response:
-            data = response.read()
+        with urlopen(req, timeout=cfg["timeout"]) as response, temp.open("xb") as handle:
+            declared = response.headers.get("Content-Length")
+            if declared and int(declared) > max_bytes:
+                raise VideoAdapterError("video exceeds 500 MiB download limit")
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise VideoAdapterError("video exceeds 500 MiB download limit")
+                digest.update(chunk)
+                handle.write(chunk)
+        if total == 0:
+            raise VideoAdapterError("downloaded video is empty")
+        # Atomic write; do not overwrite an existing destination.
+        temp.replace(destination)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise VideoAdapterError(f"video download failed: {type(exc).__name__}") from exc
-    if not data:
-        raise VideoAdapterError("downloaded video is empty")
-    # Atomic write; do not overwrite an existing destination.
-    temp = destination.with_name(destination.name + ".part")
-    try:
-        with temp.open("xb") as handle:
-            handle.write(data)
-        temp.replace(destination)
     finally:
         if temp.exists():
             temp.unlink()
-    import hashlib
-    return {"path": str(destination), "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    return {"path": str(destination), "size_bytes": total, "sha256": digest.hexdigest()}
 
 
 def main() -> int:
