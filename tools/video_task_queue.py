@@ -112,7 +112,8 @@ def _read(path: Path) -> dict[str, Any]:
             raise QueueError(f"malformed queue task #{index}: task_id must be a unique non-empty string")
         seen_task_ids.add(task_id)
         if (not isinstance(task["project_id"], str) or not isinstance(task["shot_id"], str)
-                or not isinstance(task["platform"], str) or task["status"] not in STATES
+                or not isinstance(task["platform"], str) or not isinstance(task["status"], str)
+                or task["status"] not in STATES
                 or not isinstance(task["attempts"], int) or isinstance(task["attempts"], bool)
                 or task["attempts"] < 0
                 or not isinstance(task["max_attempts"], int) or isinstance(task["max_attempts"], bool)

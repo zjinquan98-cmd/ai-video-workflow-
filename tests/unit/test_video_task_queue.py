@@ -104,10 +104,12 @@ class VideoTaskQueueTests(unittest.TestCase):
             path = Path(tmp) / "queue.json"
             valid = create_queue(path, [self.request()])
             malformed = dict(valid)
-            malformed["tasks"] = [dict(valid["tasks"][0], status="ALIEN")]
-            path.write_text(json.dumps(malformed), encoding="utf-8")
-            with self.assertRaisesRegex(QueueError, "invalid task field"):
-                _read(path)
+            for invalid_status in ("ALIEN", ["SUBMITTED"]):
+                malformed["tasks"] = [dict(valid["tasks"][0], status=invalid_status)]
+                path.write_text(json.dumps(malformed), encoding="utf-8")
+                with self.subTest(status=invalid_status):
+                    with self.assertRaisesRegex(QueueError, "invalid task field"):
+                        _read(path)
 
     def test_queue_lock_rejects_symlinked_lock_file(self):
         with tempfile.TemporaryDirectory() as tmp:
