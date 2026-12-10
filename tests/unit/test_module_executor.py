@@ -83,6 +83,24 @@ class ModuleExecutorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"already exists"):
                 execute_module(self.request(),["python",str(adapter)],output,repo_root=ROOT)
 
+    def test_adapter_command_must_be_an_argv_array(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "string array"):
+                execute_module(self.request(),"python adapter.py",Path(directory)/"result",repo_root=ROOT)
+
+    def test_input_artifact_path_cannot_escape_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            adapter=root/"adapter.py"
+            adapter_script(adapter)
+            request=self.request()
+            request["input_artifacts"]=[{
+                "artifact_id":"bad","artifact_type":"narrative_outline","version":"1.0.0",
+                "source_module_id":"M01","source_task_id":"t0","content_ref":"../outside.json"
+            }]
+            with self.assertRaisesRegex(ValueError,"escapes repository root"):
+                execute_module(request,["python",str(adapter)],root/"result",repo_root=ROOT)
+
     def test_shell_command_is_not_accepted(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
