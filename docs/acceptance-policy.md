@@ -186,3 +186,14 @@ For generated footage, extract timestamped frame evidence with `tools/media_fram
 Run `tools/media_qc_analyzer.py` to detect black intervals, frozen frames, silence, and sample-level volume. These are objective observations; intentional editorial intervals require reviewer disposition. Sample peak is not true peak or integrated loudness compliance.
 
 A visual-review PASS means the submitted reviewer assessments all say PASS and are bound to the exact evidence bytes. It is not an automated vision-model PASS. A technical QC PASS means only that the configured FFmpeg filters found no intervals; it does not establish overall media quality.
+
+## Evidence-aggregated release gate
+
+A final media release decision must be derived from a single report that joins:
+- Complete structured continuity acceptance.
+- Extracted frame evidence and reviewer assessments bound to exact frame SHA-256 values.
+- Measured audio onset against frame-reviewed visual event timestamps.
+- Objective black/freeze/silence and sample-volume inspection.
+- Matching source-video SHA-256 across all media reports.
+
+Use `tools/release_gate.py`. A release-gate PASS is valid only when all required checks pass. REVIEW_REQUIRED, BLOCKED, NOT RUN, and FAIL must remain distinct. Synthetic integration success validates the gate implementation, not a production video's content.
