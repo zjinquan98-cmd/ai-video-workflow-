@@ -304,12 +304,15 @@ def m07_trusted_gate_fixture(repo_root):
     payloads["gate"] = {"adapter_claim": "untrusted"}
     envelope["artifacts"] = artifacts
     manifest_text = json.dumps(manifest)
+    manifest_path = repo_root / "inputs" / "release-gate-execution-manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(manifest_text, encoding="utf-8")
     inputs.append({
         "reference": {
             "artifact_id": "external-gate-manifest",
             "artifact_type": "release_gate_execution_manifest",
             "source_module_id": "EXTERNAL",
-            "content_ref": "inputs/release-gate-execution-manifest.json",
+            "content_ref": str(manifest_path.relative_to(repo_root)),
         },
         "content_text": manifest_text,
         "content_sha256": hashlib.sha256(manifest_text.encode("utf-8")).hexdigest(),
