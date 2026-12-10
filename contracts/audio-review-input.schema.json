@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/audio-review-input.schema.json",
+  "title": "Human-authored final-video audio listening review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id", "video_asset_id", "video_file_name", "video_sha256",
+    "audio_stream_ordinal", "reviewer_ref", "reviewed_at_utc",
+    "playback_completed", "reviewed_duration_seconds", "playback_method",
+    "assessments"
+  ],
+  "properties": {
+    "project_id": {"type": "string", "minLength": 1},
+    "video_asset_id": {"type": "string", "minLength": 1},
+    "video_file_name": {"type": "string", "minLength": 1},
+    "video_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "audio_stream_ordinal": {"type": "integer", "minimum": 0},
+    "reviewer_ref": {"type": "string", "minLength": 1},
+    "reviewed_at_utc": {"type": "string", "format": "date-time"},
+    "playback_completed": {"const": true},
+    "reviewed_duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "playback_method": {"type": "string", "minLength": 3},
+    "assessments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dialogue_accuracy",
+        "speaker_attribution",
+        "intelligibility_pronunciation",
+        "voice_consistency",
+        "foley_effects_realism_timing",
+        "ambience_continuity",
+        "music_balance",
+        "clipping_distortion_noise",
+        "stereo_channel_integrity",
+        "audio_video_sync_perceived"
+      ],
+      "properties": {
+        "dialogue_accuracy": {"$ref": "#/$defs/assessment"},
+        "speaker_attribution": {"$ref": "#/$defs/assessment"},
+        "intelligibility_pronunciation": {"$ref": "#/$defs/assessment"},
+        "voice_consistency": {"$ref": "#/$defs/assessment"},
+        "foley_effects_realism_timing": {"$ref": "#/$defs/assessment"},
+        "ambience_continuity": {"$ref": "#/$defs/assessment"},
+        "music_balance": {"$ref": "#/$defs/assessment"},
+        "clipping_distortion_noise": {"$ref": "#/$defs/assessment"},
+        "stereo_channel_integrity": {"$ref": "#/$defs/assessment"},
+        "audio_video_sync_perceived": {"$ref": "#/$defs/assessment"}
+      }
+    }
+  },
+  "$defs": {
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["PASS", "FAIL", "BLOCKED", "NOT RUN"]},
+        "notes": {"type": "string"}
+      },
+      "allOf": [{
+        "if": {
+          "properties": {"status": {"enum": ["FAIL", "BLOCKED", "NOT RUN"]}},
+          "required": ["status"]
+        },
+        "then": {
+          "required": ["notes"],
+          "properties": {"notes": {"minLength": 1}}
+        }
+      }]
+    }
+  }
+}
