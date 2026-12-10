@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #384](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477800173)  
-**Verified commit:** `026c3c83d561e62a62bdbcc545d896e278c23e8c`
+**Latest verified CI run:** [Run #387](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477991565)  
+**Verified commit:** `36480da7d8b70a077e4152d53ec54f7e38368830`
 
 ## Implemented
 
@@ -63,7 +63,7 @@
 - M02 -> M03 -> M04 -> M06/M07 typed continuity flow is registered in the module catalog.
 
 ### Actual media evidence and inspection
-- `tools/frame_sample_plan_builder.py` builds a deterministic three-point-per-clip visual review plan from the approved M06 edit timeline, converting seconds/milliseconds/frame timebases and requiring explicit safe `shot_id` values on video clips. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics.
+- `tools/frame_sample_plan_builder.py` builds a deterministic three-point-per-clip visual review plan from the approved M06 edit timeline, converting seconds/milliseconds/frame timebases and requiring explicit safe `shot_id` values on video clips. The generated plan is registered as an M07 artifact and feeds the actual-video frame sampler; it does not inspect image semantics. The canonical editing skill and its `.agents/skills/` discovery copy now require every M06 video clip to carry the authoritative M04 `shot_id`, with clip splits at shot boundaries.
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
 - `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
@@ -89,8 +89,8 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 236 tests | [Run #384](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477800173) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #384](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477800173) |
+| Complete unit suite | PASS — 236 tests | [Run #387](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477991565) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #387](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477991565) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
 | Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.401 seconds | Run #373 |
 
