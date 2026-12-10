@@ -85,7 +85,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         manifest = json.loads((output_dir / "frame-evidence-manifest.json").read_text(encoding="utf-8"))
         frame_path = output_dir / manifest["samples"][0]["image_file"]
-        self.assertEqual(frame_path.read_bytes()[:3], b"\\xff\\xd8\\xff")
+        self.assertEqual(frame_path.read_bytes()[:3], b"\xff\xd8\xff")
         self.assertEqual(len(manifest["samples"][0]["sha256"]), 64)
         self.assertEqual(manifest["samples"][0]["width"], 160)
         self.assertEqual(manifest["samples"][0]["height"], 120)
