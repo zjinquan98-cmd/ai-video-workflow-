@@ -63,11 +63,21 @@ def _check(check_id: str, status: str, details: str) -> dict[str, str]:
     return {"check_id": check_id, "status": status, "details": details}
 
 
+def _path_has_symlink_component(path: Path) -> bool:
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | None) -> dict[str, str]:
     if acceptance_dir is None:
         return _check("shot_media_acceptance", "NOT RUN", "No per-shot acceptance directory supplied.")
-    if acceptance_dir.is_symlink() or not acceptance_dir.is_dir():
-        return _check("shot_media_acceptance", "BLOCKED", "Per-shot acceptance directory is missing or is a symlink.")
+    if _path_has_symlink_component(acceptance_dir) or not acceptance_dir.is_dir():
+        return _check("shot_media_acceptance", "BLOCKED", "Per-shot acceptance directory is missing or traverses a symlink.")
     shot_order = continuity.get("shot_order")
     if not isinstance(shot_order, list) or not shot_order:
         return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence has no ordered shot IDs.")
@@ -96,9 +106,17 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
         if not isinstance(media_value, str) or not media_value.strip() or not isinstance(digest, str) or not SAFE_SHA256.fullmatch(digest):
             return _check("shot_media_acceptance", "BLOCKED", f"Missing or invalid media path/hash for shot {shot_id}.")
         media_path = Path(media_value)
-        if media_path.is_symlink():
-            return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is a symlink.")
-        resolved_media = media_path.resolve()
+        candidate_media = Path(os.path.abspath(media_path))
+        try:
+            relative_media = candidate_media.relative_to(archive_root)
+        except ValueError:
+            return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is missing or outside the project archive.")
+        current_media = archive_root
+        for component in relative_media.parts:
+            current_media = current_media / component
+            if current_media.is_symlink():
+                return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} traverses a symlink.")
+        resolved_media = candidate_media.resolve()
         if archive_root not in resolved_media.parents or not resolved_media.is_file():
             return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is missing or outside the project archive.")
         if sha256_file(resolved_media) != digest:
