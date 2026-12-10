@@ -150,6 +150,8 @@ This repository does not install plugins into a user's Codex runtime and cannot 
 
 The user's confirmed Muse product is Meta Muse at https://muse.ai/. This is a personal AI agent with an authorized browser/secure VM, not a conventional video-generation API endpoint. The repository therefore prepares a structured handoff for the user to give to their Muse agent; it does not log in to Muse, control the user's Secure VM, or submit a provider task.
 
+**Account-specific evidence (2026-12-10):** the user supplied a read-only preflight report stating that this account successfully generated multiple videos on 2026-12-08 and that real MP4 outputs were present in the working media directory. The same report recorded the current weekly free allowance as 100% used, while an Additional tokens pool showed 999M tokens remaining; it did **not** establish that video generation can consume those tokens. Treat prior generation as verified historical account capability, but current generation availability as quota-blocked/unknown until the account UI explicitly clarifies the eligible quota pool and reset time. Do not conflate the lack of a public Muse Video generation API with lack of consumer-agent video capability.
+
 Recommended handoff contents:
 - The exact canonical shot prompt, without silent shortening or rewriting.
 - Reference assets and their filenames/hashes, with a clear instruction about which asset is the first frame versus a style/identity reference.
