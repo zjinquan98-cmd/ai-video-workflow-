@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import tempfile
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,12 +42,20 @@ def _now() -> str:
 
 @contextmanager
 def _queue_lock(path: Path):
-    """Fail-fast inter-process lock; stale locks require explicit operator reconciliation."""
+    """Acquire a short-lived inter-process lock; stale locks require operator reconciliation."""
     lock_path = path.with_name(path.name + ".lock")
-    try:
-        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError as exc:
-        raise QueueError(f"queue is locked by another operation: {lock_path}; inspect and reconcile any stale lock before removing it") from exc
+    deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            break
+        except FileExistsError as exc:
+            if time.monotonic() >= deadline:
+                raise QueueError(
+                    f"queue is locked by another operation: {lock_path}; "
+                    "inspect and reconcile any stale lock before removing it"
+                ) from exc
+            time.sleep(0.01)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump({"pid": os.getpid(), "created_at_utc": _now()}, handle)
