@@ -169,5 +169,36 @@ class SourceRenderFrameCompareTests(unittest.TestCase):
                     self.video, self.timeline_path, self.archive,
                 )
 
+
+    def test_release_rebuild_verifies_every_paired_frame_hash(self):
+        with patch("tools.source_render_frame_compare.verify_timeline_assets", side_effect=self.fake_verify), \
+             patch("tools.source_render_frame_compare.extract_frame", side_effect=self.fake_extract), \
+             patch("tools.source_render_frame_compare.probe_frame", side_effect=self.fake_probe_frame):
+            manifest = build_source_render_comparison(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+            manifest_path = self.output / "source-render-frame-comparison.json"
+            verified = verify_source_render_comparison(
+                manifest_path, self.video, self.timeline_path, self.archive
+            )
+        self.assertEqual(verified["status"], "PASS")
+        self.assertEqual(verified["pair_count"], manifest["pair_count"])
+
+    def test_release_revalidation_blocks_modified_pair_frame_hash(self):
+        with patch("tools.source_render_frame_compare.verify_timeline_assets", side_effect=self.fake_verify), \
+             patch("tools.source_render_frame_compare.extract_frame", side_effect=self.fake_extract), \
+             patch("tools.source_render_frame_compare.probe_frame", side_effect=self.fake_probe_frame):
+            build_source_render_comparison(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+            manifest_path = self.output / "source-render-frame-comparison.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["pairs"][0]["source_frame"]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(SourceRenderComparisonError, "stale or altered"):
+                verify_source_render_comparison(
+                    manifest_path, self.video, self.timeline_path, self.archive
+                )
+
 if __name__ == "__main__":
     unittest.main()
