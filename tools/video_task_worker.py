@@ -160,7 +160,7 @@ def main() -> int:
             )
         else:
             result = poll_queued_task(args.queue, args.task_id, args.download_dir, args.archive_root)
-    except (OSError, ValueError, QueueError, WorkerError) as exc:
+    except Exception as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
     print(json.dumps({"status": result["task"]["status"], **result}, ensure_ascii=False, indent=2))
