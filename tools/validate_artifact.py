@@ -28,6 +28,7 @@ SCHEMAS = {
     "media_frame_evidence": ROOT / "contracts/media-frame-evidence.schema.json",
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
+    "visual_review_draft": ROOT / "contracts/visual-review-draft.schema.json",
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
     "shot_media_acceptance": ROOT / "contracts/shot-media-acceptance.schema.json",
     "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
