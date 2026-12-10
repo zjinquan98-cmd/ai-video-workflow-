@@ -299,8 +299,14 @@ def _archive_or_reuse_manual_asset(
             "media": manifest["media"],
             "reused_existing": True,
         }
-    if destination_dir.exists() and any(destination_dir.iterdir()):
-        raise WorkerError(f"asset destination contains unrecognized files: {destination_dir}")
+    if destination_dir.exists():
+        expected_video = destination_dir / ("source" + source.suffix.lower())
+        unexpected = [item.name for item in destination_dir.iterdir() if item != expected_video]
+        if unexpected:
+            raise WorkerError(
+                f"asset destination contains unrecognized files: {destination_dir}: "
+                + ", ".join(sorted(unexpected))
+            )
     archived = archive_video(
         source, archive_root, task["project_id"], task["shot_id"], task["platform"], None,
         asset_id=asset["asset_id"],
