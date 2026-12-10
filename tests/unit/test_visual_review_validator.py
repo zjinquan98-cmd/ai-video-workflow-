@@ -15,7 +15,7 @@ class VisualReviewValidatorTests(unittest.TestCase):
         digest = hashlib.sha256(image.read_bytes()).hexdigest()
         manifest = {
             "manifest_version":"1.0.0","project_id":"p1","video_asset_id":"v1",
-            "video_file_name":"render.mp4","generated_at_utc":"2026-12-10T00:00:00+00:00",
+            "video_file_name":"render.mp4","video_sha256":"b"*64,"generated_at_utc":"2026-12-10T00:00:00+00:00",
             "media":{"tool_versions":{"ffmpeg":"ffmpeg test","ffprobe":"ffprobe test"},
                      "container_format":"mp4","duration_seconds":2.0,
                      "codec":"h264","width":160,"height":120,"frame_rate":"25/1","time_base":"1/1"},
