@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import QueueError, create_queue, _read, transition_task
-from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch, _path_has_symlink_component
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch, _path_has_symlink_component, _archive_or_reuse_manual_asset
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -388,6 +388,32 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(assets[0]["acceptance_status"], "PASS")
             self.assertEqual(assets[1]["acceptance_status"], "NOT RUN")
             self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
+    def test_manual_asset_worker_recovers_matching_orphan_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "incoming.mp4"
+            source.write_bytes(b"same exact video bytes")
+            archive_root = root / "archive"
+            destination = archive_root / "p1" / "s1"
+            destination.mkdir(parents=True)
+            orphan = destination / "source.mp4"
+            orphan.write_bytes(source.read_bytes())
+            task = {"project_id": "p1", "shot_id": "s1", "platform": "muse"}
+            asset = {
+                "asset_id": "source", "asset_version": "1",
+                "asset_role": "source", "parent_asset_id": None,
+            }
+            with patch("tools.media_archive.probe", return_value={
+                "duration_seconds": 2.0,
+                "video": {"width": 640, "height": 360},
+                "audio": {"codec": "aac"},
+            }):
+                result = _archive_or_reuse_manual_asset(source, archive_root, task, asset)
+            self.assertEqual(Path(result["video_path"]), orphan)
+            self.assertTrue(Path(result["manifest_path"]).is_file())
+            self.assertEqual(result["sha256"], __import__("hashlib").sha256(source.read_bytes()).hexdigest())
+            self.assertFalse(result["reused_existing"])
 
     def test_manual_batch_resumes_after_partial_asset_archive_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
