@@ -331,6 +331,9 @@ def complete_manual_batch(
         raise WorkerError(f"cannot read batch manifest: {type(exc).__name__}") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0.0":
         raise WorkerError("batch manifest schema_version must be 1.0.0")
+    manifest_errors = validate_artifact("manual_media_import_manifest", manifest)
+    if manifest_errors:
+        raise WorkerError("batch manifest contract invalid: " + "; ".join(manifest_errors))
     entries = manifest.get("entries")
     if not isinstance(entries, list) or not entries:
         raise WorkerError("batch manifest entries must be a non-empty array")
@@ -360,8 +363,8 @@ def complete_manual_batch(
             }]
         else:
             raw_assets = entry["assets"]
-            if not isinstance(raw_assets, list) or not raw_assets:
-                raise WorkerError(f"entry #{index} assets must be a non-empty array")
+            if not isinstance(raw_assets, list) or len(raw_assets) < 2:
+                raise WorkerError(f"entry #{index} assets must contain at least two versioned assets")
         prepared_assets = []
         seen_asset_ids: set[str] = set()
         source_count = 0
@@ -393,6 +396,8 @@ def complete_manual_batch(
             if parent_asset_id is not None:
                 if not isinstance(parent_asset_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", parent_asset_id):
                     raise WorkerError(f"entry #{index} asset #{asset_index} has invalid parent_asset_id")
+                if parent_asset_id == asset_id:
+                    raise WorkerError(f"entry #{index} asset #{asset_index} cannot be its own parent")
                 if parent_asset_id not in seen_asset_ids:
                     parent_dir = (
                         archive_root / task["project_id"] / task["shot_id"]
