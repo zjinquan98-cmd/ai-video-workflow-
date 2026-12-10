@@ -69,6 +69,26 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         self.assertEqual(Handler.captured["body"]["duration"], 5)
         self.assertEqual(Handler.captured["body"]["seed"], -1)
 
+    def test_submit_rejects_success_response_without_task_id(self):
+        from unittest.mock import patch
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, *_): return b'{"model":"seedance-test"}'
+        with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+            with self.assertRaisesRegex(VideoAdapterError, "task id"):
+                submit_video("test", environ=self.env, allow_live_submit=True)
+
+    def test_request_rejects_invalid_json_without_leaking_body(self):
+        from unittest.mock import patch
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, *_): return b"not-json"
+        with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+            with self.assertRaisesRegex(VideoAdapterError, "invalid JSON"):
+                query_video("task-123", self.env)
+
     def test_query_normalizes_terminal_status_and_media_metadata(self):
         result = query_video("task-123", self.env)
         self.assertEqual(result["status"], "SUCCEEDED")
