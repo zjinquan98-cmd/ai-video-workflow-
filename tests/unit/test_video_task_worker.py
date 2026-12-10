@@ -414,11 +414,14 @@ class VideoTaskWorkerTests(unittest.TestCase):
             }), encoding="utf-8")
             archived = {}
             calls = []
+            interruption_triggered = False
 
             def fake_archive(source, archive_root, task, asset):
+                nonlocal interruption_triggered
                 asset_id = asset["asset_id"]
                 calls.append(asset_id)
-                if asset_id == "cut-5s" and "cut-5s" not in archived:
+                if asset_id == "cut-5s" and not interruption_triggered:
+                    interruption_triggered = True
                     raise OSError("simulated interruption during derivative archive")
                 reused = asset_id in archived
                 path = root / "archive" / "p1" / "s1"
