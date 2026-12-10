@@ -171,6 +171,7 @@ def run_acceptance_pipeline(
                 "edit_timeline_validation": "PASS",
                 "continuity_sequence_validation": "PASS",
                 "timeline_asset_provenance": provenance_report["status"],
+                "source_render_frame_comparison": comparison_status,
                 "technical_media_qc": qc_report["status"],
                 "frame_evidence_extraction": "PASS",
                 "visual_review_packet": "READY",
