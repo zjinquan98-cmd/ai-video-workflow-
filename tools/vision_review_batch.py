@@ -221,7 +221,7 @@ def _write_combined_candidates(workspace: Path, manifest: dict[str, Any]) -> Non
     manifest["combined_candidate_sha256"] = _sha256_file(workspace / manifest["combined_candidate_file"])
 
 
-def run_batch_review(
+def _run_batch_review_locked(
     packet_path: Path,
     workspace: Path,
     *,
@@ -305,6 +305,50 @@ def run_batch_review(
     _update_run_status(manifest)
     _write_json_atomic(manifest_path, manifest)
     return manifest
+
+
+def run_batch_review(
+    packet_path: Path,
+    workspace: Path,
+    *,
+    submit: bool = False,
+    resume: bool = False,
+    retry_batch: str | None = None,
+    confirm_possible_duplicate_charge: bool = False,
+    environ: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    # One process may own a workspace at a time. A crash leaves the sibling lock behind;
+    # this is intentionally fail-closed and requires manual reconciliation.
+    parent = workspace.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    lock_path = parent / f".{workspace.name}.vision-review.lock"
+    if lock_path.is_symlink():
+        raise VisionBatchError("batch workspace lock is a symlink; inspect it manually")
+    try:
+        descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise VisionBatchError(
+            f"another run owns this workspace or a previous run left a lock: {lock_path}; "
+            "inspect the prior process/provider state before manual lock removal"
+        ) from exc
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"pid": os.getpid(), "workspace": str(workspace)}))
+            handle.flush()
+            os.fsync(handle.fileno())
+        return _run_batch_review_locked(
+            packet_path, workspace,
+            submit=submit,
+            resume=resume,
+            retry_batch=retry_batch,
+            confirm_possible_duplicate_charge=confirm_possible_duplicate_charge,
+            environ=environ,
+        )
+    finally:
+        try:
+            lock_path.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def main() -> int:
