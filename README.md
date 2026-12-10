@@ -238,6 +238,9 @@ Runtime discovery and invocation of skills in a real Codex project, AI/model-bac
 
 The seven specialist skills can be used as a lightweight creative assistant or as a full production workflow. See [Creator-First Workflow](docs/creator-first-workflow.md) for task routing, prompt compilation, model-adaptation rules, and the boundary between prompt design and actual media verification.
 
+
+- [Seedance Model Adapter](docs/seedance-model-adapter.md) — task-specific prompt design for Seedance workflows.
+
 ## Codex skill installation
 
 Canonical skill specifications are stored under `skills/<skill-name>/SKILL.md`. Project-level discovery copies are stored under `.agents/skills/<skill-name>/SKILL.md`. Keep each pair byte-for-byte synchronized. Repository presence alone does not prove that a Codex runtime has discovered or invoked the skills.
