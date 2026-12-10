@@ -337,6 +337,8 @@ def validate_temporal_review(
     for key, value in expected.items():
         if review[key] != value:
             raise TemporalReviewError(f"review {key} does not match the evidence manifest")
+    for frame in manifest["temporal_samples"]:
+        _verify_image_evidence(root, frame)
     sequences = {item["clip_id"]: item for item in manifest["sequences"]}
     assessments = review["assessments"]
     by_clip = {item["clip_id"]: item for item in assessments}
