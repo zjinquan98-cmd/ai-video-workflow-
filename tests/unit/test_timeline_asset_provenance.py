@@ -115,5 +115,23 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
         self.assertEqual(report["clips"][0]["source_out_seconds"], 5.0)
 
 
+
+    def test_blocks_symlinked_project_archive_directory(self):
+        import shutil
+        project_dir = self.archive / "p1"
+        shutil.rmtree(project_dir)
+        outside = self.root / "outside-project"
+        outside_asset = outside / "shot01" / "assets" / "asset01"
+        outside_asset.mkdir(parents=True)
+        (outside_asset / "media-manifest.json").write_text("{}", encoding="utf-8")
+        project_dir.symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(TimelineAssetProvenanceError, "missing or unsafe"):
+            verify_timeline_assets(self.timeline, self.archive)
+
+    def test_blocks_unsafe_project_id_before_path_resolution(self):
+        self.timeline["project_id"] = "../outside"
+        with self.assertRaisesRegex(TimelineAssetProvenanceError, "safe filesystem identifier"):
+            verify_timeline_assets(self.timeline, self.archive)
+
 if __name__ == "__main__":
     unittest.main()
