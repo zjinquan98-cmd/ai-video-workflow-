@@ -48,6 +48,15 @@ class VideoTaskQueueTests(unittest.TestCase):
             with self.assertRaisesRegex(QueueError, "symlink"):
                 transition_task(alias, "project-1::shot-01", "SUBMITTING")
 
+    def test_read_rejects_non_object_json_roots_as_queue_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            for payload in ("null", "[]", '"queue"', "42", "true"):
+                with self.subTest(payload=payload):
+                    path.write_text(payload, encoding="utf-8")
+                    with self.assertRaisesRegex(QueueError, "malformed queue"):
+                        _read(path)
+
     def test_queue_lock_rejects_symlinked_lock_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
