@@ -7,6 +7,7 @@ requirements. It does not execute creative skills or call generation services.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -127,11 +128,84 @@ class WorkflowEngine:
             "scope": "Envelope, explicit handoff conditions, and artifact-type routing only; downstream module execution is not performed.",
         }
 
+    def _validate_artifact_contents(
+        self, envelope: dict[str, Any]
+    ) -> dict[str, list[str]]:
+        """Read repository-relative JSON payloads and validate known schemas."""
+        schema_results: list[str] = []
+        structure_only: list[str] = []
+        root = self.root.resolve()
+        schema_paths = self.catalog.get("artifact_schemas", {})
+        schema_names = {
+            "shot-spec.schema.json": "shot_spec",
+            "character-continuity.schema.json": "character_continuity",
+            "continuity-sequence.schema.json": "continuity_sequence",
+            "shot-spatial-sequence.schema.json": "shot_spatial_sequence",
+            "audio-cue.schema.json": "audio_cue",
+            "edit-timeline.schema.json": "edit_timeline",
+            "media-sync-report.schema.json": "media_sync_report",
+            "media-frame-evidence.schema.json": "media_frame_evidence",
+            "media-technical-qc-report.schema.json": "media_technical_qc_report",
+            "visual-review-report.schema.json": "visual_review_report",
+            "release-gate-report.schema.json": "release_gate_report",
+        }
+        for artifact in envelope.get("artifacts", []):
+            artifact_id = artifact["artifact_id"]
+            raw_ref = artifact["content_ref"]
+            relative = Path(raw_ref)
+            if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+                raise WorkflowError(
+                    f"artifact {artifact_id} has unsafe repository-relative content_ref {raw_ref!r}"
+                )
+            candidate = (root / relative).resolve()
+            if not candidate.is_relative_to(root) or not candidate.is_file():
+                raise WorkflowError(
+                    f"artifact {artifact_id} content_ref does not resolve to a file inside repository root: {raw_ref}"
+                )
+            try:
+                raw_bytes = candidate.read_bytes()
+                payload = json.loads(raw_bytes.decode("utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise WorkflowError(
+                    f"artifact {artifact_id} content_ref is not readable UTF-8 JSON: {exc}"
+                ) from exc
+            if not isinstance(payload, dict):
+                raise WorkflowError(f"artifact {artifact_id} payload root must be a JSON object")
+            expected_hash = artifact.get("sha256")
+            if expected_hash and hashlib.sha256(raw_bytes).hexdigest().lower() != expected_hash.lower():
+                raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
+            payload_project = payload.get("project_id")
+            if payload_project is not None and payload_project != envelope["project_id"]:
+                raise WorkflowError(
+                    f"artifact {artifact_id} payload project_id does not match producer envelope"
+                )
+            schema_path = schema_paths.get(artifact["artifact_type"])
+            if schema_path:
+                schema_name = schema_names.get(Path(schema_path).name)
+                if not schema_name:
+                    raise WorkflowError(
+                        f"artifact {artifact_id} references an unregistered schema {schema_path}"
+                    )
+                errors = validate(schema_name, payload)
+                if errors:
+                    raise WorkflowError(
+                        f"artifact {artifact_id} fails {schema_name} validation: "
+                        + "; ".join(errors)
+                    )
+                schema_results.append(artifact_id)
+            else:
+                structure_only.append(artifact_id)
+        return {
+            "schema_validated_artifact_ids": schema_results,
+            "structure_only_artifact_ids": structure_only,
+        }
+
     def check_module_readiness(
         self,
         producer_envelopes: list[dict[str, Any]],
         consumer_module_id: str,
         context: dict[str, Any] | None = None,
+        verify_content: bool = False,
     ) -> dict[str, Any]:
         """Validate all required upstream producers before a consumer module starts."""
         if consumer_module_id not in self.modules:
@@ -203,6 +277,7 @@ class WorkflowEngine:
             )
 
         readiness: dict[str, list[str]] = {}
+        content_validation: dict[str, dict[str, list[str]]] = {}
         for producer_id, required_types in sorted(expected_by_producer.items()):
             supplied_types = {
                 item["artifact_type"]
@@ -215,6 +290,10 @@ class WorkflowEngine:
                     + ", ".join(missing_types)
                 )
             readiness[producer_id] = sorted(required_types)
+            if verify_content:
+                content_validation[producer_id] = self._validate_artifact_contents(
+                    supplied_by_producer[producer_id]
+                )
 
         return {
             "status": "PASS",
@@ -222,6 +301,7 @@ class WorkflowEngine:
             "project_id": next(iter(project_ids)) if project_ids else None,
             "required_producers": sorted(expected_by_producer),
             "verified_artifacts_by_producer": readiness,
+            "content_validation": content_validation if verify_content else None,
             "conditions_satisfied": {
                 condition_id: True
                 for condition_id in sorted(known_conditions)
@@ -284,6 +364,10 @@ def main() -> int:
         "--context", type=Path,
         help="Optional JSON object containing explicit boolean readiness conditions",
     )
+    readiness_parser.add_argument(
+        "--verify-content", action="store_true",
+        help="Read every upstream content_ref as repository-relative JSON and validate registered schemas",
+    )
 
     args = parser.parse_args()
     engine = WorkflowEngine()
@@ -309,7 +393,8 @@ def main() -> int:
             envelopes = [_read_json(path) for path in args.producer_envelope]
             context = _read_json(args.context) if args.context else None
             result = engine.check_module_readiness(
-                envelopes, args.consumer, context=context
+                envelopes, args.consumer, context=context,
+                verify_content=args.verify_content,
             )
             print(json.dumps(result, indent=2))
             return 0
