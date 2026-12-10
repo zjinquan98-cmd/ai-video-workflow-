@@ -16,7 +16,8 @@
     "pair_count",
     "pairs",
     "generated_at_utc",
-    "review_boundary"
+    "review_boundary",
+    "review_html"
   ],
   "properties": {
     "manifest_version": {
@@ -127,6 +128,28 @@
           "render_frame": {
             "$ref": "#/$defs/frame"
           }
+        }
+      }
+    },
+    "review_html": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_name",
+        "sha256",
+        "file_size_bytes"
+      ],
+      "properties": {
+        "file_name": {
+          "const": "source-render-frame-comparison.html"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "file_size_bytes": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }
