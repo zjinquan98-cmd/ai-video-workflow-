@@ -26,6 +26,16 @@ This document distinguishes:
 - Volcengine video generation task API (Ark): https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh&redirect=1
 - LibTV official Agent Plugin instructions: https://www.liblib.tv/plugin
 
+## Normalized request router
+
+`contracts/video-generation-request.schema.json` defines the shared request envelope. `tools/video_generation_router.py` dispatches supported requests to the direct Jimeng Visual adapter or Ark Seedance adapter. Muse and LibTV produce an explicit `MANUAL_HANDOFF` record rather than a fake provider task. Unsupported options are rejected rather than silently discarded. Example command:
+
+```bash
+python -m tools.video_generation_router --request examples/video-generation-request.example.json --output runs/video-task.json
+```
+
+The router currently accepts only the Jimeng first-frame path via `first_frame_path`; generic reference assets and Ark image upload are blocked until the upload paths are implemented. The router records the request hash and normalized adapter response, but it is not yet wired into `workflow_runner.py`.
+
 ## Canonical adapter contract
 
 A platform adapter should consume a platform-neutral shot-generation request and return a normalized task record. It must not rewrite or silently truncate the canonical prompt.
