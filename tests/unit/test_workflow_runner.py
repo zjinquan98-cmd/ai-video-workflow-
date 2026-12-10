@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.workflow_runner import run_workflow
+from tools.workflow_runner import run_workflow, preflight_plan
 from tools.validate_artifact import validate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,6 +42,42 @@ class WorkflowRunnerTests(unittest.TestCase):
                 {"task_id":"t2","module_id":"M02","module_version":"1.0.0","user_instruction":"Create characters."}
             ]
         }
+
+    def test_dry_run_preflight_passes_for_ordered_dependencies_without_adapter(self):
+        result=preflight_plan(self.plan())
+        self.assertEqual(result["status"],"PASS")
+        self.assertFalse(result["adapter_invocations_performed"])
+        self.assertEqual(result["tasks"][1]["required_producers"],["M01"])
+
+    def test_dry_run_preflight_blocks_consumer_before_producer(self):
+        plan=self.plan()
+        plan["tasks"].reverse()
+        result=preflight_plan(plan)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertTrue(any("M01" in error for error in result["errors"]))
+
+    def test_dry_run_preflight_requires_both_character_and_spatial_producers_for_m04(self):
+        plan={
+            "plan_version":"1.0.0","workflow_id":"wf-preflight","project_id":"p1",
+            "tasks":[
+                {"task_id":"story","module_id":"M01","module_version":"1.0.0","user_instruction":"story"},
+                {"task_id":"characters","module_id":"M02","module_version":"1.0.0","user_instruction":"characters"},
+                {"task_id":"prompt","module_id":"M04","module_version":"1.0.0","user_instruction":"prompt"}
+            ]
+        }
+        result=preflight_plan(plan)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertTrue(any("M03" in error for error in result["errors"]))
+
+    def test_full_seven_module_plan_has_valid_dependency_order(self):
+        modules=["M01","M02","M03","M04","M05","M06","M07"]
+        plan={
+            "plan_version":"1.0.0","workflow_id":"wf-full","project_id":"p1",
+            "tasks":[{"task_id":f"task-{module}","module_id":module,"module_version":"1.0.0","user_instruction":f"execute {module}"} for module in modules]
+        }
+        result=preflight_plan(plan)
+        self.assertEqual(result["status"],"PASS",result["errors"])
+        self.assertEqual(result["task_count"],7)
 
     def test_two_module_workflow_executes_and_routes_required_artifacts(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
