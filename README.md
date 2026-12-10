@@ -77,9 +77,9 @@ ai-video-workflow/
 ├── contracts/
 │   ├── module-envelope.schema.json
 │   ├── module-execution-request.schema.json
-│   ├── workflow-run-plan.schema.json
-│   └── workflow-run-report.schema.json
 │   ├── module-catalog.json
+│   ├── workflow-run-plan.schema.json
+│   ├── workflow-run-report.schema.json
 │   ├── shot-spec.schema.json
 │   ├── character-continuity.schema.json
 │   ├── continuity-sequence.schema.json
@@ -259,9 +259,9 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #271](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410): **156 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.139 seconds**.
+The latest verified CI run is [Run #277](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701): **160 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.953 seconds**.
 
-The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
+The multi-module runner unit tests execute a synthetic local adapter across M01→M02 and verify real persisted artifact handoffs and blocking behavior. This is not a live AI-provider run. The scale test uses synthetic structured data; neither test is generated-media acceptance.
 
 ## Acceptance status
 
