@@ -275,6 +275,45 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
             comparison_manifest_path = comparison_dir / "source-render-frame-comparison.json"
+            temporal_dir = root / "temporal-review"
+            temporal_build = subprocess.run([
+                __import__("sys").executable, "-m", "tools.temporal_review", "build",
+                "--video", str(video),
+                "--timeline", str(timeline_path),
+                "--archive-root", str(archive_root),
+                "--output-dir", str(temporal_dir),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(temporal_build.returncode, 0, temporal_build.stdout + temporal_build.stderr)
+            temporal_manifest_path = temporal_dir / "temporal-review-manifest.json"
+            temporal_manifest = json.loads(temporal_manifest_path.read_text(encoding="utf-8"))
+            temporal_categories = (
+                "motion_coherence", "physical_plausibility", "temporal_stability",
+                "anatomy_geometry_stability", "prompt_adherence", "style_fidelity",
+            )
+            temporal_input_path = temporal_dir / "temporal-review-input.json"
+            temporal_input_path.write_text(json.dumps({
+                "project_id": temporal_manifest["project_id"],
+                "timeline_id": temporal_manifest["timeline_id"],
+                "timeline_version": temporal_manifest["timeline_version"],
+                "timeline_sha256": temporal_manifest["timeline_sha256"],
+                "video_sha256": temporal_manifest["video_sha256"],
+                "manifest_sha256": __import__("hashlib").sha256(temporal_manifest_path.read_bytes()).hexdigest(),
+                "reviewer_ref": "integration-reviewer",
+                "reviewed_at_utc": "2026-12-10T00:00:00+00:00",
+                "assessments": [{
+                    "clip_id": sequence["clip_id"], "shot_id": sequence["shot_id"],
+                    "sequence_sha256": sequence["sequence_sha256"],
+                    "categories": {category: {"status": "PASS"} for category in temporal_categories},
+                } for sequence in temporal_manifest["sequences"]],
+            }), encoding="utf-8")
+            temporal_report_path = temporal_dir / "temporal-review-report.json"
+            temporal_validate = subprocess.run([
+                __import__("sys").executable, "-m", "tools.temporal_review", "validate",
+                "--manifest", str(temporal_manifest_path),
+                "--review", str(temporal_input_path),
+                "--output", str(temporal_report_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(temporal_validate.returncode, 0, temporal_validate.stdout + temporal_validate.stderr)
 
             release_path = root / "m07-release-gate-report.json"
             release_result = subprocess.run([
@@ -292,6 +331,9 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--asset-archive-dir", str(archive_root),
                 "--render-receipt", str(render_receipt_path),
                 "--source-render-comparison", str(comparison_manifest_path),
+                "--temporal-review-manifest", str(temporal_manifest_path),
+                "--temporal-review-input", str(temporal_input_path),
+                "--temporal-review-report", str(temporal_report_path),
                 "--output", str(release_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
