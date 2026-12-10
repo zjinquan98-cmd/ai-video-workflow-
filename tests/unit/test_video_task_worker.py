@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.video_task_queue import create_queue, _read, transition_task
+from tools.video_task_queue import QueueError, create_queue, _read, transition_task
 from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task
 
 
