@@ -77,6 +77,8 @@ ai-video-workflow/
 ├── contracts/
 │   ├── module-envelope.schema.json
 │   ├── module-execution-request.schema.json
+│   ├── workflow-run-plan.schema.json
+│   └── workflow-run-report.schema.json
 │   ├── module-catalog.json
 │   ├── shot-spec.schema.json
 │   ├── character-continuity.schema.json
@@ -94,6 +96,7 @@ ai-video-workflow/
 │   └── release-gate-report.schema.json
 ├── tools/
 │   ├── module_executor.py
+│   ├── workflow_runner.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -110,7 +113,8 @@ ai-video-workflow/
 │   ├── shot-spatial-sequence.example.json
 │   ├── sync-marker-set.example.json
 │   ├── frame-sample-plan.example.json
-│   └── module-execution-request.example.json
+│   ├── module-execution-request.example.json
+│   └── workflow-run-plan.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -124,6 +128,7 @@ ai-video-workflow/
 │   ├── visual-review-validator.md
 │   ├── release-gate.md
 │   ├── module-executor.md
+│   ├── workflow-runner.md
 │   ├── provider-setup.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
@@ -207,6 +212,19 @@ python -m tools.module_executor \
 ```
 
 The repository includes `adapters/openai_compatible_chat.py` and a placeholder-only `.env.example`. Copy it to `.env`, set `AI_VIDEO_API_KEY`, `AI_VIDEO_MODEL`, and `AI_VIDEO_API_BASE_URL`, then run `python -m adapters.openai_compatible_chat --check-config` to inspect a redacted configuration without a network request. For OpenRouter use `https://openrouter.ai/api/v1` and the provider/model slug; for OpenAI use `https://api.openai.com/v1`. The `.gitignore` excludes local `.env` files. CI uses a local HTTP mock, so no live provider request has been made. See [Module Executor](docs/module-executor.md).
+
+## Multi-module workflow runner
+
+`tools/workflow_runner.py` executes an ordered task plan through the configured external adapter. It resolves required upstream artifacts from the module catalog, verifies each producer-to-consumer handoff, passes the actual artifact files to the next task, and stops when a module is not PASS.
+
+```bash
+python -m tools.workflow_runner \
+  --plan examples/workflow-run-plan.example.json \
+  --adapter-command examples/openai-compatible-adapter-command.example.json \
+  --output-root runs/example-wf
+```
+
+The example plan runs M01 then M02. A complete M01–M07 plan must follow the catalog dependency order. The runner does not itself provide an AI model; a configured provider adapter is required.
 
 ## Evidence-aggregated release gate
 
