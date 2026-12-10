@@ -36,6 +36,7 @@ SCHEMAS = {
     "scene_breakdown": ROOT / "contracts/scene-breakdown.schema.json",
     "character_motivation_map": ROOT / "contracts/character-motivation-map.schema.json",
     "story_concept": ROOT / "contracts/story-concept.schema.json",
+    "dialogue_script": ROOT / "contracts/dialogue-script.schema.json",
 }
 
 
@@ -183,6 +184,37 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"characters[{index}] knowledge_state must be ordered by known_from_sequence")
             if len(knowledge_sequences) != len(set(knowledge_sequences)):
                 errors.append(f"characters[{index}] knowledge_state known_from_sequence values must be unique")
+
+    elif schema_name == "dialogue_script":
+        scene_ids = [scene.get("scene_id") for scene in data.get("scenes", []) if isinstance(scene, dict)]
+        if len(scene_ids) != len(set(scene_ids)):
+            errors.append("scene_id values must be unique")
+        for scene_index, scene in enumerate(data.get("scenes", [])):
+            if not isinstance(scene, dict):
+                continue
+            beats = scene.get("beats", [])
+            beat_ids = [beat.get("beat_id") for beat in beats if isinstance(beat, dict)]
+            sequences = [beat.get("sequence") for beat in beats if isinstance(beat, dict)]
+            if len(beat_ids) != len(set(beat_ids)):
+                errors.append(f"scenes[{scene_index}] beat_id values must be unique")
+            if len(sequences) != len(set(sequences)):
+                errors.append(f"scenes[{scene_index}] beat sequence values must be unique")
+            if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+                errors.append(f"scenes[{scene_index}] beat sequence values must be contiguous from 1")
+            known = set(beat_ids)
+            by_id = {beat.get("beat_id"): beat for beat in beats if isinstance(beat, dict)}
+            for beat_index, beat in enumerate(beats):
+                if not isinstance(beat, dict):
+                    continue
+                if not beat.get("text", "").strip() and not beat.get("is_nonverbal", False):
+                    errors.append(f"scenes[{scene_index}].beats[{beat_index}] empty dialogue must be explicitly nonverbal")
+                for response_id in beat.get("response_to_beat_ids", []):
+                    if response_id not in known:
+                        errors.append(f"scenes[{scene_index}].beats[{beat_index}] references unknown response beat {response_id!r}")
+                    elif response_id == beat.get("beat_id"):
+                        errors.append(f"scenes[{scene_index}].beats[{beat_index}] cannot respond to itself")
+                    elif by_id[response_id].get("sequence", 0) >= beat.get("sequence", 0):
+                        errors.append(f"scenes[{scene_index}].beats[{beat_index}] response target must occur earlier")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
