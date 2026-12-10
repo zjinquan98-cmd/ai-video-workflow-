@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check, _audio_listening_review_check
 from tools.validate_artifact import validate
 
 
@@ -487,6 +487,77 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 manifest, review, report, Path("final.mp4"), None, None
             )
             self.assertEqual(result["status"], "BLOCKED")
+
+
+    def test_audio_listening_review_is_not_run_without_both_evidence_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            video = Path(directory) / "final.mp4"
+            video.write_bytes(b"video")
+            result = _audio_listening_review_check(video, "p1", "v1", None, None)
+            self.assertEqual(result["check_id"], "audio_listening_review")
+            self.assertEqual(result["status"], "NOT RUN")
+
+    def test_audio_listening_review_revalidates_hash_bound_human_input_and_report(self):
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from tools.audio_review_validator import validate_audio_review, CATEGORIES
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video = root / "final.mp4"
+            video.write_bytes(b"final-video")
+            review = {
+                "project_id": "p1", "video_asset_id": "v1",
+                "video_file_name": "final.mp4",
+                "video_sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                "audio_stream_ordinal": 0, "reviewer_ref": "reviewer-1",
+                "reviewed_at_utc": "2026-12-10T00:00:00Z",
+                "playback_completed": True, "reviewed_duration_seconds": 4.0,
+                "playback_method": "Full-duration headphone playback.",
+                "assessments": {category: {"status": "PASS"} for category in CATEGORIES},
+            }
+            review_path = root / "audio-review-input.json"
+            report_path = root / "audio-review-report.json"
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            with patch("tools.audio_review_validator.probe_media", return_value={"duration_seconds": 4.0, "audio": {"codec": "aac"}}):
+                report = validate_audio_review(video, review_path)
+                report_path.write_text(json.dumps(report), encoding="utf-8")
+                result = _audio_listening_review_check(video, "p1", "v1", report_path, review_path)
+                self.assertEqual(result["status"], "PASS")
+                self.assertEqual(result["check_id"], "audio_listening_review")
+                review["assessments"]["music_balance"] = {
+                    "status": "FAIL", "notes": "Music masks dialogue."
+                }
+                review_path.write_text(json.dumps(review), encoding="utf-8")
+                result = _audio_listening_review_check(video, "p1", "v1", report_path, review_path)
+                self.assertEqual(result["status"], "FAIL")
+
+    def test_audio_listening_review_rejects_wrong_project_or_video_asset(self):
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from tools.audio_review_validator import validate_audio_review, CATEGORIES
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video = root / "final.mp4"
+            video.write_bytes(b"final-video")
+            review = {
+                "project_id": "other-project", "video_asset_id": "v1",
+                "video_file_name": "final.mp4",
+                "video_sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                "audio_stream_ordinal": 0, "reviewer_ref": "reviewer-1",
+                "reviewed_at_utc": "2026-12-10T00:00:00Z",
+                "playback_completed": True, "reviewed_duration_seconds": 4.0,
+                "playback_method": "Full-duration headphone playback.",
+                "assessments": {category: {"status": "PASS"} for category in CATEGORIES},
+            }
+            review_path = root / "audio-review-input.json"
+            report_path = root / "audio-review-report.json"
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            with patch("tools.audio_review_validator.probe_media", return_value={"duration_seconds": 4.0, "audio": {"codec": "aac"}}):
+                report_path.write_text(json.dumps(validate_audio_review(video, review_path)), encoding="utf-8")
+                result = _audio_listening_review_check(video, "p1", "v1", report_path, review_path)
+            self.assertEqual(result["status"], "FAIL")
 
 if __name__ == "__main__":
     unittest.main()
