@@ -76,7 +76,8 @@ def _write_html(
             cards.append(
                 f'<figure><figcaption>{html.escape(frame["purpose"])} · {html.escape(frame["clip_id"])} · '
                 f'{frame["timestamp_seconds"]:.3f}s · source {frame["source_timestamp_seconds"]:.3f}s'
-                f'{(" · " + html.escape(frame["boundary_id"])) if frame["boundary_id"] else ""}</figcaption>'
+                f'{(" · " + html.escape(frame["boundary_id"])) if frame["boundary_id"] else ""}'
+                f' · {html.escape(frame["image_file"])}</figcaption>'
                 f'<img loading="lazy" src="data:image/jpeg;base64,{data}" alt="dense temporal review frame"></figure>'
             )
         return "".join(cards)
