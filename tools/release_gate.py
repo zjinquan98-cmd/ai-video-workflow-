@@ -220,8 +220,8 @@ def _timeline_asset_provenance_check(
         return _check("timeline_asset_provenance", "NOT RUN", "No source asset archive directory supplied.")
     if timeline_path is None:
         return _check("timeline_asset_provenance", "NOT RUN", "No approved M06 edit timeline supplied for source asset verification.")
-    if _path_has_symlink_component(timeline_path) or not timeline_path.is_file():
-        return _check("timeline_asset_provenance", "BLOCKED", "M06 edit timeline is missing or is a symlink.")
+    if _path_has_symlink_component(timeline_path) or _path_has_symlink_component(asset_archive_dir) or not timeline_path.is_file():
+        return _check("timeline_asset_provenance", "BLOCKED", "M06 edit timeline or source archive path is missing or traverses a symlink.")
     try:
         timeline = _read_json(timeline_path, "M06 edit timeline")
         report = verify_timeline_assets(timeline, asset_archive_dir)
@@ -245,8 +245,8 @@ def _render_provenance_check(
         return _check("render_provenance", "NOT RUN", "No post-render provenance receipt supplied.")
     if timeline_path is None or asset_archive_dir is None:
         return _check("render_provenance", "BLOCKED", "Render receipt requires the approved timeline and source asset archive.")
-    if _path_has_symlink_component(receipt_path) or not receipt_path.is_file():
-        return _check("render_provenance", "BLOCKED", "Render provenance receipt is missing or is a symlink.")
+    if any(_path_has_symlink_component(path) for path in (receipt_path, timeline_path, asset_archive_dir)) or not receipt_path.is_file():
+        return _check("render_provenance", "BLOCKED", "Render receipt, timeline, or source archive path is missing or traverses a symlink.")
     try:
         receipt = _read_json(receipt_path, "render provenance receipt")
         verified = verify_render_receipt(receipt, video_path, timeline_path, asset_archive_dir)
