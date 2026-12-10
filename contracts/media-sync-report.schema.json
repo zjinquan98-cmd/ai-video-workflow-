@@ -43,10 +43,137 @@
       "format": "date-time"
     },
     "media": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "container_format",
+        "duration_seconds",
+        "video",
+        "audio"
+      ],
+      "properties": {
+        "container_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "video": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "codec",
+            "width",
+            "height",
+            "frame_rate",
+            "time_base"
+          ],
+          "properties": {
+            "codec": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "width": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "height": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "frame_rate": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time_base": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "audio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "codec",
+            "sample_rate_hz",
+            "channel_count",
+            "time_base"
+          ],
+          "properties": {
+            "codec": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sample_rate_hz": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "channel_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "time_base": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
     },
     "analysis_parameters": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "extracted_sample_rate_hz",
+        "analysis_window_ms",
+        "visual_timestamp_source",
+        "limitations"
+      ],
+      "properties": {
+        "extracted_sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "analysis_window_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "visual_timestamp_source": {
+          "const": "reviewer_supplied_frame_review_markers"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "status": {
       "enum": [
@@ -70,7 +197,86 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "cue_id",
+          "visual_event_time_seconds",
+          "expected_offset_seconds",
+          "tolerance_ms",
+          "detection",
+          "status"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "visual_event_time_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expected_offset_seconds": {
+            "type": "number"
+          },
+          "tolerance_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "measured_offset_seconds": {
+            "type": "number"
+          },
+          "deviation_from_expected_ms": {
+            "type": "number"
+          },
+          "detection": {
+            "type": "object",
+            "required": [
+              "detected"
+            ],
+            "properties": {
+              "detected": {
+                "type": "boolean"
+              },
+              "audio_onset_seconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "peak_window_dbfs": {
+                "type": "number"
+              },
+              "threshold_dbfs": {
+                "type": "number"
+              },
+              "window_ms": {
+                "type": "integer"
+              },
+              "sustained_windows": {
+                "type": "integer"
+              },
+              "audio_duration_seconds": {
+                "type": "number"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     }
   }
