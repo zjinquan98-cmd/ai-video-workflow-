@@ -21,6 +21,7 @@ from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAsse
 from tools.source_render_frame_compare import (
     build_source_render_comparison, SourceRenderComparisonError,
 )
+from tools.temporal_review import build_temporal_evidence, TemporalReviewError
 
 
 class MediaAcceptancePipelineError(RuntimeError):
@@ -110,6 +111,9 @@ def run_acceptance_pipeline(
         comparison_status = "NOT RUN"
         comparison_manifest_path = None
         comparison_html_path = None
+        temporal_status = "NOT RUN"
+        temporal_manifest_path = None
+        temporal_html_path = None
         if asset_archive_root is not None:
             try:
                 comparison_dir = output_dir / "source-render-comparison"
@@ -123,6 +127,19 @@ def run_acceptance_pipeline(
                     SourceRenderComparisonError, TimelineAssetProvenanceError) as exc:
                 raise MediaAcceptancePipelineError(
                     f"source/render paired frame comparison blocked: {exc}"
+                ) from exc
+            try:
+                temporal_dir = output_dir / "temporal-review"
+                temporal_manifest = build_temporal_evidence(
+                    video_path, timeline_path, asset_archive_root, temporal_dir
+                )
+                temporal_status = "READY_FOR_HUMAN_REVIEW"
+                temporal_manifest_path = temporal_dir / "temporal-review-manifest.json"
+                temporal_html_path = temporal_dir / "temporal-review.html"
+            except (OSError, ValueError, KeyError, TypeError,
+                    TemporalReviewError, TimelineAssetProvenanceError) as exc:
+                raise MediaAcceptancePipelineError(
+                    f"temporal motion review evidence blocked: {exc}"
                 ) from exc
 
         plan = build_frame_sample_plan(timeline, video_asset_id)
@@ -172,6 +189,7 @@ def run_acceptance_pipeline(
                 "continuity_sequence_validation": "PASS",
                 "timeline_asset_provenance": provenance_report["status"],
                 "source_render_frame_comparison": comparison_status,
+                "temporal_motion_review": temporal_status,
                 "technical_media_qc": qc_report["status"],
                 "frame_evidence_extraction": "PASS",
                 "visual_review_packet": "READY",
@@ -198,12 +216,17 @@ def run_acceptance_pipeline(
                     "source_render_frame_comparison_manifest": str(comparison_manifest_path.relative_to(output_dir)),
                     "source_render_frame_comparison_html": str(comparison_html_path.relative_to(output_dir)),
                 } if comparison_manifest_path is not None and comparison_html_path is not None else {}),
+                **({
+                    "temporal_review_manifest": str(temporal_manifest_path.relative_to(output_dir)),
+                    "temporal_review_html": str(temporal_html_path.relative_to(output_dir)),
+                } if temporal_manifest_path is not None and temporal_html_path is not None else {}),
             },
             "acceptance_boundary": (
                 "READY_FOR_HUMAN_REVIEW is a preparation status, not an overall quality PASS. "
                 "AI vision candidates require explicit human confirmation. No provider request "
                 "was submitted and no release decision was made. "
-                "Paired source/render frames, when present, are evidence for human comparison only."
+                "Paired source/render frames and dense temporal/cut-boundary frames, when present, "
+                "are evidence for human review only."
             ),
         }
         errors = validate_artifact("media_acceptance_pipeline_report", report)
