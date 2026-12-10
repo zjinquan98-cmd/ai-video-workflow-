@@ -198,6 +198,8 @@ A final media release decision must be derived from a single report that joins:
 
 Use `tools/release_gate.py`. A release-gate PASS is valid only when all required checks pass. REVIEW_REQUIRED, BLOCKED, NOT RUN, and FAIL must remain distinct. Synthetic integration success validates the gate implementation, not a production video's content.
 
+The synthetic M07 integration fixture must create its per-shot archive evidence through the same `archive_video` FFprobe path and `evaluate_shot_media` logic used by the worker; a hand-authored `PASS` report with empty checks is not sufficient evidence for this integration test. The end-to-end test also mutates reviewer input, archived shot bytes, and extracted frame bytes in turn and verifies that each mismatch makes the release gate FAIL. These tests prove that the gate detects the tested provenance/tamper conditions; they do not prove the source footage is creatively correct.
+
 ## External module execution adapter
 
 A provider-neutral executor may launch a configured external agent process, but a synthetic adapter fixture is not a real AI-service integration. A model-backed module execution may be marked PASS only when the configured provider/agent identity, input artifacts, execution record, returned envelope, output artifact files, and validation evidence are available and tied to the same task. The executor itself does not establish the identity or correctness of the external service.
