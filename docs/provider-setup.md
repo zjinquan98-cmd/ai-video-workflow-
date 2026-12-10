@@ -64,6 +64,8 @@ Query the asynchronous task:
 
 ```bash
 python -m adapters.volcengine_video status --task-id YOUR_TASK_ID
+# Or wait locally for a terminal state (default maximum wait: 15 minutes):
+python -m adapters.volcengine_video wait --task-id YOUR_TASK_ID --poll-interval 10 --max-wait 900
 ```
 
 When the normalized status is `SUCCEEDED` and the provider response contains an HTTPS `video_url`, download it promptly:
