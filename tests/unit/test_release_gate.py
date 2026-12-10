@@ -3,7 +3,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check
 from tools.validate_artifact import validate
 
 
@@ -150,6 +150,64 @@ class ReleaseGateUnitTests(unittest.TestCase):
             path.write_text(json.dumps(report), encoding="utf-8")
             result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
             self.assertEqual(result["status"], "BLOCKED")
+
+    def test_frame_evidence_integrity_verifies_real_file_hash_size_and_timestamp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            frame = root / "frame01.jpg"
+            frame.write_bytes(b"real-frame-bytes")
+            manifest_path = root / "frame-evidence-manifest.json"
+            manifest_path.write_text("{}", encoding="utf-8")
+            sample = {
+                "sample_id": "s01", "shot_id": "shot01", "timestamp_seconds": 1.0,
+                "purpose": "shot_midpoint", "image_file": "frame01.jpg",
+                "sha256": hashlib.sha256(frame.read_bytes()).hexdigest(),
+                "file_size_bytes": frame.stat().st_size, "width": 160, "height": 120
+            }
+            manifest = {
+                "sample_count": 1, "samples": [sample],
+                "media": {"duration_seconds": 2.0}
+            }
+            self.assertEqual(
+                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "PASS"
+            )
+            frame.write_bytes(b"tampered-frame")
+            self.assertEqual(
+                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "FAIL"
+            )
+
+    def test_frame_evidence_integrity_blocks_symlinks_duplicate_ids_and_bad_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside.jpg"
+            outside.write_bytes(b"frame")
+            linked = root / "frame01.jpg"
+            linked.symlink_to(outside)
+            manifest_path = root / "frame-evidence-manifest.json"
+            manifest_path.write_text("{}", encoding="utf-8")
+            sample = {
+                "sample_id": "s01", "shot_id": "shot01", "timestamp_seconds": 0.5,
+                "purpose": "shot_midpoint", "image_file": "frame01.jpg",
+                "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+                "file_size_bytes": outside.stat().st_size, "width": 160, "height": 120
+            }
+            manifest = {"sample_count": 1, "samples": [sample], "media": {"duration_seconds": 1.0}}
+            self.assertEqual(
+                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "BLOCKED"
+            )
+            linked.unlink()
+            (root / "frame01.jpg").write_bytes(b"frame")
+            duplicate = dict(sample, image_file="frame01.jpg")
+            manifest["samples"] = [sample, duplicate]
+            manifest["sample_count"] = 2
+            self.assertEqual(
+                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "BLOCKED"
+            )
+            manifest["samples"] = [sample]
+            manifest["sample_count"] = 2
+            self.assertEqual(
+                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "BLOCKED"
+            )
 
     def test_frame_shot_coverage_requires_start_midpoint_and_end_for_each_shot(self):
         continuity = {"shot_order": ["s1", "s2"]}
