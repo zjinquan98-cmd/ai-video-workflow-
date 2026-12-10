@@ -47,6 +47,18 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertEqual(record["result"]["handoff_mode"], "LIBTV_AGENT_PLUGIN")
         self.assertIn("authorized LibTV agent plugin", record["result"]["instructions"])
 
+    def test_reference_asset_paths_reject_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "real.png"
+            target.write_bytes(b"image")
+            link = root / "linked.png"
+            link.symlink_to(target)
+            request = self.request("jimeng_visual")
+            request["first_frame_path"] = "linked.png"
+            with self.assertRaisesRegex(VideoRoutingError, "must not be a symbolic link"):
+                dispatch_request(request, root / "blocked.json", repo_root=root, allow_live_submit=True)
+
     def test_jimeng_routes_to_direct_visual_adapter(self):
         expected = {"platform": "jimeng-volcengine-visual", "provider_task_id": "j-1", "status": "SUBMITTED"}
         with tempfile.TemporaryDirectory() as tmp, patch(
