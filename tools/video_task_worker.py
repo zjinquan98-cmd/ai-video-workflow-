@@ -46,7 +46,7 @@ def dispatch_queued_task(
     if task["status"] != "PENDING":
         raise WorkerError(f"task must be PENDING, not {task['status']}")
     platform = task["platform"]
-    if platform in {"jimeng_visual", "volcengine_ark", "kling"} and not allow_live_submit:
+    if platform in {"jimeng_visual", "volcengine_ark", "kling_api"} and not allow_live_submit:
         raise WorkerError(
             "live generation is disabled; pass --allow-live-submit only when you intend to incur provider usage"
         )
@@ -85,7 +85,7 @@ def dispatch_queued_task(
                             note=f"Dispatch outcome requires reconciliation: {type(exc).__name__}: {exc}",
                             retryable=False)
         raise
-    return {"task": updated, "dispatch_record": str(record_path), "provider_call_allowed": platform in {"jimeng_visual", "volcengine_ark", "kling"}}
+    return {"task": updated, "dispatch_record": str(record_path), "provider_call_allowed": platform in {"jimeng_visual", "volcengine_ark", "kling_api"}}
 
 
 
@@ -111,7 +111,7 @@ def poll_queued_task(
     elif task["platform"] == "volcengine_ark":
         from adapters.volcengine_video import query_video, download_video
         result = query_video(provider_task_id)
-    elif task["platform"] == "kling":
+    elif task["platform"] == "kling_api":
         from adapters.kling_video import query_video, download_video
         result = query_video(provider_task_id)
     else:
@@ -167,15 +167,15 @@ def _complete_manual_task_unlocked(
     video_path: Path,
     archive_root: Path,
 ) -> dict[str, Any]:
-    """Archive a user-supplied Muse/LibTV result and close its manual queue item."""
+    """Archive a user-supplied Muse/LibTV/Kling web-app result and close its manual queue item."""
     data = _read(queue_path)
     task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
     if task is None:
         raise WorkerError(f"unknown task_id: {task_id}")
     if task["status"] != "MANUAL_HANDOFF":
         raise WorkerError(f"task must be MANUAL_HANDOFF, not {task['status']}")
-    if task["platform"] not in {"muse", "libtv"}:
-        raise WorkerError("manual completion is only for Muse and LibTV handoff tasks")
+    if task["platform"] not in {"muse", "libtv", "kling"}:
+        raise WorkerError("manual completion is only for Muse, LibTV, and Kling web-app handoff tasks")
     archived = archive_video(
         video_path, archive_root, task["project_id"], task["shot_id"], task["platform"], None
     )
@@ -330,8 +330,8 @@ def _complete_manual_task_assets_unlocked(
     task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
     if task is None:
         raise WorkerError(f"unknown task_id: {task_id}")
-    if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv"}:
-        raise WorkerError("multi-asset completion requires a Muse/LibTV MANUAL_HANDOFF task")
+    if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv", "kling"}:
+        raise WorkerError("multi-asset completion requires a Muse/LibTV/Kling MANUAL_HANDOFF task")
     archived_assets = []
     source_archive = None
     for asset in assets:
@@ -403,7 +403,7 @@ def complete_manual_batch(
     media_root: Path,
     archive_root: Path,
 ) -> dict[str, Any]:
-    """Preflight and archive one or more versioned assets per actual Muse/LibTV task."""
+    """Preflight and archive one or more versioned assets per actual Muse/LibTV/Kling task."""
     if _path_has_symlink_component(manifest_path) or not manifest_path.is_file():
         raise WorkerError("batch manifest must be a regular file and must not traverse symlinks")
     if _path_has_symlink_component(media_root) or not media_root.is_dir():
@@ -439,8 +439,8 @@ def complete_manual_batch(
         task = by_id.get(task_id)
         if task is None:
             raise WorkerError(f"entry #{index} references unknown task_id: {task_id}")
-        if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv"}:
-            raise WorkerError(f"entry #{index} task must be a Muse/LibTV MANUAL_HANDOFF: {task_id}")
+        if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv", "kling"}:
+            raise WorkerError(f"entry #{index} task must be a Muse/LibTV/Kling MANUAL_HANDOFF: {task_id}")
 
         if "video_file" in entry:
             raw_assets = [{
@@ -578,12 +578,12 @@ def main() -> int:
     poll.add_argument("--task-id", required=True)
     poll.add_argument("--download-dir", required=True, type=Path)
     poll.add_argument("--archive-root", required=True, type=Path)
-    complete = sub.add_parser("complete-manual", help="Archive an actual Muse/LibTV result file and mark the handoff complete")
+    complete = sub.add_parser("complete-manual", help="Archive an actual Muse/LibTV/Kling result file and mark the handoff complete")
     complete.add_argument("--queue", required=True, type=Path)
     complete.add_argument("--task-id", required=True)
     complete.add_argument("--video", required=True, type=Path)
     complete.add_argument("--archive-root", required=True, type=Path)
-    batch = sub.add_parser("complete-manual-batch", help="Archive multiple actual Muse/LibTV result files from a mapping manifest")
+    batch = sub.add_parser("complete-manual-batch", help="Archive multiple actual Muse/LibTV/Kling result files from a mapping manifest")
     batch.add_argument("--queue", required=True, type=Path)
     batch.add_argument("--manifest", required=True, type=Path)
     batch.add_argument("--media-root", required=True, type=Path)

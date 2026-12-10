@@ -18,6 +18,16 @@ class VideoGenerationRouterTests(unittest.TestCase):
             "prompt": "A continuous handheld cinematic shot.",
         }
 
+    def test_kling_web_app_returns_manual_handoff_without_api_submission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/"kling-handoff.json"
+            record=dispatch_request(self.request("kling"),out)
+        self.assertEqual(record["result"]["status"],"MANUAL_HANDOFF")
+        self.assertEqual(record["result"]["handoff_mode"],"KLING_WEB_APP")
+        self.assertIsNone(record["result"]["provider_task_id"])
+        self.assertIn("displayed cost",record["result"]["instructions"])
+        self.assertIn("Do not assume developer API access",record["result"]["instructions"])
+
     def test_muse_returns_explicit_manual_handoff(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "muse-task.json"
@@ -51,7 +61,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
 
     def test_direct_provider_routes_require_explicit_live_submit_opt_in(self):
-        for platform in ("jimeng_visual", "volcengine_ark", "kling"):
+        for platform in ("jimeng_visual", "volcengine_ark", "kling_api"):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaisesRegex(VideoRoutingError, "live provider submission is disabled"):
                     dispatch_request(self.request(platform), Path(tmp) / "blocked.json")
@@ -68,7 +78,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "first.png").write_bytes(b"image-bytes")
-            request = self.request("kling")
+            request = self.request("kling_api")
             request.update({"duration_seconds": 10, "resolution": "1080p",
                             "aspect_ratio": "16:9", "generate_audio": True,
                             "dynamic_range": "sdr", "first_frame_path": "first.png"})
@@ -82,7 +92,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
 
     def test_kling_blocks_unimplemented_omni_reference_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
-            request = self.request("kling")
+            request = self.request("kling_api")
             request["reference_assets"] = [{"kind":"reference_image","path":"ref.png"}]
             with self.assertRaisesRegex(VideoRoutingError, "Kling Omni reference assets"):
                 dispatch_request(request, Path(tmp) / "blocked.json", allow_live_submit=True)

@@ -31,7 +31,8 @@
         "volcengine_ark",
         "muse",
         "libtv",
-        "kling"
+        "kling",
+        "kling_api"
       ]
     },
     "prompt": {

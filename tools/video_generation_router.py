@@ -93,7 +93,7 @@ def dispatch_request(
         if "seed" in request:
             options["seed"] = request["seed"]
         result = submit_video(request["prompt"], options or None, allow_live_submit=True)
-    elif platform == "kling":
+    elif platform == "kling_api":
         from adapters.kling_video import submit_video
         if not allow_live_submit:
             raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
@@ -122,6 +122,19 @@ def dispatch_request(
                 "Do not share passwords, cookies, session tokens, or one-time codes. "
                 "After generation, record the actual downloadable media location and metadata. "
                 "This handoff does not submit a provider API task or prove generation completion."
+            )
+        elif platform == "kling":
+            handoff_mode = "KLING_WEB_APP"
+            instructions = (
+                "Use the user's already-authorized Kling website or app session to prepare and, "
+                "only after the user confirms the live price/credit impact, submit this video request. "
+                "Do not assume developer API access or use an API key. Before generation, report "
+                "the selected model, duration, resolution, audio setting, and current displayed cost. "
+                "Never purchase credits, top up, subscribe, or accept a paid action without separate "
+                "explicit user approval. Upload local reference assets through the UI only when the "
+                "user has supplied them. After generation, download the actual result and report its "
+                "filename, task identifier if shown, and visible settings. This is a manual UI handoff; "
+                "it does not submit an API task or prove generation completion."
             )
         else:
             handoff_mode = "LIBTV_AGENT_PLUGIN"

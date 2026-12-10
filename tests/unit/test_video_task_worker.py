@@ -104,10 +104,10 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(result["task"]["status"], "SUBMITTED")
             self.assertEqual(_read(queue)["tasks"][0]["provider_task_id"], "provider-42")
 
-    def test_kling_dispatch_requires_opt_in_and_persists_provider_task_id(self):
+    def test_kling_api_dispatch_requires_opt_in_and_persists_provider_task_id(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); queue=root/"queue.json"
-            create_queue(queue,[self.request("kling")])
+            create_queue(queue,[self.request("kling_api")])
             with patch("tools.video_task_worker.dispatch_request") as dispatch:
                 with self.assertRaisesRegex(WorkerError,"live generation is disabled"):
                     dispatch_queued_task(queue,"p1::s1",root/"out")
@@ -120,7 +120,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertTrue(result["provider_call_allowed"])
             self.assertEqual(_read(queue)["tasks"][0]["provider_task_id"],"kling-task-1")
 
-    def test_kling_poll_running_updates_state_without_downloading(self):
+    def test_kling_api_poll_running_updates_state_without_downloading(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); queue=root/"queue.json"
             create_queue(queue,[self.request("kling")])
@@ -169,6 +169,37 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertEqual(result["acceptance"]["status"], "PASS")
             self.assertTrue(archived_file.is_file())
 
+
+    def test_kling_web_dispatch_uses_manual_handoff_without_api_call(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); queue=root/"queue.json"
+            create_queue(queue,[self.request("kling")])
+            record={"result":{"status":"MANUAL_HANDOFF","provider_task_id":None}}
+            with patch("tools.video_task_worker.dispatch_request",return_value=record) as dispatch:
+                result=dispatch_queued_task(queue,"p1::s1",root/"out")
+            dispatch.assert_called_once()
+            self.assertEqual(result["task"]["status"],"MANUAL_HANDOFF")
+            self.assertFalse(result["provider_call_allowed"])
+
+    def test_manual_completion_archives_actual_file_and_marks_kling_succeeded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); queue=root/"queue.json"
+            create_queue(queue,[self.request("kling")])
+            transition_task(queue,"p1::s1","SUBMITTING")
+            transition_task(queue,"p1::s1","MANUAL_HANDOFF",note="Kling web UI handoff")
+            source=root/"kling-result.mp4"; source.write_bytes(b"actual-kling-video")
+            archived=root/"archive"/"p1"/"s1"/"source.mp4"
+            def fake_archive(video,archive_root,project_id,shot_id,platform,provider_task_id):
+                self.assertEqual(platform,"kling"); self.assertIsNone(provider_task_id)
+                archived.parent.mkdir(parents=True,exist_ok=True); archived.write_bytes(source.read_bytes())
+                return {"video_path":str(archived),"manifest_path":str(archived.parent/"media-manifest.json"),
+                        "sha256":"c"*64,"media":{"duration_seconds":5.0,
+                        "video":{"width":1280,"height":720},"audio":{"codec":"aac"}}}
+            with patch("tools.video_task_worker.archive_video",side_effect=fake_archive):
+                result=complete_manual_task(queue,"p1::s1",source,root/"archive")
+            self.assertEqual(result["task"]["status"],"SUCCEEDED")
+            self.assertFalse(result["provider_api_call_performed"])
+            self.assertTrue(archived.is_file())
 
     def test_manual_completion_archives_actual_file_and_marks_muse_succeeded(self):
         with tempfile.TemporaryDirectory() as tmp:

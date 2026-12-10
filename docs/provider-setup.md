@@ -82,7 +82,7 @@ The provider's generated media URL is time-limited (the official task query docu
 
 ## Kling AI official video API (Kling 4.0)
 
-This route targets the official Kling developer API, not browser automation of the consumer website. The developer platform uses an API key in the `Authorization: Bearer ...` header and the Singapore endpoint for servers outside mainland China.
+The `kling` platform value is the consumer Kling website/app manual handoff; it does not call an API. The `kling_api` platform value described below targets the official developer API. The developer platform uses an API key in the `Authorization: Bearer ...` header and the Singapore endpoint for servers outside mainland China.
 
 1. Sign in at [kling.ai/dev](https://kling.ai/dev).
 2. Confirm API access and sufficient video resource balance. API resource packages/balance are billed separately; do not assume ordinary app credits or a subscription cover API calls.
@@ -102,7 +102,7 @@ Check local configuration without a network request:
 python -m adapters.kling_video check-config
 ```
 
-The initial adapter supports Kling 4.0 text-to-video and first-frame image-to-video, task polling, and result download. It maps duration, aspect ratio (text-to-video only), resolution, native-audio toggle, and SDR/HDR settings. First-frame input is sent as Base64; only JPEG/PNG files up to 30 MiB are accepted. For image-to-video, Kling derives the output aspect ratio from the first image; the adapter rejects an explicit aspect-ratio override rather than silently ignoring it. Kling 4.0 Flash is restricted to 720p SDR and a maximum 20-second duration. Kling Omni multi-reference assets, voice/element management, reference videos, and video editing are not yet connected to the normalized adapter.
+The initial `kling_api` adapter supports Kling 4.0 text-to-video and first-frame image-to-video, task polling, and result download. Use `kling` instead when generating manually in the consumer website/app and importing the downloaded result through the existing manual-media workflow. It maps duration, aspect ratio (text-to-video only), resolution, native-audio toggle, and SDR/HDR settings. First-frame input is sent as Base64; only JPEG/PNG files up to 30 MiB are accepted. For image-to-video, Kling derives the output aspect ratio from the first image; the adapter rejects an explicit aspect-ratio override rather than silently ignoring it. Kling 4.0 Flash is restricted to 720p SDR and a maximum 20-second duration. Kling Omni multi-reference assets, voice/element management, reference videos, and video editing are not yet connected to the normalized adapter.
 
 Example local submission (this command makes a real, potentially billable API call):
 
