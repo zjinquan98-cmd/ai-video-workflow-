@@ -54,6 +54,21 @@ class MediaArchiveTests(unittest.TestCase):
             self.assertEqual(manifest["parent_asset_id"], "source")
             self.assertEqual(manifest["parent_asset_sha256"], original["sha256"])
 
+    def test_rejects_source_mutation_between_probe_and_archive_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "generated.mp4"
+            source.write_bytes(b"original-video-bytes")
+
+            def mutate_after_probe(path):
+                path.write_bytes(b"tampered-video-bytes")
+                return self.fake_probe(path)
+
+            with patch("tools.media_archive.probe", side_effect=mutate_after_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "changed while it was being probed"):
+                    archive_video(source, root / "archive", "project-1", "shot-01", "muse")
+            self.assertFalse((root / "archive" / "project-1" / "shot-01" / "source.mp4").exists())
+
     def test_derivative_requires_existing_parent_with_matching_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
