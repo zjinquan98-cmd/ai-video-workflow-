@@ -52,8 +52,14 @@ jobs:
 
       - name: Install media inspection tools
         run: |
-          timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ffmpeg
+          if command -v ffmpeg >/dev/null 2>&1; then
+            echo "Using runner-provided FFmpeg:"
+            ffmpeg -version | head -n 2
+          else
+            echo "FFmpeg is not preinstalled; installing with bounded retries."
+            timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ffmpeg
+          fi
 
       - name: Run targeted workflow handoff contract tests
         run: python -m unittest discover -s tests/unit -p 'test_workflow_engine.py' -v
