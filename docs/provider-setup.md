@@ -93,7 +93,7 @@ Configure local environment variables (never commit real values):
 ```dotenv
 VOLCENGINE_ACCESS_KEY=your-access-key
 VOLCENGINE_SECRET_KEY=your-secret-key
-JIMENG_VIDEO_REQ_KEY=jimeng_ti2v_v30_pro
+JIMENG_VIDEO_REQ_KEY=your-exact-currently-enabled-req-key
 ```
 
 Check configuration without making a network request:
@@ -105,7 +105,7 @@ python -m adapters.jimeng_visual check-config
 Submit text-to-video:
 
 ```bash
-python -m adapters.jimeng_visual submit --prompt-file prompt.txt --aspect-ratio 16:9
+python -m adapters.jimeng_visual submit --prompt-file prompt.txt --aspect-ratio 16:9 --allow-live-submit
 ```
 
 Submit first-frame image-to-video (JPEG or PNG, maximum 4.7 MiB):
@@ -127,9 +127,9 @@ Download the returned HTTPS video URL:
 python -m adapters.jimeng_visual download --video-url "https://..." --output runs/jimeng.mp4
 ```
 
-The default request key `jimeng_ti2v_v30_pro` is a documented API Explorer value, not a guarantee that this product is enabled for your account. Check the current Volcengine console and current product lifecycle before any paid call. The integration tests inject a fake official-SDK service; they do not sign a live request or generate media.
+There is no default request key. You must set `JIMENG_VIDEO_REQ_KEY` to the exact service identifier currently enabled for your account in the Volcengine console. Do not copy a model key from an old example: as checked on 2026-12-10, the official 即梦视频 3.0 Pro product-introduction page is marked **下线中** even though an interface document remains accessible. The adapter therefore refuses to assume `jimeng_ti2v_v30_pro` is available. `check-config` validates local configuration only; it cannot verify model entitlement or lifecycle. The direct adapter and normalized router now both require an explicit live-submit opt-in; the CLI uses `--allow-live-submit`, and the queue worker uses its separate `--allow-live-submit` flag. Before any paid call, verify the exact active product, model request key, account entitlement, current console price and estimated cost. The integration tests inject a fake official-SDK service; they do not sign a live request or generate media.
 
-Official references: [即梦视频 3.0 Pro interface](https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh), [official Volcengine Python SDK example](https://github.com/volcengine/volc-sdk-python/blob/main/volcengine/example/visual/cv_sync2async_submit_task.py).
+Official references: [即梦视频 3.0 Pro product introduction (currently marked 下线中)](https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-product-introduction?lang=zh), [即梦视频 3.0 Pro interface](https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh), [official Volcengine Python SDK example](https://github.com/volcengine/volc-sdk-python/blob/main/volcengine/example/visual/cv_sync2async_submit_task.py).
 
 ## LibTV official Codex Agent Plugin
 
