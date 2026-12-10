@@ -175,7 +175,7 @@ const select=(choices,placeholder)=>{const s=el("select");const blank=el("option
 const textarea=()=>el("textarea");
 const findingsState=[],unobservableState=[],assessments={};
 const DRAFT_VERSION=1;
-const draftStorageKey="visual-review-draft:"+D.project_id+":"+D.video_asset_id+":"+D.packet_sha256+":"+D.frame_manifest_sha256;
+const draftStorageKey="visual-review-draft:"+D.project_id+":"+D.video_asset_id+":"+D.packet_sha256+":"+D.frame_manifest_sha256+":"+D.candidates_sha256;
 const frameIds=Object.keys(D.frames);
 $("summary").textContent=D.project_id+" / "+D.video_asset_id+" · "+frameIds.length+" 帧 · "+D.candidates.findings.length+" 条建议";
 $("project").textContent=D.project_id+" / "+D.video_asset_id;
