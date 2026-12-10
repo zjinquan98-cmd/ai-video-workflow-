@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #678](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48538444651) — PASS (364 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
-**CI-tested commit:** `91917a779ea8a81d3e8498f00a3eced3a799cbf7`  
-**Scope:** unit/artifact validation, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
+**Latest full CI run:** [Run #680](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48539999988) — PASS (365 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
+**CI-tested commit:** `1237dae4cd3282a56de7bb61e0c1f5772ebeee2d`  
+**Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
 
@@ -313,6 +313,14 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Updated `tests/unit/test_muse_handoff.py` to assert the corrected evidence and uncertainty boundaries.
 - CI run #678 passed on `91917a779ea8a81d3e8498f00a3eced3a799cbf7`: 364 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS.
 - This verifies the handoff compiler and its regression test only. It does not access Muse, submit a generation, inspect the user's MP4 bytes, or complete visual/audio acceptance.
+
+## Stage 7 — integration verification progress (2026-12-10)
+
+- Added `test_full_seven_module_workflow_routes_all_handoffs` in `tests/unit/test_workflow_runner.py`.
+- The test executes the complete M01–M07 ordered plan through an explicitly synthetic adapter, verifies seven PASS envelopes and execution records, checks persisted artifact files, and confirms M07 receives upstream artifacts from M01–M06 (22 required references).
+- CI #680 passed: 365 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS.
+- This closes the automated orchestration/contract integration test gap only. It does not establish that live AI agents authored the artifacts, that any provider generated media, or that a finished video passed visual/audio review.
+- Stage 7 remains OPEN pending live creative execution where authorized, actual media import/render provenance, and final media acceptance evidence.
 
 ## Stage 6 — platform workflow acceptance status (2026-12-10)
 
