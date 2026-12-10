@@ -907,6 +907,7 @@ Compile only a persisted, SHA-256-verified M04 PASS artifact:
 ```bash
 python -m tools.shot_request_builder \\
   --m04-envelope runs/<workflow>/<m04-task>/module-envelope.json \\
+  --m05-envelope runs/<workflow>/<m05-task>/module-envelope.json \\
   --output runs/<workflow>/video-generation-requests.json
 
 python -m tools.video_task_queue create \\
@@ -914,4 +915,4 @@ python -m tools.video_task_queue create \\
   --queue runs/<workflow>/video-queue.json
 ```
 
-The compiler rejects non-M04 or non-PASS envelopes, missing/duplicate manifest artifacts, missing or hash-mismatched payloads, duplicate/unsafe shot IDs, incomplete continuity context, and provider options that fail the normalized request schema. It appends the structured continuity contract to each provider-facing prompt while retaining the structured `continuity_context` object in the queued request. It never calls a provider. Live submission remains a separate, explicit worker action and is disabled unless the operator supplies the live-submit opt-in.
+The compiler rejects non-M04 or non-PASS envelopes, missing/duplicate manifest artifacts, missing or hash-mismatched payloads, duplicate/unsafe shot IDs, incomplete continuity context, and provider options that fail the normalized request schema. It verifies the M05 `shot_audio_context` artifact and exact one-to-one shot-ID match, then merges the approved per-shot audio/synchronization plan and cue IDs into each provider-facing prompt while retaining the structured `continuity_context` object and `audio_cue_ids` in the queued request. It never calls a provider. Live submission remains a separate, explicit worker action and is disabled unless the operator supplies the live-submit opt-in.
