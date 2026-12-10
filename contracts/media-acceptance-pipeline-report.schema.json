@@ -57,7 +57,8 @@
         "human_visual_review",
         "release_decision",
         "timeline_asset_provenance",
-        "source_render_frame_comparison"
+        "source_render_frame_comparison",
+        "temporal_motion_review"
       ],
       "properties": {
         "edit_timeline_validation": {
@@ -94,6 +95,12 @@
           ]
         },
         "source_render_frame_comparison": {
+          "enum": [
+            "READY_FOR_HUMAN_REVIEW",
+            "NOT RUN"
+          ]
+        },
+        "temporal_motion_review": {
           "enum": [
             "READY_FOR_HUMAN_REVIEW",
             "NOT RUN"
