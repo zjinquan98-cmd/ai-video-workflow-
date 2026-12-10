@@ -60,3 +60,7 @@ The per-shot check validates measured aspect ratio, minimum resolution, and requ
 ## Acceptance boundary
 
 The gate validates provenance and joins evidence; it does not infer visual event timestamps, judge whether human visual assessments are correct, perform phoneme alignment, or certify creative quality. A synthetic integration PASS validates the gate implementation only. A production release still requires actual project media and human disposition of intentional technical findings.
+
+### Decoded frame evidence integrity
+
+`frame_evidence_integrity` now reopens every extracted frame at release time. It verifies on-disk size and SHA-256, requires `ffprobe` to identify JPEG/MJPEG data, reads the actual pixel dimensions, and performs a full FFmpeg decode with error escalation. Corrupt, non-JPEG, missing, or undecodable evidence is `BLOCKED`; decoded width/height disagreement with the manifest is `FAIL`. Hash equality alone is not sufficient evidence that an image is valid.
