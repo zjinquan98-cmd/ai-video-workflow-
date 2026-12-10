@@ -5,7 +5,7 @@
 The release gate requires:
 
 1. M04 complete structured continuity sequence.
-2. M07 frame evidence manifest extracted from the target video.
+2. Approved M06 edit timeline, the deterministic frame sample plan rebuilt from it, and the M07 frame evidence manifest extracted from the target video.
 3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes, plus the original reviewer-authored assessment input for release-time revalidation.
 4. M07 media sync report measured from the target video's audio track.
 5. M07 technical QC report from the same target video.
@@ -18,6 +18,8 @@ python -m tools.release_gate \\
   --video path/to/rendered-video.mp4 \\
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \\
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \\
+  --edit-timeline path/to/edit-timeline.json \\
+  --frame-sample-plan path/to/frame-sample-plan.json \\
   --visual-review-report path/to/visual-review-report.json \\
   --visual-review-input path/to/visual-review-input.json \\
   --media-sync-report path/to/media-sync-report.json \\
@@ -31,6 +33,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
+- Frame-plan provenance: rebuilds the deterministic frame sample plan from the supplied M06 timeline and compares it with both the supplied plan and every extracted manifest sample (sample ID, shot ID, purpose, and timestamp). Missing inputs are NOT RUN and prevent release PASS; malformed inputs are BLOCKED; mismatches are FAIL.
 - Frame evidence integrity: re-checks every extracted image on disk, including safe in-directory paths, non-symlink files, unique sample/image IDs, file sizes, SHA-256 hashes, sample-count consistency, and timestamps inside the source duration. Missing/unsafe files or malformed metadata are BLOCKED; byte/size tampering is FAIL.
 - Frame-to-shot coverage: requires each approved shot ID to have extracted `shot_start`, `shot_midpoint`, and `shot_end` frames; missing coverage is BLOCKED and evidence for an unapproved shot ID is FAIL.
 - Visual-review provenance: re-runs the visual-review validator against the original reviewer input and current frame manifest, then compares the regenerated report with the submitted report. Missing input is NOT RUN (therefore no release PASS); invalid/missing input is BLOCKED; report/input disagreement is FAIL.
