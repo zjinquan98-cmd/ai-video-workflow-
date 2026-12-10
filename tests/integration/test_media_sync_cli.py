@@ -232,6 +232,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(review_qc_path),
             "--shot-acceptance-dir", str(acceptance_root),
+            "--asset-archive-dir", str(archive_root),
             "--output", str(review_release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
@@ -252,6 +253,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "--media-sync-report", str(self.directory / "release-sync.report.json"),
                 "--technical-qc-report", str(clean_qc_path),
                 "--shot-acceptance-dir", str(acceptance_root),
+                "--asset-archive-dir", str(archive_root),
                 "--output", str(output),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
