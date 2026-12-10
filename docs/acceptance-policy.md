@@ -201,3 +201,7 @@ Use `tools/release_gate.py`. A release-gate PASS is valid only when all required
 ## External module execution adapter
 
 A provider-neutral executor may launch a configured external agent process, but a synthetic adapter fixture is not a real AI-service integration. A model-backed module execution may be marked PASS only when the configured provider/agent identity, input artifacts, execution record, returned envelope, output artifact files, and validation evidence are available and tied to the same task. The executor itself does not establish the identity or correctness of the external service.
+
+## OpenAI-compatible provider adapter
+
+The optional `adapters/openai_compatible_chat.py` uses the Chat Completions `/chat/completions` endpoint with JSON mode. Provider base URL, model, and API key must be configured explicitly through environment variables. For a gateway such as OpenRouter, use that gateway's documented base URL rather than sending its key to the OpenAI host. Never commit keys or include them in logs or execution records. A local HTTP mock test is not evidence of a live provider integration.
