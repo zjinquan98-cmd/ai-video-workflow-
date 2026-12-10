@@ -9,6 +9,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
 - `unit/test_release_gate.py`: tests release gate status precedence and acceptance.
 - `unit/test_openai_compatible_adapter.py`: tests the OpenAI-compatible adapter against a local HTTP mock, including JSON mode, authentication header, optional attribution headers, redacted config check, placeholder rejection, missing configuration, and HTTPS enforcement.
+- `unit/test_workflow_runner.py`: tests two-module execution, catalog handoff routing, missing required artifacts, and stop-on-block behavior.
 - `unit/test_module_executor.py`: runs a synthetic local adapter process and verifies skill request delivery, envelope validation, safe artifact persistence, SHA-256, and failure cases.
 - `unit/test_visual_review_validator.py`: tests complete frame coverage, exact manifest hash binding, on-disk evidence integrity, and visual finding status.
 - `unit/test_media_qc_analyzer.py`: tests parsing of FFmpeg black-frame, freeze, silence, and sample-level audio statistics.
@@ -26,7 +27,8 @@ This directory contains executable repository checks and plans for higher-level 
 - `tools/media_qc_analyzer.py`: detects black intervals, frozen frames, silence intervals, and sample-peak/mean-volume metrics in actual media.
 - `tools/visual_review_validator.py`: validates human-authored visual continuity assessments against the exact extracted frame hashes and requires complete category coverage.
 - `tools/release_gate.py`: aggregates continuity, frame-linked visual review, measured A/V onset, technical QC, and source-video hash identity into a single M07 decision.
-- `tools/module_executor.py`: invokes a configured external adapter process and persists validated module outputs; no production AI adapter is configured or tested.
+- `tools/module_executor.py`: invokes a configured external adapter process and persists validated module outputs.
+- `tools/workflow_runner.py`: runs ordered multi-module plans, routes required artifacts through catalog handoffs, and stops when upstream execution does not PASS.
 - `.github/workflows/skill-layout-tests.yml`: installs Python dependencies and ffmpeg/ffprobe, then runs unit, real-media synthetic integration, and continuity scale tests on pushes to `main`, pull requests, and manual dispatch.
 
 Install the development dependency and run tests from the repository root:
