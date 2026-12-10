@@ -110,17 +110,26 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
         # substitute for checking that the archived parent still exists unchanged.
         parent_asset_id = manifest.get("parent_asset_id")
         parent_asset_sha256 = manifest.get("parent_asset_sha256")
-        if manifest.get("asset_role") == "derivative":
+        asset_role = manifest.get("asset_role")
+        if asset_role == "source" and (parent_asset_id is not None or parent_asset_sha256 is not None):
+            raise TimelineAssetProvenanceError(
+                f"clip {clip_id}: source asset unexpectedly declares parent lineage"
+            )
+        if asset_role == "derivative" and parent_asset_id is None:
+            raise TimelineAssetProvenanceError(
+                f"clip {clip_id}: derivative is missing its required parent_asset_id"
+            )
+        if parent_asset_id is not None:
             if (not isinstance(parent_asset_id, str)
                     or not SAFE_ID.fullmatch(parent_asset_id)
                     or parent_asset_id == asset_id):
                 raise TimelineAssetProvenanceError(
-                    f"clip {clip_id}: derivative has a missing or unsafe parent_asset_id"
+                    f"clip {clip_id}: asset has a missing or unsafe parent_asset_id"
                 )
             if (not isinstance(parent_asset_sha256, str)
                     or not re.fullmatch(r"[a-f0-9]{64}", parent_asset_sha256)):
                 raise TimelineAssetProvenanceError(
-                    f"clip {clip_id}: derivative has a missing or invalid parent_asset_sha256"
+                    f"clip {clip_id}: asset has a missing or invalid parent_asset_sha256"
                 )
             parent_dir = shot_dir if parent_asset_id == "source" else shot_dir / "assets" / parent_asset_id
             parent_manifest_path = parent_dir / "media-manifest.json"
@@ -171,9 +180,9 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
                 raise TimelineAssetProvenanceError(
                     f"clip {clip_id}: parent asset SHA-256 differs from child lineage or parent manifest"
                 )
-        elif parent_asset_id is not None or parent_asset_sha256 is not None:
+        elif parent_asset_sha256 is not None:
             raise TimelineAssetProvenanceError(
-                f"clip {clip_id}: non-derivative asset unexpectedly declares parent lineage"
+                f"clip {clip_id}: asset declares a parent hash without a parent_asset_id"
             )
 
         file_name = manifest.get("file_name")
