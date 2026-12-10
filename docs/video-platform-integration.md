@@ -174,6 +174,7 @@ After the M04 module has actually executed and written its output envelope and a
 ```bash
 python -m tools.shot_request_builder \\
   --m04-envelope runs/<workflow>/<m04-task>/module-envelope.json \\
+  --m05-envelope runs/<workflow>/<m05-task>/module-envelope.json \\
   --output runs/<workflow>/video-generation-requests.json
 
 python -m tools.video_task_queue create \\
@@ -181,4 +182,17 @@ python -m tools.video_task_queue create \\
   --queue runs/<workflow>/video-queue.json
 ```
 
-The compiler requires an M04 `PASS` envelope, exactly one declared `video_generation_requests` artifact, a payload contained within the M04 task output directory, and a matching artifact SHA-256. It validates every shot and all eight continuity fields, adds those constraints to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The full workflow runner is not yet automatically chained to this builder; this is a verified artifact-to-queue handoff command, not an automatic M01–M07-to-provider pipeline.
+The compiler requires both M04 and M05 `PASS` envelopes, exactly one declared visual manifest and one M05 `shot_audio_context` artifact, payloads contained within their respective task output directories, and matching artifact SHA-256 values. It validates every shot and all eight visual continuity fields, requires the M05 shot-ID set to match exactly, merges approved per-shot sound/synchronization notes and cue IDs, adds the combined contract to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The full workflow runner is not yet automatically chained to this builder; this is a verified artifact-to-queue handoff command, not an automatic M01–M07-to-provider pipeline.
+
+
+The workflow runner can perform this local-only queue stage after the configured M01–M07 module sequence:
+
+```bash
+python -m tools.workflow_runner \\
+  --plan examples/full-production-workflow-plan.example.json \\
+  --adapter-command examples/openai-compatible-adapter-command.example.json \\
+  --output-root runs/project-001 \\
+  --build-video-queue
+```
+
+When M04 and M05 have both returned PASS, the runner writes `video-generation-requests.json`, `video-queue.json`, and `video-queue-build-report.json` under the workflow output root. If either producer is blocked or the manifest/audio shot sets disagree, the sidecar report is BLOCKED and no provider job is submitted. This flag never enables paid generation; direct provider dispatch still needs the separate worker opt-in.
