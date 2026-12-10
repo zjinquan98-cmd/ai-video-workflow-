@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from tools.video_task_queue import QueueError, _read, transition_task
 from tools.video_generation_router import dispatch_request
 from tools.media_archive import archive_video
 from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
+from tools.validate_artifact import validate as validate_artifact
 
 
 class WorkerError(RuntimeError):
@@ -178,17 +180,150 @@ def complete_manual_task(
 
 
 
+def _archive_or_reuse_manual_asset(
+    source: Path,
+    archive_root: Path,
+    task: dict[str, Any],
+    asset: dict[str, Any],
+) -> dict[str, Any]:
+    asset_id = asset["asset_id"]
+    destination_dir = (
+        archive_root / task["project_id"] / task["shot_id"]
+        if asset_id == "source"
+        else archive_root / task["project_id"] / task["shot_id"] / "assets" / asset_id
+    )
+    manifest_path = destination_dir / "media-manifest.json"
+    if manifest_path.exists() or manifest_path.is_symlink():
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise WorkerError(f"existing asset manifest is unsafe: {manifest_path}")
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise WorkerError(f"cannot read existing asset manifest: {type(exc).__name__}") from exc
+        errors = validate_artifact("media_archive_manifest", manifest)
+        if errors:
+            raise WorkerError("existing asset manifest is invalid: " + "; ".join(errors))
+        file_name = manifest["file_name"]
+        if not isinstance(file_name, str) or Path(file_name).name != file_name:
+            raise WorkerError("existing asset manifest contains an unsafe file name")
+        archived_path = destination_dir / file_name
+        if archived_path.is_symlink() or not archived_path.is_file():
+            raise WorkerError("existing asset manifest points to a missing or unsafe video")
+        source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        archived_hash = hashlib.sha256(archived_path.read_bytes()).hexdigest()
+        expected = {
+            "project_id": task["project_id"],
+            "shot_id": task["shot_id"],
+            "asset_id": asset["asset_id"],
+            "asset_version": asset["asset_version"],
+            "asset_role": asset["asset_role"],
+            "parent_asset_id": asset.get("parent_asset_id"),
+        }
+        if any(manifest.get(key) != value for key, value in expected.items()):
+            raise WorkerError("existing archived asset identity/role/version conflicts with import manifest")
+        if source_hash != archived_hash or archived_hash != manifest["sha256"]:
+            raise WorkerError("existing archived asset bytes differ from the incoming file or manifest")
+        return {
+            "video_path": str(archived_path),
+            "manifest_path": str(manifest_path),
+            "asset_id": manifest["asset_id"],
+            "asset_version": manifest["asset_version"],
+            "asset_role": manifest["asset_role"],
+            "parent_asset_id": manifest.get("parent_asset_id"),
+            "parent_asset_sha256": manifest.get("parent_asset_sha256"),
+            "size_bytes": manifest["size_bytes"],
+            "sha256": manifest["sha256"],
+            "media": manifest["media"],
+            "reused_existing": True,
+        }
+    if destination_dir.exists() and any(destination_dir.iterdir()):
+        raise WorkerError(f"asset destination contains unrecognized files: {destination_dir}")
+    archived = archive_video(
+        source, archive_root, task["project_id"], task["shot_id"], task["platform"], None,
+        asset_id=asset["asset_id"],
+        asset_version=asset["asset_version"],
+        asset_role=asset["asset_role"],
+        parent_asset_id=asset.get("parent_asset_id"),
+    )
+    return {**archived, "reused_existing": False}
+
+
+def _complete_manual_task_assets(
+    queue_path: Path,
+    task_id: str,
+    assets: list[dict[str, Any]],
+    archive_root: Path,
+) -> dict[str, Any]:
+    data = _read(queue_path)
+    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+    if task is None:
+        raise WorkerError(f"unknown task_id: {task_id}")
+    if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv"}:
+        raise WorkerError("multi-asset completion requires a Muse/LibTV MANUAL_HANDOFF task")
+    archived_assets = []
+    source_archive = None
+    for asset in assets:
+        archived = _archive_or_reuse_manual_asset(asset["path"], archive_root, task, asset)
+        record = {
+            "asset_id": archived["asset_id"],
+            "asset_version": archived["asset_version"],
+            "asset_role": archived["asset_role"],
+            "parent_asset_id": archived.get("parent_asset_id"),
+            "video_path": archived["video_path"],
+            "manifest_path": archived["manifest_path"],
+            "sha256": archived["sha256"],
+            "size_bytes": archived["size_bytes"],
+            "media": archived["media"],
+            "reused_existing": archived["reused_existing"],
+            "acceptance_status": "NOT RUN",
+        }
+        if archived["asset_role"] == "source":
+            source_archive = archived
+            record["acceptance_status"] = "PENDING_SOURCE_ACCEPTANCE"
+        archived_assets.append(record)
+    if source_archive is None:
+        raise WorkerError("multi-asset import must include one source asset")
+    acceptance = evaluate_shot_media(task["request"], source_archive)
+    acceptance_path = write_acceptance_report(
+        acceptance, Path(source_archive["manifest_path"]).with_name("shot-acceptance.json")
+    )
+    for record in archived_assets:
+        if record["asset_role"] == "source":
+            record["acceptance_status"] = acceptance["status"]
+    updated = transition_task(
+        queue_path, task_id, "SUCCEEDED",
+        note=(
+            f"User-supplied manual-handoff media imported as {len(archived_assets)} versioned assets; "
+            f"source metadata acceptance: {acceptance['status']}. Derivative/render assets are "
+            "archived with explicit lineage and are not treated as separate generation-task completions."
+        ),
+        result_path=source_archive["video_path"],
+    )
+    return {
+        "task": updated,
+        "media_archived": True,
+        "archive": source_archive,
+        "assets": archived_assets,
+        "acceptance": acceptance,
+        "acceptance_report": str(acceptance_path),
+        "provider_task_id": None,
+        "provider_api_call_performed": False,
+    }
+
+
 def complete_manual_batch(
     queue_path: Path,
     manifest_path: Path,
     media_root: Path,
     archive_root: Path,
 ) -> dict[str, Any]:
-    """Preflight and archive a manifest of actual Muse/LibTV files, continuing per-shot after runtime errors."""
+    """Preflight and archive one or more versioned assets per actual Muse/LibTV task."""
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise WorkerError("batch manifest must be an existing regular file, not a symlink")
     if media_root.is_symlink() or not media_root.is_dir():
         raise WorkerError("media_root must be an existing directory, not a symlink")
+    if archive_root.is_symlink():
+        raise WorkerError("archive_root must not be a symlink")
     root = media_root.resolve()
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -202,13 +337,13 @@ def complete_manual_batch(
 
     queue = _read(queue_path)
     by_id = {item["task_id"]: item for item in queue["tasks"]}
-    prepared: list[tuple[str, Path]] = []
+    prepared: list[tuple[str, list[dict[str, Any]]]] = []
     seen_tasks: set[str] = set()
     seen_files: set[Path] = set()
     for index, entry in enumerate(entries, start=1):
-        if not isinstance(entry, dict) or set(entry) != {"task_id", "video_file"}:
-            raise WorkerError(f"entry #{index} must contain exactly task_id and video_file")
-        task_id, video_file = entry["task_id"], entry["video_file"]
+        if not isinstance(entry, dict) or set(entry) not in ({"task_id", "video_file"}, {"task_id", "assets"}):
+            raise WorkerError(f"entry #{index} must contain task_id and either video_file or assets")
+        task_id = entry["task_id"]
         if not isinstance(task_id, str) or not task_id or task_id in seen_tasks:
             raise WorkerError(f"entry #{index} has a missing or duplicate task_id")
         seen_tasks.add(task_id)
@@ -217,34 +352,105 @@ def complete_manual_batch(
             raise WorkerError(f"entry #{index} references unknown task_id: {task_id}")
         if task["status"] != "MANUAL_HANDOFF" or task["platform"] not in {"muse", "libtv"}:
             raise WorkerError(f"entry #{index} task must be a Muse/LibTV MANUAL_HANDOFF: {task_id}")
-        if not isinstance(video_file, str) or not video_file:
-            raise WorkerError(f"entry #{index} video_file must be a non-empty relative path")
-        relative = Path(video_file)
-        if relative.is_absolute() or ".." in relative.parts:
-            raise WorkerError(f"entry #{index} video_file must stay inside media_root")
-        candidate = root / relative
-        cursor = root
-        for part in relative.parts:
-            cursor = cursor / part
-            if cursor.is_symlink():
-                raise WorkerError(f"entry #{index} video_file contains a symlink")
-        resolved = candidate.resolve()
-        if not resolved.is_relative_to(root) or not resolved.is_file():
-            raise WorkerError(f"entry #{index} video_file must resolve to a regular file inside media_root")
-        if resolved in seen_files:
-            raise WorkerError(f"entry #{index} reuses a video file already assigned to another shot")
-        seen_files.add(resolved)
-        prepared.append((task_id, resolved))
+
+        if "video_file" in entry:
+            raw_assets = [{
+                "video_file": entry["video_file"], "asset_id": "source",
+                "asset_version": "1", "asset_role": "source",
+            }]
+        else:
+            raw_assets = entry["assets"]
+            if not isinstance(raw_assets, list) or not raw_assets:
+                raise WorkerError(f"entry #{index} assets must be a non-empty array")
+        prepared_assets = []
+        seen_asset_ids: set[str] = set()
+        source_count = 0
+        for asset_index, raw in enumerate(raw_assets, start=1):
+            allowed = {"video_file", "asset_id", "asset_role", "asset_version", "parent_asset_id"}
+            if not isinstance(raw, dict) or not {"video_file", "asset_id", "asset_role"} <= set(raw) or set(raw) - allowed:
+                raise WorkerError(f"entry #{index} asset #{asset_index} has invalid fields")
+            asset_id = raw["asset_id"]
+            asset_role = raw["asset_role"]
+            asset_version = raw.get("asset_version", "1")
+            parent_asset_id = raw.get("parent_asset_id")
+            if not isinstance(asset_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", asset_id):
+                raise WorkerError(f"entry #{index} asset #{asset_index} has an unsafe asset_id")
+            if asset_id in seen_asset_ids:
+                raise WorkerError(f"entry #{index} has duplicate asset_id: {asset_id}")
+            seen_asset_ids.add(asset_id)
+            if asset_role not in {"source", "derivative", "render"}:
+                raise WorkerError(f"entry #{index} asset #{asset_index} has invalid asset_role")
+            if not isinstance(asset_version, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", asset_version):
+                raise WorkerError(f"entry #{index} asset #{asset_index} has invalid asset_version")
+            if asset_role == "source":
+                source_count += 1
+                if asset_id != "source" or parent_asset_id is not None or asset_index != 1:
+                    raise WorkerError("source asset must be first, use asset_id 'source', and have no parent")
+            elif asset_id == "source":
+                raise WorkerError("asset_id 'source' is reserved for the source role")
+            if asset_role == "derivative" and not parent_asset_id:
+                raise WorkerError("derivative assets require parent_asset_id")
+            if parent_asset_id is not None:
+                if not isinstance(parent_asset_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", parent_asset_id):
+                    raise WorkerError(f"entry #{index} asset #{asset_index} has invalid parent_asset_id")
+                if parent_asset_id not in seen_asset_ids:
+                    parent_dir = (
+                        archive_root / task["project_id"] / task["shot_id"]
+                        if parent_asset_id == "source"
+                        else archive_root / task["project_id"] / task["shot_id"] / "assets" / parent_asset_id
+                    )
+                    parent_manifest = parent_dir / "media-manifest.json"
+                    if parent_manifest.is_symlink() or not parent_manifest.is_file():
+                        raise WorkerError(
+                            f"entry #{index} asset #{asset_index} parent must be imported earlier or already archived"
+                        )
+            video_file = raw["video_file"]
+            if not isinstance(video_file, str) or not video_file:
+                raise WorkerError(f"entry #{index} asset #{asset_index} video_file must be a non-empty relative path")
+            relative = Path(video_file)
+            if relative.is_absolute() or ".." in relative.parts:
+                raise WorkerError(f"entry #{index} video_file must stay inside media_root")
+            candidate = root / relative
+            cursor = root
+            for part in relative.parts:
+                cursor = cursor / part
+                if cursor.is_symlink():
+                    raise WorkerError(f"entry #{index} video_file contains a symlink")
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(root) or not resolved.is_file():
+                raise WorkerError(f"entry #{index} video_file must resolve to a regular file inside media_root")
+            if resolved in seen_files:
+                raise WorkerError(f"entry #{index} reuses a video file already assigned to another asset")
+            seen_files.add(resolved)
+            prepared_assets.append({
+                "path": resolved,
+                "asset_id": asset_id,
+                "asset_version": asset_version,
+                "asset_role": asset_role,
+                "parent_asset_id": parent_asset_id,
+            })
+        if source_count != 1:
+            raise WorkerError(f"entry #{index} must contain exactly one source asset")
+        prepared.append((task_id, prepared_assets))
 
     results = []
-    for task_id, video_path in prepared:
+    for task_id, assets in prepared:
         try:
-            result = complete_manual_task(queue_path, task_id, video_path, archive_root)
+            if len(assets) == 1:
+                result = complete_manual_task(queue_path, task_id, assets[0]["path"], archive_root)
+            else:
+                result = _complete_manual_task_assets(queue_path, task_id, assets, archive_root)
             results.append({
                 "task_id": task_id,
                 "status": result["task"]["status"],
                 "media_archived": result["media_archived"],
                 "archive": result["archive"],
+                "assets": result.get("assets", [{
+                    "asset_id": "source", "asset_role": "source",
+                    "video_path": result["archive"]["video_path"],
+                    "sha256": result["archive"]["sha256"],
+                    "acceptance_status": result["acceptance"]["status"],
+                }]),
                 "acceptance_status": result["acceptance"]["status"],
                 "acceptance_report": result["acceptance_report"],
                 "provider_task_id": None,
