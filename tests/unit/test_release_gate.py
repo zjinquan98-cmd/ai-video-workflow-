@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check
 from tools.validate_artifact import validate
 
 
@@ -439,6 +439,19 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 result = _timeline_asset_provenance_check(timeline_path, archive)
             self.assertEqual(result["status"], "BLOCKED")
             self.assertIn("SHA-256", result["details"])
+
+
+    def test_render_provenance_is_not_run_without_receipt(self):
+        result = _render_provenance_check(None, Path("final.mp4"), None, None)
+        self.assertEqual(result["check_id"], "render_provenance")
+        self.assertEqual(result["status"], "NOT RUN")
+
+    def test_render_provenance_blocks_receipt_without_timeline_or_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = Path(tmp) / "receipt.json"
+            receipt.write_text("{}", encoding="utf-8")
+            result = _render_provenance_check(receipt, Path("final.mp4"), None, None)
+            self.assertEqual(result["status"], "BLOCKED")
 
 if __name__ == "__main__":
     unittest.main()
