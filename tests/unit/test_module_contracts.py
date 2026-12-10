@@ -214,6 +214,14 @@ class ModuleContractTests(unittest.TestCase):
             with self.subTest(rule=key):
                 self.assertTrue(self.catalog["rules"].get(key))
 
+    def test_conditional_native_audio_revision_handoff_is_declared(self):
+        handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
+        edge = handoffs[("M05", "M04")]
+        self.assertEqual(edge["required_artifact_types"], ["audio_cue_sheet"])
+        self.assertIn("native audio", edge["condition"])
+        audio_outputs = set(self.catalog["modules"][4]["produces"])
+        self.assertTrue(set(edge["required_artifact_types"]).issubset(audio_outputs))
+
 
 if __name__ == "__main__":
     unittest.main()
