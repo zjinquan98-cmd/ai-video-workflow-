@@ -108,6 +108,14 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 "BLOCKED",
             )
             self.assertEqual(
+                _timeline_asset_provenance_check(root / "timeline.json", linked)["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _render_provenance_check(root / "receipt.json", root / "video.mp4", root / "timeline.json", linked)["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
                 _temporal_review_check(linked / "manifest.json", linked / "review-input.json", root / "report.json", root / "video.mp4", root / "timeline.json", root / "archive")["status"],
                 "BLOCKED",
             )
