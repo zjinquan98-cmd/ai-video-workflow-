@@ -75,4 +75,10 @@ Example command file:
 ["python", "adapters/openai_compatible_chat.py"]
 ```
 
-Run the normal module executor with that command file. CI tests use a local HTTP mock; no live provider call, billing, or credential is exercised. This adapter uses Chat Completions for broad endpoint compatibility; OpenAI recommends the Responses API for new OpenAI-native projects, so a dedicated Responses adapter may be preferable where provider support permits.
+Copy `.env.example` to `.env`, replace the placeholders locally, and load the variables into the shell without committing `.env`. Check configuration without sending a request:
+
+```bash
+python -m adapters.openai_compatible_chat --check-config
+```
+
+This prints the endpoint host/model and confirms that a key is present, but always redacts the key and does not verify that the key is valid. Then run the normal module executor with the adapter command file. CI tests use a local HTTP mock; no live provider call, billing, or credential is exercised. This adapter uses Chat Completions for broad endpoint compatibility; OpenAI recommends the Responses API for new OpenAI-native projects, so a dedicated Responses adapter may be preferable where provider support permits.
