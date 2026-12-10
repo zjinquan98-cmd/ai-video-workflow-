@@ -153,7 +153,7 @@ python -m tools.visual_review_human_confirm \\
   --create-template
 ```
 
-The aggregate candidate file preserves the exact candidate-response schema, so the existing human confirmation compiler can validate it without treating index metadata as model output. The separate index links every retained candidate to the authoritative sample ID, shot ID, timestamp, purpose, category, observation, evidence detail, and confidence.
+The aggregate candidate file preserves the exact candidate-response schema, so the existing human confirmation compiler can validate it without treating index metadata as model output. The separate index links every retained candidate to the authoritative sample ID, shot ID, timestamp, purpose, original image filename, category, observation, evidence detail, and confidence. Both output files are created only at new paths; existing files and symlinks are refused.
 
 Only exact normalized duplicates (same sample, category, observation, and evidence detail) are removed. Distinct findings are retained. The index flags multiple distinct findings for one frame/category, a finding and an unobservable declaration for the same frame/category, and a narrow set of opposing state words across frames in the same shot/category. These are **review flags, not semantic contradiction verdicts**. Text heuristics can miss conflicts or raise false positives; inspect the original frames and approved action/state transitions. No finding is automatically confirmed, rejected, or translated into PASS/FAIL.
 
