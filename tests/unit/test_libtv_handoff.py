@@ -37,7 +37,7 @@ class LibTVHandoffTests(unittest.TestCase):
         self.assertIn("libtv@libtv", content)
         self.assertIn("authorization flow", content)
         self.assertIn("harmless capability/status operation", content)
-        self.assertIn("estimated credit", content)
+        self.assertIn("Estimated credit/cost impact", content)
         self.assertIn("A continuous handheld shot. Preserve all constraints.", content)
         self.assertIn("character_identity_and_state", content)
         self.assertIn("cue-01", content)
