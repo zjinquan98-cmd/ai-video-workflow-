@@ -307,5 +307,46 @@ class DialogueScriptValidationTests(unittest.TestCase):
         self.assertEqual(validate("dialogue_script", self.valid), [])
 
 
+
+class NarrativeConstraintsValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "register_id": "constraints-1",
+            "global_constraints": {
+                "point_of_view": "Third-person limited",
+                "tone": ["grounded", "intimate"],
+                "continuity_policy": "Maintain screen direction and prop states across cuts",
+                "physical_realism_policy": "Movement, inertia, and object handling obey physical laws",
+            },
+            "constraints": [{
+                "constraint_id": "constraint-1", "category": "spatial_continuity",
+                "scope": "sequence", "rule": "The kitchen door remains on frame left",
+                "severity": "critical", "rationale": "Preserve geography",
+                "enforcement_method": "Use the approved spatial continuity map",
+                "validation_method": "Compare each shot against the map",
+                "applies_to_ids": ["scene-1"], "evidence_ref": "story/constraints.md#1",
+            }],
+        }
+
+    def test_valid_narrative_constraints_pass(self):
+        self.assertEqual(validate("narrative_constraints", self.valid), [])
+
+    def test_constraint_ids_must_be_unique(self):
+        self.valid["constraints"].append(dict(self.valid["constraints"][0]))
+        self.assertTrue(any("constraint_id values must be unique" in e for e in validate("narrative_constraints", self.valid)))
+
+    def test_critical_constraint_requires_validation_method(self):
+        self.valid["constraints"][0]["validation_method"] = "none"
+        self.assertTrue(any("critical constraints must declare" in e for e in validate("narrative_constraints", self.valid)))
+
+    def test_continuity_constraint_requires_target_ids(self):
+        self.valid["constraints"][0]["applies_to_ids"] = []
+        self.assertTrue(any("must identify applies_to_ids" in e for e in validate("narrative_constraints", self.valid)))
+
+    def test_constraint_requires_enforcement_method(self):
+        self.valid["constraints"][0]["enforcement_method"] = "TBD"
+        self.assertTrue(any("must specify an enforcement_method" in e for e in validate("narrative_constraints", self.valid)))
+
+
 if __name__ == "__main__":
     unittest.main()
