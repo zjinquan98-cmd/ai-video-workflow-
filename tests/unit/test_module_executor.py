@@ -414,6 +414,16 @@ class ModuleExecutorTests(unittest.TestCase):
                 with self.assertRaisesRegex(ModuleExecutionError, "trusted release gate status is not PASS"):
                     _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
 
+    def test_m07_pass_rejects_external_gate_manifest_modified_after_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request, inputs, _ = m07_trusted_gate_fixture(root)
+            manifest_ref = inputs[-1]["reference"]
+            manifest_path = root / manifest_ref["content_ref"]
+            manifest_path.write_text(inputs[-1]["content_text"] + " ", encoding="utf-8")
+            with self.assertRaisesRegex(ModuleExecutionError, "external trusted release gate manifest changed after the executor loaded it"):
+                _run_trusted_m07_release_gate(envelope, payloads, request, inputs, root)
+
     def test_m07_pass_rejects_evidence_file_that_differs_from_adapter_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
