@@ -300,6 +300,19 @@ def build_temporal_evidence(
     return manifest
 
 
+def _verify_image_evidence(root: Path, frame: dict[str, Any]) -> None:
+    name = frame["image_file"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.jpg", name):
+        raise TemporalReviewError(f"unsafe temporal frame filename: {name}")
+    image = root / name
+    if image.is_symlink() or not image.is_file() or image.resolve().parent != root:
+        raise TemporalReviewError(f"temporal frame missing or unsafe: {name}")
+    if image.stat().st_size != frame["file_size_bytes"] or sha256_file(image) != frame["sha256"]:
+        raise TemporalReviewError(f"temporal frame bytes changed: {name}")
+    if probe_frame(image) != {"width": frame["width"], "height": frame["height"]}:
+        raise TemporalReviewError(f"temporal frame decode dimensions changed: {name}")
+
+
 def validate_temporal_review(
     manifest_path: Path, review_path: Path
 ) -> dict[str, Any]:
@@ -335,16 +348,7 @@ def validate_temporal_review(
         if assessment["shot_id"] != sequence["shot_id"] or assessment["sequence_sha256"] != sequence["sequence_sha256"]:
             raise TemporalReviewError(f"review identity or sequence hash mismatch for clip {clip_id}")
         for frame in sequence["frames"]:
-            name = frame["image_file"]
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.jpg", name):
-                raise TemporalReviewError(f"unsafe temporal frame filename: {name}")
-            image = root / name
-            if image.is_symlink() or not image.is_file() or image.resolve().parent != root:
-                raise TemporalReviewError(f"temporal frame missing or unsafe: {name}")
-            if image.stat().st_size != frame["file_size_bytes"] or sha256_file(image) != frame["sha256"]:
-                raise TemporalReviewError(f"temporal frame bytes changed: {name}")
-            if probe_frame(image) != {"width": frame["width"], "height": frame["height"]}:
-                raise TemporalReviewError(f"temporal frame decode dimensions changed: {name}")
+            _verify_image_evidence(root, frame)
         for category in CATEGORIES:
             item = assessment["categories"][category]
             status = item["status"]
@@ -401,13 +405,9 @@ def verify_temporal_evidence(
         raise TemporalReviewError("temporal HTML review artifact is missing or has changed")
     for sequence in submitted["sequences"]:
         for frame in sequence["frames"]:
-            image = root / frame["image_file"]
-            if image.is_symlink() or not image.is_file() or image.resolve().parent != root:
-                raise TemporalReviewError(f"temporal frame missing or unsafe: {frame['image_file']}")
-            if image.stat().st_size != frame["file_size_bytes"] or sha256_file(image) != frame["sha256"]:
-                raise TemporalReviewError(f"temporal frame bytes changed: {frame['image_file']}")
-            if probe_frame(image) != {"width": frame["width"], "height": frame["height"]}:
-                raise TemporalReviewError(f"temporal frame decode failed: {frame['image_file']}")
+            _verify_image_evidence(root, frame)
+    for frame in submitted["temporal_samples"]:
+        _verify_image_evidence(root, frame)
     with tempfile.TemporaryDirectory(prefix="temporal-review-recheck-") as temporary:
         rebuilt = build_temporal_evidence(video_path, timeline_path, archive_root, Path(temporary) / "rebuilt")
     comparable, rebuilt_comparable = dict(submitted), dict(rebuilt)
@@ -426,6 +426,10 @@ def main() -> int:
     build.add_argument("--timeline", required=True, type=Path)
     build.add_argument("--archive-root", required=True, type=Path)
     build.add_argument("--output-dir", required=True, type=Path)
+    build.add_argument("--motion-interval", type=float, default=0.5, help="seconds between motion samples")
+    build.add_argument("--boundary-window", type=float, default=0.5, help="seconds on each side of adjacent cuts")
+    build.add_argument("--boundary-interval", type=float, default=0.1, help="seconds between cut-boundary samples")
+    build.add_argument("--max-temporal-frames", type=int, default=5000)
     validate = sub.add_parser("validate")
     validate.add_argument("--manifest", required=True, type=Path)
     validate.add_argument("--review", required=True, type=Path)
@@ -433,8 +437,18 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "build":
-            manifest = build_temporal_evidence(args.video, args.timeline, args.archive_root, args.output_dir)
-            result = {"status": "READY_FOR_HUMAN_TEMPORAL_REVIEW", "clip_count": manifest["clip_count"], "frame_count": manifest["frame_count"]}
+            manifest = build_temporal_evidence(
+                args.video, args.timeline, args.archive_root, args.output_dir,
+                args.motion_interval, args.boundary_window,
+                args.boundary_interval, args.max_temporal_frames,
+            )
+            result = {
+                "status": "READY_FOR_HUMAN_TEMPORAL_REVIEW",
+                "clip_count": manifest["clip_count"],
+                "summary_frame_count": manifest["frame_count"],
+                "temporal_sample_count": manifest["temporal_sample_count"],
+                "cut_boundary_frame_count": manifest["cut_boundary_frame_count"],
+            }
         else:
             report = validate_temporal_review(args.manifest, args.review)
             if args.output.exists() or args.output.is_symlink():
