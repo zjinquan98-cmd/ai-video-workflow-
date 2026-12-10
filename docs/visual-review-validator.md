@@ -88,3 +88,16 @@ python -m tools.visual_review_human_confirm \\
 The compiler checks packet/manifest identity and hashes, re-verifies the actual frame bytes, validates the candidate response against the packet's restricted response schema, requires complete human dispositions and all eight explicit category assessments for every frame, and enforces the status/disposition consistency rules. It then emits the existing `visual-review-input.json` format. Run the existing `visual_review_validator` afterward; its report and the M07 release gate remain authoritative.
 
 The generated worksheet deliberately contains invalid `REQUIRES_*` sentinels. It cannot be compiled until a human replaces them with explicit decisions. The tool does not call a vision model, does not infer human decisions, and does not grant release approval.
+
+Once the packet is ready, the optional real vision-model call is an explicit, separate step. It sends actual JPEG bytes to the endpoint configured in the local environment:
+
+```bash
+python -m adapters.openai_compatible_vision_review \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --output runs/archive/PROJECT/video/vision-candidate-findings.json \\
+  --submit
+```
+
+The `--submit` flag is mandatory; without it, no image is transmitted. The adapter has bounded image count/size limits and validates image bytes before upload. Confirm that the configured endpoint is trusted, that the selected model supports image input, and that its usage charges are acceptable. Repository tests use a local mock server only; no live provider call has been verified.
+
+The complete sequence is therefore: compile packet → optionally obtain AI candidate findings → create and complete the human decision worksheet → compile the reviewer input → run the existing validator → run M07. If no vision model is configured or image transmission is not approved, skip the AI step and perform the human review directly.
