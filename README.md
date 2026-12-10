@@ -94,7 +94,6 @@ ai-video-workflow/
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
 │   ├── merge_continuity_sequence.py
-│   ├── module_executor.py
 │   ├── media_hash.py
 │   ├── media_frame_sampler.py
 │   ├── visual_review_validator.py
@@ -106,7 +105,8 @@ ai-video-workflow/
 │   ├── character-continuity-sequence.example.json
 │   ├── shot-spatial-sequence.example.json
 │   ├── sync-marker-set.example.json
-│   └── frame-sample-plan.example.json
+│   ├── frame-sample-plan.example.json
+│   └── module-execution-request.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
@@ -119,7 +119,6 @@ ai-video-workflow/
 │   ├── media-technical-qc.md
 │   ├── visual-review-validator.md
 │   ├── release-gate.md
-│   └── module-executor.md
 │   ├── module-executor.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
