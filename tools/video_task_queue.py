@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Persistent, provider-neutral per-shot video task queue.
+
+This queue is a state ledger. It never submits paid provider requests itself.
+Use video_generation_router.py only after explicitly deciding to make a live call.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from tools.video_generation_router import validate_request, VideoRoutingError
+
+QUEUE_VERSION = "1.0.0"
+STATES = {"PENDING", "SUBMITTING", "SUBMITTED", "RUNNING", "MANUAL_HANDOFF", "SUCCEEDED", "FAILED"}
+TRANSITIONS = {
+    "PENDING": {"SUBMITTING"},
+    "SUBMITTING": {"SUBMITTED", "MANUAL_HANDOFF", "FAILED"},
+    "SUBMITTED": {"RUNNING", "SUCCEEDED", "FAILED"},
+    "RUNNING": {"SUCCEEDED", "FAILED"},
+    "MANUAL_HANDOFF": {"SUCCEEDED", "FAILED"},
+    "FAILED": {"PENDING"},
+    "SUCCEEDED": set(),
+}
+
+
+class QueueError(RuntimeError):
+    pass
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise QueueError(f"cannot read queue file: {type(exc).__name__}") from exc
+    if data.get("queue_version") != QUEUE_VERSION or not isinstance(data.get("tasks"), list):
+        raise QueueError("unsupported or malformed queue file")
+    return data
+
+
+def _write(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        Path(name).replace(path)
+    finally:
+        if Path(name).exists():
+            Path(name).unlink()
+
+
+def create_queue(path: Path, requests: list[dict[str, Any]], max_attempts: int = 2) -> dict[str, Any]:
+    if path.exists():
+        raise QueueError(f"queue already exists: {path}")
+    if not requests:
+        raise QueueError("at least one shot request is required")
+    if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 1 or max_attempts > 10:
+        raise QueueError("max_attempts must be an integer from 1 to 10")
+    tasks = []
+    seen: set[tuple[str, str]] = set()
+    for request in requests:
+        try:
+            validate_request(request)
+        except VideoRoutingError as exc:
+            raise QueueError(f"invalid shot request: {exc}") from exc
+        key = (request["project_id"], request["shot_id"])
+        if key in seen:
+            raise QueueError(f"duplicate project/shot pair: {key[0]}/{key[1]}")
+        seen.add(key)
+        tasks.append({
+            "task_id": f"{request['project_id']}::{request['shot_id']}",
+            "project_id": request["project_id"],
+            "shot_id": request["shot_id"],
+            "platform": request["platform"],
+            "status": "PENDING",
+            "attempts": 0,
+            "max_attempts": max_attempts,
+            "retryable": False,
+            "request": request,
+            "provider_task_id": None,
+            "result_path": None,
+            "error": None,
+            "history": [{"status": "PENDING", "at_utc": _now(), "note": "Queued; no provider call made."}],
+        })
+    data = {"queue_version": QUEUE_VERSION, "created_at_utc": _now(), "updated_at_utc": _now(),
+            "task_count": len(tasks), "tasks": tasks}
+    _write(path, data)
+    return data
+
+
+def transition_task(
+    path: Path, task_id: str, new_status: str, *, note: str = "",
+    provider_task_id: str | None = None, result_path: str | None = None,
+    retryable: bool = False,
+) -> dict[str, Any]:
+    data = _read(path)
+    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+    if task is None:
+        raise QueueError(f"unknown task_id: {task_id}")
+    old = task["status"]
+    if new_status not in TRANSITIONS.get(old, set()):
+        raise QueueError(f"invalid task transition: {old} -> {new_status}")
+    if old == "PENDING" and new_status == "SUBMITTING":
+        if task["attempts"] >= task["max_attempts"]:
+            raise QueueError("maximum attempts reached")
+        task["attempts"] += 1
+    if new_status == "SUBMITTED" and not provider_task_id:
+        raise QueueError("SUBMITTED requires a provider_task_id")
+    if new_status == "SUCCEEDED" and not result_path:
+        raise QueueError("SUCCEEDED requires a verified result_path")
+    if new_status == "FAILED" and retryable and old != "SUBMITTING":
+        raise QueueError("retryable may only be asserted for a failure before provider submission")
+    task.update({"status": new_status, "retryable": bool(retryable) if new_status == "FAILED" else False,
+                 "provider_task_id": provider_task_id or task.get("provider_task_id"),
+                 "result_path": result_path or task.get("result_path"),
+                 "error": note if new_status == "FAILED" else None})
+    task["history"].append({"status": new_status, "at_utc": _now(), "note": note})
+    data["updated_at_utc"] = _now()
+    _write(path, data)
+    return task
+
+
+def retry_task(path: Path, task_id: str, *, confirm_no_provider_task: bool = False) -> dict[str, Any]:
+    if confirm_no_provider_task is not True:
+        raise QueueError("retry requires explicit confirmation that no provider task was created")
+    data = _read(path)
+    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+    if task is None:
+        raise QueueError(f"unknown task_id: {task_id}")
+    if task["status"] != "FAILED" or not task["retryable"]:
+        raise QueueError("only confirmed pre-submission failures may be retried")
+    if task["attempts"] >= task["max_attempts"]:
+        raise QueueError("maximum attempts reached")
+    task["status"] = "PENDING"
+    task["retryable"] = False
+    task["error"] = None
+    task["history"].append({"status": "PENDING", "at_utc": _now(),
+                            "note": "Explicit retry after confirming no provider task exists."})
+    data["updated_at_utc"] = _now()
+    _write(path, data)
+    return task
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    create = sub.add_parser("create")
+    create.add_argument("--requests", required=True, type=Path)
+    create.add_argument("--queue", required=True, type=Path)
+    create.add_argument("--max-attempts", type=int, default=2)
+    show = sub.add_parser("show")
+    show.add_argument("--queue", required=True, type=Path)
+    transition = sub.add_parser("transition")
+    transition.add_argument("--queue", required=True, type=Path)
+    transition.add_argument("--task-id", required=True)
+    transition.add_argument("--status", required=True, choices=sorted(STATES))
+    transition.add_argument("--note", default="")
+    transition.add_argument("--provider-task-id")
+    transition.add_argument("--result-path")
+    transition.add_argument("--retryable", action="store_true")
+    retry = sub.add_parser("retry")
+    retry.add_argument("--queue", required=True, type=Path)
+    retry.add_argument("--task-id", required=True)
+    retry.add_argument("--confirm-no-provider-task", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.command == "create":
+            requests = json.loads(args.requests.read_text(encoding="utf-8"))
+            if not isinstance(requests, list):
+                raise QueueError("requests file must contain a JSON array")
+            data = create_queue(args.queue, requests, args.max_attempts)
+        elif args.command == "show":
+            data = _read(args.queue)
+        elif args.command == "transition":
+            task = transition_task(args.queue, args.task_id, args.status, note=args.note,
+                                   provider_task_id=args.provider_task_id, result_path=args.result_path,
+                                   retryable=args.retryable)
+            data = {"updated_task": task}
+        else:
+            task = retry_task(args.queue, args.task_id,
+                              confirm_no_provider_task=args.confirm_no_provider_task)
+            data = {"updated_task": task}
+    except (QueueError, OSError, json.JSONDecodeError, ValueError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False))
+        return 2
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
