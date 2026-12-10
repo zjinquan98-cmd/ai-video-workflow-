@@ -270,7 +270,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 13)
+        self.assertEqual(release_report["pass_count"], 14)
         plan_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_plan_provenance")
         self.assertEqual(plan_check["status"], "PASS")
         provenance_check = next(item for item in release_report["checks"] if item["check_id"] == "visual_review_provenance")
