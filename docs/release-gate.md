@@ -6,7 +6,7 @@ The release gate requires:
 
 1. M04 complete structured continuity sequence.
 2. M07 frame evidence manifest extracted from the target video.
-3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes.
+3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes, plus the original reviewer-authored assessment input for release-time revalidation.
 4. M07 media sync report measured from the target video's audio track.
 5. M07 technical QC report from the same target video.
 6. One identity-matched, hash-verified per-shot media acceptance report for every shot in the ordered continuity sequence.
@@ -19,6 +19,7 @@ python -m tools.release_gate \\
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \\
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \\
   --visual-review-report path/to/visual-review-report.json \\
+  --visual-review-input path/to/visual-review-input.json \\
   --media-sync-report path/to/media-sync-report.json \\
   --technical-qc-report path/to/media-technical-qc-report.json \\
   --shot-acceptance-dir runs/archive/PROJECT_ID \\
@@ -32,6 +33,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
 - Frame evidence integrity: re-checks every extracted image on disk, including safe in-directory paths, non-symlink files, unique sample/image IDs, file sizes, SHA-256 hashes, sample-count consistency, and timestamps inside the source duration. Missing/unsafe files or malformed metadata are BLOCKED; byte/size tampering is FAIL.
 - Frame-to-shot coverage: requires each approved shot ID to have extracted `shot_start`, `shot_midpoint`, and `shot_end` frames; missing coverage is BLOCKED and evidence for an unapproved shot ID is FAIL.
+- Visual-review provenance: re-runs the visual-review validator against the original reviewer input and current frame manifest, then compares the regenerated report with the submitted report. Missing input is NOT RUN (therefore no release PASS); invalid/missing input is BLOCKED; report/input disagreement is FAIL.
 - Visual review: requires a schema-valid reviewer report tied to the exact extracted frames.
 - A/V sync: requires the media sync report's measured events to pass declared tolerances.
 - Technical media QC: requires no unresolved black/freeze/silence findings. Any detected interval yields REVIEW_REQUIRED until reviewed and dispositioned outside this gate.
