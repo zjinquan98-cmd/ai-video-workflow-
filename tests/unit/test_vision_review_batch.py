@@ -162,10 +162,11 @@ class VisionReviewBatchTests(unittest.TestCase):
             candidate = {"findings": [], "unobservable_categories": []}
             with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
                 with patch("tools.vision_review_batch.call_vision_review", return_value=(candidate, {})):
-                    with patch("tools.vision_review_batch.build_review_html", return_value="<html>offline review</html>") as build:
-                        manifest = run_batch_review(
-                            packet, workspace, submit=True, frame_manifest_path=manifest_path
-                        )
+                    with patch("tools.vision_review_batch.validate_artifact", return_value=[]):
+                        with patch("tools.vision_review_batch.build_review_html", return_value="<html>offline review</html>") as build:
+                            manifest = run_batch_review(
+                                packet, workspace, submit=True, frame_manifest_path=manifest_path
+                            )
             self.assertEqual(manifest["human_review_workspace_status"], "READY")
             self.assertEqual(manifest["human_review_workspace_file"], "human-review-workspace.html")
             html_path = workspace / "human-review-workspace.html"
@@ -189,11 +190,13 @@ class VisionReviewBatchTests(unittest.TestCase):
             workspace = root / "review-run"
             candidate = {"findings": [], "unobservable_categories": []}
             with patch("tools.vision_review_batch.prepare_vision_request", return_value=([], {})):
-                with patch("tools.vision_review_batch.call_vision_review", return_value=(candidate, {})):
-                    with self.assertRaisesRegex(VisionBatchError, "frame_manifest_sha256"):
-                        run_batch_review(
-                            packet, workspace, submit=True, frame_manifest_path=manifest_path
-                        )
+                with patch("tools.vision_review_batch.validate_artifact", return_value=[]):
+                    with patch("tools.vision_review_batch.call_vision_review") as submit:
+                        with self.assertRaisesRegex(VisionBatchError, "frame_manifest_sha256"):
+                            run_batch_review(
+                                packet, workspace, submit=True, frame_manifest_path=manifest_path
+                            )
+                        submit.assert_not_called()
 
 
 if __name__ == "__main__":
