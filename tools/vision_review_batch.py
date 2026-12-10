@@ -286,8 +286,9 @@ def _write_combined_candidates(
 
     packet = _read_json(source_packet_path)
     if frame_manifest_path is None:
-        manifest["human_review_workspace_status"] = "NOT_GENERATED_MANIFEST_REQUIRED"
-        manifest["human_review_workspace_note"] = "Supply --manifest with the exact frame manifest to generate the offline browser worksheet."
+        if not manifest.get("human_review_workspace_sha256"):
+            manifest["human_review_workspace_status"] = "NOT_GENERATED_MANIFEST_REQUIRED"
+            manifest["human_review_workspace_note"] = "Supply --manifest with the exact frame manifest to generate the offline browser worksheet."
     else:
         frame_manifest = _read_json(frame_manifest_path)
         frame_manifest_sha256 = _sha256_file(frame_manifest_path)
@@ -343,7 +344,8 @@ def _run_batch_review_locked(
         if manifest.get("frame_manifest_sha256") not in {None, frame_manifest_sha256}:
             raise VisionBatchError("frame manifest changed since batch workspace preparation")
         manifest["frame_manifest_sha256"] = frame_manifest_sha256
-        manifest["human_review_workspace_status"] = "PENDING_BATCH_COMPLETION"
+        if not manifest.get("human_review_workspace_sha256") and manifest.get("human_review_workspace_status") not in {"NOT_GENERATED_FRAME_LIMIT"}:
+            manifest["human_review_workspace_status"] = "PENDING_BATCH_COMPLETION"
         _write_json_atomic(manifest_path, manifest)
     if retry_batch:
         if not submit:
