@@ -37,3 +37,28 @@ The queue's SUCCEEDED state means the actual video was probed, archived, and has
 ## Interpretation
 
 No detections yields `PASS` for this narrow technical scan. Any black/freeze/silence detection yields `REVIEW_REQUIRED`; these intervals may be intentional, so the tool does not automatically call them defects. If there is no audio stream, audio checks are not applicable. Sample peak is not true peak, integrated loudness, or standards compliance. The scan does not assess character identity, props, narrative, camera continuity, speech intelligibility, or lip synchronization.
+
+## Versioned source and derivative assets
+
+A single shot can have multiple media files without overwriting or confusing the original. `tools.media_archive` now accepts:
+- `--asset-id` (default `source`): unique identifier within the shot.
+- `--asset-role source|derivative|render`.
+- `--parent-asset-id`: required for a derivative; the parent must already be archived for the same project and shot.
+
+The default `source` keeps the established archive path `<archive>/<project>/<shot>/source.mp4`, preserving existing release-gate integration. Additional assets are stored under `<archive>/<project>/<shot>/assets/<asset-id>/` with their own `source.<ext>`, `media-manifest.json`, and (when created by the task worker) `shot-acceptance.json`.
+
+Before accepting a derivative, the archiver reads the parent's manifest, verifies project/shot/asset identity, recomputes the parent's SHA-256 from the archived bytes, and requires it to match the parent manifest. The derivative manifest records both `parent_asset_id` and the verified `parent_asset_sha256`; its own file gets an independent SHA-256. The manifest conforms to `contracts/media-archive-manifest.schema.json`.
+
+Example: archive a 10-second Muse original as the default source, then archive a separately edited 5-second cut as a derivative:
+
+```bash
+python -m tools.media_archive --video muse-original-10s.mp4 --archive-root project-archive \
+  --project-id project-1 --shot-id shot-01 --platform muse
+
+python -m tools.media_archive --video edited-cut-5s.mp4 --archive-root project-archive \
+  --project-id project-1 --shot-id shot-01 --platform muse \
+  --asset-id cut-5s --asset-role derivative --parent-asset-id source
+```
+
+These records establish byte identity and declared lineage, not that the edit actually contains the intended five seconds. Duration and frame-accurate trim boundaries still require measured media metadata and timeline/frame review. Archiving does not infer or fabricate timestamps.
+
