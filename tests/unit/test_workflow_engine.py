@@ -314,6 +314,23 @@ class WorkflowEngineTests(unittest.TestCase):
                 result["conditions_satisfied"], {"native_audio_generation": True}
             )
 
+    def test_module_readiness_covers_root_character_and_cinematography_modules(self):
+        root = self.engine.check_module_readiness([], "M01")
+        self.assertEqual(root["status"], "PASS")
+        self.assertEqual(root["required_producers"], [])
+        story_for_character = self.engine.check_module_readiness(
+            [producer_envelope()], "M02"
+        )
+        self.assertEqual(story_for_character["required_producers"], ["M01"])
+        story_for_camera = producer_envelope(
+            artifact_types=["narrative_outline", "scene_breakdown", "narrative_constraints"]
+        )
+        story_for_camera["artifacts"][0]["artifact_id"] = "camera-story-0"
+        story_for_camera["artifacts"][1]["artifact_id"] = "camera-story-1"
+        story_for_camera["artifacts"][2]["artifact_id"] = "camera-story-2"
+        camera = self.engine.check_module_readiness([story_for_camera], "M03")
+        self.assertEqual(camera["required_producers"], ["M01"])
+
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
             self.engine.check_module_readiness([character_envelope()], "M04")
