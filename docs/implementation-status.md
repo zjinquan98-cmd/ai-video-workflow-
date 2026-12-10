@@ -99,6 +99,18 @@
 | Automated speech/phoneme/lip-sync analysis | NOT IMPLEMENTED |
 | End-to-end generated-media acceptance using a real production video | NOT RUN |
 
+## Video-platform integration status
+
+A platform integration strategy is documented in [video-platform-integration.md](video-platform-integration.md).
+
+| Platform | Current verified route | Repository status |
+|---|---|---|
+| Muse Video (Meta) | Meta's public preview announcement and current model catalog; no official video-generation API documented in the catalog | MANUAL HANDOFF / NOT CONNECTED |
+| 即梦 | Official Volcengine task-based video-generation interfaces | ADAPTER NOT IMPLEMENTED / NOT CONNECTED |
+| LibTV | Official LibTV Agent Plugin installation and account-authorization flow | DOCUMENTED / NOT INSTALLED OR AUTHORIZED |
+
+No platform has been live-authenticated from this repository. No real video generation has been run. Third-party account-automation bridges are excluded unless separately reviewed and explicitly approved.
+
 ## Run locally
 
 Install Python dependency and ffmpeg/ffprobe:
