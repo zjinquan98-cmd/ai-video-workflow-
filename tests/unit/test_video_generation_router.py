@@ -60,6 +60,17 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertEqual(submit.call_args.kwargs["aspect_ratio"], "9:16")
         self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
 
+    def test_jimeng_accepts_first_frame_reference_asset_and_maps_it_to_adapter(self):
+        expected = {"platform": "jimeng-volcengine-visual", "provider_task_id": "j-asset", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "first.png").write_bytes(b"image-bytes")
+            request = self.request("jimeng_visual")
+            request["reference_assets"] = [{"kind": "first_frame", "path": "first.png"}]
+            with patch("adapters.jimeng_visual.submit_video", return_value=expected) as submit:
+                dispatch_request(request, root / "jimeng-asset.json", repo_root=root, allow_live_submit=True)
+        self.assertEqual(submit.call_args.kwargs["image_path"], root / "first.png")
+
     def test_direct_provider_routes_require_explicit_live_submit_opt_in(self):
         for platform in ("jimeng_visual", "volcengine_ark", "kling_api"):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
@@ -123,7 +134,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("volcengine_ark")
             request["dynamic_range"] = "hdr"
-            with self.assertRaisesRegex(VideoRoutingError, "no declared capability"):
+            with self.assertRaisesRegex(VideoRoutingError, "does not currently expose dynamic_range"):
                 dispatch_request(request, Path(tmp) / "undeclared.json", allow_live_submit=True)
 
     def test_manual_route_accepts_unknown_seed_and_dynamic_range_for_preflight(self):
