@@ -15,13 +15,14 @@ This document distinguishes:
 | Platform | Verified route | Status in this repository | Important boundary |
 |---|---|---|---|
 | Muse (user-confirmed video-generation platform; exact product URL/operator not yet verified) | The user confirmed this is the Muse video-generation platform they use, but its exact product URL, operator, and official developer interface have not yet been identified. | **Manual handoff only; platform-specific API not yet verified** | Do not infer that this is Meta's Muse product. Do not invent an endpoint or request account passwords. Confirm the exact official product URL and supported integration route before implementing an adapter. |
-| 即梦 | Official Volcengine Visual API uses `CVSync2AsyncSubmitTask` / `CVSync2AsyncGetResult` and the official Python SDK with AK/SK signing. The separate Ark Seedance task API uses Bearer API-key auth. | **Direct Visual SDK adapter and separate Ark adapter implemented with local tests; live account/model call NOT RUN** | Product/model access, account enablement, credentials, request signing, model-specific parameters and task polling must be implemented against the exact selected model documentation. |
+| 即梦 | Official Volcengine Visual API uses `CVSync2AsyncSubmitTask` / `CVSync2AsyncGetResult` and the official Python SDK with AK/SK signing. The separate Ark Seedance task API uses Bearer API-key auth. | **Direct Visual SDK adapter and separate Ark adapter implemented with local tests; live account/model call NOT RUN** | Product/model access and account enablement must be confirmed. The direct adapter delegates AK/SK signing to the official SDK and implements the asynchronous task query/poll flow; model-specific parameters still require validation against the enabled product. |
 | LibTV | LibTV publishes an official Agent Plugin installation flow through its marketplace: add `https://github.com/liblib-ai/marketplace.git`, install `libtv@libtv`, then authorize a LibTV account in a new task. | **Official plugin route documented; not installed or authenticated by this repository** | Plugin installation is an agent-environment action, not a generic REST endpoint. The user must authorize the account. Do not claim it is connected until a real plugin call succeeds. |
 
 ## Platform references
 
 - 即梦 / Volcengine product overview: https://docs.volcengine.com/docs/jimeng-ai/product-overview?lang=zh
 - 即梦 Video 3.0 Pro interface documentation: https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh
+- Official Volcengine Python SDK submit example: https://github.com/volcengine/volc-sdk-python/blob/main/volcengine/example/visual/cv_sync2async_submit_task.py
 - Volcengine video generation task API (Ark): https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh&redirect=1
 - LibTV official Agent Plugin instructions: https://www.liblib.tv/plugin
 
