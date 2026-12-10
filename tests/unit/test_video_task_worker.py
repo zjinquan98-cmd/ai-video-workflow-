@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import QueueError, create_queue, _read, transition_task
-from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch, _path_has_symlink_component
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -21,6 +21,19 @@ class VideoTaskWorkerTests(unittest.TestCase):
         transition_task(queue, "p1::s1", "SUBMITTING")
         transition_task(queue, "p1::s1", "SUBMITTED", provider_task_id="ark-1")
         return queue
+
+    def test_manual_import_path_guard_detects_symlinked_parent_components(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            linked = root / "linked"
+            try:
+                linked.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            self.assertTrue(_path_has_symlink_component(linked / "incoming"))
+            self.assertFalse(_path_has_symlink_component(real / "incoming"))
 
     def test_muse_dispatch_creates_handoff_without_live_provider_call(self):
         with tempfile.TemporaryDirectory() as tmp:
