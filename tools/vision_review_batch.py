@@ -15,6 +15,7 @@ from typing import Any
 from tools.visual_review_candidate_aggregate import aggregate_candidates
 from tools.visual_review_human_confirm import build_decision_template
 from tools.visual_review_html import build_review_html, write_review_html, MAX_FRAMES as MAX_HTML_FRAMES
+from tools.validate_artifact import validate as validate_artifact
 
 from adapters.openai_compatible_vision_review import (
     MAX_FRAMES, MAX_IMAGE_BYTES, MAX_TOTAL_IMAGE_BYTES,
@@ -66,6 +67,18 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     finally:
         if Path(temporary).exists():
             Path(temporary).unlink()
+
+def _validate_manifest_binding(packet_path: Path, frame_manifest_path: Path) -> str:
+    packet = _read_json(packet_path)
+    frame_manifest = _read_json(frame_manifest_path)
+    errors = validate_artifact("media_frame_evidence", frame_manifest)
+    if errors:
+        raise VisionBatchError("frame manifest contract invalid: " + "; ".join(errors))
+    if packet.get("frame_manifest_sha256") != _sha256_file(frame_manifest_path):
+        raise VisionBatchError("source packet frame_manifest_sha256 does not match supplied manifest")
+    if packet.get("project_id") != frame_manifest.get("project_id") or packet.get("video_asset_id") != frame_manifest.get("video_asset_id"):
+        raise VisionBatchError("source packet and frame manifest identity mismatch")
+    return _sha256_file(frame_manifest_path)
 
 
 def _partition_frames(frames: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
@@ -312,6 +325,10 @@ def _run_batch_review_locked(
 ) -> dict[str, Any]:
     if workspace.is_symlink():
         raise VisionBatchError("workspace must not be a symlink")
+    frame_manifest_sha256 = (
+        _validate_manifest_binding(packet_path, frame_manifest_path)
+        if frame_manifest_path is not None else None
+    )
     if resume:
         if not workspace.is_dir():
             raise VisionBatchError("--resume requires an existing batch workspace")
@@ -322,6 +339,12 @@ def _run_batch_review_locked(
         manifest = _prepare_workspace(packet_path, workspace)
 
     manifest_path = workspace / "run-manifest.json"
+    if frame_manifest_sha256 is not None:
+        if manifest.get("frame_manifest_sha256") not in {None, frame_manifest_sha256}:
+            raise VisionBatchError("frame manifest changed since batch workspace preparation")
+        manifest["frame_manifest_sha256"] = frame_manifest_sha256
+        manifest["human_review_workspace_status"] = "PENDING_BATCH_COMPLETION"
+        _write_json_atomic(manifest_path, manifest)
     if retry_batch:
         if not submit:
             raise VisionBatchError("--retry-batch requires --submit")
