@@ -366,13 +366,28 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
             envelope = producer_envelope(artifact_types=["narrative_constraints"])
-            payload = {"project_id": "test-project", "motivation": "protect family"}
+            payload = {
+                "project_id": "test-project", "register_id": "constraints-1",
+                "global_constraints": {
+                    "point_of_view": "Third-person limited", "tone": ["grounded"],
+                    "continuity_policy": "Track states across shots",
+                    "physical_realism_policy": "Actions obey ordinary physical laws"
+                },
+                "constraints": [{
+                    "constraint_id": "constraint-1", "category": "spatial_continuity",
+                    "scope": "sequence", "rule": "Keep the kitchen layout fixed",
+                    "severity": "critical", "rationale": "Prevent geography drift",
+                    "enforcement_method": "Use a fixed spatial reference map",
+                    "validation_method": "Compare every shot against the spatial map",
+                    "applies_to_ids": ["scene-1"], "evidence_ref": "story/constraints.md#1"
+                }]
+            }
             (artifacts_dir / "narrative_constraints.json").write_text(
                 json.dumps(payload), encoding="utf-8"
             )
             result = engine._validate_artifact_contents(envelope)
-            self.assertEqual(result["structure_only_artifact_ids"], ["artifact-0"])
-            self.assertEqual(result["schema_validated_artifact_ids"], [])
+            self.assertEqual(result["structure_only_artifact_ids"], [])
+            self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
 
     def test_content_verification_applies_registered_continuity_schema(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -529,7 +544,20 @@ class WorkflowEngineTests(unittest.TestCase):
                     }],
                 },
                 "narrative_constraints": {
-                    "project_id": "test-project", "artifact_type": "narrative_constraints",
+                    "project_id": "test-project", "register_id": "constraints-1",
+                    "global_constraints": {
+                        "point_of_view": "Third-person limited", "tone": ["grounded"],
+                        "continuity_policy": "Track states across shots",
+                        "physical_realism_policy": "Actions obey ordinary physical laws"
+                    },
+                    "constraints": [{
+                        "constraint_id": "constraint-1", "category": "spatial_continuity",
+                        "scope": "sequence", "rule": "Keep the kitchen layout fixed",
+                        "severity": "critical", "rationale": "Prevent geography drift",
+                        "enforcement_method": "Use a fixed spatial reference map",
+                        "validation_method": "Compare every shot against the spatial map",
+                        "applies_to_ids": ["scene-1"], "evidence_ref": "story/constraints.md#1"
+                    }],
                 },
             }
             for artifact in envelope["artifacts"]:
@@ -552,11 +580,11 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["status"], "PASS")
             self.assertEqual(
                 result["content_validation"]["M01"]["structure_only_artifact_ids"],
-                ["artifact-2"],
+                [],
             )
             self.assertEqual(
                 result["content_validation"]["M01"]["schema_validated_artifact_ids"],
-                ["artifact-0"],
+                ["artifact-0", "artifact-1", "artifact-2"],
             )
 
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
