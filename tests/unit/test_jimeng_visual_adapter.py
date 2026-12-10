@@ -34,7 +34,7 @@ class JimengVisualAdapterTests(unittest.TestCase):
         result = submit_video("雨夜街头，手持镜头跟随人物", environ=self.env,
                               service_factory=self.factory_for(service), allow_live_submit=True)
         self.assertEqual(result["provider_task_id"], "task-1")
-        self.assertEqual(service.submitted["req_key"], "jimeng_ti2v_v30_pro")
+        self.assertEqual(service.submitted["req_key"], "jimeng-test-enabled")
         self.assertEqual(service.submitted["aspect_ratio"], "16:9")
 
     def test_submit_first_frame_image_as_base64(self):
