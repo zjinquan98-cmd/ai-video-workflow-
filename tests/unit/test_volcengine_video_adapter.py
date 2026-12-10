@@ -60,13 +60,13 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_submit_creates_async_task_and_sends_auth(self):
-        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5}, self.env, allow_live_submit=True)
+        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5, "seed": -1}, self.env, allow_live_submit=True)
         self.assertEqual(result["provider_task_id"], "task-123")
         self.assertEqual(result["status"], "SUBMITTED")
         self.assertEqual(Handler.captured["path"], "/api/v3/contents/generations/tasks")
         self.assertEqual(Handler.captured["auth"], "Bearer local-test-secret")
         self.assertEqual(Handler.captured["body"]["content"][0]["text"], "一只猫在窗边打哈欠")
-        self.assertEqual(Handler.captured["body"]["duration"], 5)
+        self.assertEqual(Handler.captured["body"]["duration"], 5)\n        self.assertEqual(Handler.captured["body"]["seed"], -1)
 
     def test_query_normalizes_terminal_status_and_media_metadata(self):
         result = query_video("task-123", self.env)
