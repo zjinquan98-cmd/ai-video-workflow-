@@ -131,6 +131,7 @@ ai-video-workflow/
 │   ├── module-executor.md
 │   ├── workflow-runner.md
 │   ├── provider-setup.md
+│   ├── video-platform-integration.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
