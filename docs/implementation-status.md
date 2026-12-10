@@ -427,5 +427,5 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - CI #783 passed on 76a7c786e43a5afebbfbafac0620d9b374f8f2fa; CI #784 passed on 998c99ddc489c8442e8d78b3bb9d83c61d9bedd3.
 - CI #785 passed on 5f6257502341346e296e5ba54671847b7516b3ff: 410 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.030 seconds).
 - CI #786 passed on 8cbf4270f9a1d07cfa3891769b1fa000c30f841d: 411 unit/artifact tests, 10 FFmpeg integration tests, same continuity stress fixture PASS (1.046 seconds).
-- CI #787 is running against the added partial-recovery regression test; its result is not yet claimed here.
+- CI #787 exposed an error in the new test fixture: the simulated derivative interruption was triggered on every retry, rather than only once. The fixture was corrected to interrupt only the first derivative attempt. CI #787 is recorded as FAIL; no test failure is represented as passing. The corrected test is under CI #788 and remains pending.
 - Scope boundary: these checks validate queue/worker serialization and recoverable archive orchestration. They do not inspect or accept the user's MP4 files, verify Muse UI/credits, or constitute a real-media M07 PASS.
