@@ -40,6 +40,8 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
     if archive_root.is_symlink() or not archive_root.is_dir():
         raise TimelineAssetProvenanceError("asset archive root must be an existing non-symlink directory")
     root = archive_root.resolve()
+    if not isinstance(timeline.get("project_id"), str) or not SAFE_ID.fullmatch(timeline["project_id"]):
+        raise TimelineAssetProvenanceError("timeline project_id must be a safe filesystem identifier")
     scale = _time_scale(timeline["timebase"])
     clips = [
         clip
@@ -62,11 +64,15 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
         if not isinstance(asset_version, str) or not SAFE_ID.fullmatch(asset_version):
             raise TimelineAssetProvenanceError(f"video clip {clip_id}: unsafe source_asset_version")
 
-        shot_dir = root / timeline["project_id"] / shot_id
+        project_dir = root / timeline["project_id"]
+        shot_dir = project_dir / shot_id
         asset_dir = shot_dir if asset_id == "source" else shot_dir / "assets" / asset_id
         manifest_path = asset_dir / "media-manifest.json"
-        if (shot_dir.is_symlink() or asset_dir.is_symlink() or manifest_path.is_symlink()
-                or not manifest_path.is_file()):
+        if (project_dir.is_symlink() or shot_dir.is_symlink() or asset_dir.is_symlink()
+                or manifest_path.is_symlink() or not manifest_path.is_file()
+                or not project_dir.resolve().is_relative_to(root)
+                or not shot_dir.resolve().is_relative_to(root)
+                or not asset_dir.resolve().is_relative_to(root)):
             raise TimelineAssetProvenanceError(
                 f"clip {clip_id}: archived manifest missing or unsafe for shot={shot_id}, asset={asset_id}"
             )
