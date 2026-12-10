@@ -1,4 +1,5 @@
 """Tests for ordered workflow runner and catalog handoffs."""
+import hashlib
 import json
 import tempfile
 import unittest
