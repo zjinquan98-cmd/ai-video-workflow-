@@ -67,9 +67,16 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             self.assertTrue((output_dir / "media-technical-qc-report.json").is_file())
             self.assertTrue((output_dir / "frame-evidence" / "frame-evidence-manifest.json").is_file())
             self.assertTrue((output_dir / "frame-evidence" / "visual-review-assistant-packet.json").is_file())
-            self.assertTrue((output_dir / "manual-review-candidates.json").is_file())
+            manual_candidates = json.loads(
+                (output_dir / "manual-review-candidates.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manual_candidates, {"findings": [], "unobservable_categories": []})
             self.assertTrue((output_dir / "human-review-workspace.html").is_file())
-            self.assertIn("人工视觉审核工作页", (output_dir / "human-review-workspace.html").read_text(encoding="utf-8"))
+            review_html = (output_dir / "human-review-workspace.html").read_text(encoding="utf-8")
+            self.assertIn("人工视觉审核工作页", review_html)
+            self.assertIn("data:image/jpeg;base64,", review_html)
+            self.assertIn("本页面离线运行", review_html)
+            self.assertEqual(report["artifacts"]["offline_human_review_workspace"], "human-review-workspace.html")
             batch_manifest = json.loads(
                 (output_dir / "vision-review-workspace" / "run-manifest.json").read_text(encoding="utf-8")
             )
