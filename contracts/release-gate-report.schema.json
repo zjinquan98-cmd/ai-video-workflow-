@@ -94,6 +94,7 @@
             "enum": [
               "source_media_identity",
               "frame_plan_provenance",
+              "timeline_asset_provenance",
               "structured_continuity",
               "frame_evidence_integrity",
               "visual_review_provenance",
