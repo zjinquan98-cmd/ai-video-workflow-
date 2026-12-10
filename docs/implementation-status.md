@@ -292,7 +292,7 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Per clip, the worksheet includes five summary frames at 10/30/50/70/90 percent; it also samples the timeline at a default 0.5-second interval and densifies adjacent cut boundaries with 0.1-second samples across a 0.5-second window on either side. A configurable 5,000-frame default ceiling prevents unexpectedly huge review workspaces; the tool fails closed rather than truncating.
 - Added six explicit human quality categories per clip: motion coherence, physical plausibility, temporal stability, anatomy/geometry stability, prompt adherence and style fidelity. Every FAIL/BLOCKED/NOT RUN requires notes. AI output is not involved and no automated visual-quality verdict is claimed.
 - M07 now accepts the temporal manifest, human-authored review input and validated report, rebuilds the current temporal frame evidence, checks every image/HTML artifact, and regenerates the review report before accepting the check.
-- Added schemas, unit tests, and FFmpeg integration fixtures. CI verification for this temporal-review increment is pending; fixtures are synthetic and do not constitute a real Muse video review.
+- Added schemas, unit tests, and FFmpeg integration fixtures. Verified by GitHub Actions run #663: 362 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. Fixtures are synthetic and do not constitute a real Muse video review.
 
 ### Dense temporal motion and cut-boundary review (2026-12-10)
 - Extended the existing canonical `tools.temporal_review` workflow rather than creating a parallel review system. It retains the five summary frames per clip and adds default 0.5-second motion samples throughout each video clip.
