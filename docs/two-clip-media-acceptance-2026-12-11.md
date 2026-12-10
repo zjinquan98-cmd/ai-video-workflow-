@@ -2,56 +2,63 @@
 
 ## Source interpretation
 
-The uploaded `12473.mp4` is a convenience concatenation of **two independent generated videos**, not one continuous 15-second generation:
+The uploaded `12473.mp4` is a 15.000-second container split at 10.000 seconds for separate duration checks:
 
-- **Sample A — first 10 seconds:** `sample_10s.mp4`
-- **Sample B — final 5 seconds:** `sample_5s.mp4`
+- **Sample A:** source interval 00:00–00:10, normalized as `sample_10s.mp4`
+- **Sample B:** source interval 00:10–00:15, normalized as `sample_5s.mp4`
 
-The edit boundary at 00:10 is intentional. It is explicitly excluded from continuity scoring. The two samples are reviewed independently.
+The split point is intentional for the duration/sample workflow and is excluded from a continuity score. **Important provenance limitation:** the media files alone do not prove that the two intervals came from separate generation jobs. They should be treated as two separate sample intervals, not as verified independent generations.
 
-## Normalized outputs
+## Technical file validation
 
-Both segments were independently decoded and re-encoded to exact requested durations.
+The original container is HEVC video + AAC audio, 1280×720, 30 fps, 44.1 kHz stereo, duration 15.000 s. The normalized outputs are H.264/AAC at 1280×720, 30 fps, 44.1 kHz stereo.
 
 | Property | Sample A | Sample B |
 |---|---:|---:|
 | Duration | 10.000 s | 5.000 s |
-| Video | H.264, 1280×720, 30 fps | H.264, 1280×720, 30 fps |
 | Video frames | 300 | 150 |
-| Audio | AAC, 44.1 kHz, stereo | AAC, 44.1 kHz, stereo |
-| Full decode | PASS | PASS |
-| Mean audio level | -21.2 dB | -21.5 dB |
-| Peak audio level | -6.2 dB | -6.3 dB |
+| Video/audio streams | Present | Present |
+| Full FFmpeg decode | PASS | PASS |
+| FFmpeg mean volume | -21.2 dB | -21.5 dB |
+| FFmpeg max volume | -6.2 dB | -6.3 dB |
+| EBU integrated loudness | -18.3 LUFS | -16.4 LUFS |
+| EBU true peak | -6.2 dBFS | -6.3 dBFS |
 
-## Sampled visual review
+The EBU integrated loudness differs by approximately 1.9 LU between the two samples. The earlier mean-volume figures are FFmpeg `volumedetect` measurements; they are not LUFS and should not be compared interchangeably with EBU integrated loudness.
 
-Five evenly spaced frames were extracted and inspected independently for each clip.
+## Full-frame visual and cross-sample similarity audit
 
-- **Sample A (10 s):** A red-and-blue locomotive approaches from the distant left side along a railway through dense green, mountainous forest. It grows larger in frame and passes close across the foreground. The sampled progression is consistent with one approaching/passing shot.
-- **Sample B (5 s):** A separate clip opens on a distant locomotive in a similar forest railway composition and shows it approaching the camera. It is evaluated as its own five-second sample, not as the continuation of Sample A.
-- The scenery and train color scheme look similar across the two clips, but this limited sampled review does not establish that the train is the same physical instance or prove frame-perfect cross-generation identity.
+All 450 decoded output frames were extracted (300 from Sample A and 150 from Sample B) and reviewed in sequential contact sheets.
 
-## Audio and OCR scope
+- Both intervals show a red-and-blue locomotive approaching along a railway through dense green, mountainous forest.
+- The train grows in frame in both intervals; the sampled progression is visually coherent within each interval.
+- A direct same-index comparison of Sample B against the first 150 frames of Sample A found very high visual similarity: mean grayscale absolute difference approximately 3.45/255 and mean per-frame image correlation approximately 0.9956.
+- Comparing the original container's first 5 seconds against its final 5 seconds also found very high similarity: mean grayscale absolute difference approximately 3.02/255 and mean per-frame image correlation approximately 0.9925.
 
-- Both files contain decodable stereo AAC audio.
-- Basic loudness measurements were obtained.
-- No reliable speech-to-text transcript was produced; no dialogue content is claimed.
-- No readable on-screen text was identified in the sampled frames. This is not a full OCR sweep of every frame.
+These measurements indicate that the two intervals are **near-duplicate in visual composition and progression**. They do not prove byte-identical footage or establish whether the content was generated in one job or two. The previous description of them as clearly distinct independent generations was too strong and is withdrawn pending generation-side provenance.
+
+## Audio similarity and scope
+
+- Both samples contain decodable stereo AAC audio.
+- Decoded PCM audio from the original first 5 seconds and final 5 seconds has approximately 0.9951 correlation in each channel, with very similar RMS levels (0.08518 vs 0.08480).
+- This is additional evidence of strong cross-interval similarity; it does not establish whether the same audio asset was reused or independently recreated.
+- No full human listening review or reliable speech transcript has been completed. No dialogue content or lip-sync quality is claimed.
 
 ## Acceptance status
 
 | Check | Result |
 |---|---|
 | Original file readable | PASS |
-| Correct 10 s / 5 s split | PASS |
-| Exact output durations | PASS |
-| Video/audio streams present in both | PASS |
-| Full FFmpeg decode of both clips | PASS |
-| Sampled visual review of each clip | PASS — limited sampling |
-| Cross-boundary continuity | NOT APPLICABLE — separate generations |
-| Full-frame human visual inspection | NOT RUN |
-| Full listening / speech transcription | NOT RUN |
-| Lip-sync / dialogue synchronization | NOT RUN |
+| 10 s / 5 s intervals extracted at exact durations | PASS |
+| Video/audio streams present in both outputs | PASS |
+| Full FFmpeg decode of both outputs | PASS |
+| All 450 output frames extracted and sequentially reviewed | PASS — contact-sheet review |
+| Within-interval visual progression | PASS — no obvious discontinuity in reviewed frames |
+| Cross-interval visual distinctness | **FLAG — near-duplicate visual progression** |
+| Cross-interval audio distinctness | **FLAG — highly correlated audio** |
+| Separate generation-job provenance | NOT VERIFIED |
+| Full human listening / speech transcription | NOT RUN |
+| Lip-sync / dialogue synchronization | NOT APPLICABLE TO THIS TRAIN SCENE / NOT ASSESSED |
 | Live Muse / Kling / 即梦 provider execution | NOT RUN |
 
-**Conclusion:** The two supplied samples have been separated and technically validated. The first ten-second clip and final five-second clip are distinct test inputs. Their intentional splice must not be reported as a continuity failure. This record is a technical and sampled-frame acceptance, not a claim of complete audiovisual quality approval.
+**Conclusion:** The 10-second and 5-second files are technically valid duration samples, but the available audiovisual evidence shows unusually high similarity between them. Do not claim that they are distinct independent generations without provider-side job records or other provenance evidence. The intentional 10-second splice is not itself a continuity defect. This is a technical and frame-contact-sheet review, not complete audiovisual quality approval.
