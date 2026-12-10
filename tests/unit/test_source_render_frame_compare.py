@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.source_render_frame_compare import (
-    SourceRenderComparisonError, build_source_render_comparison,
+    SourceRenderComparisonError, build_source_render_comparison, verify_source_render_comparison,
 )
 
 
@@ -110,6 +110,64 @@ class SourceRenderFrameCompareTests(unittest.TestCase):
                 self.video, self.timeline_path, self.archive, self.output
             )
 
+
+
+    def test_revalidates_existing_pairs_and_rebuilds_against_current_media(self):
+        patches = (
+            patch("tools.source_render_frame_compare.verify_timeline_assets", side_effect=self.fake_verify),
+            patch("tools.source_render_frame_compare.extract_frame", side_effect=self.fake_extract),
+            patch("tools.source_render_frame_compare.probe_frame", side_effect=self.fake_probe_frame),
+        )
+        with patches[0], patches[1], patches[2]:
+            manifest = build_source_render_comparison(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+        with patches[0], patches[1], patches[2]:
+            verified = verify_source_render_comparison(
+                self.output / "source-render-frame-comparison.json",
+                self.video, self.timeline_path, self.archive,
+            )
+        self.assertEqual(verified["status"], "PASS")
+        self.assertEqual(verified["pair_count"], 3)
+        self.assertEqual(verified["video_sha256"], manifest["rendered_video_sha256"])
+
+    def test_blocks_tampered_pair_frame_bytes(self):
+        patches = (
+            patch("tools.source_render_frame_compare.verify_timeline_assets", side_effect=self.fake_verify),
+            patch("tools.source_render_frame_compare.extract_frame", side_effect=self.fake_extract),
+            patch("tools.source_render_frame_compare.probe_frame", side_effect=self.fake_probe_frame),
+        )
+        with patches[0], patches[1], patches[2]:
+            manifest = build_source_render_comparison(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+        frame_path = self.output / manifest["pairs"][0]["source_frame"]["image_file"]
+        frame_path.write_bytes(b"tampered")
+        with patches[0], patches[1], patches[2]:
+            with self.assertRaisesRegex(SourceRenderComparisonError, "bytes changed"):
+                verify_source_render_comparison(
+                    self.output / "source-render-frame-comparison.json",
+                    self.video, self.timeline_path, self.archive,
+                )
+
+    def test_blocks_tampered_html_review_artifact(self):
+        patches = (
+            patch("tools.source_render_frame_compare.verify_timeline_assets", side_effect=self.fake_verify),
+            patch("tools.source_render_frame_compare.extract_frame", side_effect=self.fake_extract),
+            patch("tools.source_render_frame_compare.probe_frame", side_effect=self.fake_probe_frame),
+        )
+        with patches[0], patches[1], patches[2]:
+            build_source_render_comparison(
+                self.video, self.timeline_path, self.archive, self.output
+            )
+        html_path = self.output / "source-render-frame-comparison.html"
+        html_path.write_text("modified", encoding="utf-8")
+        with patches[0], patches[1], patches[2]:
+            with self.assertRaisesRegex(SourceRenderComparisonError, "HTML review artifact changed"):
+                verify_source_render_comparison(
+                    self.output / "source-render-frame-comparison.json",
+                    self.video, self.timeline_path, self.archive,
+                )
 
 if __name__ == "__main__":
     unittest.main()
