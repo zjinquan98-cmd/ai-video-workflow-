@@ -7,7 +7,9 @@
 - Black intervals using `blackdetect`.
 - Frozen-frame intervals using `freezedetect`.
 - Silence intervals using `silencedetect`.
-- Mean volume and sample peak using `volumedetect`.
+- Mean volume and sample peak using `volumedetect` when an audio stream exists.
+- Stream metadata includes nominal/average frame rate, decoded frame count when reported by ffprobe, pixel format, profile, codec, dimensions, duration, and audio stream details.
+- Full decode is exercised by FFmpeg while applying the diagnostic filters.
 
 ## Run
 
@@ -18,7 +20,7 @@ python -m tools.media_qc_analyzer \\
 python -m tools.validate_artifact --schema media_technical_qc_report --input path/to/media-technical-qc-report.json
 ```
 
-Thresholds are configurable with `--black-min-seconds`, `--freeze-min-seconds`, `--silence-min-seconds`, and `--silence-threshold-db`. The report records its parameters and detected intervals.
+Thresholds are configurable with `--black-min-seconds`, `--freeze-min-seconds`, `--silence-min-seconds`, and `--silence-threshold-db`. The report records its parameters and detected intervals. Inputs without an audio stream are accepted for video-only technical scans; audio/silence checks are not applicable and are not run.
 
 ## Per-shot request-to-media metadata acceptance
 
@@ -34,4 +36,4 @@ The queue's SUCCEEDED state means the actual video was probed, archived, and has
 
 ## Interpretation
 
-No detections yields `PASS` for this narrow technical scan. Any black/freeze/silence detection yields `REVIEW_REQUIRED`; these intervals may be intentional, so the tool does not automatically call them defects. Sample peak is not true peak, integrated loudness, or standards compliance. The scan does not assess character identity, props, narrative, camera continuity, speech intelligibility, or lip synchronization.
+No detections yields `PASS` for this narrow technical scan. Any black/freeze/silence detection yields `REVIEW_REQUIRED`; these intervals may be intentional, so the tool does not automatically call them defects. If there is no audio stream, audio checks are not applicable. Sample peak is not true peak, integrated loudness, or standards compliance. The scan does not assess character identity, props, narrative, camera continuity, speech intelligibility, or lip synchronization.
