@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Measure audio-event onset against frame-reviewed visual event timestamps.
+
+Requires ffprobe and ffmpeg on PATH. Visual timestamps are annotations supplied
+by a reviewer; audio onset is measured from the extracted media audio track.
+This is an onset/timing check, not automated lip-sync or semantic recognition.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import sys
+import tempfile
+import wave
+from array import array
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+WINDOW_MS = 10
+EXTRACT_SAMPLE_RATE = 16_000
+
+
+class MediaToolError(RuntimeError):
+    pass
+
+
+def _run(command: list[str], timeout: int = 300) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command, check=False, capture_output=True, text=True, timeout=timeout
+        )
+    except FileNotFoundError as exc:
+        raise MediaToolError(f"required executable not found: {command[0]}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MediaToolError(f"command timed out after {timeout}s: {command[0]}") from exc
+
+
+def probe_media(video_path: Path) -> dict[str, Any]:
+    result = _run([
+        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json",
+        str(video_path),
+    ])
+    if result.returncode != 0:
+        raise MediaToolError(f"ffprobe failed: {result.stderr.strip()}")
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise MediaToolError("ffprobe returned invalid JSON") from exc
+    streams = payload.get("streams", [])
+    video_streams = [item for item in streams if item.get("codec_type") == "video"]
+    audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+    if not video_streams:
+        raise MediaToolError("input has no video stream")
+    if not audio_streams:
+        raise MediaToolError("input has no audio stream")
+    fmt = payload.get("format", {})
+    duration_values = [
+        float(value) for value in (
+            fmt.get("duration"),
+            video_streams[0].get("duration"),
+            audio_streams[0].get("duration"),
+        ) if value not in (None, "N/A", "")
+    ]
+    return {
+        "container_format": fmt.get("format_name"),
+        "duration_seconds": max(duration_values) if duration_values else None,
+        "video": {
+            "codec": video_streams[0].get("codec_name"),
+            "width": video_streams[0].get("width"),
+            "height": video_streams[0].get("height"),
+            "frame_rate": video_streams[0].get("avg_frame_rate"),
+            "time_base": video_streams[0].get("time_base"),
+        },
+        "audio": {
+            "codec": audio_streams[0].get("codec_name"),
+            "sample_rate_hz": int(audio_streams[0]["sample_rate"])
+            if audio_streams[0].get("sample_rate") else None,
+            "channel_count": audio_streams[0].get("channels"),
+            "time_base": audio_streams[0].get("time_base"),
+        },
+    }
+
+
+def extract_audio(video_path: Path, wav_path: Path) -> None:
+    result = _run([
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video_path),
+        "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(EXTRACT_SAMPLE_RATE),
+        "-c:a", "pcm_s16le", "-f", "wav", str(wav_path),
+    ])
+    if result.returncode != 0:
+        raise MediaToolError(f"ffmpeg audio extraction failed: {result.stderr.strip()}")
+
+
+def _dbfs(samples: array) -> float:
+    if not samples:
+        return float("-inf")
+    mean_square = sum(int(value) * int(value) for value in samples) / len(samples)
+    if mean_square <= 0:
+        return float("-inf")
+    return 20.0 * math.log10(math.sqrt(mean_square) / 32768.0)
+
+
+def detect_audio_onset(wav_path: Path, marker: dict[str, Any]) -> dict[str, Any]:
+    """Find first sustained threshold crossing inside the marker's search window."""
+    with wave.open(str(wav_path), "rb") as wav:
+        if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
+            raise MediaToolError("analysis WAV must be mono 16-bit PCM")
+        sample_rate = wav.getframerate()
+        total_frames = wav.getnframes()
+        duration = total_frames / sample_rate
+        visual_time = float(marker["visual_event_time_seconds"])
+        start_time = max(0.0, visual_time - marker["search_before_ms"] / 1000.0)
+        end_time = visual_time + marker["search_after_ms"] / 1000.0
+        if start_time >= duration:
+            return {"detected": False, "reason": "search window starts after audio duration"}
+        end_time = min(end_time, duration)
+        start_frame = int(start_time * sample_rate)
+        end_frame = min(total_frames, int(end_time * sample_rate))
+        wav.setpos(start_frame)
+        frames = wav.readframes(max(0, end_frame - start_frame))
+        samples = array("h")
+        samples.frombytes(frames)
+        if sys.byteorder != "little":
+            samples.byteswap()
+
+    samples_per_window = max(1, int(sample_rate * WINDOW_MS / 1000))
+    required_windows = max(1, math.ceil(marker["min_duration_ms"] / WINDOW_MS))
+    threshold = float(marker["threshold_dbfs"])
+    levels: list[float] = []
+    for offset in range(0, len(samples), samples_per_window):
+        levels.append(_dbfs(samples[offset:offset + samples_per_window]))
+
+    run_start: int | None = None
+    run_length = 0
+    for index, level in enumerate(levels):
+        if level >= threshold:
+            if run_start is None:
+                run_start = index
+            run_length += 1
+            if run_length >= required_windows:
+                onset_seconds = start_time + run_start * WINDOW_MS / 1000.0
+                return {
+                    "detected": True,
+                    "audio_onset_seconds": round(onset_seconds, 6),
+                    "peak_window_dbfs": round(max(levels[run_start:index + 1]), 2),
+                    "threshold_dbfs": threshold,
+                    "window_ms": WINDOW_MS,
+                    "sustained_windows": required_windows,
+                    "audio_duration_seconds": round(duration, 6),
+                }
+        else:
+            run_start = None
+            run_length = 0
+    return {
+        "detected": False,
+        "reason": "no sustained audio window crossed the configured threshold",
+        "threshold_dbfs": threshold,
+        "window_ms": WINDOW_MS,
+        "audio_duration_seconds": round(duration, 6),
+    }
+
+
+def evaluate_marker(marker: dict[str, Any], detection: dict[str, Any]) -> dict[str, Any]:
+    result = {
+        "event_id": marker["event_id"],
+        "cue_id": marker["cue_id"],
+        "visual_event_time_seconds": marker["visual_event_time_seconds"],
+        "expected_offset_seconds": marker["expected_offset_seconds"],
+        "tolerance_ms": marker["tolerance_ms"],
+        "detection": detection,
+    }
+    if not detection.get("detected"):
+        result.update({"status": "FAIL", "reason": detection.get("reason", "audio event not detected")})
+        return result
+    measured = detection["audio_onset_seconds"] - marker["visual_event_time_seconds"]
+    delta_ms = (measured - marker["expected_offset_seconds"]) * 1000.0
+    result.update({
+        "measured_offset_seconds": round(measured, 6),
+        "deviation_from_expected_ms": round(delta_ms, 3),
+        "status": "PASS" if abs(delta_ms) <= marker["tolerance_ms"] else "FAIL",
+    })
+    return result
+
+
+def validate_markers(payload: dict[str, Any]) -> None:
+    if not isinstance(payload, dict) or not isinstance(payload.get("markers"), list) or not payload["markers"]:
+        raise ValueError("marker input must be an object with a non-empty markers array")
+    if not payload.get("project_id") or not payload.get("video_asset_id"):
+        raise ValueError("project_id and video_asset_id are required")
+    ids = [item.get("event_id") for item in payload["markers"]]
+    if any(not item for item in ids) or len(ids) != len(set(ids)):
+        raise ValueError("event_id values must be non-empty and unique")
+    for index, marker in enumerate(payload["markers"]):
+        required = (
+            "event_id", "cue_id", "visual_event_time_seconds", "expected_offset_seconds",
+            "tolerance_ms", "threshold_dbfs", "min_duration_ms",
+            "search_before_ms", "search_after_ms",
+        )
+        missing = [key for key in required if key not in marker]
+        if missing:
+            raise ValueError(f"markers[{index}] missing fields: {', '.join(missing)}")
+        if marker["visual_event_time_seconds"] < 0:
+            raise ValueError(f"markers[{index}] visual timestamp must be non-negative")
+        if marker["tolerance_ms"] < 0 or marker["min_duration_ms"] <= 0:
+            raise ValueError(f"markers[{index}] tolerance must be non-negative and min_duration_ms positive")
+        if not -100.0 <= marker["threshold_dbfs"] <= 0.0:
+            raise ValueError(f"markers[{index}] threshold_dbfs must be between -100 and 0")
+        if marker["search_before_ms"] < 0 or marker["search_after_ms"] < 0:
+            raise ValueError(f"markers[{index}] search windows must be non-negative")
+
+
+def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
+    validate_markers(marker_payload)
+    if not video_path.is_file():
+        raise MediaToolError(f"video file does not exist: {video_path}")
+    media = probe_media(video_path)
+    with tempfile.TemporaryDirectory(prefix="ai-video-sync-") as directory:
+        wav_path = Path(directory) / "extracted-audio.wav"
+        extract_audio(video_path, wav_path)
+        results = [
+            evaluate_marker(marker, detect_audio_onset(wav_path, marker))
+            for marker in marker_payload["markers"]
+        ]
+    statuses = [item["status"] for item in results]
+    overall = "PASS" if all(value == "PASS" for value in statuses) else "FAIL"
+    return {
+        "report_version": "1.0.0",
+        "project_id": marker_payload["project_id"],
+        "video_asset_id": marker_payload["video_asset_id"],
+        "video_file_name": video_path.name,
+        "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
+        "measured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "media": media,
+        "analysis_parameters": {
+            "extracted_sample_rate_hz": EXTRACT_SAMPLE_RATE,
+            "analysis_window_ms": WINDOW_MS,
+            "visual_timestamp_source": "reviewer_supplied_frame_review_markers",
+            "limitations": [
+                "Audio onset is detected by a configured RMS threshold; threshold choice affects onset time.",
+                "Visual event timestamps are supplied by a reviewer and are not inferred from video frames.",
+                "This tool does not perform speech recognition, phoneme alignment, or automated lip-sync analysis.",
+            ],
+        },
+        "status": overall,
+        "event_count": len(results),
+        "pass_count": statuses.count("PASS"),
+        "fail_count": statuses.count("FAIL"),
+        "results": results,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video", required=True, type=Path, help="Video file containing video and audio streams")
+    parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
+    parser.add_argument("--output", required=True, type=Path, help="Destination measurement report JSON")
+    args = parser.parse_args()
+    try:
+        payload = json.loads(args.markers.read_text(encoding="utf-8"))
+        report = analyze(args.video, payload)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.output.with_name(args.output.name + ".tmp")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(args.output)
+    except (OSError, json.JSONDecodeError, ValueError, MediaToolError, KeyError, TypeError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({
+        "status": report["status"],
+        "event_count": report["event_count"],
+        "pass_count": report["pass_count"],
+        "fail_count": report["fail_count"],
+        "output": str(args.output),
+        "measurement_method": report["measurement_method"],
+    }, ensure_ascii=False, indent=2))
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
