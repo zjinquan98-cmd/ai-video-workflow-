@@ -7,6 +7,14 @@
 
 ## Implemented
 
+### Video-platform adapters (initial)
+- `adapters/volcengine_video.py` targets the official Volcengine Ark asynchronous video task API: submit text prompt, query task, bounded wait/poll, download HTTPS result, stream SHA-256, and redacted diagnostics.
+- Download deliberately does not forward the Ark bearer token to the provider media URL; it streams with a 500 MiB cap and refuses overwrite.
+- `tests/unit/test_volcengine_video_adapter.py` uses a local HTTP fixture and mocked media download. These are protocol/logic tests only, not live Ark requests or actual video generation.
+- Configuration is documented in `.env.example` and `docs/provider-setup.md`. Exact model ID/account entitlement, reference-image upload, retry/backoff, workflow-runner integration, and live smoke test remain outstanding.
+- Muse remains manual handoff pending a documented official video API. LibTV official plugin is documented but not installed or authorized in this repository.
+
+
 ### Workflow foundation
 - Provider-neutral external module executor: `tools/module_executor.py`.
 - Catalog-driven multi-module orchestrator: `tools/workflow_runner.py`.
