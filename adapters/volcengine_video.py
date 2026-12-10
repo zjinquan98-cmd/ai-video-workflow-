@@ -94,13 +94,27 @@ def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: di
     cfg = load_config(environ)
     body: dict[str, Any] = {
         "model": cfg["model"],
-        "content": [{"type": "text", "text": prompt.strip()}],
+        "content": [{"type": "text", "text": prompt}],
     }
-    if options:
+    if options is not None:
+        if not isinstance(options, dict):
+            raise VideoAdapterError("options must be a JSON object")
         allowed = {"ratio", "duration", "resolution", "generate_audio", "seed", "return_last_frame"}
         unknown = set(options) - allowed
         if unknown:
             raise VideoAdapterError("unsupported request option(s): " + ", ".join(sorted(unknown)))
+        if "ratio" in options and (not isinstance(options["ratio"], str) or not options["ratio"].strip()):
+            raise VideoAdapterError("ratio must be a non-empty string")
+        if "duration" in options and (not isinstance(options["duration"], int) or isinstance(options["duration"], bool) or options["duration"] <= 0):
+            raise VideoAdapterError("duration must be a positive integer")
+        if "resolution" in options and (not isinstance(options["resolution"], str) or not options["resolution"].strip()):
+            raise VideoAdapterError("resolution must be a non-empty string")
+        if "generate_audio" in options and not isinstance(options["generate_audio"], bool):
+            raise VideoAdapterError("generate_audio must be a boolean")
+        if "seed" in options and (not isinstance(options["seed"], int) or isinstance(options["seed"], bool) or not -1 <= options["seed"] <= 2**64 - 1):
+            raise VideoAdapterError("seed must be -1 or an unsigned 64-bit integer")
+        if "return_last_frame" in options and not isinstance(options["return_last_frame"], bool):
+            raise VideoAdapterError("return_last_frame must be a boolean")
         body.update(options)
     result = _request("POST", cfg["base_url"] + "/contents/generations/tasks", cfg, body)
     task_id = result.get("id")
@@ -174,39 +188,38 @@ def download_video(video_url: str, destination: Path, environ: dict[str, str] | 
     if destination.exists():
         raise VideoAdapterError(f"destination already exists: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    # The result URL is a provider-issued, time-limited URL. Never forward the
-    # Ark bearer token to the media host (which may be a separate TOS domain).
     req = Request(video_url)
     temp = destination.with_name(destination.name + ".part")
     import hashlib
     digest = hashlib.sha256()
     total = 0
     max_bytes = 500 * 1024 * 1024
+    temp_created = False
     try:
-        with urlopen(req, timeout=cfg["timeout"]) as response, temp.open("xb") as handle:
-            declared = response.headers.get("Content-Length")
-            if declared and int(declared) > max_bytes:
-                raise VideoAdapterError("video exceeds 500 MiB download limit")
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > max_bytes:
+        with urlopen(req, timeout=cfg["timeout"]) as response:
+            with temp.open("xb") as handle:
+                temp_created = True
+                declared = response.headers.get("Content-Length")
+                if declared and int(declared) > max_bytes:
                     raise VideoAdapterError("video exceeds 500 MiB download limit")
-                digest.update(chunk)
-                handle.write(chunk)
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise VideoAdapterError("video exceeds 500 MiB download limit")
+                    digest.update(chunk)
+                    handle.write(chunk)
         if total == 0:
             raise VideoAdapterError("downloaded video is empty")
-        # Atomic write; do not overwrite an existing destination.
         temp.replace(destination)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise VideoAdapterError(f"video download failed: {type(exc).__name__}") from exc
     finally:
-        if temp.exists():
+        if temp_created and temp.exists():
             temp.unlink()
     return {"path": str(destination), "size_bytes": total, "sha256": digest.hexdigest()}
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

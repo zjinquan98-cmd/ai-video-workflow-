@@ -87,7 +87,7 @@ def _parse_response(response: Any) -> dict[str, Any]:
 
 
 def _image_b64(image_path: Path) -> str:
-    if not image_path.is_file():
+    if image_path.is_symlink() or not image_path.is_file():
         raise JimengAdapterError(f"reference image not found: {image_path}")
     raw = image_path.read_bytes()
     if not raw or len(raw) > int(4.7 * 1024 * 1024):
@@ -112,14 +112,14 @@ def submit_video(
         raise JimengAdapterError("prompt must be non-empty")
     if len(prompt) > 800:
         raise JimengAdapterError("prompt exceeds the documented 800-character limit")
-    if aspect_ratio not in ASPECT_RATIOS:
+    if not isinstance(aspect_ratio, str) or aspect_ratio not in ASPECT_RATIOS:
         raise JimengAdapterError("unsupported aspect_ratio")
-    if not isinstance(seed, int) or seed < -1 or seed > (2**64 - 1):
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < -1 or seed > (2**64 - 1):
         raise JimengAdapterError("seed must be -1 or an unsigned 64-bit integer")
     cfg = load_config(environ)
     form: dict[str, Any] = {
         "req_key": cfg["req_key"],
-        "prompt": prompt.strip(),
+        "prompt": prompt,
         "aspect_ratio": aspect_ratio,
         "seed": seed,
     }
@@ -208,31 +208,32 @@ def download_video(video_url: str, destination: Path, timeout: int = 60) -> dict
     temp = destination.with_name(destination.name + ".part")
     digest = hashlib.sha256()
     total = 0
+    temp_created = False
     try:
-        # Signed/public media URL: do not attach AK/SK or other credentials.
-        with urlopen(Request(video_url), timeout=timeout) as response, temp.open("xb") as handle:
-            declared = response.headers.get("Content-Length")
-            if declared and int(declared) > 500 * 1024 * 1024:
-                raise JimengAdapterError("video exceeds 500 MiB download limit")
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > 500 * 1024 * 1024:
+        with urlopen(Request(video_url), timeout=timeout) as response:
+            with temp.open("xb") as handle:
+                temp_created = True
+                declared = response.headers.get("Content-Length")
+                if declared and int(declared) > 500 * 1024 * 1024:
                     raise JimengAdapterError("video exceeds 500 MiB download limit")
-                digest.update(chunk)
-                handle.write(chunk)
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > 500 * 1024 * 1024:
+                        raise JimengAdapterError("video exceeds 500 MiB download limit")
+                    digest.update(chunk)
+                    handle.write(chunk)
         if total == 0:
             raise JimengAdapterError("downloaded video is empty")
         temp.replace(destination)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise JimengAdapterError(f"video download failed: {type(exc).__name__}") from exc
     finally:
-        if temp.exists():
+        if temp_created and temp.exists():
             temp.unlink()
     return {"path": str(destination), "size_bytes": total, "sha256": digest.hexdigest()}
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

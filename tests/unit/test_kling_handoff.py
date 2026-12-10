@@ -1,4 +1,5 @@
 """Tests for copy-ready Kling consumer-app handoffs; no provider calls."""
+import hashlib
 import unittest
 from tools.kling_handoff import KlingHandoffError, build_handoff
 
@@ -18,6 +19,8 @@ class KlingHandoffTests(unittest.TestCase):
         self.assertIn("preserve verbatim",result)
         self.assertIn("refs/actor.png",result)
         self.assertIn("consumer-app handoff",result)
+        expected = hashlib.sha256(self.request()["prompt"].encode("utf-8")).hexdigest()
+        self.assertIn(f"Canonical prompt UTF-8 SHA-256: {expected}", result)
 
     def test_prompt_and_continuity_data_cannot_close_markdown_fences(self):
         request=self.request()

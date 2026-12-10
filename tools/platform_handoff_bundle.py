@@ -18,6 +18,20 @@ from tools.kling_handoff import build_handoff as build_kling_handoff
 DIRECT_PLATFORMS = {"jimeng_visual", "volcengine_ark", "kling_api"}
 SUPPORTED_PLATFORMS = DIRECT_PLATFORMS | {"muse", "libtv", "kling"}
 
+_CAPABILITY_CONTRACT_PATH = Path(__file__).resolve().parents[1] / "contracts" / "provider-capabilities.json"
+with _CAPABILITY_CONTRACT_PATH.open(encoding="utf-8") as _contract_file:
+    PROVIDER_CAPABILITIES = json.load(_contract_file)["routes"]
+
+_REQUEST_CAPABILITY_FIELDS = {
+    "duration_seconds": "duration",
+    "aspect_ratio": "aspect_ratio",
+    "resolution": "resolution",
+    "generate_audio": "native_audio",
+    "first_frame_path": "first_frame",
+    "seed": "seed",
+    "dynamic_range": "dynamic_range",
+}
+
 
 class PlatformBundleError(RuntimeError):
     pass
@@ -33,6 +47,55 @@ def _digest(value: Any) -> str:
 def _validate_platform_compatibility(request: dict[str, Any], index: int) -> None:
     """Fail before packaging when the current direct adapter cannot honor a request."""
     platform = request["platform"]
+    capability_spec = PROVIDER_CAPABILITIES.get(platform)
+    if capability_spec is None:
+        raise PlatformBundleError(f"no provider capability contract is registered for platform: {platform}")
+
+    controls = capability_spec["controls"]
+    if capability_spec["mode"] == "guarded_api":
+        if request.get("continuity_context"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, whose direct adapter does not compile structured continuity_context into the provider prompt"
+            )
+        if request.get("audio_cue_ids"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, whose direct adapter does not resolve audio_cue_ids into provider audio assets"
+            )
+    asset_capabilities = {
+        "first_frame": "first_frame",
+        "reference_image": "reference_images",
+        "reference_video": "reference_video",
+        "audio": "native_audio",
+    }
+    for asset in request.get("reference_assets", []):
+        capability = asset_capabilities.get(asset.get("kind"))
+        if capability and controls.get(capability) == "unsupported":
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                f"which does not currently expose reference asset kind: {asset.get('kind')}"
+            )
+
+    for field, capability in _REQUEST_CAPABILITY_FIELDS.items():
+        if field in request and controls.get(capability) == "unsupported":
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                f"which does not currently expose: {field} (capability contract: {capability}=unsupported)"
+            )
+
+    if capability_spec["mode"] == "guarded_api":
+        unknown = [
+            capability for capability, status in controls.items()
+            if status == "unknown" and capability in {
+                "duration", "aspect_ratio", "resolution", "native_audio",
+                "first_frame", "reference_images", "reference_video"
+            }
+        ]
+        if unknown:
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                "whose capability contract requires live preflight for: " + ", ".join(sorted(unknown))
+            )
+
     if platform == "jimeng_visual":
         unsupported = {"duration_seconds", "resolution", "generate_audio"} & set(request)
         if unsupported:
@@ -40,11 +103,17 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
                 f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
                 "which does not currently expose: " + ", ".join(sorted(unsupported))
             )
-        if request.get("reference_assets"):
+        jimeng_assets = request.get("reference_assets", [])
+        unsupported_assets = [asset for asset in jimeng_assets if asset.get("kind") != "first_frame"]
+        if unsupported_assets:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
-                "which currently accepts only first_frame_path, not reference_assets"
+                "which supports only first_frame reference assets"
             )
+        if len(jimeng_assets) > 1:
+            raise PlatformBundleError("jimeng_visual accepts only one first-frame image")
+        if jimeng_assets and request.get("first_frame_path"):
+            raise PlatformBundleError("provide Jimeng first frame through first_frame_path or reference_assets, not both")
         if len(request["prompt"]) > 800:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) prompt exceeds the "
@@ -57,11 +126,17 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
                 "whose current adapter accepts text prompts only; reference asset upload is not implemented"
             )
     elif platform == "kling_api":
-        if request.get("reference_assets"):
+        kling_assets = request.get("reference_assets", [])
+        unsupported_assets = [asset for asset in kling_assets if asset.get("kind") != "first_frame"]
+        if unsupported_assets:
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) targets kling_api, "
-                "whose current adapter does not yet implement Kling Omni reference assets"
+                "whose current adapter supports only first_frame reference assets; Kling Omni reference assets are not implemented"
             )
+        if len(kling_assets) > 1:
+            raise PlatformBundleError("kling_api accepts only one first-frame image")
+        if kling_assets and request.get("first_frame_path"):
+            raise PlatformBundleError("provide Kling first frame through first_frame_path or reference_assets, not both")
         if "seed" in request:
             raise PlatformBundleError("kling_api does not currently expose a seed parameter")
         duration=request.get("duration_seconds")
@@ -111,8 +186,33 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
             direct, ensure_ascii=False, indent=2
         ) + "\n"
 
+    contract_bytes = _CAPABILITY_CONTRACT_PATH.read_bytes()
+    contract_hash = hashlib.sha256(contract_bytes).hexdigest()
+    adaptation_notes = {}
+    for platform, items in grouped.items():
+        if not items:
+            continue
+        spec = PROVIDER_CAPABILITIES[platform]
+        unknown = sorted(
+            name for name, status in spec["controls"].items()
+            if status in {"unknown", "manual_ui_dependent"}
+        )
+        if unknown:
+            adaptation_notes[platform] = {
+                "mode": spec["mode"],
+                "preflight_required": True,
+                "unknown_or_ui_dependent_capabilities": unknown,
+                "note": "Verify these controls in the live provider UI before generation; no unsupported fields were silently removed."
+            }
+
     manifest = {
         "schema_version": "1.0.0",
+        "provider_capability_contract": {
+            "schema_version": "1.0.0",
+            "sha256": contract_hash,
+            "evidence_scope": "repository_static_audit"
+        },
+        "adaptation_notes": adaptation_notes,
         "project_id": next(iter(project_ids)),
         "request_count": len(requests),
         "platform_counts": {name: len(items) for name, items in grouped.items() if items},
@@ -121,6 +221,7 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
                 "platform": request["platform"],
                 "shot_id": request["shot_id"],
                 "sha256": _digest(request),
+                "canonical_prompt_sha256": hashlib.sha256(request["prompt"].encode("utf-8")).hexdigest(),
             }
             for request in requests
         ],

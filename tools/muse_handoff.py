@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,17 @@ from tools.video_generation_router import validate_request, VideoRoutingError
 class MuseHandoffError(RuntimeError):
     pass
 
+
+def _fenced_block(content: str, language: str = "") -> str:
+    """Choose a Markdown fence absent from content so canonical text stays byte-for-byte intact."""
+    candidates = []
+    for marker in (chr(96), "~"):
+        runs = re.findall(re.escape(marker) + r"+", content)
+        longest = max((len(run) for run in runs), default=0)
+        candidates.append((max(3, longest + 1), marker))
+    width, marker = min(candidates)
+    fence = marker * width
+    return f"{fence}{language}\n{content}\n{fence}"
 
 def _safe_json(value: Any) -> str:
     # Prevent prompt/request text from terminating the surrounding Markdown fence.
@@ -103,12 +115,14 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
         digest = hashlib.sha256(
             json.dumps(request, ensure_ascii=False, sort_keys=True).encode("utf-8")
         ).hexdigest()
+        prompt_digest = hashlib.sha256(request["prompt"].encode("utf-8")).hexdigest()
         lines.extend([
             f"## Shot {number}: {request['shot_id']}",
             "",
             f"- Project ID: {request['project_id']}",
             f"- Shot ID: {request['shot_id']}",
             f"- Request SHA-256: {digest}",
+            f"- Canonical prompt UTF-8 SHA-256: {prompt_digest}",
             f"- Duration requested: {request.get('duration_seconds', 'not specified')} seconds",
             f"- Aspect ratio requested: {request.get('aspect_ratio', 'not specified')}",
             f"- Resolution requested: {request.get('resolution', 'use available default; report it')}",
@@ -116,9 +130,7 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
             "",
             "### Canonical prompt (preserve verbatim)",
             "",
-            "~~~text",
-            request["prompt"].replace("~~~", "~ ~ ~"),
-            "~~~",
+            _fenced_block(request["prompt"], "text"),
             "",
             "### Reference assets",
             "",

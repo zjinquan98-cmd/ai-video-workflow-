@@ -575,10 +575,20 @@ def complete_manual_batch(
     results = []
     for task_id, assets in prepared:
         try:
-            if len(assets) == 1:
-                result = complete_manual_task(queue_path, task_id, assets[0]["path"], archive_root)
-            else:
-                result = _complete_manual_task_assets(queue_path, task_id, assets, archive_root)
+            # Batch and single-item imports must claim the same per-task lock.
+            # Re-read task state only after acquiring it; the initial batch read is
+            # preflight data and may be stale by the time this worker reaches import.
+            token = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+            lock_target = queue_path.with_name(queue_path.name + f".{token}.manual-import")
+            with _queue_lock(lock_target):
+                if len(assets) == 1:
+                    result = _complete_manual_task_unlocked(
+                        queue_path, task_id, assets[0]["path"], archive_root
+                    )
+                else:
+                    result = _complete_manual_task_assets_unlocked(
+                        queue_path, task_id, assets, archive_root
+                    )
             results.append({
                 "task_id": task_id,
                 "status": result["task"]["status"],

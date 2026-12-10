@@ -14,13 +14,19 @@ from tools.visual_review_validator import validate_visual_review
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _run(*args, **kwargs):
+    """Bound external media commands for deterministic integration failures."""
+    kwargs.setdefault("timeout", 90)
+    return subprocess.run(*args, **kwargs)
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools are required")
 class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
     def test_real_video_to_offline_review_workspace_without_provider_submission(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             video = root / "synthetic-cut.mp4"
-            generated = subprocess.run([
+            generated = _run([
                 "ffmpeg", "-nostdin", "-v", "error", "-y",
                 "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=6",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=6",

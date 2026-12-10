@@ -50,15 +50,27 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
 
       - name: Install media inspection tools
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ffmpeg
+          fi
+          ffmpeg -version
+
+      - name: Run manual import concurrency regression first
+        timeout-minutes: 2
+        run: python -m unittest discover -s tests/unit -p 'test_manual_batch_single_import_race.py' -v
 
       - name: Run unit and artifact validation tests
         run: python -m unittest discover -s tests/unit -v
 
       - name: Run media synchronization integration tests
+        timeout-minutes: 15
         run: python -m unittest discover -s tests/integration -v
 
       - name: Run continuity scale stress test
+        timeout-minutes: 3
         run: python tests/stress/test_continuity_scale.py
