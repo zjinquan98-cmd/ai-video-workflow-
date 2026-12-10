@@ -829,3 +829,17 @@ python -m tools.validate_artifact --schema media_sync_report --input path/to/med
 The analyzer uses ffprobe to inspect streams, ffmpeg to extract mono 16-bit PCM audio, and a configurable sustained RMS threshold to measure each audio onset. It computes `audio_onset - reviewer_visual_event_time`, compares the result with the declared expected offset/tolerance, and records the threshold and method.
 
 This is an actual audio-track measurement when run against a real rendered file. It does not infer the visual event, recognize dialogue, align phonemes, or prove lip synchronization. Lip-sync still requires frame-level review or a dedicated audiovisual speech-alignment system. If ffmpeg/ffprobe or a valid audio stream is unavailable, record the check as BLOCKED rather than PASS.
+
+## Creator-first operating mode
+
+Design sound as part of the scene, but keep the creator's deliverable practical.
+
+- Begin with the requested output: native model audio prompt, dialogue/voice plan, sound-cue list, or post-production sound plan. Do not force a full mix specification for a prompt-only request.
+- Attribute every line to a named character and preserve approved wording. Define language, delivery, pace, pauses, and emotional change only as needed.
+- Tie important Foley to visible contact and physical sequence; keep ambience consistent across continuous shots and transitions.
+- Separate dialogue, vocalizations, ambience, Foley, designed effects, and music so conflicts can be identified and layers can be adjusted.
+- If the video model's audio support is unknown, do not promise native dialogue, stable voice identity, stereo control, or exact synchronization. Offer a prompt-level plan and label what requires external generation/editing.
+- Distinguish intended timing from measured synchronization. Only report measured offsets after analyzing the actual rendered media against reviewed visual event timestamps.
+
+Creator-facing delivery: concise audio direction with speaker ownership, cue timing, ambience, key Foley, music intention, and explicit limitations where the target tool cannot guarantee the result.
+
