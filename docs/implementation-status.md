@@ -277,4 +277,10 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Added a JSON Schema contract, validator registration, unit tests for timestamp mapping/tamper detection/unsafe IDs, and an FFmpeg integration assertion for six pairs across two clips.
 - The comparison does not automatically score similarity or prove transitions/motion/audio/edit semantics. Human visual review remains required.
 - CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+### Release-time paired source/render evidence revalidation (2026-12-10)
 
+- Added deterministic revalidation to `tools/source_render_frame_compare.py`: it checks every stored source/final JPEG's path, size, SHA-256 and decoded dimensions; checks the side-by-side HTML artifact's SHA-256 and size; then rebuilds all pairs from the current final MP4, M06 timeline and hash-verified source archive in a temporary directory and compares the complete regenerated manifest.
+- Integrated the check into M07 as `source_render_frame_comparison` via `--source-render-comparison`. Missing evidence is NOT RUN; unsafe, stale, tampered or non-reproducible evidence is BLOCKED.
+- Release check PASS means the evidence can be reproduced byte-for-byte from current inputs. It does not assert visual similarity or edit correctness; human review remains required for creative judgement.
+- Expanded unit tests for successful rebuild and tampered JPEG/HTML rejection; FFmpeg integration fixtures now generate paired evidence and submit it to M07.
+- CI verification for this increment is pending. No real Muse/LibTV final render was generated or inspected.
