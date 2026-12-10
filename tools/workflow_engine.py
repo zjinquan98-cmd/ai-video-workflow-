@@ -59,7 +59,10 @@ class WorkflowEngine:
         return errors
 
     def check_handoff(
-        self, producer_envelope: dict[str, Any], consumer_module_id: str
+        self,
+        producer_envelope: dict[str, Any],
+        consumer_module_id: str,
+        context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         errors = self.validate_envelope(producer_envelope)
         if errors:
@@ -79,6 +82,15 @@ class WorkflowEngine:
             raise WorkflowError(
                 f"handoff blocked: producer status is {producer_envelope['status']}, not PASS"
             )
+
+        context = context or {}
+        for edge in matching:
+            condition_id = edge.get("condition_id")
+            if condition_id is not None and context.get(condition_id) is not True:
+                raise WorkflowError(
+                    f"conditional handoff {producer_id} -> {consumer_module_id} blocked: "
+                    f"context must explicitly set {condition_id}=true"
+                )
 
         required = {
             artifact_type
@@ -100,8 +112,12 @@ class WorkflowEngine:
             "contract_version": self.catalog["contract_version"],
             "required_artifact_types": sorted(required),
             "provided_artifact_types": sorted(required & supplied),
+            "conditions_satisfied": {
+                edge["condition_id"]: True
+                for edge in matching if edge.get("condition_id") is not None
+            },
             "message": "Catalog-declared handoff requirements are satisfied.",
-            "scope": "Envelope and artifact-type routing only; downstream module execution is not performed.",
+            "scope": "Envelope, explicit handoff conditions, and artifact-type routing only; downstream module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
@@ -137,6 +153,11 @@ def main() -> int:
     handoff_parser = subparsers.add_parser("check-handoff", help="Check one producer-to-consumer handoff")
     handoff_parser.add_argument("--producer-envelope", required=True, type=Path)
     handoff_parser.add_argument("--consumer", required=True, choices=[f"M0{i}" for i in range(1, 8)])
+    handoff_parser.add_argument(
+        "--context",
+        type=Path,
+        help="Optional JSON object containing explicit boolean handoff conditions",
+    )
 
     args = parser.parse_args()
     engine = WorkflowEngine()
@@ -154,7 +175,8 @@ def main() -> int:
             return 0
         if args.command == "check-handoff":
             envelope = _read_json(args.producer_envelope)
-            result = engine.check_handoff(envelope, args.consumer)
+            context = _read_json(args.context) if args.context else None
+            result = engine.check_handoff(envelope, args.consumer, context=context)
             print(json.dumps(result, indent=2))
             return 0
     except WorkflowError as exc:
