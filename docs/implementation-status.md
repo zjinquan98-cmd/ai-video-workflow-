@@ -197,3 +197,20 @@ Frame extraction proves which frame bytes were captured. The visual review valid
 - Verified CI run #543 completed successfully for code commit `7a4ccdbf7a5f20c5bd7c9d5c36c9a029274a1edc`: unit tests, integration tests, and continuity scale stress test all passed.
 - Android manual acceptance worksheet expanded to 13 cases. MOB-13 (TalkBack/screen-reader labels) remains NOT RUN; no physical Android browser test is claimed.
 - Documentation-only follow-up commit: `167d8a07d48906bb654c378969cbadaae076aaab`.
+
+## Platform handoff capability preflight (2026-12-10)
+
+The platform bundle compiler now fails before writing artifacts when a request contains options that the current direct adapter cannot honor:
+- Jimeng Visual: `duration_seconds`, `resolution`, and `generate_audio` are rejected; `reference_assets` are rejected (only `first_frame_path` is currently wired); prompts above 800 characters are rejected.
+- Volcengine Ark: `first_frame_path` and `reference_assets` are rejected until reference upload is implemented.
+- Muse and LibTV remain manual agent handoffs; their canonical prompts and declared continuity/audio/reference context remain in their handoff artifacts.
+
+This preflight mirrors known local adapter/router constraints; it is not a live provider capability or entitlement check. No provider submission or credit use occurs during bundle compilation.
+
+Verification:
+- Code: `tools/platform_handoff_bundle.py`, commit `741859e31384f9c5f310737408b91b61172c4983`.
+- Unit tests: `tests/unit/test_platform_handoff_bundle.py`, commit `1b3477617ccef37221ffc1132b90ef998a991a3f`.
+- Documentation: `docs/video-platform-integration.md`, commit `28afc82cde5f7adc47792eba1b8b6ceeaa08d1bb`.
+- Latest validation commit: `1b3477617ccef37221ffc1132b90ef998a991a3f`; GitHub Actions run #548 completed SUCCESS: 312 unit tests, 9 integration tests, and continuity stress test (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.161 seconds).
+- Two earlier CI attempts exposed incomplete test fixtures (missing shot IDs); those fixtures were corrected before the successful run. No failing test is represented as passing.
+
