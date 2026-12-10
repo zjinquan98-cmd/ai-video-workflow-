@@ -163,3 +163,21 @@ The gate reads all incoming catalog edges for the selected consumer, validates e
 Conditional incoming edges remain optional unless their condition is explicitly set to JSON boolean `true` in the optional `--context` JSON object. For M04, the M05 audio cue-sheet producer is therefore not required for post-produced audio; it becomes required only when native-audio generation is selected and the exact model/interface capability has been verified. Unknown condition keys and non-boolean condition values are rejected.
 
 This command is a readiness gate, not a module executor. A PASS confirms the declared upstream envelope/artifact-type prerequisites only; it does not validate referenced artifact file contents, invoke a creative skill, generate media, or establish visual/audio quality. Continue to run the domain schema validators and module-specific tools described below.
+
+
+## Repository Artifact Content Verification
+
+The aggregate readiness command supports an additional `--verify-content` flag. This reads every producer artifact's `content_ref` as a repository-relative UTF-8 JSON file, rejects absolute paths and traversal/symlink escapes, requires an object root, checks an optional declared SHA-256 against the exact file bytes, and checks any payload `project_id` against its producer envelope.
+
+For artifact types registered in `artifact_schemas`, the referenced payload is validated with the corresponding JSON Schema and semantic checks in `tools/validate_artifact.py`. The continuity-sequence and shot-spatial-sequence schemas are registered in that validator. Artifact types without a catalog schema mapping receive only the structural JSON, path, hash, and project-identity checks and are listed separately as `structure_only_artifact_ids`; they must not be described as schema-validated or semantically validated.
+
+Example:
+
+```bash
+python -m tools.workflow_engine check-readiness \
+  --producer-envelope path/to/M02-envelope.json \
+  --producer-envelope path/to/M03-envelope.json \
+  --consumer M04 --verify-content
+```
+
+A PASS with `--verify-content` means all referenced payloads passed the checks available for their registered schema coverage. It does not establish that free-form story/prompt content is creatively sound, that external references are authentic, or that generated audio/video is visually or acoustically correct.
