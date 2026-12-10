@@ -13,7 +13,13 @@ python -m tools.workflow_runner \\
   --output-root runs/example-wf
 ```
 
-The example plan executes M01 then M02. The full production plan should include M01 through M07 in topological order, with task-specific instructions. The runner does not silently invent missing inputs: if a required producer task or artifact is absent, it marks the consumer BLOCKED and does not run later tasks.
+The short example plan executes M01 then M02. The complete M01–M07 plan template is `examples/full-production-workflow-plan.example.json`. Preflight it without API calls:
+
+```bash
+python -m tools.workflow_runner --plan examples/full-production-workflow-plan.example.json --dry-run
+```
+
+The full production plan lists M01 through M07 in topological order, with task-specific instructions. The dry run checks catalog dependency order and performs no adapter invocation or network request. The runner does not silently invent missing inputs: if a required producer task or artifact is absent, it marks the consumer BLOCKED and does not run later tasks.
 
 ## Output layout
 
