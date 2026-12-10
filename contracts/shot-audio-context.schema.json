@@ -5,22 +5,51 @@
   "description": "M05-authored sound plan keyed one-to-one to M04 shot IDs for safe video queue compilation.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "project_id", "shots"],
+  "required": [
+    "schema_version",
+    "project_id",
+    "shots"
+  ],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
-    "project_id": {"type": "string", "minLength": 1},
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
     "shots": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["shot_id", "audio_and_sync", "cue_ids"],
+        "required": [
+          "shot_id",
+          "audio_and_sync",
+          "cue_ids"
+        ],
         "properties": {
-          "shot_id": {"type": "string", "minLength": 1, "maxLength": 128},
-          "audio_and_sync": {"type": "string", "minLength": 1},
-          "cue_ids": {"type": "array", "items": {"type": "string", "minLength": 1}},
-          "mix_notes": {"type": "string"}
+          "shot_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "audio_and_sync": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cue_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "mix_notes": {
+            "type": "string"
+          }
         }
       }
     }
