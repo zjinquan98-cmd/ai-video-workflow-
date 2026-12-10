@@ -10,6 +10,8 @@
     "timeline_id",
     "timeline_version",
     "timeline_sha256",
+    "timeline_snapshot",
+    "timeline_duration_seconds",
     "rendered_video",
     "renderer",
     "source_assets",
@@ -148,6 +150,13 @@
     "scope_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "timeline_snapshot": {
+      "type": "object"
+    },
+    "timeline_duration_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
     }
   }
 }
