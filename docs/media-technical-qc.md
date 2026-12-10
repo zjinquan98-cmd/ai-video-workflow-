@@ -62,3 +62,17 @@ python -m tools.media_archive --video edited-cut-5s.mp4 --archive-root project-a
 
 These records establish byte identity and declared lineage, not that the edit actually contains the intended five seconds. Duration and frame-accurate trim boundaries still require measured media metadata and timeline/frame review. Archiving does not infer or fabricate timestamps.
 
+## Explicit asset versions and timeline source verification
+
+Archive manifests now include an explicit `asset_version` (default `1`, override with `--asset-version`). This is distinct from the stable `asset_id`; M06 clips must reference both. For example:
+
+```bash
+python -m tools.media_archive --video generated.mp4 --archive-root runs/archive \
+  --project-id project-1 --shot-id shot-01 --platform muse \
+  --asset-id source --asset-version 1 --asset-role source
+```
+
+Run `python -m tools.timeline_asset_provenance --timeline edit-timeline.json --archive-root runs/archive --output provenance.json` to verify all video clip references. The checker matches project, shot, asset ID, and version; verifies archived file size and SHA-256; probes the actual file duration; and checks the source trim interval against measured duration and timeline clip length. The current timeline contract does not declare speed changes, so non-1x source-to-timeline duration mappings are blocked rather than silently accepted.
+
+Older archive manifests created before `asset_version` became required must be re-archived or migrated with a reviewed version value before they can be used for this provenance check. Do not infer a version from a filename.
+
