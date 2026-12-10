@@ -164,7 +164,7 @@
         "audio_cue_sheet"
       ],
       "condition_id": "native_audio_generation",
-      "condition": "Set true only when native-audio generation is explicitly selected and the exact model/interface capability has been verified; skip for post-produced audio or unknown/unsupported capability."
+      "condition": "Set true only when native audio generation is explicitly selected and the exact model/interface capability has been verified; skip for post-produced audio or unknown/unsupported capability."
     },
     {
       "from": "M04",
