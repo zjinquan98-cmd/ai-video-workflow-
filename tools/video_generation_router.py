@@ -92,7 +92,7 @@ def dispatch_request(
             options["generate_audio"] = request["generate_audio"]
         if "seed" in request:
             options["seed"] = request["seed"]
-        result = submit_video(request["prompt"], options or None)
+        result = submit_video(request["prompt"], options or None, allow_live_submit=True)
     else:
         # These routes package work for an external agent/runtime; they do not submit
         # a provider task and must never be reported as a completed generation.
