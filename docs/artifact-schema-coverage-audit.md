@@ -1,0 +1,53 @@
+# Artifact Payload Schema Coverage Audit
+
+Audit scope: current module catalog and the JSON Schema registry used by `tools.validate_artifact`.
+
+## Summary
+
+- Unique declared output artifact types: **42**
+- Types with catalog schema mappings: **16**
+- Types without a catalog schema mapping: **26**
+- Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
+
+## Unmapped output types by module
+
+| Module | Types without registered schemas |
+|---|---|
+| M01 — Story Design | `story_concept`, `narrative_outline`, `scene_breakdown`, `character_motivation_map`, `dialogue_script`, `causal_chain`, `narrative_constraints` |
+| M02 — Character Design | `character_bible`, `voice_identity_spec` |
+| M03 — Cinematography Design | `lighting_plan` |
+| M04 — Video Prompt Engineering | `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, `model_compatibility_report` |
+| M05 — Audio Design | `dialogue_track_plan`, `audio_asset`, `audio_mix_spec` |
+| M06 — Editing and Assembly | `edit_decision_list`, `edited_video`, `audio_mix`, `sync_report`, `export_manifest` |
+| M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
+
+## Registered schema-backed types
+
+- `shot_list` → `contracts/shot-spec.schema.json`
+- `camera_plan` → `contracts/shot-spec.schema.json`
+- `spatial_continuity_map` → `contracts/shot-spec.schema.json`
+- `character_continuity_sheet` → `contracts/character-continuity.schema.json`
+- `prop_state_ledger` → `contracts/character-continuity.schema.json`
+- `audio_cue_sheet` → `contracts/audio-cue.schema.json`
+- `sync_reference_set` → `contracts/audio-cue.schema.json`
+- `edit_timeline` → `contracts/edit-timeline.schema.json`
+- `character_continuity_sequence` → `contracts/continuity-sequence.schema.json`
+- `shot_spatial_sequence` → `contracts/shot-spatial-sequence.schema.json`
+- `cross_shot_continuity_sequence` → `contracts/continuity-sequence.schema.json`
+- `media_sync_report` → `contracts/media-sync-report.schema.json`
+- `media_frame_evidence` → `contracts/media-frame-evidence.schema.json`
+- `media_technical_qc_report` → `contracts/media-technical-qc-report.schema.json`
+- `visual_review_report` → `contracts/visual-review-report.schema.json`
+- `release_gate_report` → `contracts/release-gate-report.schema.json`
+
+## Next schema-engineering priorities
+
+1. Define canonical payload schemas for story causality and dialogue artifacts before adding mappings for M01.
+2. Define a versioned character bible and voice-identity model for M02; retain the existing state/sequence schemas for continuity.
+3. Define lighting-plan semantics for M03 rather than treating a shot-spec schema as an assumed substitute.
+4. Define prompt-package, timed-shot, generation-constraint, and model-capability report structures for M04. The model compatibility report must distinguish verified provider capability from unverified claims.
+5. Define dialogue-track and mix specifications for M05; keep actual audio files as binary assets with provenance and hashes, not JSON payloads.
+6. Define edit decision lists, audio/video assembly manifests, and measured synchronization reports for M06. Keep rendered media binary.
+7. Define evidence-bundle indexing, defect records, test reports, and release decisions for M07. Do not let a report schema turn an unperformed inspection into a PASS.
+
+Do not create placeholder schemas that merely require a generic `content` string and then call them semantic validation. Each schema should encode the actual domain fields, required evidence, units/timebase, provenance, and cross-field invariants used by its skill and validators.
