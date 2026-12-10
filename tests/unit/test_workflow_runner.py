@@ -146,6 +146,14 @@ class WorkflowRunnerTests(unittest.TestCase):
             upstream_modules = {item["source_module_id"] for item in final_envelope["input_artifacts"]}
             self.assertEqual(upstream_modules, set(expected_modules[:-1]))
             self.assertGreaterEqual(len(final_envelope["input_artifacts"]), 20)
+            external_audio_refs = [item for item in final_envelope["input_artifacts"] if item["artifact_type"] == "audio_review_input"]
+            self.assertEqual(len(external_audio_refs), 1)
+            self.assertEqual(external_audio_refs[0]["source_module_id"], "EXTERNAL")
+            self.assertTrue((ROOT / external_audio_refs[0]["content_ref"]).is_file())
+            final_record = json.loads((output / plan["tasks"][-1]["task_id"] / "execution-record.json").read_text(encoding="utf-8"))
+            self.assertEqual(final_record["adapter_metadata"]["audio_review_input_count"], 1)
+            self.assertEqual(final_record["adapter_metadata"]["audio_review_input_sha256"], hashlib.sha256(audio_review_bytes).hexdigest())
+            self.assertIn("audio_review_report", {item["artifact_type"] for item in final_envelope["artifacts"]})
             self.assertEqual(validate("workflow_run_report", report), [])
             self.assertIn("synthetic adapter test is not live AI-provider execution", report["scope_boundary"])
 
