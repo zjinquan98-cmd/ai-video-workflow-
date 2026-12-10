@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #660](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48531527796)  
-**Verified code commit:** `4daedc982d5f0ac02e9ee7de42f0daac4cd7fae7`
+**Latest verified CI run:** [Run #661](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48531802987)  
+**Verified code commit:** `aabd484655998b22ec73fea390f87dea2c6ea7cd`
 
 ## Implemented
 
@@ -301,5 +301,5 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Human review validation and M07 release-time verification check the dense frame bytes and deterministically rebuild the complete manifest using its recorded sampling profile. The default frame cap is 5,000; exceeding it blocks rather than silently dropping evidence.
 - Integrated the temporal evidence builder into `media_acceptance_pipeline` when a source archive is supplied. It creates `temporal-review/temporal-review-manifest.json` and `temporal-review/temporal-review.html`; it does not create human judgments.
 - This is still sampled evidence, not frame-by-frame motion analysis. It cannot independently judge motion coherence, physical plausibility, camera movement, transition quality, prompt adherence or audio. Human playback and review remain mandatory.
-- CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+- Verified by GitHub Actions run #661: 361 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The M07 integration path revalidated temporal evidence on clean and review-required release paths. Fixtures are synthetic and do not constitute a real Muse video review.
 
