@@ -107,6 +107,20 @@ ai-video-workflow/
     └── skill-layout-tests.yml
 ```
 
+## Measured media synchronization
+
+For real rendered media, first mark visual event times during frame-by-frame review. Then run:
+
+```bash
+python -m tools.media_sync_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --markers path/to/reviewed-sync-markers.json \
+  --output path/to/media-sync-report.json
+python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
+```
+
+The analyzer uses ffprobe/ffmpeg to extract the actual audio track and measure RMS onset against reviewer-supplied visual timestamps. It does not infer visual events or measure phoneme-level lip sync. A successful synthetic integration test does not mean a production video has been inspected.
+
 ## Testing
 
 Install development dependencies:
