@@ -134,6 +134,7 @@ class WorkflowEngine:
         """Read repository-relative JSON payloads and validate known schemas."""
         schema_results: list[str] = []
         structure_only: list[str] = []
+        binary_integrity_only: list[str] = []
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
@@ -164,22 +165,32 @@ class WorkflowEngine:
                 )
             try:
                 raw_bytes = candidate.read_bytes()
+            except OSError as exc:
+                raise WorkflowError(
+                    f"artifact {artifact_id} content_ref cannot be read: {exc}"
+                ) from exc
+            expected_hash = artifact.get("sha256")
+            if expected_hash and hashlib.sha256(raw_bytes).hexdigest().lower() != expected_hash.lower():
+                raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
+            schema_path = schema_paths.get(artifact["artifact_type"])
+            media_type = artifact.get("media_type", "").lower()
+            is_json = bool(schema_path) or media_type == "application/json" or media_type.endswith("+json") or candidate.suffix.lower() == ".json"
+            if not is_json:
+                binary_integrity_only.append(artifact_id)
+                continue
+            try:
                 payload = json.loads(raw_bytes.decode("utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise WorkflowError(
                     f"artifact {artifact_id} content_ref is not readable UTF-8 JSON: {exc}"
                 ) from exc
             if not isinstance(payload, dict):
                 raise WorkflowError(f"artifact {artifact_id} payload root must be a JSON object")
-            expected_hash = artifact.get("sha256")
-            if expected_hash and hashlib.sha256(raw_bytes).hexdigest().lower() != expected_hash.lower():
-                raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
             payload_project = payload.get("project_id")
             if payload_project is not None and payload_project != envelope["project_id"]:
                 raise WorkflowError(
                     f"artifact {artifact_id} payload project_id does not match producer envelope"
                 )
-            schema_path = schema_paths.get(artifact["artifact_type"])
             if schema_path:
                 schema_name = schema_names.get(Path(schema_path).name)
                 if not schema_name:
@@ -198,6 +209,7 @@ class WorkflowEngine:
         return {
             "schema_validated_artifact_ids": schema_results,
             "structure_only_artifact_ids": structure_only,
+            "binary_integrity_only_artifact_ids": binary_integrity_only,
         }
 
     def check_module_readiness(
