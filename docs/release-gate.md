@@ -43,6 +43,9 @@ Add the archive directory when running M07:
 --shot-acceptance-dir runs/archive/PROJECT_ID
 ```
 
+
+The per-shot acceptance gate fails closed on unsafe or duplicate shot IDs, malformed media hashes/paths, symlinked evidence, missing files, paths outside the project archive, and archive SHA-256 mismatches. Shot IDs must be safe filesystem identifiers. Archived media paths are checked against the resolved project archive root.
+
 The per-shot check validates measured aspect ratio, minimum resolution, and requested audio-stream presence. It does not replace frame-level visual review or continuity review.
 
 ## Acceptance boundary
