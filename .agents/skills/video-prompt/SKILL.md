@@ -921,3 +921,13 @@ When the target is Seedance, do not treat all generation tasks as one prompt mod
 Use the detailed, maintained guidance in [Seedance Model Adapter](../../docs/seedance-model-adapter.md). It covers task-specific prompt structures, asset-role mapping, preserve/transform rules, timecoded action design, camera and audio instructions, version/interface safeguards, and creator-facing output.
 
 Default to a copy-ready Chinese prompt for Chinese-language users. Use the shortest structure that preserves the creative intent; do not force full engineering artifacts into ordinary prompt requests. Never invent Seedance version limits or UI/API parameters, and never claim a prompt has passed generated-media validation without inspecting the actual output.
+
+## Audio-stage coordination and final prompt revision
+
+M04 is responsible for the visual/action timeline and the initial timed prompt package. It may carry only dialogue wording and sound intent already supplied or approved by the user/story source; do not invent final mix design or claim audio-engineering approval.
+
+M05 consumes M04's `timed_shot_instruction` and `generation_constraints`, together with M01's dialogue/story constraints and M02's voice identity, to produce the authoritative `audio_cue_sheet`. If the target workflow uses post-produced audio, M04 remains unchanged and M05 hands its cues to M06.
+
+If the target video generator is explicitly selected to generate native audio from the prompt, M05 may return its approved `audio_cue_sheet` to M04 through the conditional catalog handoff. M04 then performs a controlled final prompt revision: incorporate only the cues that the exact model/interface supports, preserve approved dialogue wording, speaker identity, visual actions, shot timing, and story decisions, increment the `video_prompt_package` version, and list the M05 cue-sheet artifact in `input_artifacts`. Do not paste post-production mix instructions into a native-generation prompt. If the model's native-audio capability is unknown or unsupported, do not run this revision; mark the native-audio requirement UNKNOWN/BLOCKED as appropriate and use the post-production route.
+
+This is a deliberate M04 → M05 → M04 revision loop for native-audio projects, not permission for M05 to overwrite M04 or for M04 to rewrite M01/M02 decisions. If the approved cue sheet changes after final compilation, issue another versioned M04 revision and retain the prior artifacts for traceability.
