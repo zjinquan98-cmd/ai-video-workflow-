@@ -119,6 +119,23 @@ class ShotRequestBuilderTests(unittest.TestCase):
             with self.assertRaisesRegex(ShotBuildError, "M04 artifact SHA-256"):
                 compile_m04_artifact(m04, m05, root / "out.json")
 
+    def test_preserves_m04_canonical_prompt_verbatim_before_appended_context(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            canonical_prompt = "  First line stays exact.\nSecond line stays exact.  \n"
+            shot = {
+                "shot_id": "shot-001",
+                "platform": "muse",
+                "prompt": canonical_prompt,
+                "continuity_context": CONTEXT,
+            }
+            m04, _, _ = fixtures(root, payload={"schema_version": "1.0.0", "shots": [shot]})
+            _, m05, _ = fixtures(root / "audio")
+            output = root / "compiled.json"
+            requests = compile_m04_artifact(m04, m05, output)
+            self.assertTrue(requests[0]["prompt"].startswith(canonical_prompt))
+            self.assertIn("[SHOT-SPECIFIC CONTINUITY CONTRACT]", requests[0]["prompt"])
+
     def test_rejects_missing_visual_continuity_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
