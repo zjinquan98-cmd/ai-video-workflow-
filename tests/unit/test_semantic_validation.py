@@ -123,5 +123,29 @@ class SemanticValidationTests(unittest.TestCase):
         self.assertTrue(validate("shot_spatial_sequence", invalid))
 
 
+    def test_video_generation_requests_uses_manifest_schema(self):
+        valid = {
+            "schema_version": "1.0.0",
+            "shots": [{
+                "shot_id": "shot-001",
+                "platform": "muse",
+                "prompt": "A continuous handheld family video.",
+                "continuity_context": {
+                    "character_identity_and_state": "Same adult character throughout.",
+                    "wardrobe_and_accessories": "Same gray shirt and dark trousers.",
+                    "props_and_ownership": "White cup remains in the right hand.",
+                    "spatial_blocking": "Moves from kitchen toward hallway.",
+                    "camera_and_lens": "Handheld camera, fixed field of view.",
+                    "lighting_and_exposure": "Warm kitchen light, darker hallway.",
+                    "audio_and_sync": "Footsteps align with visible steps.",
+                    "continuity_constraints": "No cuts or prop teleportation."
+                }
+            }]
+        }
+        self.assertEqual(validate("video_generation_requests", valid), [])
+        invalid = {"schema_version": "1.0.0", "shots": [{"shot_id": "shot-001"}]}
+        self.assertTrue(validate("video_generation_requests", invalid))
+
+
 if __name__ == "__main__":
     unittest.main()
