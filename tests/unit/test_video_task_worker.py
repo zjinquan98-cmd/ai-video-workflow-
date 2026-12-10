@@ -298,7 +298,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 ],
             }), encoding="utf-8")
 
-            def fake_archive(source, archive_root, project_id, shot_id, platform, provider_task_id):
+            def fake_archive(source, archive_root, project_id, shot_id, platform, provider_task_id, **kwargs):
                 target = archive_root / project_id / shot_id / "source.mp4"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(source.read_bytes())
