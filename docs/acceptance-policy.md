@@ -197,3 +197,7 @@ A final media release decision must be derived from a single report that joins:
 - Matching source-video SHA-256 across all media reports.
 
 Use `tools/release_gate.py`. A release-gate PASS is valid only when all required checks pass. REVIEW_REQUIRED, BLOCKED, NOT RUN, and FAIL must remain distinct. Synthetic integration success validates the gate implementation, not a production video's content.
+
+## External module execution adapter
+
+A provider-neutral executor may launch a configured external agent process, but a synthetic adapter fixture is not a real AI-service integration. A model-backed module execution may be marked PASS only when the configured provider/agent identity, input artifacts, execution record, returned envelope, output artifact files, and validation evidence are available and tied to the same task. The executor itself does not establish the identity or correctness of the external service.
