@@ -35,6 +35,7 @@ SCHEMAS = {
     "narrative_outline": ROOT / "contracts/narrative-outline.schema.json",
     "scene_breakdown": ROOT / "contracts/scene-breakdown.schema.json",
     "character_motivation_map": ROOT / "contracts/character-motivation-map.schema.json",
+    "story_concept": ROOT / "contracts/story-concept.schema.json",
 }
 
 
