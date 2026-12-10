@@ -8,6 +8,7 @@ from unittest.mock import patch
 from tools.m06_export_evidence import (
     M06ExportEvidenceError,
     build_m06_export_evidence,
+    _write_json_new,
 )
 
 
@@ -59,6 +60,19 @@ class M06ExportEvidenceTests(unittest.TestCase):
         edited, manifest = self.build(media)
         self.assertEqual(manifest["delivery"]["audio_codec"], "none")
         self.assertEqual(edited["media_type"], "video/mp4")
+
+    def test_rejects_output_path_through_symlinked_parent(self):
+        real_dir = self.root / "real-output"
+        real_dir.mkdir()
+        linked_dir = self.root / "linked-output"
+        try:
+            linked_dir.symlink_to(real_dir, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("directory symlinks are unavailable on this runner")
+        output = linked_dir / "evidence.json"
+        with self.assertRaisesRegex(M06ExportEvidenceError, "output path must not traverse symlinks"):
+            _write_json_new(output, {"status": "BUILT"})
+        self.assertFalse((real_dir / "evidence.json").exists())
 
     def test_rejects_video_outside_workspace(self):
         outside = self.root / "outside.mp4"
