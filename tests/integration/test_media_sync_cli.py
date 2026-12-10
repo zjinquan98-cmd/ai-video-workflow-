@@ -89,6 +89,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(len(manifest["samples"][0]["sha256"]), 64)
         self.assertEqual(manifest["samples"][0]["width"], 160)
         self.assertEqual(manifest["samples"][0]["height"], 120)
+        self.assertEqual(manifest["video_sha256"], __import__("hashlib").sha256(self.video.read_bytes()).hexdigest())
 
         categories = (
             "character_identity", "wardrobe", "prop_continuity", "screen_direction",
@@ -131,6 +132,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         report = json.loads(output_path.read_text(encoding="utf-8"))
         self.assertEqual(report["status"], "REVIEW_REQUIRED")
+        self.assertEqual(report["video_sha256"], __import__("hashlib").sha256(self.video.read_bytes()).hexdigest())
         self.assertGreater(report["finding_count"], 0)
         self.assertTrue(report["findings"]["black_segments"])
         self.assertTrue(report["findings"]["silence_segments"])
@@ -140,6 +142,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["measurement_method"], "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker")
+        self.assertEqual(report["video_sha256"], __import__("hashlib").sha256(self.video.read_bytes()).hexdigest())
         self.assertTrue(report["results"][0]["detection"]["detected"])
         self.assertLessEqual(abs(report["results"][0]["deviation_from_expected_ms"]), 100)
         self.assertIn("ffmpeg", report["media"]["tool_versions"])
