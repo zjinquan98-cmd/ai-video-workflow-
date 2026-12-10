@@ -73,6 +73,8 @@ def _validate_prompt_length(prompt: str) -> None:
         raise KlingAdapterError("prompt exceeds Kling 4.0 mixed-language character limit")
 
 def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
+    if options is not None and not isinstance(options, dict):
+        raise KlingAdapterError("options must be a JSON object")
     values=options or {}
     allowed={"aspect_ratio","duration","resolution","generate_audio","dynamic_range"}
     unknown=set(values)-allowed
@@ -81,7 +83,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
     settings={}
     ratio=values.get("aspect_ratio")
     if ratio is not None:
-        if ratio not in {"21:9","16:9","9:16","1:1","4:3","3:4","adaptive"}:
+        if not isinstance(ratio, str) or ratio not in {"21:9","16:9","9:16","1:1","4:3","3:4","adaptive"}:
             raise KlingAdapterError("unsupported Kling aspect_ratio")
         settings["aspect_ratio"]=ratio
     duration=values.get("duration")
@@ -91,7 +93,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
         settings["duration"]=duration
     resolution=values.get("resolution")
     if resolution is not None:
-        if resolution not in {"720p","1080p","4k"}:
+        if not isinstance(resolution, str) or resolution not in {"720p","1080p","4k"}:
             raise KlingAdapterError("Kling resolution must be 720p, 1080p, or 4k")
         settings["resolution"]=resolution
     if "generate_audio" in values:
@@ -100,7 +102,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
         settings["audio"]="native" if values["generate_audio"] else "off"
     dynamic=values.get("dynamic_range")
     if dynamic is not None:
-        if dynamic not in {"sdr","hdr"}:
+        if not isinstance(dynamic, str) or dynamic not in {"sdr","hdr"}:
             raise KlingAdapterError("dynamic_range must be sdr or hdr")
         if dynamic=="hdr" and resolution not in {"1080p","4k"}:
             raise KlingAdapterError("Kling HDR requires 1080p or 4k resolution")
