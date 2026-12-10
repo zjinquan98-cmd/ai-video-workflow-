@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #692](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48542147468) — PASS (374 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
-**CI-tested commit:** `c5d56f5ed765422592a3dea79da3cc34965c087a`  
+**Latest full CI run:** [Run #694](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48543313210) — PASS (374 unit/artifact tests, 9 FFmpeg integration tests, continuity scale stress test PASS).  
+**CI-tested commit:** `06dcca8a0b678564a20979b49b1de172bd4c30a2`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -331,6 +331,7 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - The current validator supports the first audio stream (ordinal 0). It verifies evidence binding and checklist completeness, not reviewer identity, honesty, or the correctness of subjective judgments. It does not replace measured A/V onset, stream integrity, loudness/clipping analysis, or direct playback.
 - Updated both release-gate integration fixtures to include explicitly synthetic audio-review inputs. These fixtures prove gate wiring only and are not real human listening evidence.
 - CI #692 passed on `c5d56f5ed765422592a3dea79da3cc34965c087a`: 374 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS. The run is [here](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48542147468).
+- Added a regression assertion that omitting either half of the audio-review evidence pair leaves the aggregate release status NOT RUN. CI #693 exposed a temporary-directory variable typo in that new test; it was corrected without weakening the assertion. Follow-up CI #694 passed on `06dcca8a0b678564a20979b49b1de172bd4c30a2`: 374 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS. [Run #694](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48543313210).
 - This closes an automated gate-coverage gap only. Actual final-video human listening and visual review remain NOT VERIFIED; Stage 7 remains OPEN.
 
 ## Stage 6 — platform workflow acceptance status (2026-12-10)
