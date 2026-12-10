@@ -117,7 +117,32 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
                               "Ark bearer token must never be sent to the external media host")
             self.assertTrue(dest.exists())
             self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
-            self.assertEqual(len(result["sha256"]), 64)
+            self.assertEqual(result["sha256"], hashlib.sha256(b"fake-video-bytes").hexdigest())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
+    def test_download_rejects_empty_body_and_oversized_content_length(self):
+        from unittest.mock import patch
+        class Response:
+            def __init__(self, headers, data=b""):
+                self.headers, self.data = headers, data
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                chunk, self.data = self.data[:size], self.data[size:]
+                return chunk
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "empty.mp4"
+            with patch("adapters.volcengine_video.urlopen", return_value=Response({})):
+                with self.assertRaisesRegex(VideoAdapterError, "empty"):
+                    download_video("https://media.example.test/empty.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+            with patch("adapters.volcengine_video.urlopen",
+                       return_value=Response({"Content-Length": str(500 * 1024 * 1024 + 1)})):
+                with self.assertRaisesRegex(VideoAdapterError, "500 MiB"):
+                    download_video("https://media.example.test/large.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
 
     def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
         from unittest.mock import patch
