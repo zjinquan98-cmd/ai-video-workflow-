@@ -104,7 +104,7 @@
         "dynamic_range": "unsupported"
       },
       "constraints": [
-        "Only first_frame_path is accepted; generic reference_assets are rejected."
+        "Accepts one first-frame image via first_frame_path or one reference_assets item of kind first_frame; other reference asset kinds are unsupported."
       ]
     },
     "volcengine_ark": {
