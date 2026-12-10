@@ -88,7 +88,8 @@
         "release_decision",
         "media_sync_report",
         "media_frame_evidence",
-        "media_technical_qc_report"
+        "media_technical_qc_report",
+        "visual_review_report"
       ]
     }
   ],
@@ -256,6 +257,7 @@
     "cross_shot_continuity_sequence": "contracts/continuity-sequence.schema.json",
     "media_sync_report": "contracts/media-sync-report.schema.json",
     "media_frame_evidence": "contracts/media-frame-evidence.schema.json",
-    "media_technical_qc_report": "contracts/media-technical-qc-report.schema.json"
+    "media_technical_qc_report": "contracts/media-technical-qc-report.schema.json",
+    "visual_review_report": "contracts/visual-review-report.schema.json"
   }
 }
