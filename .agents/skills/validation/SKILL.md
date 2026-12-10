@@ -289,3 +289,13 @@ python -m tools.module_executor \
 ```
 
 The executor provides the canonical skill instructions and declared inputs, validates the returned envelope against the module catalog, and persists JSON outputs with SHA-256 hashes. It uses a no-shell argv protocol. The adapter inherits environment variables but the executor does not save credentials. A synthetic adapter test is not proof of a real AI provider integration.
+
+## Executor-side trusted release decision
+
+When M07 is executed through `tools.module_executor`, an adapter-generated `release_gate_report` is not authoritative. A PASS execution must receive exactly one EXTERNAL input artifact of type `release_gate_execution_manifest`, validated by `contracts/release-gate-execution-manifest.schema.json`.
+
+Use `examples/release-gate-execution-manifest.example.json` as the field template. Replace every placeholder with the actual project/video identity and repository-workspace-relative evidence paths. The video path is intentionally absent from this manifest: the executor resolves the final MP4 only from M06's hash-verified `edited_video` input and cross-checks the matching `export_manifest`.
+
+The executor compares M07 evidence payloads with their independently addressed files, then calls `tools.release_gate.build_release_report()` itself. It replaces the adapter's claimed release report with this trusted result. A missing manifest, missing evidence, path escape, changed input, or any non-PASS trusted check blocks M07 PASS.
+
+The standalone `python -m tools.release_gate` command remains available for local/manual preparation and diagnostics. Its output alone does not bypass executor-side trusted execution when M07 is run through the module executor.
