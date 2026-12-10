@@ -718,3 +718,14 @@ python -m tools.validate_artifact --schema character_bible --input path/to/chara
 
 The canonical character bible records stable character IDs, role, age range, physical profile, distinctive features, voice profile, personality, behavioral patterns, relationships, identity anchors, and evidence references. Character IDs and identity anchors must be unique; relationship targets must resolve to another declared character and cannot point to the character itself. This validates referential integrity and required identity fields, not whether a generated face or voice actually matches the bible. Visual and audio matching remain downstream media-review responsibilities.
 
+
+## Machine-Validated Voice Identity Specification
+
+For each canonical `voice_identity_spec`, validate with:
+
+```bash
+python -m tools.validate_artifact --schema voice_identity_spec --input path/to/voice-identity-spec.json
+```
+
+A voice identity is a stable production specification, not merely an emotion label. Record language/accent, perceived age, pitch range, timbre, resonance, articulation, speech rhythm, emotional baseline, pronunciation rules, consistency anchors, avoidance rules, reference basis, and optional sample asset references. Each character receives one canonical voice identity per project specification; IDs and anchors must be unique. The schema cannot determine whether a synthesized voice actually matches the reference; that requires listening review of generated audio.
+
