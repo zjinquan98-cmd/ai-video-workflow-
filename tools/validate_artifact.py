@@ -24,6 +24,8 @@ SCHEMAS = {
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
     "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
     "media_sync_report": ROOT / "contracts/media-sync-report.schema.json",
+    "frame_sample_plan": ROOT / "contracts/frame-sample-plan.schema.json",
+    "media_frame_evidence": ROOT / "contracts/media-frame-evidence.schema.json",
 }
 
 
