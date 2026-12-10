@@ -607,5 +607,8 @@ Translate the story into camera instructions that a creator can understand and p
 - For casual, documentary, or home-video requests, preserve imperfect handheld operation, plausible autofocus/exposure behavior, natural available light, and unposed timing when appropriate. Do not apply a glossy cinema look by default.
 - Do not generate a full shot-spatial data package for a one-shot task unless the user asks for it or continuity risk requires it.
 
+
+- For a one-shot task, keep the camera plan concise. If the task proceeds through the typed M04/M06/M07 pipeline, emit only the minimum valid one-shot shot/context record required by the catalog, with empty non-applicable fields as the schema requires; do not build a multi-shot spatial package.
+
 Creator-facing delivery: shot-by-shot camera plan in plain language, followed by a compact camera/lighting continuity lock for the final prompt.
 
