@@ -122,7 +122,7 @@ class TemporalReviewTests(unittest.TestCase):
         review["assessments"] = []
         review_path.write_text(json.dumps(review), encoding="utf-8")
         with self._patches()[3]:
-            with self.assertRaisesRegex(TemporalReviewError, "cover every clip exactly once"):
+            with self.assertRaisesRegex(TemporalReviewError, "contract invalid"):
                 validate_temporal_review(
                     self.output / "temporal-review-manifest.json", review_path
                 )
