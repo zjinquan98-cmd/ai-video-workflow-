@@ -1,4 +1,5 @@
 """Tests for normalized video request routing; no live provider calls."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -194,6 +195,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
     def test_router_record_preserves_canonical_request_and_contract_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("muse")
+            request["prompt"] = "  A continuous handheld cinematic shot.\\nKeep exact spacing.  "
             request["audio_cue_ids"] = ["ambience-01"]
             request["continuity_context"] = {
                 "character_identity_and_state": "same person",
@@ -207,6 +209,13 @@ class VideoGenerationRouterTests(unittest.TestCase):
             }
             record = dispatch_request(request, Path(tmp) / "muse.json")
         self.assertEqual(record["canonical_request"], request)
+        expected_prompt_hash = hashlib.sha256(request["prompt"].encode("utf-8")).hexdigest()
+        expected_request_hash = hashlib.sha256(
+            json.dumps(request, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(record["canonical_prompt_sha256"], expected_prompt_hash)
+        self.assertEqual(record["request_sha256"], expected_request_hash)
+        self.assertNotEqual(record["canonical_prompt_sha256"], record["request_sha256"])
         self.assertEqual(record["provider_capability_contract"]["schema_version"], "1.0.0")
         self.assertEqual(len(record["provider_capability_contract"]["sha256"]), 64)
 
