@@ -155,8 +155,10 @@ button{min-height:44px;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #77aaf0;outline-offset:2px}
 #jump-target{max-width:100%;min-height:44px}
 #draft-status{min-height:20px;padding-top:4px}
+main>section,article[id^="frame-"]{scroll-margin-top:140px}
 @media(max-width:640px){
  header{padding:8px 10px}
+ main>section,article[id^="frame-"]{scroll-margin-top:250px}
  header .bar{gap:7px}
  header .bar>div:first-child{flex:1 1 100%;min-width:0}
  header .bar>button{flex:1 1 calc(50% - 8px);padding:10px 8px;font-size:14px}
