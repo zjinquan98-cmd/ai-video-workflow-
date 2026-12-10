@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132)  
-**Verified commit:** `18f178cb7404608b09391b00465840ec2908aab8`
+**Latest verified CI run:** [Run #377](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477132397)  
+**Verified commit:** `9b9fd68482244ddf385868ee0ebf2b80cdd7dd5e`
 
 ## Implemented
 
@@ -88,8 +88,8 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 228 tests | [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #373](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48476791132) |
+| Complete unit suite | PASS — 232 tests | [Run #377](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477132397) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #377](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48477132397) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
 | Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.401 seconds | Run #373 |
 
