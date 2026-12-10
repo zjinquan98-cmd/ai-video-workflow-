@@ -115,9 +115,24 @@ python -m tools.video_task_worker complete-manual-batch \
   --archive-root runs/archive
 ```
 
-The manifest contract is `contracts/manual-media-import-manifest.schema.json`. Each entry contains exactly `task_id` and a path relative to `--media-root`. The importer preflights the complete mapping before archiving: every task must exist and be a Muse/LibTV `MANUAL_HANDOFF`, task IDs and source files must be unique, and every source must be a regular non-symlink file contained under the media root. Absolute paths, parent traversal, symlink components, unknown tasks, and already-completed/non-manual tasks are rejected before any item is processed.
+The manifest contract is `contracts/manual-media-import-manifest.schema.json`. It supports both the legacy single-file entry (`task_id` plus `video_file`) and a multi-asset entry (`task_id` plus an ordered `assets` array). The multi-asset form is intended for a generated source plus edited derivatives from the same shot. Example:
 
-After preflight, files are archived and probed one by one, per-shot metadata acceptance reports are generated, and each successful item is linked to its exact task. A runtime failure on one shot does not discard prior successful imports; the command reports `PARTIAL` and exits nonzero if any item fails. Queue `SUCCEEDED` means a real file was archived and linked; the separate `acceptance_status` may still be `REVIEW_REQUIRED` and does not mean the video passed visual/narrative review or the final M07 release gate. This import path makes no provider API calls and creates no provider task IDs.
+```json
+{
+  "schema_version": "1.0.0",
+  "entries": [{
+    "task_id": "project-001::shot-001",
+    "assets": [
+      {"video_file": "shot-001-source-10s.mp4", "asset_id": "source", "asset_version": "1", "asset_role": "source"},
+      {"video_file": "shot-001-cut-5s.mp4", "asset_id": "cut-5s", "asset_version": "1", "asset_role": "derivative", "parent_asset_id": "source"}
+    ]
+  }]
+}
+```
+
+The importer preflights the complete mapping before archiving: every task must exist and be a Muse/LibTV `MANUAL_HANDOFF`, task IDs and files must be unique, paths must remain under the media root without symlinks, every multi-asset entry must contain exactly one first-position source, and each derivative must reference an earlier or already archived parent. The source and derivative receive separate asset IDs, manifests and SHA-256 values; the derivative manifest records the parent's SHA-256. Existing matching assets can be reused on retry, but conflicting bytes or metadata block the import.
+
+The generation task is marked `SUCCEEDED` once all its assets are archived. Request metadata acceptance is evaluated against the source asset only; derivative/render assets are explicitly `NOT RUN` for that generation-task acceptance and must be evaluated against their actual edit timeline and media QC. A runtime failure on one task does not discard prior successful imports; the command reports `PARTIAL` and exits nonzero if any item fails. Queue `SUCCEEDED` does not mean the derivative passed visual/narrative review or the final M07 release gate. This import path makes no provider API calls and creates no provider task IDs.
 
 ## Queue concurrency and paid-dispatch safety
 
