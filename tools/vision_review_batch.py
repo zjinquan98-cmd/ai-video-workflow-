@@ -271,6 +271,7 @@ def _write_combined_candidates(
         manifest["human_decision_template_file"] = template_path.name
 
 
+    packet = _read_json(source_packet_path)
     if frame_manifest_path is None:
         manifest["human_review_workspace_status"] = "NOT_GENERATED_MANIFEST_REQUIRED"
         manifest["human_review_workspace_note"] = "Supply --manifest with the exact frame manifest to generate the offline browser worksheet."
