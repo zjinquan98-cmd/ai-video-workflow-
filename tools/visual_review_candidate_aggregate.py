@@ -263,9 +263,9 @@ def aggregate_candidates(
             {
                 "candidate_index": index,
                 "sample_id": finding["sample_id"],
-                "shot_id": finding["evidence_locator"]["shot_id"],
-                "timestamp_seconds": finding["evidence_locator"]["timestamp_seconds"],
-                "purpose": finding["evidence_locator"]["purpose"],
+                "shot_id": frame_index[finding["sample_id"]].get("shot_id"),
+                "timestamp_seconds": frame_index[finding["sample_id"]].get("timestamp_seconds"),
+                "purpose": frame_index[finding["sample_id"]].get("purpose"),
                 "category": finding["category"],
                 "observation": finding["observation"],
                 "evidence_detail": finding["evidence_detail"],
