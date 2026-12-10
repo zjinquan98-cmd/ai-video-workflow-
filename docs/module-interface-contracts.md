@@ -145,3 +145,21 @@ The continuity handoff is deliberately split by module ownership:
 ## Deterministic M02/M03 Merge
 
 M04 uses `python -m tools.merge_continuity_sequence --character-input <M02.json> --spatial-input <M03.json> --output <combined.json>` to create `cross_shot_continuity_sequence`. The merger checks source schemas, project ID equality, exact ordered shot ID equality, one shot spec and one context per shot, then runs the full continuity engine before atomically writing and re-reading the result. Existing outputs are protected unless `--overwrite` is supplied. M04 then runs the final `--require-complete` gate.
+
+
+## Aggregate Module Readiness Gate
+
+A successful single producer-to-consumer handoff does not prove that a module has received every required upstream input. Before starting a structured module task, run the aggregate readiness gate with one producer envelope for every required upstream module:
+
+```bash
+python -m tools.workflow_engine check-readiness \
+  --producer-envelope path/to/M02-envelope.json \
+  --producer-envelope path/to/M03-envelope.json \
+  --consumer M04
+```
+
+The gate reads all incoming catalog edges for the selected consumer, validates each producer envelope, requires producer status `PASS`, rejects duplicate/unexpected producers, verifies all required artifact types, and requires a consistent `project_id` across the supplied envelopes. It returns `PASS` only when every unconditional upstream dependency is present.
+
+Conditional incoming edges remain optional unless their condition is explicitly set to JSON boolean `true` in the optional `--context` JSON object. For M04, the M05 audio cue-sheet producer is therefore not required for post-produced audio; it becomes required only when native-audio generation is selected and the exact model/interface capability has been verified. Unknown condition keys and non-boolean condition values are rejected.
+
+This command is a readiness gate, not a module executor. A PASS confirms the declared upstream envelope/artifact-type prerequisites only; it does not validate referenced artifact file contents, invoke a creative skill, generate media, or establish visual/audio quality. Continue to run the domain schema validators and module-specific tools described below.
