@@ -46,6 +46,23 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 )
 
 
+    def test_required_release_input_rejects_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-inputs"
+            real.mkdir()
+            (real / "actual.mp4").write_bytes(b"placeholder")
+            linked = root / "linked-inputs"
+            try:
+                linked.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            with self.assertRaisesRegex(ReleaseGateError, "traverse symlinked parents"):
+                build_release_report(
+                    linked / "actual.mp4", root / "continuity.json", root / "frames.json",
+                    root / "review.json", root / "sync.json", root / "qc.json",
+                )
+
     def test_release_output_path_guard_detects_symlinked_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
