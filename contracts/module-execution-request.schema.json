@@ -47,7 +47,57 @@
     "input_artifacts": {
       "type": "array",
       "items": {
-        "$ref": "module-envelope.schema.json#/$defs/artifactRef"
+        "$ref": "#/$defs/artifactRef"
+      }
+    }
+  },
+  "$defs": {
+    "artifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "artifact_type",
+        "version",
+        "source_module_id",
+        "source_task_id",
+        "content_ref"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_module_id": {
+          "enum": [
+            "M01",
+            "M02",
+            "M03",
+            "M04",
+            "M05",
+            "M06",
+            "M07"
+          ]
+        },
+        "source_task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_type": {
+          "type": "string"
+        }
       }
     }
   }
