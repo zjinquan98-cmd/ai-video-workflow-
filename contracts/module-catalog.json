@@ -273,6 +273,7 @@
     "causal_chain": "contracts/causal-chain.schema.json",
     "narrative_outline": "contracts/narrative-outline.schema.json",
     "scene_breakdown": "contracts/scene-breakdown.schema.json",
-    "character_motivation_map": "contracts/character-motivation-map.schema.json"
+    "character_motivation_map": "contracts/character-motivation-map.schema.json",
+    "story_concept": "contracts/story-concept.schema.json"
   }
 }
