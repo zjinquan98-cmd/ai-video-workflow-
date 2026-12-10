@@ -44,3 +44,25 @@
 - **NOT RUN:** live public API submission/retrieval.
 
 This evidence records account observations, not a guarantee of present-day service availability.
+
+## Subsequent live generation evidence — 2026-12-10
+
+A later user-reported live account test supersedes the earlier UNKNOWN entry about whether Additional Tokens could fund video generation:
+
+- The weekly free video allowance still displayed **100% used**.
+- The account successfully generated a **10-second source video** and produced a **5-second edited cut**.
+- The Additional Tokens display changed from **999M before** to **997M after** the generation test.
+- The user confirmed that no tokens were purchased, no recharge occurred, and no subscription or cash payment was made.
+- Because the UI rounds the balance to millions, the exact token debit and per-video price remain **UNKNOWN**. The observed display change is not a quote and must not be extrapolated to other durations or tasks.
+- The user supplied shared media URLs, but the reviewer environment could not retrieve the MP4 bytes. The files have therefore not been independently probed, decoded, or visually reviewed in this workflow.
+
+### Updated evidence labels
+
+- **VERIFIED (account/test scoped):** this account completed a 10-second video generation while the weekly free allowance displayed 100% used.
+- **VERIFIED (account/test scoped):** the account's Additional Tokens display changed from 999M to 997M across that test; the user reports no purchase or cash payment.
+- **UNKNOWN:** exact token consumption, exact generation price, and whether the same behavior applies to other durations/models or future sessions.
+- **NOT VERIFIED:** independent retrieval, ffprobe/FFmpeg inspection, frame-level visual review, audio review, and final media acceptance.
+- **NOT AUTHORIZED:** any new generation or other potentially credit-consuming action unless the user explicitly approves that specific action after seeing the estimated impact.
+
+This addendum updates the earlier quota interpretation. It does not turn the observed rounded balance change into a fixed pricing rule.
+
