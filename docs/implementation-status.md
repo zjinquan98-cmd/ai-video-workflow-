@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #223](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48457633052)  
-**Verified commit:** `b833d3977f782a4823498e0ed30342492754f17a`
+**Latest verified CI run:** [Run #243](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48458793005)  
+**Verified commit:** `8c6db8c17ccd2c8acec61169c02d49e2854112db`
 
 ## Implemented
 
@@ -19,33 +19,36 @@
 - `tools/merge_continuity_sequence.py` merges M02 character/prop data with M03 spatial shot data, requires matching project IDs and exact ordered shot coverage, validates before writing, persists atomically, and validates the persisted output.
 - M02 -> M03 -> M04 -> M06/M07 typed continuity flow is registered in the module catalog.
 
-### Actual media evidence and technical inspection
-- `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes with SHA-256, and writes a validated evidence manifest.
-- `tools/visual_review_validator.py` binds reviewer-authored visual assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
+### Actual media evidence and inspection
+- `tools/media_hash.py` provides streaming SHA-256 identity for source media.
+- `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
+- `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
-- `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to extract the actual audio track, measures sustained RMS onset, and computes signed audio-minus-reviewer-visual-event offsets against declared tolerance.
+- `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to extract the actual audio track, measures sustained RMS onset, and computes signed audio-minus-reviewer-visual-event offsets against declared tolerance. Reports include the source video's SHA-256.
 - `tools/media_qc_analyzer.py` runs FFmpeg blackdetect, freezedetect, silencedetect, and volumedetect on actual media. Detected intervals produce REVIEW_REQUIRED rather than automatic defects because black, freeze, and silence may be intentional.
-- M07 catalog outputs include `media_frame_evidence`, `visual_review_report`, `media_sync_report`, and `media_technical_qc_report`.
+- `tools/release_gate.py` aggregates structured continuity, visual review, measured A/V onset, technical QC, and source-media identity. It requires matching source-video SHA-256 across frame, sync, and QC evidence, and verifies the visual review references the exact frame manifest.
+- M07 catalog outputs include `media_frame_evidence`, `visual_review_report`, `media_sync_report`, `media_technical_qc_report`, and `release_gate_report`.
 
 ### Evidence contracts
 - Frame plans and manifests: `contracts/frame-sample-plan.schema.json`, `contracts/media-frame-evidence.schema.json`.
 - Human visual review: `contracts/visual-review-input.schema.json`, `contracts/visual-review-report.schema.json`.
 - Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
-- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, and the M02/M03 continuity examples.
+- Release aggregation: `contracts/release-gate-report.schema.json`.
+- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, and M02/M03 continuity examples.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #223 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #223 |
-| Continuity engine, merger, and routing unit tests | PASS | Run #223 |
-| Media sync analyzer, frame sampler, technical QC, and visual review unit tests | PASS | Run #223 |
-| Complete unit suite | PASS — 135 tests | [Run #48457633052](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48457633052) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48457633052](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48457633052) |
-| Integration coverage | PASS — audio onset measurement, missing-event detection, frame extraction/hash manifest, evidence-linked visual review, black/freeze/silence QC | Run #223 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.434 seconds | Run #223 |
+| Seven skill copies synchronized | PASS | Run #243 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #243 |
+| Continuity engine, merger, and routing tests | PASS | Run #243 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #243 |
+| Complete unit suite | PASS — 141 tests | [Run #48458793005](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48458793005) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48458793005](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48458793005) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #243 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 0.971 seconds | Run #243 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
@@ -54,9 +57,9 @@
 | Capability | Current scope | Remaining work |
 |---|---|---|
 | A/V synchronization | Actual audio onset measured against reviewer-authored visual timestamps using configurable RMS threshold | Automatic visual event detection, dialogue recognition, phoneme alignment, lip-sync measurement, long-form drift analysis |
-| Visual continuity review | Real frames extracted and SHA-256 bound to human review records | Automated vision-based semantic review; reviewer judgment is not machine-verified |
-| Technical media QC | Actual black/freeze/silence interval detection and sample-level volume metrics | True-peak, integrated loudness standard compliance, codec artifact/perceptual quality checks |
-| Evidence management | Schema-validated reports and hash-linked frame evidence | Persistent artifact store and automatic live module artifact retrieval |
+| Visual continuity review | Real frames extracted and SHA-256 bound to human review records; release gate checks completeness and provenance | Automated vision-based semantic review; reviewer judgment is not machine-verified |
+| Technical media QC | Actual black/freeze/silence interval detection and sample-level volume metrics | True-peak, integrated loudness compliance, codec artifact/perceptual quality checks |
+| Release aggregation | Evidence identity, continuity, visual review, sync, and technical QC are combined into a single gate | Actual production video run and human disposition of intentional QC findings |
 
 ## Not implemented or not run
 
@@ -73,15 +76,14 @@
 
 ## Run locally
 
-Install Python dependency:
+Install Python dependency and ffmpeg/ffprobe:
 
 ```bash
 python -m pip install -r requirements-dev.txt
+# Install ffmpeg separately and ensure ffmpeg + ffprobe are on PATH.
 ```
 
-Install ffmpeg/ffprobe separately and ensure both are on PATH.
-
-Run all automated checks:
+Run automated checks:
 
 ```bash
 python -m unittest discover -s tests/unit -v
@@ -89,41 +91,15 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-Extract frame evidence:
+The final evidence-aggregated gate requires:
+- M04 complete continuity sequence.
+- M07 frame evidence manifest and matching human visual review report.
+- M07 measured media sync report.
+- M07 technical media QC report.
+- The same video file and SHA-256 across all media evidence.
 
-```bash
-python -m tools.media_frame_sampler \
-  --video path/to/rendered-video.mp4 \
-  --plan path/to/frame-sample-plan.json \
-  --output-dir path/to/frame-evidence
-```
-
-Validate human visual review against those exact frames:
-
-```bash
-python -m tools.visual_review_validator \
-  --manifest path/to/frame-evidence/frame-evidence-manifest.json \
-  --review path/to/visual-review-input.json \
-  --output path/to/visual-review-report.json
-```
-
-Measure audio onset:
-
-```bash
-python -m tools.media_sync_analyzer \
-  --video path/to/rendered-video.mp4 \
-  --markers path/to/reviewed-sync-markers.json \
-  --output path/to/media-sync-report.json
-```
-
-Run technical media QC:
-
-```bash
-python -m tools.media_qc_analyzer \
-  --video path/to/rendered-video.mp4 \
-  --output path/to/media-technical-qc-report.json
-```
+See `docs/release-gate.md` for the complete command and status interpretation.
 
 ## Final acceptance boundary
 
-Frame extraction proves which frame bytes were captured. The visual review validator proves the supplied review covers those exact bytes and categories; it does not prove the reviewer's judgment is correct. Audio onset analysis measures the extracted waveform against reviewer timestamps, not visual timing automatically. Technical QC detects measurable intervals but does not decide whether they are editorially intentional. None of these narrow checks alone constitutes end-to-end media acceptance.
+Frame extraction proves which frame bytes were captured. The visual review validator proves the supplied review covers those exact bytes and categories; it does not prove the reviewer's judgment is correct. Audio onset analysis measures the extracted waveform against reviewer timestamps, not visual timing automatically. Technical QC detects measurable intervals but does not decide whether they are editorially intentional. A release-gate PASS on synthetic fixtures validates the aggregator logic, not a production video's quality.
