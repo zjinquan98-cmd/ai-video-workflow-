@@ -23,6 +23,7 @@ SCHEMAS = {
     "cross_shot_continuity_sequence": ROOT / "contracts/continuity-sequence.schema.json",
     "shot_audio_context": ROOT / "contracts/shot-audio-context.schema.json",
     "shot_spatial_sequence": ROOT / "contracts/shot-spatial-sequence.schema.json",
+    "video_generation_requests": ROOT / "contracts/video-generation-manifest.schema.json",
     "audio_cue": ROOT / "contracts/audio-cue.schema.json",
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
     "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
