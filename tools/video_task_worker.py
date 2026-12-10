@@ -143,9 +143,15 @@ def poll_queued_task(
     downloaded = download_dir / f"{token}.provider.mp4"
     if not downloaded.exists():
         download_video(video_url, downloaded)
-    archived = archive_video(
-        downloaded, archive_root, task["project_id"], task["shot_id"],
-        task["platform"], provider_task_id,
+    archived = _archive_or_reuse_asset(
+        downloaded, archive_root, task,
+        {
+            "asset_id": "source",
+            "asset_version": "1",
+            "asset_role": "source",
+            "parent_asset_id": None,
+            "provider_task_id": provider_task_id,
+        },
     )
     acceptance = evaluate_shot_media(task["request"], archived)
     acceptance_path = _write_or_reuse_acceptance_report(
@@ -193,7 +199,7 @@ def _complete_manual_task_unlocked(
         raise WorkerError(f"task must be MANUAL_HANDOFF, not {task['status']}")
     if task["platform"] not in {"muse", "libtv", "kling"}:
         raise WorkerError("manual completion is only for Muse, LibTV, and Kling web-app handoff tasks")
-    archived = _archive_or_reuse_manual_asset(
+    archived = _archive_or_reuse_asset(
         video_path,
         archive_root,
         task,
@@ -239,7 +245,7 @@ def _sha256_path(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _archive_or_reuse_manual_asset(
+def _archive_or_reuse_asset(
     source: Path,
     archive_root: Path,
     task: dict[str, Any],
@@ -280,6 +286,7 @@ def _archive_or_reuse_manual_asset(
             "asset_role": asset["asset_role"],
             "parent_asset_id": asset.get("parent_asset_id"),
             "platform": task["platform"],
+            "provider_task_id": asset.get("provider_task_id"),
         }
         if any(manifest.get(key) != value for key, value in expected.items()):
             raise WorkerError("existing archived asset identity/role/version conflicts with import manifest")
@@ -336,7 +343,8 @@ def _archive_or_reuse_manual_asset(
                 + ", ".join(sorted(unexpected))
             )
     archived = archive_video(
-        source, archive_root, task["project_id"], task["shot_id"], task["platform"], None,
+        source, archive_root, task["project_id"], task["shot_id"], task["platform"],
+        asset.get("provider_task_id"),
         asset_id=asset["asset_id"],
         asset_version=asset["asset_version"],
         asset_role=asset["asset_role"],
@@ -360,7 +368,7 @@ def _complete_manual_task_assets_unlocked(
     archived_assets = []
     source_archive = None
     for asset in assets:
-        archived = _archive_or_reuse_manual_asset(asset["path"], archive_root, task, asset)
+        archived = _archive_or_reuse_asset(asset["path"], archive_root, task, asset)
         record = {
             "asset_id": archived["asset_id"],
             "asset_version": archived["asset_version"],
@@ -382,7 +390,7 @@ def _complete_manual_task_assets_unlocked(
     if source_archive is None:
         raise WorkerError("multi-asset import must include one source asset")
     acceptance = evaluate_shot_media(task["request"], source_archive)
-    acceptance_path = write_acceptance_report(
+    acceptance_path = _write_or_reuse_acceptance_report(
         acceptance, Path(source_archive["manifest_path"]).with_name("shot-acceptance.json")
     )
     for record in archived_assets:

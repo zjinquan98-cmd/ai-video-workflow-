@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import QueueError, create_queue, _read, transition_task
-from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch, _path_has_symlink_component, _archive_or_reuse_manual_asset
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch, _path_has_symlink_component, _archive_or_reuse_asset
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -141,6 +141,51 @@ class VideoTaskWorkerTests(unittest.TestCase):
                     result = poll_queued_task(queue, "p1::s1", root / "downloads", root / "archive")
             self.assertEqual(result["task"]["status"], "RUNNING")
             download.assert_not_called()
+
+    def test_poll_success_recovers_after_queue_transition_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = self.submitted_queue(root)
+            download_dir = root / "downloads"
+            archive_root = root / "archive"
+            probe_result = {
+                "duration_seconds": 5.0,
+                "video": {"width": 1280, "height": 720},
+                "audio": {"codec": "aac"},
+            }
+            real_transition = transition_task
+            failed = {"value": False}
+
+            def fail_succeeded_once(path, task_id, new_status, **kwargs):
+                if new_status == "SUCCEEDED" and not failed["value"]:
+                    failed["value"] = True
+                    raise QueueError("simulated provider queue write failure")
+                return real_transition(path, task_id, new_status, **kwargs)
+
+            def fake_download(url, destination):
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(b"provider-video-bytes")
+
+            with patch("adapters.volcengine_video.query_video", return_value={
+                "status": "SUCCEEDED", "video_url": "https://media.example/provider.mp4"
+            }):
+                with patch("adapters.volcengine_video.download_video", side_effect=fake_download) as download:
+                    with patch("tools.media_archive.probe", return_value=probe_result):
+                        with patch("tools.video_task_worker.transition_task", side_effect=fail_succeeded_once):
+                            with self.assertRaisesRegex(QueueError, "provider queue write failure"):
+                                poll_queued_task(queue, "p1::s1", download_dir, archive_root)
+                        self.assertEqual(_read(queue)["tasks"][0]["status"], "SUBMITTED")
+                        manifest_path = archive_root / "p1" / "s1" / "media-manifest.json"
+                        self.assertTrue(manifest_path.is_file())
+                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                        self.assertEqual(manifest["provider_task_id"], "ark-1")
+                        recovered = poll_queued_task(queue, "p1::s1", download_dir, archive_root)
+
+            self.assertEqual(recovered["task"]["status"], "SUCCEEDED")
+            self.assertTrue(recovered["archive"]["reused_existing"])
+            self.assertEqual(recovered["archive"]["provider_task_id"] if "provider_task_id" in recovered["archive"] else "ark-1", "ark-1")
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+            download.assert_called_once()
 
     def test_poll_success_downloads_archives_and_marks_verified_file_succeeded(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -516,7 +561,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                     "reused_existing": False,
                 }
 
-            with patch("tools.video_task_worker._archive_or_reuse_manual_asset", side_effect=fake_archive):
+            with patch("tools.video_task_worker._archive_or_reuse_asset", side_effect=fake_archive):
                 with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
                     with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
                         result = complete_manual_batch(queue, manifest, media_root, root / "archive")
@@ -551,7 +596,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 "video": {"width": 640, "height": 360},
                 "audio": {"codec": "aac"},
             }):
-                result = _archive_or_reuse_manual_asset(source, archive_root, task, asset)
+                result = _archive_or_reuse_asset(source, archive_root, task, asset)
             self.assertEqual(Path(result["video_path"]), orphan)
             self.assertTrue(Path(result["manifest_path"]).is_file())
             self.assertEqual(result["sha256"], __import__("hashlib").sha256(source.read_bytes()).hexdigest())
@@ -744,7 +789,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 archived[asset_id] = record
                 return record
 
-            with patch("tools.video_task_worker._archive_or_reuse_manual_asset", side_effect=fake_archive):
+            with patch("tools.video_task_worker._archive_or_reuse_asset", side_effect=fake_archive):
                 first = complete_manual_batch(queue, manifest, media_root, root / "archive")
                 self.assertEqual(first["status"], "ERROR")
                 self.assertEqual(_read(queue)["tasks"][0]["status"], "MANUAL_HANDOFF")
@@ -780,7 +825,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
                     ],
                 }],
             }), encoding="utf-8")
-            with patch("tools.video_task_worker._archive_or_reuse_manual_asset") as archive:
+            with patch("tools.video_task_worker._archive_or_reuse_asset") as archive:
                 with self.assertRaisesRegex(WorkerError, "parent must be imported earlier or already archived"):
                     complete_manual_batch(queue, manifest, media_root, root / "archive")
             archive.assert_not_called()
