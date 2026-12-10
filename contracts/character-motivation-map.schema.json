@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/character-motivation-map.schema.json",
+  "title": "Character Motivation Map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "map_id",
+    "characters"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "map_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "character_id",
+          "dramatic_role",
+          "external_objective",
+          "internal_need",
+          "conscious_motivation",
+          "fear",
+          "beliefs",
+          "stakes",
+          "constraints",
+          "knowledge_state",
+          "decision_logic",
+          "conflicts",
+          "arc_start_state",
+          "arc_target_state",
+          "evidence_ref"
+        ],
+        "properties": {
+          "character_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dramatic_role": {
+            "enum": [
+              "protagonist",
+              "antagonist",
+              "supporting",
+              "catalyst",
+              "witness",
+              "other"
+            ]
+          },
+          "external_objective": {
+            "type": "string",
+            "minLength": 1
+          },
+          "internal_need": {
+            "type": "string",
+            "minLength": 1
+          },
+          "conscious_motivation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fear": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beliefs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "stakes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "knowledge_state": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "fact",
+                "source_ref",
+                "known_from_sequence"
+              ],
+              "properties": {
+                "fact": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "known_from_sequence": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "decision_logic": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "trigger",
+                "perceived_options",
+                "chosen_action",
+                "rationale",
+                "expected_consequence"
+              ],
+              "properties": {
+                "trigger": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "perceived_options": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "chosen_action": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rationale": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "expected_consequence": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "conflict_type",
+                "opposing_force",
+                "description"
+              ],
+              "properties": {
+                "conflict_type": {
+                  "enum": [
+                    "internal",
+                    "external",
+                    "relational",
+                    "social",
+                    "environmental",
+                    "other"
+                  ]
+                },
+                "opposing_force": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "arc_start_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arc_target_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
