@@ -81,7 +81,8 @@ class VisualReviewHtmlIntegrationTests(unittest.TestCase):
             embedded = payload["frames"]["s01"]["image_data_url"].split(",", 1)[1]
             self.assertEqual(base64.b64decode(embedded), image_bytes)
             self.assertEqual(payload["frames"]["s01"]["sha256"], digest)
-            self.assertIn("network_requests", page)
+            self.assertIn("default-src 'none'", page)
+            self.assertNotIn("https://", page)
 
 
 if __name__ == "__main__":
