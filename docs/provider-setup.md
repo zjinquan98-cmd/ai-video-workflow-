@@ -143,3 +143,21 @@ codex plugin add libtv@libtv
 Then create a new Codex task and complete the LibTV OAuth authorization flow in the plugin connection manager. Each user authorizes their own LibTV account. Do not paste LibTV passwords, cookies, or OAuth tokens into this repository.
 
 This repository does not install plugins into a user's Codex runtime and cannot complete the OAuth step from GitHub. Until a real LibTV tool call succeeds in the authorized agent runtime, the router emits `MANUAL_HANDOFF`, not a claimed connected task.
+
+## Meta Muse personal-agent handoff (muse.ai)
+
+The user's confirmed Muse product is Meta Muse at https://muse.ai/. This is a personal AI agent with an authorized browser/secure VM, not a conventional video-generation API endpoint. The repository therefore prepares a structured handoff for the user to give to their Muse agent; it does not log in to Muse, control the user's Secure VM, or submit a provider task.
+
+Recommended handoff contents:
+- The exact canonical shot prompt, without silent shortening or rewriting.
+- Reference assets and their filenames/hashes, with a clear instruction about which asset is the first frame versus a style/identity reference.
+- Shot ID, duration, aspect ratio, audio requirements, continuity constraints, and expected output filename.
+- A request for Muse to report the actual generation result, any UI limitations or approvals required, and the resulting downloadable media location.
+- A post-generation checklist: confirm the file is a playable video, preserve the original output, record metadata, then run ffprobe/FFmpeg QC and the repository release gate.
+
+Do not provide Muse passwords, cookies, session tokens, or one-time codes to this repository or paste them into prompts. Approve sensitive browser actions only in Muse's own permission flow. A handoff package is not evidence that Muse submitted or completed a generation.
+
+Meta's consumer Muse agent and Meta Model API are separate surfaces. The Model API documentation describes model inference and tool-calling capabilities; it does not by itself establish an API for controlling a user's personal Muse agent or its Secure VM. Meta previewed a separate Muse Video model in July 2026, but the announcement located for this integration snapshot described it as coming soon. Do not implement or advertise a direct Muse Video adapter until current official availability, API schema, access entitlement, and media retrieval flow are verified.
+
+Official references: [Meta Muse agent](https://ai.meta.com/muse/), [Meta Model API](https://dev.meta.ai/docs/overview), [Muse Video announcement](https://ai.meta.com/blog/introducing-muse-image-muse-video-msl).
+
