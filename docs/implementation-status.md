@@ -276,7 +276,7 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Generates a self-contained offline HTML side-by-side worksheet. Integrated it into `media_acceptance_pipeline` when the source archive is provided; otherwise the stage is explicitly NOT RUN.
 - Added a JSON Schema contract, validator registration, unit tests for timestamp mapping/tamper detection/unsafe IDs, and an FFmpeg integration assertion for six pairs across two clips.
 - The comparison does not automatically score similarity or prove transitions/motion/audio/edit semantics. Human visual review remains required.
-- CI verification for this increment is pending; do not mark it VERIFIED until the latest workflow run completes successfully.
+- Verified in GitHub Actions run #625: 352 unit tests, 9 FFmpeg integration tests, and continuity scale stress test passed. The stress fixture covered 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.852 seconds.
 ### Release-time paired source/render evidence revalidation (2026-12-10)
 
 - Added deterministic revalidation to `tools/source_render_frame_compare.py`: it checks every stored source/final JPEG's path, size, SHA-256 and decoded dimensions; checks the side-by-side HTML artifact's SHA-256 and size; then rebuilds all pairs from the current final MP4, M06 timeline and hash-verified source archive in a temporary directory and compares the complete regenerated manifest.
