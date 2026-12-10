@@ -36,6 +36,11 @@
 - Unit tests for skill synchronization, schemas, module routing, artifact semantics, continuity engine, and M02/M03 merge behavior.
 - Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`, including event-backed state transitions.
 - Measured media audio-onset analyzer: `tools/media_sync_analyzer.py`.
+- Hash-addressed media frame evidence sampler: `tools/media_frame_sampler.py`.
+  - Uses ffprobe to inspect the video stream and ffmpeg to extract frames at reviewer-authored timestamps.
+  - Enforces safe sample IDs, unique IDs, in-range timestamps, and output-directory overwrite protection.
+  - Records shot ID, purpose, timestamp, dimensions, byte size, SHA-256, and tool versions in a schema-validated manifest.
+  - Frame extraction is evidence collection only; it does not infer visual continuity or assert PASS.
   - Uses ffprobe to inspect the actual video/audio streams and records ffmpeg/ffprobe versions.
   - Uses ffmpeg to extract the first audio stream as mono 16-bit PCM.
   - Measures sustained RMS threshold crossings around frame-reviewed visual event timestamps.
@@ -43,7 +48,8 @@
   - Validates marker inputs and output reports against dedicated JSON Schemas and report-level count/evidence invariants.
   - Does not infer visual event timestamps or perform speech/phoneme/lip-sync alignment.
 - Media sync contracts and example: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`, and `examples/sync-marker-set.example.json`.
-- Unit tests for waveform onset detection and real ffmpeg/ffprobe integration tests using generated synthetic audiovisual clips.
+- Frame evidence contracts: `contracts/frame-sample-plan.schema.json` and `contracts/media-frame-evidence.schema.json`.
+- Unit tests for waveform onset detection, frame-plan safety, and real ffmpeg/ffprobe integration tests using generated synthetic audiovisual clips and extracted still frames.
 - GitHub Actions installs ffmpeg and executes the media integration suite.
 
 ## Executed verification
