@@ -43,7 +43,7 @@ def write_artifact(root, module_id, artifact_type, filename, payload):
     return envelope_path, payload_path
 
 
-def fixtures(root, *, m04_status="PASS", m05_status="PASS", audio_shot_id="shot-001", payload=None):
+def fixtures(root, *, m04_status="PASS", m05_status="PASS", audio_shot_id="shot-001", audio_shots=None, payload=None):
     if payload is None:
         payload = {
             "schema_version": "1.0.0",
@@ -59,7 +59,7 @@ def fixtures(root, *, m04_status="PASS", m05_status="PASS", audio_shot_id="shot-
     m05_payload = {
         "schema_version": "1.0.0",
         "project_id": "project-001",
-        "shots": [{
+        "shots": audio_shots if audio_shots is not None else [{
             "shot_id": audio_shot_id,
             "audio_and_sync": "Continuous refrigerator room tone; ceramic mug contact aligned to hand contact at 00:04.2.",
             "cue_ids": ["cue-roomtone-01", "cue-ceramic-02"],
@@ -140,6 +140,24 @@ class ShotRequestBuilderTests(unittest.TestCase):
             root = Path(tmp)
             m04, m05, _ = fixtures(root, audio_shot_id="shot-999")
             with self.assertRaisesRegex(ShotBuildError, "shot IDs must match"):
+                compile_m04_artifact(m04, m05, root / "out.json")
+
+
+    def test_rejects_audio_shots_in_a_different_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shot_one = {"shot_id": "shot-001", "platform": "muse", "prompt": "Shot one.",
+                        "continuity_context": CONTEXT}
+            shot_two = {"shot_id": "shot-002", "platform": "muse", "prompt": "Shot two.",
+                        "continuity_context": CONTEXT}
+            audio_one = {"shot_id": "shot-001", "audio_and_sync": "Audio one.", "cue_ids": []}
+            audio_two = {"shot_id": "shot-002", "audio_and_sync": "Audio two.", "cue_ids": []}
+            m04, m05, _ = fixtures(
+                root,
+                payload={"schema_version": "1.0.0", "shots": [shot_one, shot_two]},
+                audio_shots=[audio_two, audio_one],
+            )
+            with self.assertRaisesRegex(ShotBuildError, "preserve order"):
                 compile_m04_artifact(m04, m05, root / "out.json")
 
     def test_rejects_duplicate_shot_ids_and_unsafe_ids(self):
