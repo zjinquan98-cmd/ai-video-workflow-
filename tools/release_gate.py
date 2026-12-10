@@ -457,6 +457,7 @@ def main() -> int:
         "blocked_count": report["blocked_count"],
         "review_required_count": report["review_required_count"],
         "not_run_count": report["not_run_count"],
+        "checks": report["checks"],
         "output": str(args.output),
     }, ensure_ascii=False, indent=2))
     return 0 if report["status"] == "PASS" else 1
