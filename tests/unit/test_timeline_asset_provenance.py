@@ -128,6 +128,16 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(TimelineAssetProvenanceError, "missing or unsafe"):
             verify_timeline_assets(self.timeline, self.archive)
 
+    def test_blocks_asset_path_through_internal_symlink_directory(self):
+        shot_dir = self.archive / "p1" / "shot01"
+        assets_dir = shot_dir / "assets"
+        real_assets = shot_dir / "real-assets"
+        assets_dir.rename(real_assets)
+        assets_dir.symlink_to(real_assets, target_is_directory=True)
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "missing or unsafe"):
+                verify_timeline_assets(self.timeline, self.archive)
+
     def test_blocks_unsafe_project_id_before_path_resolution(self):
         self.timeline["project_id"] = "../outside"
         with self.assertRaisesRegex(TimelineAssetProvenanceError, "safe filesystem identifier"):
