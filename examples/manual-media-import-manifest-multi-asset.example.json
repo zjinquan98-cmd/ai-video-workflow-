@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "entries": [
+    {
+      "task_id": "project-001::shot-001",
+      "assets": [
+        {
+          "video_file": "shot-001-source-10s.mp4",
+          "asset_id": "source",
+          "asset_version": "1",
+          "asset_role": "source"
+        },
+        {
+          "video_file": "shot-001-cut-5s.mp4",
+          "asset_id": "cut-5s",
+          "asset_version": "1",
+          "asset_role": "derivative",
+          "parent_asset_id": "source"
+        }
+      ]
+    }
+  ]
+}
