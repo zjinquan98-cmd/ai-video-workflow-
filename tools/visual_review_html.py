@@ -252,7 +252,7 @@ function applyDraft(d){
 function saveLocalDraft(){
  try{localStorage.setItem(draftStorageKey,JSON.stringify(collectDraft()));$("draft-status").textContent="自动保存到当前浏览器本地 · "+new Date().toLocaleTimeString();}catch(e){$("draft-status").textContent="浏览器本地自动保存不可用；请使用“导出审核草稿”保存。";}
 }
-function downloadJson(payload,name){const blob=new Blob([JSON.stringify(payload,null,2)+"\\n"],{type:"application/json"});const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function downloadJson(payload,name){const blob=new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"});const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function exportDraft(){downloadJson(collectDraft(),"visual-review-draft.json");$("draft-status").textContent="审核草稿已导出。它不是最终人工审核记录。";}
 async function importDraftFile(file){try{const d=JSON.parse(await file.text());applyDraft(d);}catch(e){$("draft-status").textContent="导入失败："+e.message;}}
 function exportDecisions(){
