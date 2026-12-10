@@ -34,6 +34,20 @@ runs/<workflow-id>/
 
 The runner protects existing output roots. Generated run directories are ignored by Git. The report records per-task status, output directory, artifact count, and non-secret adapter metadata.
 
+## Optional per-shot video queue stage
+
+After the configured module sequence, pass `--build-video-queue` to compile a local queue from successful M04 and M05 outputs:
+
+```bash
+python -m tools.workflow_runner \\
+  --plan examples/full-production-workflow-plan.example.json \\
+  --adapter-command path/to/adapter-command.json \\
+  --output-root runs/project-001 \\
+  --build-video-queue
+```
+
+M04 must emit `video_generation_requests`; the catalog passes that artifact to M05, which must emit `shot_audio_context` for the exact same ordered shot IDs. The compiler verifies both envelopes and payload hashes, then merges shot-specific character, wardrobe, prop, spatial, camera, lighting, sound, and synchronization constraints into each queued request. The output root receives `video-generation-requests.json`, `video-queue.json`, and `video-queue-build-report.json`. If either producer did not PASS or shot identity/order differs, the sidecar report is BLOCKED. This stage performs no provider calls and does not enable paid generation. See `docs/video-platform-integration.md` for guarded dispatch, polling, and manual-result completion.
+
 ## Execution boundary
 
 The runner orchestrates only the configured external adapter process. A local mock adapter test proves handoff routing and artifact persistence, not that an actual model or Codex runtime has been connected. A live provider request is required before model-backed execution can be marked as run.
