@@ -85,6 +85,7 @@ ai-video-workflow/
 │   ├── media_sync_analyzer.py
 │   ├── media_sync_analyzer.py
 │   ├── media_frame_sampler.py
+│   ├── media_qc_analyzer.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -143,6 +144,19 @@ python -m tools.validate_artifact --schema media_frame_evidence --input path/to/
 ```
 
 The manifest contains selected timestamps, shot IDs, image dimensions, SHA-256 hashes, and tool versions. This produces auditable frame evidence, not an automated visual continuity verdict.
+
+## Objective technical media QC
+
+Run FFmpeg-based technical inspection on an actual rendered video:
+
+```bash
+python -m tools.media_qc_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --output path/to/media-technical-qc-report.json
+python -m tools.validate_artifact --schema media_technical_qc_report --input path/to/media-technical-qc-report.json
+```
+
+It reports black, freeze, and silence intervals plus sample-level audio volume. Detected intervals are `REVIEW_REQUIRED`, not automatic defects, because they may be intentional. It does not assess narrative or visual continuity and does not certify loudness standards.
 
 ## Testing
 
