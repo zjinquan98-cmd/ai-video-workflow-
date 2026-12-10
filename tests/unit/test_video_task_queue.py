@@ -30,6 +30,36 @@ class VideoTaskQueueTests(unittest.TestCase):
             with self.assertRaisesRegex(QueueError, "already exists"):
                 create_queue(path, [self.request()])
 
+    def test_concurrent_queue_creation_is_serialized_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            barrier = threading.Barrier(2)
+            outcomes = []
+
+            def create(shot):
+                barrier.wait()
+                try:
+                    create_queue(path, [self.request(shot)])
+                    outcomes.append(("CREATED", shot))
+                except QueueError:
+                    outcomes.append(("REJECTED", shot))
+
+            workers = [
+                threading.Thread(target=create, args=("shot-01",)),
+                threading.Thread(target=create, args=("shot-02",)),
+            ]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=5)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertCountEqual([status for status, _ in outcomes], ["CREATED", "REJECTED"])
+            winning_shot = next(shot for status, shot in outcomes if status == "CREATED")
+            queue = _read(path)
+            self.assertEqual(queue["task_count"], 1)
+            self.assertEqual(queue["tasks"][0]["shot_id"], winning_shot)
+            self.assertFalse(path.with_name(path.name + ".lock").exists())
+
     def test_queue_path_rejects_symlinked_parent_and_queue_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

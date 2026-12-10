@@ -117,44 +117,46 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 
 
 def create_queue(path: Path, requests: list[dict[str, Any]], max_attempts: int = 2) -> dict[str, Any]:
-    _ensure_safe_queue_path(path)
-    if path.exists():
-        raise QueueError(f"queue already exists: {path}")
-    if not requests:
-        raise QueueError("at least one shot request is required")
-    if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 1 or max_attempts > 10:
-        raise QueueError("max_attempts must be an integer from 1 to 10")
-    tasks = []
-    seen: set[tuple[str, str]] = set()
-    for request in requests:
-        try:
-            validate_request(request)
-        except VideoRoutingError as exc:
-            raise QueueError(f"invalid shot request: {exc}") from exc
-        key = (request["project_id"], request["shot_id"])
-        if key in seen:
-            raise QueueError(f"duplicate project/shot pair: {key[0]}/{key[1]}")
-        seen.add(key)
-        tasks.append({
-            "task_id": f"{request['project_id']}::{request['shot_id']}",
-            "project_id": request["project_id"],
-            "shot_id": request["shot_id"],
-            "platform": request["platform"],
-            "status": "PENDING",
-            "attempts": 0,
-            "max_attempts": max_attempts,
-            "retryable": False,
-            "request": request,
-            "provider_task_id": None,
-            "result_path": None,
-            "error": None,
-            "history": [{"status": "PENDING", "at_utc": _now(), "note": "Queued; no provider call made."}],
-        })
-    data = {"queue_version": QUEUE_VERSION, "created_at_utc": _now(), "updated_at_utc": _now(),
-            "task_count": len(tasks), "tasks": tasks}
-    _write(path, data)
-    return data
-
+    # Serialize first-time creation too: checking exists() before taking the lock
+    # allowed two creators to race and the later atomic replace to overwrite the queue.
+    with _queue_lock(path):
+        _ensure_safe_queue_path(path)
+        if path.exists():
+            raise QueueError(f"queue already exists: {path}")
+        if not requests:
+            raise QueueError("at least one shot request is required")
+        if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 1 or max_attempts > 10:
+            raise QueueError("max_attempts must be an integer from 1 to 10")
+        tasks = []
+        seen: set[tuple[str, str]] = set()
+        for request in requests:
+            try:
+                validate_request(request)
+            except VideoRoutingError as exc:
+                raise QueueError(f"invalid shot request: {exc}") from exc
+            key = (request["project_id"], request["shot_id"])
+            if key in seen:
+                raise QueueError(f"duplicate project/shot pair: {key[0]}/{key[1]}")
+            seen.add(key)
+            tasks.append({
+                "task_id": f"{request['project_id']}::{request['shot_id']}",
+                "project_id": request["project_id"],
+                "shot_id": request["shot_id"],
+                "platform": request["platform"],
+                "status": "PENDING",
+                "attempts": 0,
+                "max_attempts": max_attempts,
+                "retryable": False,
+                "request": request,
+                "provider_task_id": None,
+                "result_path": None,
+                "error": None,
+                "history": [{"status": "PENDING", "at_utc": _now(), "note": "Queued; no provider call made."}],
+            })
+        data = {"queue_version": QUEUE_VERSION, "created_at_utc": _now(), "updated_at_utc": _now(),
+                "task_count": len(tasks), "tasks": tasks}
+        _write(path, data)
+        return data
 
 def transition_task(
     path: Path, task_id: str, new_status: str, *, note: str = "",
