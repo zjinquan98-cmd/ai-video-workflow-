@@ -97,7 +97,7 @@ def write_acceptance_report(report: dict[str, Any], destination: Path) -> Path:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(report, handle, ensure_ascii=False, indent=2)
-            handle.write("\\n")
+            handle.write("\n")
         Path(name).replace(destination)
     finally:
         if Path(name).exists():
