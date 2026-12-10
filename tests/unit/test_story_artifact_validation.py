@@ -153,5 +153,71 @@ class SceneBreakdownValidationTests(unittest.TestCase):
         self.assertTrue(any("first scene cannot" in e for e in errors))
 
 
+
+class CharacterMotivationMapValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "map_id": "motivation-map-1",
+            "characters": [{
+                "character_id": "character-1", "dramatic_role": "protagonist",
+                "external_objective": "Get the family safely out of the house",
+                "internal_need": "Accept that asking for help is not weakness",
+                "conscious_motivation": "Protect the younger sibling",
+                "fear": "Being responsible for another loss",
+                "beliefs": ["Preparation can prevent disaster"],
+                "stakes": ["The sibling's safety", "Trust within the family"],
+                "constraints": ["The power is out", "The exit is blocked"],
+                "knowledge_state": [
+                    {"fact": "A storm is approaching", "source_ref": "scene-1", "known_from_sequence": 1},
+                    {"fact": "The rear exit is blocked", "source_ref": "scene-2", "known_from_sequence": 2},
+                ],
+                "decision_logic": [{
+                    "trigger": "The rear exit is blocked",
+                    "perceived_options": ["Wait for help", "Try the side door"],
+                    "chosen_action": "Try the side door",
+                    "rationale": "The sibling is in immediate danger",
+                    "expected_consequence": "Reach a safer part of the house",
+                }],
+                "conflicts": [{
+                    "conflict_type": "internal", "opposing_force": "Fear of repeating a past failure",
+                    "description": "The character hesitates despite knowing action is necessary",
+                }],
+                "arc_start_state": "Avoids asking others for help",
+                "arc_target_state": "Accepts shared responsibility",
+                "evidence_ref": "story/motivations.md#character-1",
+            }],
+        }
+
+    def test_valid_character_motivation_map_passes(self):
+        self.assertEqual(validate("character_motivation_map", self.valid), [])
+
+    def test_motivation_map_rejects_duplicate_character_ids(self):
+        self.valid["characters"].append(dict(self.valid["characters"][0]))
+        errors = validate("character_motivation_map", self.valid)
+        self.assertTrue(any("character_id values must be unique" in e for e in errors))
+
+    def test_decision_must_be_selected_from_perceived_options(self):
+        self.valid["characters"][0]["decision_logic"][0]["chosen_action"] = "Teleport away"
+        errors = validate("character_motivation_map", self.valid)
+        self.assertTrue(any("chosen_action must be one" in e for e in errors))
+
+    def test_decision_triggers_must_be_unique(self):
+        self.valid["characters"][0]["decision_logic"].append(
+            dict(self.valid["characters"][0]["decision_logic"][0])
+        )
+        errors = validate("character_motivation_map", self.valid)
+        self.assertTrue(any("decision triggers must be unique" in e for e in errors))
+
+    def test_knowledge_state_must_be_chronological(self):
+        self.valid["characters"][0]["knowledge_state"].reverse()
+        errors = validate("character_motivation_map", self.valid)
+        self.assertTrue(any("must be ordered" in e for e in errors))
+
+    def test_knowledge_state_sequence_must_be_unique(self):
+        self.valid["characters"][0]["knowledge_state"][1]["known_from_sequence"] = 1
+        errors = validate("character_motivation_map", self.valid)
+        self.assertTrue(any("values must be unique" in e for e in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
