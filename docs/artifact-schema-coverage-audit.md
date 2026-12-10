@@ -5,8 +5,8 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **16**
-- Types without a catalog schema mapping: **26**
+- Types with catalog schema mappings: **18**
+- Types without a catalog schema mapping: **24**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
@@ -20,6 +20,13 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 | M05 — Audio Design | `dialogue_track_plan`, `audio_asset`, `audio_mix_spec` |
 | M06 — Editing and Assembly | `edit_decision_list`, `edited_video`, `audio_mix`, `sync_report`, `export_manifest` |
 | M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
+
+## Newly registered story schemas
+
+- `causal_chain` → `contracts/causal-chain.schema.json`: unique ordered events, explicit actors, cause references restricted to earlier events, resulting state changes, and evidence references.
+- `narrative_outline` → `contracts/narrative-outline.schema.json`: ordered dramatic beats, scene/character references, state changes, and causal predecessors restricted to earlier beats.
+
+Both have cross-field semantic checks and positive/negative unit tests. They validate structural consistency, not subjective narrative quality.
 
 ## Registered schema-backed types
 
