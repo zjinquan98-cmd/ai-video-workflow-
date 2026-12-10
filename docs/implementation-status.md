@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #435](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48485737242)  
-**Verified commit:** `731c1bd4bcbe772170424ad91a5050bf679bffcf`
+**Latest verified CI run:** [Run #442](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48486867645)  
+**Verified commit:** `99f540f4e7ce3533f859237fa88d3c7ada33b185`
 
 ## Implemented
 
@@ -77,6 +77,7 @@
 - `tools/release_gate.py` re-verifies every extracted frame image at release time: safe in-directory non-symlink path, unique sample/image identity, byte size, SHA-256, actual JPEG/MJPEG codec, full FFmpeg decode with `-xerror`, decoded pixel dimensions, sample-count consistency, and timestamp inside source duration. Corrupt/non-JPEG/undecodable evidence BLOCKS release; hash or decoded-dimension mismatches FAIL. `tools.media_frame_sampler.probe_frame` is shared by extraction and release-time verification. CI includes real ffprobe/FFmpeg tests for a generated JPEG and rejection of non-JPEG bytes.
 - `tools/visual_review_assistant_pack.py` compiles a frame-evidence/continuity-context packet for a multimodal vision model. It validates the frame manifest, canonical continuity sequence, project identity, sample-to-shot membership, safe regular frame files, file sizes, and SHA-256; binds each frame to approved character/prop states, shot specs, camera-side/eyeline/screen-direction context, and planned events. Its candidate response format permits only observations, evidence details, confidence, and mandatory human confirmation; it explicitly excludes PASS/FAIL/release decisions. This is a packet compiler only: no vision model is called, no image is uploaded, and no human review input is authored. Human findings still flow through `tools/visual_review_validator.py` and M07.
 
+- `tools/visual_review_human_confirm.py` generates an intentionally invalid human decision worksheet with explicit `REQUIRES_*` sentinels, then compiles a completed worksheet plus AI candidate output into the existing `visual-review-input.json` contract. It verifies packet/manifest identity and hashes, re-hashes actual frame bytes at confirmation time, requires a human disposition for every AI finding and unobservable item, requires all eight explicit category statuses for every frame, and enforces confirmed→FAIL and needs-recheck/unobservable→BLOCKED or NOT RUN. AI candidate text never supplies reviewer status. No model call or release approval occurs.
 - `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN.
 - `tools/release_gate.py` also re-runs `tools.visual_review_validator` against the original reviewer-authored input (`--visual-review-input`) and current frame manifest, then compares the regenerated report to the submitted report. Missing provenance input is NOT RUN and prevents release PASS; invalid input is BLOCKED; report/input disagreement is FAIL.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
@@ -87,7 +88,7 @@
 
 ### Evidence contracts
 - Frame plans and manifests: `contracts/frame-sample-plan.schema.json`, `contracts/media-frame-evidence.schema.json`.
-- Human visual review: `contracts/visual-review-input.schema.json`, `contracts/visual-review-report.schema.json`.
+- Human visual review: `contracts/visual-review-input.schema.json`, `contracts/visual-review-report.schema.json`, `contracts/visual-review-human-decisions.schema.json`.
 - Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
 - Release aggregation: `contracts/release-gate-report.schema.json`.
