@@ -124,6 +124,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         result = subprocess.run([
             sys.executable, "-m", "tools.media_qc_analyzer",
             "--video", str(self.video),
+            "--project-id", "synthetic-integration",
+            "--video-asset-id", "known-event-v1",
             "--output", str(output_path),
             "--black-min-seconds", "0.2",
             "--freeze-min-seconds", "0.4",
