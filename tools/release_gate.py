@@ -59,9 +59,11 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
     if not isinstance(shot_order, list) or not shot_order:
         return _check("shot_media_acceptance", "BLOCKED", "Continuity sequence has no ordered shot IDs.")
     reports = []
+    archive_root = acceptance_dir.resolve()
     for shot_id in shot_order:
-        report_path = acceptance_dir / shot_id / "shot-acceptance.json"
-        if report_path.is_symlink() or not report_path.is_file():
+        shot_dir = acceptance_dir / shot_id
+        report_path = shot_dir / "shot-acceptance.json"
+        if shot_dir.is_symlink() or report_path.is_symlink() or not report_path.is_file():
             return _check("shot_media_acceptance", "BLOCKED", f"Missing or unsafe acceptance report for shot {shot_id}.")
         report = _read_json(report_path, f"shot acceptance report for {shot_id}")
         errors = validate_artifact("shot_media_acceptance", report)
@@ -69,6 +71,14 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
             return _check("shot_media_acceptance", "BLOCKED", f"Invalid acceptance report for shot {shot_id}: " + "; ".join(errors))
         if report.get("project_id") != continuity.get("project_id") or report.get("shot_id") != shot_id:
             return _check("shot_media_acceptance", "FAIL", f"Project/shot identity mismatch in acceptance report for {shot_id}.")
+        media_path = Path(report["archive_video_path"])
+        if media_path.is_symlink():
+            return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is a symlink.")
+        resolved_media = media_path.resolve()
+        if archive_root not in resolved_media.parents or not resolved_media.is_file():
+            return _check("shot_media_acceptance", "BLOCKED", f"Archived media for shot {shot_id} is missing or outside the project archive.")
+        if sha256_file(resolved_media) != report["archive_sha256"]:
+            return _check("shot_media_acceptance", "FAIL", f"Archived media SHA-256 mismatch for shot {shot_id}.")
         reports.append(report)
     review_ids = [report["shot_id"] for report in reports if report["status"] == "REVIEW_REQUIRED"]
     status = "REVIEW_REQUIRED" if review_ids else "PASS"
