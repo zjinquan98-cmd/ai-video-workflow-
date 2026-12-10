@@ -4,7 +4,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from adapters.openai_compatible_chat import AdapterError, call_chat_completions
+from adapters.openai_compatible_chat import AdapterError, call_chat_completions, sanitized_config
 
 
 class MockHandler(BaseHTTPRequestHandler):
@@ -77,6 +77,24 @@ class ProviderAdapterTests(unittest.TestCase):
     def test_missing_model_fails_without_network_request(self):
         with self.assertRaisesRegex(AdapterError, "AI_VIDEO_MODEL"):
             call_chat_completions({}, {"AI_VIDEO_API_KEY": "secret"})
+
+    def test_config_check_is_redacted_and_performs_no_network_request(self):
+        result = sanitized_config({
+            "AI_VIDEO_API_KEY":"super-secret",
+            "AI_VIDEO_MODEL":"provider/model-x",
+            "AI_VIDEO_API_BASE_URL":"https://api.example.test/v1"
+        })
+        self.assertTrue(result["api_key_present"])
+        self.assertEqual(result["api_key_display"],"REDACTED")
+        self.assertNotIn("super-secret",json.dumps(result))
+        self.assertFalse(result["network_request_performed"])
+
+    def test_example_placeholder_key_is_rejected(self):
+        with self.assertRaisesRegex(AdapterError,"placeholder"):
+            sanitized_config({
+                "AI_VIDEO_API_KEY":"replace-with-your-key",
+                "AI_VIDEO_MODEL":"provider/model-x"
+            })
 
     def test_non_https_remote_base_url_is_rejected(self):
         with self.assertRaisesRegex(AdapterError, "HTTPS"):
