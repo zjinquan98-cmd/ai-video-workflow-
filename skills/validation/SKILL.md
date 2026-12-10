@@ -211,3 +211,16 @@ python -m tools.validate_artifact --schema media_frame_evidence --input path/to/
 ```
 
 The sampler records timestamp, shot ID, purpose, image dimensions, file size, SHA-256, media metadata, and ffmpeg/ffprobe versions. It collects evidence only; a reviewer or capable vision system must inspect the frames and record actual findings. Frame extraction alone is never a visual-continuity PASS.
+
+## Objective Technical Media QC
+
+Run the FFmpeg technical inspection on an actual rendered video:
+
+```bash
+python -m tools.media_qc_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --output path/to/media-technical-qc-report.json
+python -m tools.validate_artifact --schema media_technical_qc_report --input path/to/media-technical-qc-report.json
+```
+
+The report identifies black intervals, freeze intervals, silence intervals, and sample-level audio volume statistics. Any detected interval yields `REVIEW_REQUIRED`, not an automatic defect: intentional black, silence, and static shots must be dispositioned by a reviewer. Sample peak is not true peak or loudness-standard compliance.
