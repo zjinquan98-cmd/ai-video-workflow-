@@ -286,3 +286,10 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - GitHub Actions run #625 completed SUCCESS on code commit `cabcaf3505748cf1d2abe8c0daef5a856473190b`: 352 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The stress fixture covered 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.852 seconds.
 - Earlier runs #619–#624 exposed test-expectation and missing-integration-argument issues; the failures were corrected and are retained as failed runs. Run #625 is the successful verification of the corrected implementation.
 - No real Muse/LibTV final render was generated or inspected.
+### Temporal motion and cut-boundary quality review (2026-12-10)
+
+- Added `tools/temporal_review.py` with hash-bound evidence generation, human review validation, and release-time deterministic regeneration.
+- Per clip, the worksheet includes five summary frames at 10/30/50/70/90 percent; it also samples the timeline at a default 0.5-second interval and densifies adjacent cut boundaries with 0.1-second samples across a 0.5-second window on either side. A configurable 5,000-frame default ceiling prevents unexpectedly huge review workspaces; the tool fails closed rather than truncating.
+- Added six explicit human quality categories per clip: motion coherence, physical plausibility, temporal stability, anatomy/geometry stability, prompt adherence and style fidelity. Every FAIL/BLOCKED/NOT RUN requires notes. AI output is not involved and no automated visual-quality verdict is claimed.
+- M07 now accepts the temporal manifest, human-authored review input and validated report, rebuilds the current temporal frame evidence, checks every image/HTML artifact, and regenerates the review report before accepting the check.
+- Added schemas, unit tests, and FFmpeg integration fixtures. CI verification for this temporal-review increment is pending; fixtures are synthetic and do not constitute a real Muse video review.
