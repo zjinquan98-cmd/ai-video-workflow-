@@ -28,6 +28,34 @@ def _digest(value: Any) -> str:
     ).hexdigest()
 
 
+
+def _validate_platform_compatibility(request: dict[str, Any], index: int) -> None:
+    """Fail before packaging when the current direct adapter cannot honor a request."""
+    platform = request["platform"]
+    if platform == "jimeng_visual":
+        unsupported = {"duration_seconds", "resolution", "generate_audio"} & set(request)
+        if unsupported:
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
+                "which does not currently expose: " + ", ".join(sorted(unsupported))
+            )
+        if request.get("reference_assets"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets jimeng_visual, "
+                "which currently accepts only first_frame_path, not reference_assets"
+            )
+        if len(request["prompt"]) > 800:
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) prompt exceeds the "
+                "current Jimeng Visual adapter limit of 800 characters"
+            )
+    elif platform == "volcengine_ark":
+        if request.get("first_frame_path") or request.get("reference_assets"):
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets volcengine_ark, "
+                "whose current adapter accepts text prompts only; reference asset upload is not implemented"
+            )
+
 def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
     if not isinstance(requests, list) or not requests:
         raise PlatformBundleError("input must contain a non-empty array of shot requests")
@@ -41,6 +69,7 @@ def build_bundle(requests: list[dict[str, Any]]) -> dict[str, str]:
         platform = request["platform"]
         if platform not in SUPPORTED_PLATFORMS:
             raise PlatformBundleError(f"unsupported platform in request #{index}: {platform}")
+        _validate_platform_compatibility(request, index)
         key = (request["project_id"], request["shot_id"])
         if key in seen:
             raise PlatformBundleError(f"duplicate project_id/shot_id: {key[0]}::{key[1]}")
