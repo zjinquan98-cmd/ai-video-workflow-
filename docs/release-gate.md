@@ -34,6 +34,17 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 
 Overall status precedence is FAIL, BLOCKED, NOT RUN, REVIEW_REQUIRED, then PASS. The gate writes a report even when a check does not pass, so unresolved work remains visible.
 
+
+- Per-shot media metadata acceptance: checks one schema-valid `shot-acceptance.json` for every ordered shot under the supplied project archive directory. Missing/unsafe evidence is BLOCKED; project/shot identity mismatch is FAIL; any REVIEW_REQUIRED shot prevents release PASS. If `--shot-acceptance-dir` is omitted, this check is NOT RUN and the overall gate cannot be PASS.
+
+Add the archive directory when running M07:
+
+```bash
+--shot-acceptance-dir runs/archive/PROJECT_ID
+```
+
+The per-shot check validates measured aspect ratio, minimum resolution, and requested audio-stream presence. It does not replace frame-level visual review or continuity review.
+
 ## Acceptance boundary
 
 The gate validates provenance and joins evidence; it does not infer visual event timestamps, judge whether human visual assessments are correct, perform phoneme alignment, or certify creative quality. A synthetic integration PASS validates the gate implementation only. A production release still requires actual project media and human disposition of intentional technical findings.
