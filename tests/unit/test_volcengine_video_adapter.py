@@ -119,6 +119,26 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
             self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
             self.assertEqual(len(result["sha256"]), 64)
 
+    def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
+        from unittest.mock import patch
+        from urllib.error import URLError
+        class InterruptedResponse:
+            headers = {}
+            def __init__(self): self.calls = 0
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                self.calls += 1
+                if self.calls == 1: return b"partial-video"
+                raise URLError("connection reset")
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "video.mp4"
+            with patch("adapters.volcengine_video.urlopen", return_value=InterruptedResponse()):
+                with self.assertRaisesRegex(VideoAdapterError, "download failed"):
+                    download_video("https://media.example.test/video.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
     def test_wait_polls_until_success_and_stops(self):
         from unittest.mock import patch
         queued = {"status": "RUNNING", "provider_task_id": "task-123"}
