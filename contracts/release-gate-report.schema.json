@@ -105,7 +105,8 @@
               "shot_media_acceptance",
               "render_provenance",
               "source_render_frame_comparison",
-              "temporal_video_quality_review"
+              "temporal_video_quality_review",
+              "audio_listening_review"
             ]
           },
           "status": {
