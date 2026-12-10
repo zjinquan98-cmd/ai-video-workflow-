@@ -15,6 +15,26 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "contracts" / "video-generation-request.schema.json"
 
+CAPABILITY_CONTRACT_PATH = ROOT / "contracts" / "provider-capabilities.json"
+CAPABILITY_CONTRACT = json.loads(CAPABILITY_CONTRACT_PATH.read_text(encoding="utf-8"))
+PROVIDER_CAPABILITIES = CAPABILITY_CONTRACT["routes"]
+
+_REQUEST_CAPABILITY_FIELDS = {
+    "duration_seconds": "duration",
+    "aspect_ratio": "aspect_ratio",
+    "resolution": "resolution",
+    "generate_audio": "native_audio",
+    "first_frame_path": "first_frame",
+    "seed": "seed",
+    "dynamic_range": "dynamic_range",
+}
+_ASSET_CAPABILITIES = {
+    "first_frame": "first_frame",
+    "reference_image": "reference_images",
+    "reference_video": "reference_video",
+    "audio": "native_audio",
+}
+
 
 class VideoRoutingError(RuntimeError):
     pass
@@ -28,6 +48,37 @@ def validate_request(request: dict[str, Any]) -> None:
         raise VideoRoutingError("; ".join(
             f"{'/'.join(map(str, e.absolute_path)) or '/'}: {e.message}" for e in errors
         ))
+
+
+def validate_provider_capabilities(request: dict[str, Any]) -> None:
+    platform = request.get("platform")
+    spec = PROVIDER_CAPABILITIES.get(platform)
+    if spec is None:
+        raise VideoRoutingError(f"no provider capability contract is registered for platform: {platform}")
+    controls = spec["controls"]
+    for field, capability in _REQUEST_CAPABILITY_FIELDS.items():
+        if field in request and capability not in controls:
+            raise VideoRoutingError(f"{platform} has no declared capability for {field}; refusing silent omission")
+        if field in request and controls.get(capability) == "unsupported":
+            raise VideoRoutingError(f"{platform} does not currently expose {field} (capability contract: {capability}=unsupported)")
+    for asset in request.get("reference_assets", []):
+        capability = _ASSET_CAPABILITIES.get(asset.get("kind"))
+        if capability is None:
+            raise VideoRoutingError(f"unknown reference asset kind: {asset.get('kind')}")
+        if capability not in controls or controls.get(capability) == "unsupported":
+            raise VideoRoutingError(f"{platform} does not currently support reference asset kind: {asset.get('kind')}")
+    if spec["mode"] == "guarded_api":
+        unknown = sorted(
+            name for name, status in controls.items()
+            if status == "unknown" and name in {
+                "duration", "aspect_ratio", "resolution", "native_audio",
+                "first_frame", "reference_images", "reference_video"
+            }
+        )
+        if unknown:
+            raise VideoRoutingError(
+                f"{platform} requires live capability preflight for: " + ", ".join(unknown)
+            )
 
 
 def _safe_local_path(value: str, repo_root: Path) -> Path:
@@ -48,6 +99,7 @@ def dispatch_request(
     allow_live_submit: bool = False,
 ) -> dict[str, Any]:
     validate_request(request)
+    validate_provider_capabilities(request)
     if output_path.exists():
         raise VideoRoutingError(f"output file already exists: {output_path}")
     platform = request["platform"]
@@ -156,6 +208,11 @@ def dispatch_request(
 
     record = {
         "schema_version": "1.0.0",
+        "canonical_request": request,
+        "provider_capability_contract": {
+            "schema_version": CAPABILITY_CONTRACT["schema_version"],
+            "sha256": __import__("hashlib").sha256(CAPABILITY_CONTRACT_PATH.read_bytes()).hexdigest(),
+        },
         "project_id": request["project_id"],
         "shot_id": request["shot_id"],
         "platform": platform,
