@@ -296,6 +296,69 @@ class WorkflowEngineTests(unittest.TestCase):
                 result["conditions_satisfied"], {"native_audio_generation": True}
             )
 
+    def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
+        with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
+            self.engine.check_module_readiness([character_envelope()], "M04")
+
+    def test_module_readiness_passes_when_all_required_upstreams_are_present(self):
+        result = self.engine.check_module_readiness(
+            [character_envelope(), cinematography_envelope()], "M04"
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["required_producers"], ["M02", "M03"])
+        self.assertIn("character_continuity_sequence",
+                      result["verified_artifacts_by_producer"]["M02"])
+        self.assertIn("shot_spatial_sequence",
+                      result["verified_artifacts_by_producer"]["M03"])
+
+    def test_module_readiness_rejects_mixed_project_envelopes(self):
+        camera = cinematography_envelope()
+        camera["project_id"] = "another-project"
+        with self.assertRaisesRegex(WorkflowError, "different project_id"):
+            self.engine.check_module_readiness(
+                [character_envelope(), camera], "M04"
+            )
+
+    def test_module_readiness_includes_native_audio_producer_only_when_enabled(self):
+        base = [character_envelope(), cinematography_envelope()]
+        ordinary = self.engine.check_module_readiness(
+            base, "M04", context={"native_audio_generation": False}
+        )
+        self.assertEqual(ordinary["required_producers"], ["M02", "M03"])
+        native = self.engine.check_module_readiness(
+            base + [audio_envelope()], "M04",
+            context={"native_audio_generation": True},
+        )
+        self.assertEqual(native["required_producers"], ["M02", "M03", "M05"])
+        self.assertEqual(
+            native["conditions_satisfied"], {"native_audio_generation": True}
+        )
+
+    def test_module_readiness_cli_accepts_multiple_producer_envelopes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            character_path = root / "character.json"
+            camera_path = root / "camera.json"
+            character_path.write_text(
+                json.dumps(character_envelope()), encoding="utf-8"
+            )
+            camera_path.write_text(
+                json.dumps(cinematography_envelope()), encoding="utf-8"
+            )
+            output = StringIO()
+            argv = [
+                "workflow_engine", "check-readiness",
+                "--producer-envelope", str(character_path),
+                "--producer-envelope", str(camera_path),
+                "--consumer", "M04",
+            ]
+            with patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["required_producers"], ["M02", "M03"])
+
     def test_undeclared_edge_is_rejected(self):
         with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
             self.engine.check_handoff(producer_envelope(), "M06")
