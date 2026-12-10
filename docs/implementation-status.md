@@ -313,3 +313,23 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Updated `tests/unit/test_muse_handoff.py` to assert the corrected evidence and uncertainty boundaries.
 - CI run #678 passed on `91917a779ea8a81d3e8498f00a3eced3a799cbf7`: 364 unit/artifact tests, 9 FFmpeg integration tests, and continuity scale stress test PASS.
 - This verifies the handoff compiler and its regression test only. It does not access Muse, submit a generation, inspect the user's MP4 bytes, or complete visual/audio acceptance.
+
+## Stage 6 — platform workflow acceptance status (2026-12-10)
+
+The repository-side handoff, routing, and import mechanisms are implemented and covered by local tests. Live platform acceptance is deliberately tracked separately:
+
+| Platform | Repository-side evidence | Live platform evidence | Gate |
+|---|---|---|---|
+| Muse | Copy-ready handoff compiler, current quota-evidence preflight, manual media import and archive/lineage path; CI #678 covers the handoff regression. | User-reported 10-second generation and 5-second cut on 2026-12-10; exact token debit unknown. MP4 bytes were not independently retrieved or reviewed here. | PARTIAL — account capability demonstrated once; current availability and media acceptance NOT VERIFIED. |
+| 即梦 Visual / Ark | Official-SDK/API adapters, request normalization, task polling/download paths, explicit paid-submit guards, compatibility rejection tests. | No live account/model call; current product entitlement and model request key not confirmed. | PARTIAL — adapter logic tested with mocks; live call NOT RUN. |
+| LibTV | Copy-ready official Agent Plugin handoff, plugin/OAuth/capability preflight, manual import path. | Plugin not installed/authorized in this repository's runtime; no live plugin action. | PARTIAL — handoff compiler tested; live connection and generation NOT VERIFIED. |
+
+### Stage 6 exit gates still open
+
+1. Confirm each target account's currently enabled model and visible controls using its own authorized UI/plugin.
+2. For any potentially billable generation, obtain an explicit user approval after showing the current estimated credit/cost impact. No generation is to be submitted merely as a connectivity test.
+3. Import the actual resulting media bytes into the workflow, run ffprobe/FFmpeg metadata and integrity checks, and complete the required human visual/audio review. User-supplied URLs that cannot be retrieved do not count as media inspection.
+4. Preserve actual task IDs, platform-reported settings, source/derivative lineage, and per-shot evidence; never infer these from a handoff package.
+
+Stage 7 final integration remains downstream of these gates. Automated CI success proves repository behavior against test fixtures; it does not close live-platform, real-media, or human-review gates.
+
