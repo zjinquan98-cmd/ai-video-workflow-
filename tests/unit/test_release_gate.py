@@ -2,6 +2,8 @@
 import hashlib
 import tempfile
 import unittest
+from unittest.mock import patch
+from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
 from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check
 from tools.validate_artifact import validate
@@ -222,13 +224,38 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 "sample_count": 1, "samples": [sample],
                 "media": {"duration_seconds": 2.0}
             }
-            self.assertEqual(
-                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "PASS"
-            )
+            with patch("tools.release_gate.probe_frame", return_value={"width": 160, "height": 120}):
+                self.assertEqual(
+                    _frame_evidence_integrity_check(manifest_path, manifest)["status"], "PASS"
+                )
             frame.write_bytes(b"tampered-frame")
-            self.assertEqual(
-                _frame_evidence_integrity_check(manifest_path, manifest)["status"], "FAIL"
-            )
+            with patch("tools.release_gate.probe_frame", return_value={"width": 160, "height": 120}):
+                self.assertEqual(
+                    _frame_evidence_integrity_check(manifest_path, manifest)["status"], "FAIL"
+                )
+
+    def test_frame_evidence_integrity_blocks_corrupt_jpeg_and_fails_dimension_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            frame = root / "frame01.jpg"
+            frame.write_bytes(b"jpeg-shaped-but-not-decodable")
+            manifest_path = root / "frame-evidence-manifest.json"
+            manifest_path.write_text("{}", encoding="utf-8")
+            sample = {
+                "sample_id": "s01", "shot_id": "shot01", "timestamp_seconds": 1.0,
+                "purpose": "shot_midpoint", "image_file": "frame01.jpg",
+                "sha256": hashlib.sha256(frame.read_bytes()).hexdigest(),
+                "file_size_bytes": frame.stat().st_size, "width": 160, "height": 120
+            }
+            manifest = {"sample_count": 1, "samples": [sample], "media": {"duration_seconds": 2.0}}
+            with patch("tools.release_gate.probe_frame", side_effect=FrameSamplerError("decode failed")):
+                self.assertEqual(
+                    _frame_evidence_integrity_check(manifest_path, manifest)["status"], "BLOCKED"
+                )
+            with patch("tools.release_gate.probe_frame", return_value={"width": 320, "height": 240}):
+                result = _frame_evidence_integrity_check(manifest_path, manifest)
+            self.assertEqual(result["status"], "FAIL")
+            self.assertIn("dimensions", result["details"])
 
     def test_frame_evidence_integrity_blocks_symlinks_duplicate_ids_and_bad_count(self):
         with tempfile.TemporaryDirectory() as tmp:
