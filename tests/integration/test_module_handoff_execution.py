@@ -272,12 +272,19 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
             for artifact in m04_envelope["artifacts"]:
                 artifact_path = workspace / "m04-output" / artifact["content_ref"]
                 payload = json.loads(artifact_path.read_text(encoding="utf-8"))
-                self.assertEqual(payload["producer_module_id"], "M04")
-                self.assertEqual(payload["consumed_input_count"], len(m04_inputs))
-                self.assertEqual(
-                    set(payload["upstream_artifact_types"]),
-                    {item["artifact_type"] for item in m04_inputs},
-                )
+                self.assertEqual(artifact["source_module_id"], "M04")
+                # Schema-constrained M04 manifests intentionally contain only
+                # their declared contract fields; generic provenance belongs
+                # in the module envelope, not as forbidden payload properties.
+                if artifact["artifact_type"] not in {
+                    "cross_shot_continuity_sequence", "video_generation_requests"
+                }:
+                    self.assertEqual(payload["producer_module_id"], "M04")
+                    self.assertEqual(payload["consumed_input_count"], len(m04_inputs))
+                    self.assertEqual(
+                        set(payload["upstream_artifact_types"]),
+                        {item["artifact_type"] for item in m04_inputs},
+                    )
                 self.assertEqual(hashlib.sha256(artifact_path.read_bytes()).hexdigest(), artifact["sha256"])
 
             # INT-005: reconcile story dialogue, character voice identity,
@@ -336,12 +343,16 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
             for artifact in m05_envelope["artifacts"]:
                 artifact_path = workspace / "m05-output" / artifact["content_ref"]
                 payload = json.loads(artifact_path.read_text(encoding="utf-8"))
-                self.assertEqual(payload["producer_module_id"], "M05")
-                self.assertEqual(payload["consumed_input_count"], len(m05_inputs))
-                self.assertEqual(
-                    set(payload["upstream_artifact_types"]),
-                    {item["artifact_type"] for item in m05_inputs},
-                )
+                self.assertEqual(artifact["source_module_id"], "M05")
+                # The M05 shot-audio payload is schema-constrained; provenance
+                # is asserted on the envelope artifact record instead.
+                if artifact["artifact_type"] != "shot_audio_context":
+                    self.assertEqual(payload["producer_module_id"], "M05")
+                    self.assertEqual(payload["consumed_input_count"], len(m05_inputs))
+                    self.assertEqual(
+                        set(payload["upstream_artifact_types"]),
+                        {item["artifact_type"] for item in m05_inputs},
+                    )
                 self.assertEqual(hashlib.sha256(artifact_path.read_bytes()).hexdigest(), artifact["sha256"])
 
 
