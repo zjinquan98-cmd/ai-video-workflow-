@@ -556,7 +556,7 @@ class WorkflowEngineTests(unittest.TestCase):
             )
             self.assertEqual(
                 result["content_validation"]["M01"]["schema_validated_artifact_ids"],
-                ["artifact-0", "artifact-1"],
+                ["artifact-0"],
             )
 
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
