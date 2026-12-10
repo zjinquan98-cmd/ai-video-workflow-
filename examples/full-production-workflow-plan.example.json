@@ -37,7 +37,7 @@
       "task_id": "editing-assembly",
       "module_id": "M06",
       "module_version": "1.0.0",
-      "user_instruction": "Create a coherent edit timeline using approved shot and audio artifacts. Preserve cross-shot continuity, transitions, pacing, and sync markers. If actual media rendering or audio mixing is unavailable, mark those actions BLOCKED rather than inventing exported files. Produce all required M06 outputs."
+      "user_instruction": "Create a coherent edit timeline using approved shot and audio artifacts. Preserve cross-shot continuity, transitions, pacing, and sync markers. If actual media rendering or audio mixing is unavailable, mark those actions BLOCKED rather than inventing exported files. Produce all required M06 outputs. Every video clip in edit_timeline must include an explicit shot_id matching the authoritative M04 shot ID; split clips at shot boundaries. Preserve the timeline timebase so M07 can generate a deterministic start/midpoint/end frame-review plan."
     },
     {
       "task_id": "quality-validation",
