@@ -20,6 +20,19 @@ python -m tools.validate_artifact --schema media_frame_evidence --input path/to/
 
 The sampler validates timestamps against video duration, extracts frames using ffmpeg, probes image dimensions, hashes every frame with SHA-256, and writes a schema-validated manifest containing media and tool metadata. Existing non-empty output directories are protected unless `--overwrite` is specified.
 
+## Build a review plan from the approved M06 timeline
+
+Every video clip in the edit timeline should include an explicit `shot_id`. This preserves the mapping from the final edit back to the generated shot asset. Build a deterministic three-point review plan (near start, midpoint, near end) for each video clip:
+
+```bash
+python -m tools.frame_sample_plan_builder \
+  --timeline path/to/edit-timeline.json \
+  --video-asset-id final-video-001 \
+  --output path/to/frame-sample-plan.json
+```
+
+The builder converts seconds, milliseconds, or frame-based timeline positions to seconds, sorts the sample points by final timeline time, and refuses video clips without safe explicit shot IDs. It does not inspect the video. Feed the resulting plan into `tools.media_frame_sampler` to extract hash-addressed stills from the actual final render.
+
 ## Acceptance boundary
 
 A frame manifest proves which stills were extracted from which input video and at what timestamps. It does not establish that a character, prop, costume, eyeline, screen direction, lighting setup, or camera move is correct. A human reviewer or a separately validated vision system must inspect the extracted images and record findings. Extraction success is not visual-quality PASS.
