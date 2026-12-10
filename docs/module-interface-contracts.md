@@ -157,3 +157,9 @@ The M06 `edited_video` output is not a generic note or a remote link. It must us
 The companion `export_manifest` uses `contracts/export-manifest.schema.json`. It must reference the exact `edited_video` artifact ID and repeat the same file identity and hash, alongside the declared export delivery profile.
 
 The module executor independently validates both payload schemas, confines the resolved path to the repository workspace, rejects symlink traversal, and recomputes the file size and SHA-256 before accepting M06 PASS. This establishes a verifiable handoff to M07; it does not itself prove the file is a playable or creatively acceptable video. M07's trusted release-gate execution must still probe and analyze the actual MP4 bytes.
+
+### Trusted M07 release-gate execution input
+
+A module-executor M07 PASS requires one EXTERNAL input artifact of type `release_gate_execution_manifest`, registered to `contracts/release-gate-execution-manifest.schema.json`. The manifest identifies repository-relative evidence paths and the expected project/video asset/SHA-256. It deliberately cannot select the final video path: the executor derives that path from M06's verified `edited_video` payload and checks the companion `export_manifest`.
+
+The executor rechecks loaded input-file hashes after the adapter exits, resolves evidence paths inside the workspace without symlink traversal, compares M07 output payloads with their addressed evidence files, and invokes the trusted `tools.release_gate.build_release_report()` implementation in-process. The generated report replaces any adapter claim. A missing manifest or any non-PASS result blocks M07 PASS. The manifest example is `examples/release-gate-execution-manifest.example.json`.
