@@ -17,6 +17,7 @@ from tools.validate_artifact import validate as validate_artifact
 from tools.vision_review_batch import run_batch_review
 from tools.visual_review_assistant_pack import build_packet, write_packet
 from tools.visual_review_html import build_review_html, write_review_html
+from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
 
 
 class MediaAcceptancePipelineError(RuntimeError):
@@ -54,6 +55,7 @@ def run_acceptance_pipeline(
     continuity_path: Path,
     output_dir: Path,
     video_asset_id: str,
+    asset_archive_root: Path | None = None,
 ) -> dict[str, Any]:
     """Create technical QC, sampled frames, and a prepared offline visual-review workspace.
 
@@ -80,12 +82,25 @@ def run_acceptance_pipeline(
     project_id = timeline["project_id"]
     if continuity["project_id"] != project_id:
         raise MediaAcceptancePipelineError("project_id mismatch between edit timeline and continuity sequence")
+    provenance_report = {
+        "report_version": "1.0.0", "project_id": project_id,
+        "timeline_id": timeline["timeline_id"], "timeline_version": timeline["timeline_version"],
+        "status": "NOT RUN", "clip_count": 0, "verified_clip_count": 0, "clips": [],
+        "scope": "No source asset archive root supplied; source asset references were not verified.",
+    }
+    if asset_archive_root is not None:
+        try:
+            provenance_report = verify_timeline_assets(timeline, asset_archive_root)
+        except (OSError, ValueError, KeyError, TypeError, TimelineAssetProvenanceError) as exc:
+            raise MediaAcceptancePipelineError(f"timeline source asset provenance blocked: {exc}") from exc
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir()
     try:
         plan_path = output_dir / "frame-sample-plan.json"
         qc_path = output_dir / "media-technical-qc-report.json"
+        provenance_path = output_dir / "timeline-asset-provenance-report.json"
+        _write_json(provenance_path, provenance_report)
         frames_dir = output_dir / "frame-evidence"
         packet_path = frames_dir / "visual-review-assistant-packet.json"
         vision_workspace = output_dir / "vision-review-workspace"
@@ -135,6 +150,7 @@ def run_acceptance_pipeline(
             "stages": {
                 "edit_timeline_validation": "PASS",
                 "continuity_sequence_validation": "PASS",
+                "timeline_asset_provenance": provenance_report["status"],
                 "technical_media_qc": qc_report["status"],
                 "frame_evidence_extraction": "PASS",
                 "visual_review_packet": "READY",
@@ -150,6 +166,7 @@ def run_acceptance_pipeline(
             "release_decision_made": False,
             "artifacts": {
                 "technical_qc_report": qc_path.name,
+                "timeline_asset_provenance": provenance_path.name,
                 "frame_sample_plan": plan_path.name,
                 "frame_evidence_manifest": str(manifest_path.relative_to(output_dir)),
                 "visual_review_packet": str(packet_path.relative_to(output_dir)),
@@ -179,12 +196,13 @@ def main() -> int:
     parser.add_argument("--timeline", required=True, type=Path)
     parser.add_argument("--continuity-sequence", required=True, type=Path)
     parser.add_argument("--video-asset-id", required=True)
+    parser.add_argument("--asset-archive-root", type=Path, help="archive root for hash/version verification of M06 video clip sources")
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
     try:
         report = run_acceptance_pipeline(
             args.video, args.timeline, args.continuity_sequence,
-            args.output_dir, args.video_asset_id,
+            args.output_dir, args.video_asset_id, args.asset_archive_root,
         )
     except (OSError, ValueError, KeyError, TypeError, MediaAcceptancePipelineError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
