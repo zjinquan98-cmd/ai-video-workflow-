@@ -1,5 +1,6 @@
 """State-machine tests for the per-shot video task queue; no provider calls."""
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -45,6 +46,52 @@ class VideoTaskQueueTests(unittest.TestCase):
             result_file.write_bytes(b"verified-file-placeholder")
             transition_task(path, task_id, "SUCCEEDED", result_path=str(result_file))
             self.assertEqual(_read(path)["tasks"][0]["status"], "SUCCEEDED")
+
+    def test_concurrent_dispatch_claims_are_serialized_and_only_one_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            create_queue(path, [self.request()])
+            barrier = threading.Barrier(2)
+            outcomes = []
+
+            def claim():
+                barrier.wait()
+                try:
+                    transition_task(
+                        path, "project-1::shot-01", "SUBMITTING",
+                        note="concurrent dispatch claim", expected_status="PENDING"
+                    )
+                    outcomes.append("CLAIMED")
+                except QueueError:
+                    outcomes.append("REJECTED")
+
+            workers = [threading.Thread(target=claim) for _ in range(2)]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=5)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertCountEqual(outcomes, ["CLAIMED", "REJECTED"])
+            task = _read(path)["tasks"][0]
+            self.assertEqual(task["status"], "SUBMITTING")
+            self.assertEqual(task["attempts"], 1)
+            self.assertEqual(
+                sum(item["status"] == "SUBMITTING" for item in task["history"]), 1
+            )
+            self.assertFalse(path.with_name(path.name + ".lock").exists())
+
+    def test_stale_or_active_queue_lock_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            create_queue(path, [self.request()])
+            lock = path.with_name(path.name + ".lock")
+            lock.write_text('{"pid": 123}', encoding="utf-8")
+            with self.assertRaisesRegex(QueueError, "queue is locked"):
+                transition_task(
+                    path, "project-1::shot-01", "SUBMITTING",
+                    expected_status="PENDING"
+                )
+            self.assertEqual(_read(path)["tasks"][0]["status"], "PENDING")
 
     def test_manual_handoff_must_not_claim_provider_submission(self):
         with tempfile.TemporaryDirectory() as tmp:
