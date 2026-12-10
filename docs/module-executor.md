@@ -56,3 +56,23 @@ The adapter inherits the calling process environment so secrets can be supplied 
 - The executor validates the adapter's claims and artifact provenance; it cannot independently prove what model or external service the adapter used.
 
 No real AI provider adapter has been configured or executed by the repository CI. The tests use a synthetic local adapter process to verify the protocol and persistence behavior.
+
+## OpenAI-compatible chat adapter
+
+The repository includes `adapters/openai_compatible_chat.py` for providers exposing the OpenAI-compatible Chat Completions endpoint. It sends JSON mode requests and returns the adapter protocol object expected by `tools.module_executor.py`.
+
+Configure environment variables locally (never in Git):
+- `AI_VIDEO_API_KEY`: provider key.
+- `AI_VIDEO_MODEL`: exact model identifier from the provider.
+- `AI_VIDEO_API_BASE_URL`: defaults to `https://api.openai.com/v1`.
+- Optional `AI_VIDEO_HTTP_REFERER` and `AI_VIDEO_APP_TITLE` for OpenRouter attribution.
+
+For OpenRouter, use base URL `https://openrouter.ai/api/v1` and the model's provider/model slug. A key from an OpenAI-compatible gateway must be sent to that gateway's base URL, not automatically to the OpenAI endpoint. The adapter never writes the key into execution records.
+
+Example command file:
+
+```json
+["python", "adapters/openai_compatible_chat.py"]
+```
+
+Run the normal module executor with that command file. CI tests use a local HTTP mock; no live provider call, billing, or credential is exercised. This adapter uses Chat Completions for broad endpoint compatibility; OpenAI recommends the Responses API for new OpenAI-native projects, so a dedicated Responses adapter may be preferable where provider support permits.
