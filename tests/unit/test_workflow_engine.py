@@ -350,19 +350,37 @@ class WorkflowEngineTests(unittest.TestCase):
             artifact_types=["dialogue_script", "narrative_constraints"]
         )
         result = self.engine.check_module_readiness(
-            [story, character_envelope(), video_prompt_envelope()], "M05"
+            [
+                story,
+                character_envelope([
+                    "character_bible", "character_continuity_sheet",
+                    "prop_state_ledger", "voice_identity_spec",
+                    "character_continuity_sequence",
+                ]),
+                video_prompt_envelope(),
+            ],
+            "M05",
         )
         self.assertEqual(result["required_producers"], ["M01", "M02", "M04"])
 
     def test_module_readiness_covers_video_and_audio_dependencies_for_m06(self):
         result = self.engine.check_module_readiness(
-            [video_prompt_envelope(), audio_envelope()], "M06"
+            [
+                video_prompt_envelope(),
+                audio_envelope([
+                    "audio_cue_sheet", "audio_asset",
+                    "sync_reference_set", "audio_mix_spec",
+                ]),
+            ],
+            "M06",
         )
         self.assertEqual(result["required_producers"], ["M04", "M05"])
 
     def test_module_readiness_covers_all_six_producers_for_m07(self):
         producers = [
-            producer_envelope(["narrative_outline", "scene_breakdown", "causal_chain"]),
+            producer_envelope(
+                artifact_types=["narrative_outline", "scene_breakdown", "causal_chain"]
+            ),
             character_envelope(),
             module_envelope("M03", [
                 "shot_list", "camera_plan", "spatial_continuity_map",
