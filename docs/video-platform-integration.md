@@ -128,3 +128,25 @@ python -m tools.media_archive \
 The archive keeps the source media unchanged (no re-encoding), probes its actual streams with ffprobe, calculates SHA-256 while copying, and writes `media-manifest.json` with platform/task provenance, byte size, hash, and stream metadata. It rejects unsafe identifiers, symlink sources, unsupported extensions, empty/oversized files, and overwrites. The archive is local evidence; it does not prove that a provider generated the file unless the source and provider task provenance are genuine.
 
 Only after the archived media exists should the queue task be marked `SUCCEEDED`, using the actual video file path as `--result-path`. The queue now checks that this path resolves to an existing regular file. Then run the existing frame sampler, technical QC, visual review, A/V sync checks, and release gate against that same archived asset.
+
+
+## Guarded queue dispatch worker
+
+The queue worker dispatches one shot at a time and persists the dispatch record path:
+
+```bash
+# Muse and LibTV: prepare the handoff package; no video provider API call.
+python -m tools.video_task_worker dispatch \
+  --queue runs/project-001/video-queue.json \
+  --task-id project-001::shot-001 \
+  --output-dir runs/project-001/dispatch
+
+# 即梦 / Ark: paid provider submission is blocked unless explicitly opted in.
+python -m tools.video_task_worker dispatch \
+  --queue runs/project-001/video-queue.json \
+  --task-id project-001::shot-002 \
+  --output-dir runs/project-001/dispatch \
+  --allow-live-submit
+```
+
+The worker never enables live submission by default. Muse/LibTV dispatch moves the queue item to `MANUAL_HANDOFF`; direct providers move it to `SUBMITTED` only when the adapter returns a real provider task ID. A transport exception after a possible submission is marked non-retryable for manual reconciliation to prevent duplicate paid jobs. Provider polling and automatic media retrieval remain a separate next integration step; `SUBMITTED` is not `SUCCEEDED`.
