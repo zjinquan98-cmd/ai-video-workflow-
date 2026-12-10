@@ -70,7 +70,11 @@ def execute_module(
     timeout_seconds: int = 900,
 ) -> dict[str, Any]:
     _validate_request(request)
-    if not adapter_command or not all(isinstance(part, str) and part for part in adapter_command):
+    if (
+        not isinstance(adapter_command, list)
+        or not adapter_command
+        or not all(isinstance(part, str) and part for part in adapter_command)
+    ):
         raise ValueError("adapter command must be a non-empty string array")
     if output_dir.exists():
         raise ValueError(f"output directory already exists: {output_dir}")
