@@ -87,19 +87,34 @@ def dispatch_request(
             options["seed"] = request["seed"]
         result = submit_video(request["prompt"], options or None)
     else:
-        # Muse and LibTV remain UI/plugin handoffs until the exact Muse integration
-        # and an authorized LibTV plugin runtime are available.
+        # These routes package work for an external agent/runtime; they do not submit
+        # a provider task and must never be reported as a completed generation.
+        if platform == "muse":
+            handoff_mode = "META_PERSONAL_AGENT"
+            instructions = (
+                "Give this task package to your Meta Muse personal agent at muse.ai. "
+                "Ask Muse to use only its already-authorized browser/app workflow to create "
+                "the requested video and to report any required approvals or UI limitations. "
+                "Do not share passwords, cookies, session tokens, or one-time codes. "
+                "After generation, record the actual downloadable media location and metadata. "
+                "This handoff does not submit a provider API task or prove generation completion."
+            )
+        else:
+            handoff_mode = "LIBTV_AGENT_PLUGIN"
+            instructions = (
+                "Use the authorized LibTV agent plugin/runtime to submit this canonical prompt "
+                "and the referenced assets. If the plugin is unavailable or unauthenticated, "
+                "stop and report that limitation. Record the actual resulting media location "
+                "and task metadata. This handoff does not prove submission or completion."
+            )
         result = {
             "platform": platform,
             "provider_task_id": None,
             "status": "MANUAL_HANDOFF",
+            "handoff_mode": handoff_mode,
             "canonical_prompt": request["prompt"],
             "request": request,
-            "instructions": (
-                "Submit this canonical prompt and the referenced assets in the platform UI. "
-                "Record the resulting media path and task metadata separately; this package "
-                "does not prove that a generation was submitted or completed."
-            ),
+            "instructions": instructions,
         }
 
     record = {
