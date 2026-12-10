@@ -33,6 +33,7 @@ SCHEMAS = {
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
     "causal_chain": ROOT / "contracts/causal-chain.schema.json",
     "narrative_outline": ROOT / "contracts/narrative-outline.schema.json",
+    "scene_breakdown": ROOT / "contracts/scene-breakdown.schema.json",
 }
 
 
@@ -122,6 +123,33 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     prior = next((item for item in beats if item.get("beat_id") == predecessor), None)
                     if prior and prior.get("sequence", 0) >= beat.get("sequence", 0):
                         errors.append(f"beats[{index}] predecessor {predecessor!r} must occur earlier")
+
+    elif schema_name == "scene_breakdown":
+        scenes = data.get("scenes", [])
+        ids = [scene.get("scene_id") for scene in scenes if isinstance(scene, dict)]
+        sequences = [scene.get("sequence") for scene in scenes if isinstance(scene, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("scene_id values must be unique")
+        if len(sequences) != len(set(sequences)):
+            errors.append("scene sequence values must be unique")
+        if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+            errors.append("scene sequence values must be contiguous from 1")
+        known = set(ids)
+        by_id = {scene.get("scene_id"): scene for scene in scenes if isinstance(scene, dict)}
+        for index, scene in enumerate(scenes):
+            if not isinstance(scene, dict):
+                continue
+            for predecessor in scene.get("causal_predecessor_scene_ids", []):
+                if predecessor not in known:
+                    errors.append(f"scenes[{index}] references unknown predecessor scene {predecessor!r}")
+                elif predecessor == scene.get("scene_id"):
+                    errors.append(f"scenes[{index}] cannot be its own causal predecessor")
+                elif by_id[predecessor].get("sequence", 0) >= scene.get("sequence", 0):
+                    errors.append(f"scenes[{index}] predecessor {predecessor!r} must occur earlier")
+            if scene.get("beginning_state") == scene.get("ending_state") and scene.get("narrative_function") not in {"transition", "other"}:
+                errors.append(f"scenes[{index}] must describe a meaningful state change or use transition/other")
+        if scenes and scenes[0].get("causal_predecessor_scene_ids"):
+            errors.append("first scene cannot have an in-document predecessor")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
