@@ -82,6 +82,31 @@ class MediaArchiveTests(unittest.TestCase):
             from tools.validate_artifact import validate
             self.assertTrue(validate("media_archive_manifest", manifest))
 
+
+    def test_derivative_rejects_parent_bytes_that_no_longer_match_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "original.mp4"
+            cut = root / "cut.mp4"
+            source.write_bytes(b"original")
+            cut.write_bytes(b"cut")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                archived = archive_video(source, root / "archive", "project-1", "shot-01", "muse")
+                Path(archived["video_path"]).write_bytes(b"tampered-parent")
+                with self.assertRaisesRegex(MediaArchiveError, "SHA-256 does not match"):
+                    archive_video(cut, root / "archive", "project-1", "shot-01", "muse",
+                                  asset_id="cut-5s", asset_role="derivative", parent_asset_id="source")
+
+    def test_source_role_and_reserved_source_asset_id_must_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / "video.mp4"
+            video.write_bytes(b"video")
+            with patch("tools.media_archive.probe", side_effect=self.fake_probe):
+                with self.assertRaisesRegex(MediaArchiveError, "reserved for the source"):
+                    archive_video(video, root / "archive", "project-1", "shot-01", "muse",
+                                  asset_id="cut-5s", asset_role="source")
+
     def test_archive_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
