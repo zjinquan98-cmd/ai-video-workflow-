@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "entries": [
+    {
+      "task_id": "project-001::shot-001",
+      "video_file": "shot-001.mp4"
+    },
+    {
+      "task_id": "project-001::shot-002",
+      "video_file": "shot-002.mp4"
+    }
+  ]
+}
