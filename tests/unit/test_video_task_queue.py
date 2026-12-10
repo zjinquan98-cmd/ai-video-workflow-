@@ -80,6 +80,30 @@ class VideoTaskQueueTests(unittest.TestCase):
             )
             self.assertFalse(path.with_name(path.name + ".lock").exists())
 
+    def test_waits_briefly_for_active_lock_then_continues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            create_queue(path, [self.request()])
+            lock = path.with_name(path.name + ".lock")
+            ready = threading.Event()
+
+            def release_lock():
+                lock.write_text('{"pid": 123}', encoding="utf-8")
+                ready.set()
+                threading.Event().wait(0.05)
+                lock.unlink()
+
+            worker = threading.Thread(target=release_lock)
+            worker.start()
+            self.assertTrue(ready.wait(timeout=1))
+            updated = transition_task(
+                path, "project-1::shot-01", "SUBMITTING",
+                expected_status="PENDING"
+            )
+            worker.join(timeout=1)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(updated["status"], "SUBMITTING")
+
     def test_stale_or_active_queue_lock_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "queue.json"
