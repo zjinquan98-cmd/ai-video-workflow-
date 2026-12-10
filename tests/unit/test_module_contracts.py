@@ -218,6 +218,7 @@ class ModuleContractTests(unittest.TestCase):
         handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
         edge = handoffs[("M05", "M04")]
         self.assertEqual(edge["required_artifact_types"], ["audio_cue_sheet"])
+        self.assertEqual(edge["condition_id"], "native_audio_generation")
         self.assertIn("native audio", edge["condition"])
         audio_outputs = set(self.catalog["modules"][4]["produces"])
         self.assertTrue(set(edge["required_artifact_types"]).issubset(audio_outputs))
