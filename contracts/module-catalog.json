@@ -85,7 +85,8 @@
         "test_report",
         "defect_record",
         "evidence_bundle",
-        "release_decision"
+        "release_decision",
+        "media_sync_report"
       ]
     }
   ],
@@ -250,6 +251,7 @@
     "edit_timeline": "contracts/edit-timeline.schema.json",
     "character_continuity_sequence": "contracts/continuity-sequence.schema.json",
     "shot_spatial_sequence": "contracts/shot-spatial-sequence.schema.json",
-    "cross_shot_continuity_sequence": "contracts/continuity-sequence.schema.json"
+    "cross_shot_continuity_sequence": "contracts/continuity-sequence.schema.json",
+    "media_sync_report": "contracts/media-sync-report.schema.json"
   }
 }
