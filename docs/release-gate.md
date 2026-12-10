@@ -170,3 +170,12 @@ This establishes reproducible timestamp-to-frame evidence for human inspection. 
 M07 accepts three additional artifacts: `--temporal-review-manifest`, `--temporal-review-input`, and `--temporal-review-report`. The manifest contains five summary frames per clip plus denser temporal samples and cut-boundary windows. The human input assesses motion coherence, physical plausibility, temporal stability, anatomy/geometry stability, prompt adherence and style fidelity for every clip. Every non-PASS decision requires an explanation.
 
 At release time, M07 rebuilds the temporal evidence from the current final MP4, approved M06 timeline and source archive, verifies every image and HTML byte/hash/dimension, revalidates complete per-clip human assessments, and compares the regenerated report with the submitted report. Missing artifacts are NOT RUN; stale evidence or report disagreement is BLOCKED/FAIL. This check is not a model-generated quality verdict: a PASS means the reviewer-authored assessment is complete and hash-bound. It does not independently prove that the human judgment is correct.
+
+## Dense temporal motion and cut-boundary evidence
+
+The optional `--temporal-review-manifest`, `--temporal-review-input`, and `--temporal-review-report` inputs now refer to the extended canonical temporal-review manifest. In addition to five summary frames per clip, it binds 0.5-second motion samples and 0.1-second samples in a 0.5-second window around adjacent hard cuts by default. M07 checks all recorded JPEGs and deterministically rebuilds the manifest from the current video, approved timeline, and source archive using the sampling parameters recorded in that manifest.
+
+The human-authored temporal review input remains required for a temporal review PASS. It must cover every clip and assess motion coherence, physical plausibility, temporal stability, anatomy/geometry stability, prompt adherence, and style fidelity. The tool validates evidence identity and completeness; it does not independently judge the reviewer.
+
+The denser samples improve visibility but do not provide full frame-by-frame analysis. Brief defects between samples, transitions, speed ramps, overlays, camera movement, and audio remain subject to direct playback and human review. See `docs/temporal-video-quality-review.md`.
+
