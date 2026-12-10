@@ -26,6 +26,15 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("default-src 'none'", page)
             self.assertNotIn("https://", page)
             self.assertNotIn("image_path", page)
+            self.assertIn("frame_manifest_sha256", page)
+            self.assertIn("candidates_sha256", page)
+            self.assertIn("导出审核草稿", page)
+            self.assertIn("导入审核草稿", page)
+            self.assertIn("localStorage.setItem", page)
+            self.assertIn("草稿与当前审核材料不匹配", page)
+            self.assertIn("不支持的草稿版本", page)
+            self.assertIn("DRAFT_VERSION=1", page)
+            self.assertIn("仅恢复填写内容，不代表审核完成或通过", page)
 
     def test_tampered_frame_is_rejected_before_html_creation(self):
         with tempfile.TemporaryDirectory() as directory:
