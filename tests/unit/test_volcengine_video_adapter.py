@@ -96,6 +96,7 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         self.assertEqual(result["duration"], 5)
 
     def test_download_writes_file_and_hash(self):
+        import hashlib
         url = self.base.replace("http://", "https://") + "/out.mp4"
         # Exercise downloader with a test-only URL opener by using a local HTTPS-free seam:
         # the production function intentionally rejects non-HTTPS media URLs.
