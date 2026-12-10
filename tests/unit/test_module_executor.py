@@ -180,6 +180,12 @@ class ModuleExecutorTests(unittest.TestCase):
         with self.assertRaisesRegex(ModuleExecutionError, "review_input_sha256"):
             _validate_m07_pass_claim(envelope, payloads, request, inputs)
 
+    def test_m07_pass_rejects_audio_report_with_contradictory_category_counts(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        payloads["audio"]["category_summary"]["music_balance"]["FAIL"] = 1
+        with self.assertRaisesRegex(ModuleExecutionError, "category 'music_balance' is not fully PASS"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
     def request(self):
         return {
             "request_version":"1.0.0","project_id":"p1","task_id":"t1","module_id":"M01",
