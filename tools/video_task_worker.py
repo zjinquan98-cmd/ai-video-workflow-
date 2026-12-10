@@ -10,7 +10,8 @@ from typing import Any
 
 from tools.video_task_queue import QueueError, _read, transition_task
 from tools.video_generation_router import dispatch_request
-from tools.media_archive import archive_video\nfrom tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
+from tools.media_archive import archive_video
+from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
 
 
 class WorkerError(RuntimeError):
@@ -130,13 +131,18 @@ def poll_queued_task(
         downloaded, archive_root, task["project_id"], task["shot_id"],
         task["platform"], provider_task_id,
     )
+    acceptance = evaluate_shot_media(task["request"], archived)
+    acceptance_path = write_acceptance_report(
+        acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
+    )
     updated = transition_task(
         queue_path, task_id, "SUCCEEDED",
-        note="Provider completed; media downloaded, probed, hash-addressed, and archived.",
+        note="Provider completed; media downloaded, probed, hash-addressed, and archived. Metadata acceptance: " + acceptance["status"],
         result_path=archived["video_path"],
     )
     return {"task": updated, "provider_status": provider_status, "media_archived": True,
-            "archive": archived}
+            "archive": archived, "acceptance": acceptance,
+            "acceptance_report": str(acceptance_path)}
 
 
 def complete_manual_task(
@@ -157,12 +163,17 @@ def complete_manual_task(
     archived = archive_video(
         video_path, archive_root, task["project_id"], task["shot_id"], task["platform"], None
     )
+    acceptance = evaluate_shot_media(task["request"], archived)
+    acceptance_path = write_acceptance_report(
+        acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
+    )
     updated = transition_task(
         queue_path, task_id, "SUCCEEDED",
-        note="User-supplied manual-handoff media was probed, hashed, and archived; no provider API task ID was asserted.",
+        note="User-supplied manual-handoff media was probed, hashed, and archived; metadata acceptance: " + acceptance["status"] + ". No provider API task ID was asserted.",
         result_path=archived["video_path"],
     )
     return {"task": updated, "media_archived": True, "archive": archived,
+            "acceptance": acceptance, "acceptance_report": str(acceptance_path),
             "provider_task_id": None, "provider_api_call_performed": False}
 
 
