@@ -23,3 +23,55 @@ The check reports the API base host, model, and whether a key is present. It red
 Create a module execution request and command file, then run `tools.module_executor`. The provider adapter calls Chat Completions with JSON mode. OpenAI's current API docs recommend Responses for new OpenAI-native projects; this Chat Completions adapter is retained for broad OpenAI-compatible gateway support. See [OpenAI Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) and [Structured Outputs / JSON mode](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat).
 
 CI uses a local HTTP mock. No live provider request or billing is part of repository CI.
+
+## Volcengine Ark video generation (即梦 / Seedance API route)
+
+This is a separate video-generation adapter; it does not use the OpenAI-compatible text-model settings above. It targets the official Ark asynchronous task API, not the consumer 即梦 website or mobile app.
+
+Set these variables in your local `.env` or process environment:
+
+```dotenv
+VOLCENGINE_ARK_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+VOLCENGINE_ARK_API_KEY=your-local-ark-api-key
+VOLCENGINE_VIDEO_MODEL=your-enabled-model-id-or-endpoint-id
+VOLCENGINE_TIMEOUT_SECONDS=60
+```
+
+Check configuration without a network request:
+
+```bash
+python -m adapters.volcengine_video check-config
+```
+
+Submit a prompt from a UTF-8 text file:
+
+```bash
+python -m adapters.volcengine_video submit --prompt-file prompt.txt --options-json video-options.json
+```
+
+Example `video-options.json` (only include parameters supported by the selected model):
+
+```json
+{
+  "ratio": "16:9",
+  "duration": 5,
+  "resolution": "720p",
+  "generate_audio": true
+}
+```
+
+Query the asynchronous task:
+
+```bash
+python -m adapters.volcengine_video status --task-id YOUR_TASK_ID
+```
+
+When the normalized status is `SUCCEEDED` and the provider response contains an HTTPS `video_url`, download it promptly:
+
+```bash
+python -m adapters.volcengine_video download --video-url "https://..." --output runs/video.mp4
+```
+
+The provider's generated media URL is time-limited (the official task query documentation currently states 24 hours for video URLs). The downloader does not forward the Ark API bearer token to the media host, streams the response with a 500 MiB safety limit, and calculates SHA-256. Run ffprobe/FFmpeg media QC after download.
+
+**Important:** CI uses a local HTTP fixture only. It does not call Ark, spend credits, prove model access, or generate a real video. The exact model ID and account entitlement must be confirmed in the Ark console. The current adapter does not yet upload reference images, orchestrate polling, implement retry/backoff, or connect directly to the seven-module workflow runner.
