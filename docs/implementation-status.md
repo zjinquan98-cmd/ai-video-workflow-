@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest completed full CI run:** [Run #815](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576569909) — PASS (441 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.205 seconds).  
-**CI-tested commit:** `15987f0b7e9035fe63b14e0c093dc8ac44a4bb8c`  
+**Latest completed full CI run:** [Run #816](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576967573) — PASS (446 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.205 seconds).  
+**CI-tested commit:** `e66f5c0150583e4b84036a8eb0c8848c80e918e6`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -471,3 +471,6 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 
 
 - Kling integration test diagnostics: #811–#814 were interim FAIL runs caused by test-fixture/model-validation precedence mismatches while separating the consumer-app `kling` route from the optional `kling_api` route. The fixes aligned the API polling fixture with `kling_api`, updated the expected manual-handoff error text, and removed a redundant Flash-HDR subtest that was intercepted by the earlier general HDR-resolution guard. The production guards remain in place. Final CI #815 passed with 441 unit/artifact tests, 10 FFmpeg integration tests, and continuity stress PASS (1.205 seconds). [Run #815](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576569909).
+
+
+- CI #816 passed on `e66f5c0150583e4b84036a8eb0c8848c80e918e6`: 446 unit/artifact tests, 10 FFmpeg integration tests (64.979 seconds), and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.205 seconds). This run includes the Kling consumer-app handoff compiler, Kling API bundle preflight, and the corresponding regression tests. [Run #816](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48576967573).
