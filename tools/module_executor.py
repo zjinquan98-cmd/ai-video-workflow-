@@ -280,6 +280,9 @@ def _run_trusted_m07_release_gate(
         reference = item.get("reference", {})
         return _resolve_m07_workspace_path(repo_root, reference.get("content_ref"), label)
 
+    manifest_file_path = input_path(manifest_input, "external trusted release gate manifest")
+    video_metadata_path = input_path(video_input, "M06 edited_video metadata")
+    export_metadata_path = input_path(export_input, "M06 export_manifest metadata")
     timeline_path = input_path(timeline_input, "M06 edit timeline input")
     continuity_path = input_path(continuity_input, "M04 continuity sequence input")
     audio_input_path = input_path(audio_input, "external audio review input")
