@@ -179,7 +179,7 @@ class WorkflowRunnerTests(unittest.TestCase):
 
             self.assertEqual(report["status"], "BLOCKED", report["tasks"])
             self.assertEqual(report["task_count"], 7)
-            self.assertEqual(report["pass_count"], 6)
+            self.assertEqual(report["pass_count"], 6, report["tasks"])
             self.assertEqual(report["blocked_count"], 1)
             self.assertEqual(report["not_run_count"], 0)
             self.assertIn("BLOCKED", report["tasks"][-1]["details"])
