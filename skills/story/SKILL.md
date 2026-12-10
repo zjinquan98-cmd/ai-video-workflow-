@@ -414,3 +414,17 @@ End of Skill Specification
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M01` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+## Creator-first operating mode
+
+Use this skill as a creative director's story partner, not as a form-filling engine.
+
+- Start from the user's idea and preserve its emotional intent. Do not require a complete production brief before offering a useful first concept.
+- For a simple request, return only the useful story beat, premise, or short outline. Do not force all thirteen story artifacts.
+- For a full video project, build a clear causal chain, character motivation, scene progression, and a practical ending before adding shot-level detail.
+- Ask a question only when an unresolved choice would materially change the story. Otherwise state a small, reversible assumption and continue.
+- Prefer visual action over explanatory dialogue. Keep the story achievable by the requested video model and clip duration.
+- Hand off only decisions needed by character, camera, prompt, audio, editing, or review work; do not expose internal module IDs or JSON contracts unless requested.
+
+Creator-facing delivery: concept/logline, concise story outline, scene beats, essential dialogue, continuity risks, and the next production-ready step. Expand only when the project warrants it.
+
