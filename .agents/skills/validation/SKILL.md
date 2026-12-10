@@ -197,3 +197,17 @@ This skill uses module ID `M07` and contract version `1.0.0`. Wrap module inputs
 
 When actual rendered media is available, require reviewer-authored frame event markers and execute `tools/media_sync_analyzer.py`. The tool probes the video container, extracts its actual audio stream with ffmpeg, measures sustained waveform RMS onset, and compares audio onset against the frame-reviewed visual timestamp. Validate the resulting `media_sync_report` against its schema and attach it as evidence. This is not automated lip/phoneme alignment; visual timestamps remain reviewer annotations. Missing media or unavailable ffmpeg/ffprobe is BLOCKED, never PASS.
 
+
+## Frame Evidence Collection
+
+Before visual continuity review, extract representative frames from the actual rendered video using a reviewer-authored `frame_sample_plan`:
+
+```bash
+python -m tools.media_frame_sampler \
+  --video path/to/rendered-video.mp4 \
+  --plan path/to/frame-sample-plan.json \
+  --output-dir path/to/frame-evidence
+python -m tools.validate_artifact --schema media_frame_evidence --input path/to/frame-evidence/frame-evidence-manifest.json
+```
+
+The sampler records timestamp, shot ID, purpose, image dimensions, file size, SHA-256, media metadata, and ffmpeg/ffprobe versions. It collects evidence only; a reviewer or capable vision system must inspect the frames and record actual findings. Frame extraction alone is never a visual-continuity PASS.
