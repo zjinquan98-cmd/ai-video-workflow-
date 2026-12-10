@@ -60,7 +60,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             build_bundle([request])
 
     def test_rejects_jimeng_reference_assets_during_bundle_preflight(self):
-        request = self.request("jimeng_visual")
+        request = self.request("jimeng_visual", "shot-jimeng")
         request.pop("duration_seconds")
         request.pop("generate_audio")
         request["reference_assets"] = [{"kind": "reference_image", "path": "refs/actor.png"}]
