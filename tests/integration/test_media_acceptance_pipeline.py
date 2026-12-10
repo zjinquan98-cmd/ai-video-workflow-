@@ -66,6 +66,18 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
             self.assertEqual(report["status"], "READY_FOR_HUMAN_REVIEW")
             self.assertEqual(report["stages"]["timeline_asset_provenance"], "PASS")
             self.assertEqual(report["stages"]["source_render_frame_comparison"], "READY_FOR_HUMAN_REVIEW")
+            self.assertEqual(report["stages"]["temporal_motion_review"], "READY_FOR_HUMAN_REVIEW")
+            temporal_manifest_path = output_dir / "temporal-review" / "temporal-review-manifest.json"
+            temporal_html_path = output_dir / "temporal-review" / "temporal-review.html"
+            temporal_manifest = json.loads(temporal_manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(temporal_manifest["clip_count"], 2)
+            self.assertEqual(temporal_manifest["cut_boundary_frame_count"], 11)
+            self.assertGreater(temporal_manifest["temporal_sample_count"], 11)
+            self.assertTrue(temporal_html_path.is_file())
+            temporal_html = temporal_html_path.read_text(encoding="utf-8")
+            self.assertIn("连续运动序列", temporal_html)
+            self.assertIn("剪辑边界加密序列", temporal_html)
+            self.assertIn("temporal_000000.jpg", temporal_html)
             comparison_manifest_path = output_dir / "source-render-comparison" / "source-render-frame-comparison.json"
             comparison_html_path = output_dir / "source-render-comparison" / "source-render-frame-comparison.html"
             comparison = json.loads(comparison_manifest_path.read_text(encoding="utf-8"))
