@@ -1,0 +1,25 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "project_id": "demo-project",
+    "shot_id": "shot-001",
+    "platform": "muse",
+    "prompt": "A continuous, naturalistic handheld home-video shot. Preserve the supplied character, wardrobe, prop, spatial, and audio continuity constraints."
+  },
+  {
+    "schema_version": "1.0.0",
+    "project_id": "demo-project",
+    "shot_id": "shot-002",
+    "platform": "jimeng_visual",
+    "prompt": "A continuous, naturalistic handheld home-video shot. Preserve the supplied character, wardrobe, prop, spatial, and audio continuity constraints.",
+    "aspect_ratio": "16:9",
+    "seed": -1
+  },
+  {
+    "schema_version": "1.0.0",
+    "project_id": "demo-project",
+    "shot_id": "shot-003",
+    "platform": "libtv",
+    "prompt": "A continuous, naturalistic handheld home-video shot. Preserve the supplied character, wardrobe, prop, spatial, and audio continuity constraints."
+  }
+]
