@@ -45,9 +45,9 @@ This supports that the second half contains a genuine visual progression rather 
 
 Both audio streams were decoded to mono 24 kHz signed 16-bit PCM. The first five-second spans were compared:
 
-- Pearson waveform correlation: **0.998112**.
-- Mean absolute sample difference: **87.52** (16-bit PCM units).
-- RMS: 12449 **3929.07**; 12450 first five seconds **3949.69**.
+- Pearson waveform correlation: **0.999581**.
+- Mean absolute sample difference: **74.00** (16-bit PCM units).
+- RMS: 12449 **3942.67**; 12450 first five seconds **3957.54**.
 
 The very high waveform correlation supports near-duplicate audio content over the overlapping interval, but samples are not identical. The first-versus-last five-second audio correlation within 12450 was **-0.0092**, indicating materially different waveform content in the second half.
 
@@ -73,3 +73,8 @@ The initial media-report commit `182488652e4adc3d17ca8b48c8a09aac9c893aa1` was v
 - Continuity stress test: PASS for 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events; zero errors.
 
 The stress test uses synthetic structured data and is not a live provider or real-media test. This run validates the PR #2 source at the initial report commit only; it does not validate the later documentation-only addendum or the separate PR #1 conditional-audio router changes.
+
+
+## Audio metric correction (2026-12-11)
+
+The audio comparison was independently recomputed from the materialized decoded PCM files after rechecking the source files. The corrected first-five-second metrics supersede the earlier values in this report: Pearson correlation **0.999581**, mean absolute sample difference **74.00**, and RMS **3942.67** (12449) versus **3957.54** (12450 first five seconds). The corrected first-versus-last five-second audio correlation within 12450 is **-0.0064**. Video frame metrics and file hashes are unchanged. Both source files were re-probed individually and full FFmpeg decode with `-xerror` passed.
