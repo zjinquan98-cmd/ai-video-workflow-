@@ -871,6 +871,17 @@ Never disguise uncertainty as precision, never treat an untested prompt as a suc
 
 ## Mandatory Cross-shot Continuity Assembly
 
+Before beginning structured M04 work, run the aggregate readiness gate with both upstream envelopes:
+
+```bash
+python -m tools.workflow_engine check-readiness \
+  --producer-envelope path/to/M02-envelope.json \
+  --producer-envelope path/to/M03-envelope.json \
+  --consumer M04
+```
+
+Do not begin structured prompt compilation if readiness is BLOCKED. A PASS verifies upstream envelope status and required artifact types only; it does not replace validation of the actual continuity-sequence payloads or prove media quality.
+
 Before finalizing a prompt package, consume both upstream typed artifacts:
 
 - M02 `character_continuity_sequence`: ordered character/prop states and event records.
