@@ -149,3 +149,11 @@ M04 uses `python -m tools.merge_continuity_sequence --character-input <M02.json>
 ## M04/M05 Per-shot generation handoff
 
 M04 declares `video_generation_requests` and passes it to M05. M05 uses the exact shot IDs from that manifest and declares `shot_audio_context`, with one entry per shot. The local compiler `tools/shot_request_builder.py` verifies both producer envelopes are PASS, verifies each persisted payload SHA-256, checks exact project and shot identity, merges the M05 sound plan and cue IDs into the M04 visual continuity context, and emits normalized requests. The workflow runner can perform this step with `--build-video-queue`; it creates a local queue only and never submits provider jobs. See `docs/video-platform-integration.md` for the command and the separate live-submit safety gate.
+
+### M06 rendered-video delivery contract
+
+The M06 `edited_video` output is not a generic note or a remote link. It must use `contracts/edited-video.schema.json` and identify the actual MP4 bytes by a repository-workspace-relative `file_path`, filename, media type, byte size, SHA-256, project ID, and video asset ID.
+
+The companion `export_manifest` uses `contracts/export-manifest.schema.json`. It must reference the exact `edited_video` artifact ID and repeat the same file identity and hash, alongside the declared export delivery profile.
+
+The module executor independently validates both payload schemas, confines the resolved path to the repository workspace, rejects symlink traversal, and recomputes the file size and SHA-256 before accepting M06 PASS. This establishes a verifiable handoff to M07; it does not itself prove the file is a playable or creatively acceptable video. M07's trusted release-gate execution must still probe and analyze the actual MP4 bytes.
