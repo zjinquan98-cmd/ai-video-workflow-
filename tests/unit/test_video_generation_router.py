@@ -71,6 +71,19 @@ class VideoGenerationRouterTests(unittest.TestCase):
                 dispatch_request(request, root / "jimeng-asset.json", repo_root=root, allow_live_submit=True)
         self.assertEqual(submit.call_args.kwargs["image_path"], root / "first.png")
 
+    def test_direct_routes_reject_uncompiled_continuity_and_audio_cue_ids(self):
+        for platform in ("jimeng_visual", "volcengine_ark", "kling_api"):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
+                request = self.request(platform)
+                request["continuity_context"] = {"wardrobe_and_accessories": "same blue coat"}
+                with self.assertRaisesRegex(VideoRoutingError, "does not compile structured continuity_context"):
+                    dispatch_request(request, Path(tmp) / "continuity.json", allow_live_submit=True)
+            with self.subTest(platform=platform + "-audio"), tempfile.TemporaryDirectory() as tmp:
+                request = self.request(platform)
+                request["audio_cue_ids"] = ["ambience-01"]
+                with self.assertRaisesRegex(VideoRoutingError, "does not resolve audio_cue_ids"):
+                    dispatch_request(request, Path(tmp) / "audio.json", allow_live_submit=True)
+
     def test_direct_provider_routes_require_explicit_live_submit_opt_in(self):
         for platform in ("jimeng_visual", "volcengine_ark", "kling_api"):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
