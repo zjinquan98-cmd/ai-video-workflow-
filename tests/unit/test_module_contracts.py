@@ -48,6 +48,7 @@ class ModuleContractTests(unittest.TestCase):
             "media_sync_report": ("media-sync-report.schema.json", {"project_id", "video_asset_id", "measurement_method", "results"}),
             "media_frame_evidence": ("media-frame-evidence.schema.json", {"project_id", "video_asset_id", "samples", "sample_count"}),
             "media_technical_qc_report": ("media-technical-qc-report.schema.json", {"video_file_name", "findings", "finding_count", "status"}),
+            "visual_review_report": ("visual-review-report.schema.json", {"project_id", "video_asset_id", "category_summary", "status"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -57,6 +58,13 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertFalse(payload_schema["additionalProperties"])
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
+    def test_visual_review_input_and_report_schemas_are_valid_and_registered(self):
+        from jsonschema import Draft202012Validator
+        for filename in ("visual-review-input.schema.json", "visual-review-report.schema.json"):
+            schema = json.loads((ROOT / "contracts" / filename).read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema)
+        self.assertEqual(self.catalog["artifact_schemas"]["visual_review_report"], "contracts/visual-review-report.schema.json")
 
     def test_media_technical_qc_report_schema_is_valid_and_registered(self):
         from jsonschema import Draft202012Validator
