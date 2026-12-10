@@ -109,10 +109,13 @@ def call_chat_completions(
     if not isinstance(result.get("artifact_payloads"), dict):
         raise AdapterError("model JSON must contain an artifact_payloads object")
 
+    usage = completion.get("usage")
     result["adapter_metadata"] = {
         "provider_protocol": "openai-compatible-chat-completions",
         "api_base_host": parsed.hostname,
-        "model": model,
+        "model": completion.get("model") or model,
+        "provider_response_id": completion.get("id"),
+        "usage": usage if isinstance(usage, dict) else {},
         "response_format": "json_object",
     }
     return result
