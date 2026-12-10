@@ -49,7 +49,8 @@
         "container_format",
         "duration_seconds",
         "video",
-        "audio"
+        "audio",
+        "tool_versions"
       ],
       "properties": {
         "container_format": {
@@ -141,6 +142,24 @@
                 "string",
                 "null"
               ]
+            }
+          }
+        },
+        "tool_versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ffmpeg",
+            "ffprobe"
+          ],
+          "properties": {
+            "ffmpeg": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ffprobe": {
+              "type": "string",
+              "minLength": 1
             }
           }
         }
