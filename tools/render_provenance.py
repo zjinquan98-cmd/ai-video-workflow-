@@ -30,6 +30,30 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
     return value
 
 
+def _time_scale(timeline: dict[str, Any]) -> float:
+    timebase = timeline["timebase"]
+    unit = timebase["unit"]
+    if unit == "seconds":
+        return 1.0
+    if unit == "milliseconds":
+        return 0.001
+    if unit == "frames":
+        return 1.0 / float(timebase["frame_rate_fps"])
+    raise RenderProvenanceError(f"unsupported timeline timebase: {unit!r}")
+
+
+def _expected_timeline_duration(timeline: dict[str, Any]) -> float:
+    scale = _time_scale(timeline)
+    ends = [
+        float(clip["timeline_end"]) * scale
+        for track in timeline["tracks"] if track["track_type"] == "video"
+        for clip in track["clips"]
+    ]
+    if not ends:
+        raise RenderProvenanceError("timeline has no video clips")
+    return max(ends)
+
+
 def create_render_receipt(
     video_path: Path,
     timeline_path: Path,
@@ -53,12 +77,20 @@ def create_render_receipt(
     size = video_path.stat().st_size
     if size <= 0:
         raise RenderProvenanceError("rendered video is empty")
+    expected_duration = _expected_timeline_duration(timeline)
+    actual_duration = media.get("duration_seconds")
+    if not isinstance(actual_duration, (int, float)) or abs(float(actual_duration) - expected_duration) > 0.05:
+        raise RenderProvenanceError(
+            f"rendered duration {actual_duration!r}s does not match timeline end {expected_duration:.6f}s"
+        )
     receipt = {
         "receipt_version": "1.0.0",
         "project_id": timeline["project_id"],
         "timeline_id": timeline["timeline_id"],
         "timeline_version": timeline["timeline_version"],
         "timeline_sha256": sha256_file(timeline_path),
+        "timeline_snapshot": timeline,
+        "timeline_duration_seconds": round(expected_duration, 6),
         "rendered_video": {
             "file_name": video_path.name,
             "size_bytes": size,
@@ -115,10 +147,13 @@ def verify_render_receipt(
         raise RenderProvenanceError("source asset identities or hashes differ from the receipt")
     recorded_duration = rendered.get("duration_seconds")
     actual_duration = current_media.get("duration_seconds")
+    expected_duration = _expected_timeline_duration(timeline)
     if (not isinstance(recorded_duration, (int, float))
             or not isinstance(actual_duration, (int, float))
-            or abs(float(recorded_duration) - float(actual_duration)) > 0.001):
-        raise RenderProvenanceError("final video measured duration differs from receipt")
+            or abs(float(recorded_duration) - float(actual_duration)) > 0.001
+            or abs(float(actual_duration) - expected_duration) > 0.05
+            or abs(float(receipt["timeline_duration_seconds"]) - expected_duration) > 0.001):
+        raise RenderProvenanceError("final video measured duration differs from the receipt or timeline")
     return {
         "status": "PASS",
         "project_id": timeline["project_id"],
