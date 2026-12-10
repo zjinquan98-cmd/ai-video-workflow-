@@ -65,6 +65,21 @@ class MediaAcceptancePipelineIntegrationTests(unittest.TestCase):
 
             self.assertEqual(report["status"], "READY_FOR_HUMAN_REVIEW")
             self.assertEqual(report["stages"]["timeline_asset_provenance"], "PASS")
+            self.assertEqual(report["stages"]["source_render_frame_comparison"], "READY_FOR_HUMAN_REVIEW")
+            comparison_manifest_path = output_dir / "source-render-comparison" / "source-render-frame-comparison.json"
+            comparison_html_path = output_dir / "source-render-comparison" / "source-render-frame-comparison.html"
+            comparison = json.loads(comparison_manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(comparison["source_clip_count"], 2)
+            self.assertEqual(comparison["pair_count"], 6)
+            self.assertTrue(comparison_html_path.is_file())
+            comparison_html = comparison_html_path.read_text(encoding="utf-8")
+            self.assertIn("原素材画面", comparison_html)
+            self.assertIn("最终成片画面", comparison_html)
+            self.assertIn("data:image/jpeg;base64,", comparison_html)
+            self.assertEqual(
+                report["artifacts"]["source_render_frame_comparison_manifest"],
+                "source-render-comparison/source-render-frame-comparison.json",
+            )
             self.assertEqual(report["frame_count"], 6)
             qc_report = json.loads(
                 (output_dir / "media-technical-qc-report.json").read_text(encoding="utf-8")
