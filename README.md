@@ -124,6 +124,7 @@ ai-video-workflow/
 │   ├── visual-review-validator.md
 │   ├── release-gate.md
 │   ├── module-executor.md
+│   ├── provider-setup.md
 │   ├── implementation-status.md
 │   └── skill-installation.md
 ├── tests/
