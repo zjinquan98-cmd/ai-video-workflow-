@@ -180,6 +180,18 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 acceptance, acceptance_root / shot_id / "shot-acceptance.json"
             )
             archived_video_paths.append(Path(archived["video_path"]))
+        render_receipt_path = self.directory / "render-provenance-receipt.json"
+        render_receipt = subprocess.run([
+            sys.executable, "-m", "tools.render_provenance",
+            "--video", str(self.video),
+            "--timeline", str(timeline_path),
+            "--archive-root", str(archive_root),
+            "--renderer", "synthetic-ffmpeg-fixture",
+            "--renderer-version", "integration-test",
+            "--output", str(render_receipt_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(render_receipt.returncode, 0, render_receipt.stdout + render_receipt.stderr)
+
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
@@ -194,12 +206,13 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--technical-qc-report", str(clean_qc_path),
             "--shot-acceptance-dir", str(acceptance_root),
             "--asset-archive-dir", str(archive_root),
+            "--render-receipt", str(render_receipt_path),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 11)
+        self.assertEqual(release_report["pass_count"], 12)
         plan_check = next(item for item in release_report["checks"] if item["check_id"] == "frame_plan_provenance")
         self.assertEqual(plan_check["status"], "PASS")
         provenance_check = next(item for item in release_report["checks"] if item["check_id"] == "visual_review_provenance")
