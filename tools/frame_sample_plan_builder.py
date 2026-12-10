@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -51,8 +52,8 @@ def build_frame_sample_plan(timeline: dict[str, Any], video_asset_id: str) -> di
                 raise FramePlanBuildError(
                     f"video clip {clip_id!r} must declare a safe shot_id to create traceable review frames"
                 )
-            if not SAFE_ID.fullmatch(clip_id):
-                raise FramePlanBuildError(f"video clip_id is not a safe identifier: {clip_id!r}")
+            if not SAFE_ID.fullmatch(clip_id) or len(clip_id) > 58:
+                raise FramePlanBuildError(f"video clip_id must be a safe identifier of at most 58 characters: {clip_id!r}")
             start = float(clip["timeline_start"]) * scale
             end = float(clip["timeline_end"]) * scale
             duration = end - start
@@ -92,7 +93,7 @@ def write_plan(plan: dict[str, Any], output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix="frame-plan-", suffix=".tmp", dir=output.parent)
     try:
-        with open(fd, "w", encoding="utf-8", closefd=True) as handle:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
         Path(name).replace(output)
     finally:
