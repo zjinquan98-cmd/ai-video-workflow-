@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Route a normalized video-generation request to a supported adapter or manual handoff."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = ROOT / "contracts" / "video-generation-request.schema.json"
+
+
+class VideoRoutingError(RuntimeError):
+    pass
+
+
+def validate_request(request: dict[str, Any]) -> None:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = list(Draft202012Validator(schema).iter_errors(request))
+    if errors:
+        raise VideoRoutingError("; ".join(
+            f"{'/'.join(map(str, e.absolute_path)) or '/'}: {e.message}" for e in errors
+        ))
+
+
+def _safe_local_path(value: str, repo_root: Path) -> Path:
+    path = Path(value)
+    if path.is_absolute():
+        raise VideoRoutingError("reference paths must be repository-relative")
+    resolved = (repo_root / path).resolve()
+    if repo_root.resolve() not in resolved.parents or not resolved.is_file():
+        raise VideoRoutingError(f"reference file is missing or escapes repository root: {value}")
+    return resolved
+
+
+def dispatch_request(
+    request: dict[str, Any],
+    output_path: Path,
+    repo_root: Path = ROOT,
+) -> dict[str, Any]:
+    validate_request(request)
+    if output_path.exists():
+        raise VideoRoutingError(f"output file already exists: {output_path}")
+    platform = request["platform"]
+    result: dict[str, Any]
+    if platform == "jimeng_visual":
+        from adapters.jimeng_visual import submit_video
+        image_path = None
+        if request.get("first_frame_path"):
+            image_path = _safe_local_path(request["first_frame_path"], repo_root)
+        result = submit_video(
+            request["prompt"],
+            aspect_ratio=request.get("aspect_ratio", "16:9"),
+            seed=request.get("seed", -1),
+            image_path=image_path,
+        )
+    elif platform == "volcengine_ark":
+        from adapters.volcengine_video import submit_video
+        if request.get("first_frame_path") or request.get("reference_assets"):
+            raise VideoRoutingError(
+                "Ark adapter currently accepts text prompts only; reference asset upload is not implemented"
+            )
+        options = {}
+        if "aspect_ratio" in request:
+            options["ratio"] = request["aspect_ratio"]
+        if "duration_seconds" in request:
+            options["duration"] = request["duration_seconds"]
+        if "resolution" in request:
+            options["resolution"] = request["resolution"]
+        if "generate_audio" in request:
+            options["generate_audio"] = request["generate_audio"]
+        if "seed" in request:
+            options["seed"] = request["seed"]
+        result = submit_video(request["prompt"], options or None)
+    else:
+        # Muse and LibTV remain UI/plugin handoffs until the exact Muse integration
+        # and an authorized LibTV plugin runtime are available.
+        result = {
+            "platform": platform,
+            "provider_task_id": None,
+            "status": "MANUAL_HANDOFF",
+            "canonical_prompt": request["prompt"],
+            "request": request,
+            "instructions": (
+                "Submit this canonical prompt and the referenced assets in the platform UI. "
+                "Record the resulting media path and task metadata separately; this package "
+                "does not prove that a generation was submitted or completed."
+            ),
+        }
+
+    record = {
+        "schema_version": "1.0.0",
+        "project_id": request["project_id"],
+        "shot_id": request["shot_id"],
+        "platform": platform,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "request_sha256": __import__("hashlib").sha256(
+            json.dumps(request, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest(),
+        "result": result,
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix="video-task-", suffix=".tmp", dir=output_path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        Path(temp_name).replace(output_path)
+    finally:
+        if Path(temp_name).exists():
+            Path(temp_name).unlink()
+    return record
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--request", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        request = json.loads(args.request.read_text(encoding="utf-8"))
+        record = dispatch_request(request, args.output)
+    except (OSError, json.JSONDecodeError, VideoRoutingError, ValueError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False))
+        return 2
+    print(json.dumps(record, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
