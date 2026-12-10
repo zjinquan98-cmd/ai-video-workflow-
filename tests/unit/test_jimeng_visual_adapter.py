@@ -1,0 +1,98 @@
+"""Contract tests for the official Volcengine Visual SDK 即梦 adapter."""
+import base64
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from adapters.jimeng_visual import (
+    JimengAdapterError, query_video, sanitized_config, submit_video, wait_video,
+)
+
+
+class FakeVisualService:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.submitted = None
+        self.queried = None
+    def cv_sync2async_submit_task(self, form):
+        self.submitted = form
+        return self.responses.pop(0)
+    def cv_sync2async_get_result(self, form):
+        self.queried = form
+        return self.responses.pop(0)
+
+
+class JimengVisualAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.env = {"VOLCENGINE_ACCESS_KEY": "ak-test", "VOLCENGINE_SECRET_KEY": "sk-test"}
+    def factory_for(self, service):
+        return lambda config: service
+
+    def test_submit_text_prompt_and_normalize_task_id(self):
+        service = FakeVisualService([{"code": 10000, "data": {"task_id": "task-1"}}])
+        result = submit_video("雨夜街头，手持镜头跟随人物", environ=self.env,
+                              service_factory=self.factory_for(service))
+        self.assertEqual(result["provider_task_id"], "task-1")
+        self.assertEqual(service.submitted["req_key"], "jimeng_ti2v_v30_pro")
+        self.assertEqual(service.submitted["aspect_ratio"], "16:9")
+
+    def test_submit_first_frame_image_as_base64(self):
+        service = FakeVisualService([{"code": 10000, "data": {"task_id": "task-img"}}])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "first.png"
+            raw = b"\x89PNG\r\n\x1a\n" + b"image-data"
+            path.write_bytes(raw)
+            submit_video("镜头缓慢推进", image_path=path, environ=self.env,
+                         service_factory=self.factory_for(service))
+        encoded = service.submitted["binary_data_base64"][0]
+        self.assertEqual(base64.b64decode(encoded), raw)
+
+    def test_query_maps_done_and_requires_video_url(self):
+        service = FakeVisualService([{"code": 10000, "data": {
+            "status": "done", "video_url": "https://media.example.test/v.mp4",
+            "request_id": "req-1"}}])
+        result = query_video("task-1", self.env, self.factory_for(service))
+        self.assertEqual(result["status"], "SUCCEEDED")
+        self.assertEqual(result["video_url"], "https://media.example.test/v.mp4")
+        self.assertEqual(service.queried, {"req_key": "jimeng_ti2v_v30_pro", "task_id": "task-1"})
+
+    def test_wait_polls_to_terminal_state(self):
+        service = FakeVisualService([
+            {"code": 10000, "data": {"status": "generating"}},
+            {"code": 10000, "data": {"status": "done", "video_url": "https://media.test/v.mp4"}},
+        ])
+        from unittest.mock import patch
+        with patch("adapters.jimeng_visual.time.sleep"):
+            result = wait_video("task-1", 0.01, 1, self.env, self.factory_for(service))
+        self.assertEqual(result["status"], "SUCCEEDED")
+
+    def test_rejects_invalid_prompt_ratio_seed_and_task_id(self):
+        service = FakeVisualService([])
+        factory = self.factory_for(service)
+        with self.assertRaisesRegex(JimengAdapterError, "non-empty"):
+            submit_video(" ", environ=self.env, service_factory=factory)
+        with self.assertRaisesRegex(JimengAdapterError, "800-character"):
+            submit_video("x" * 801, environ=self.env, service_factory=factory)
+        with self.assertRaisesRegex(JimengAdapterError, "aspect_ratio"):
+            submit_video("test", aspect_ratio="2:1", environ=self.env, service_factory=factory)
+        with self.assertRaisesRegex(JimengAdapterError, "seed"):
+            submit_video("test", seed=-2, environ=self.env, service_factory=factory)
+        with self.assertRaisesRegex(JimengAdapterError, "task_id"):
+            query_video("../bad", self.env, factory)
+
+    def test_config_redacts_ak_and_sk(self):
+        result = sanitized_config(self.env)
+        rendered = json.dumps(result)
+        self.assertNotIn("ak-test", rendered)
+        self.assertNotIn("sk-test", rendered)
+        self.assertFalse(result["network_request_performed"])
+
+    def test_non_success_api_code_is_rejected(self):
+        service = FakeVisualService([{"code": 20001, "message": "bad request", "request_id": "r1"}])
+        with self.assertRaisesRegex(JimengAdapterError, "code=20001"):
+            submit_video("test", environ=self.env, service_factory=self.factory_for(service))
+
+
+if __name__ == "__main__":
+    unittest.main()
