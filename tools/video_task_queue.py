@@ -98,6 +98,11 @@ def _read(path: Path) -> dict[str, Any]:
         raise QueueError("unsupported or malformed queue file")
     if data.get("queue_version") != QUEUE_VERSION or not isinstance(data.get("tasks"), list):
         raise QueueError("unsupported or malformed queue file")
+    if (not isinstance(data.get("task_count"), int) or isinstance(data.get("task_count"), bool)
+            or data["task_count"] != len(data["tasks"])):
+        raise QueueError("malformed queue file: task_count does not match tasks")
+    if not isinstance(data.get("created_at_utc"), str) or not isinstance(data.get("updated_at_utc"), str):
+        raise QueueError("malformed queue file: missing queue timestamps")
     seen_task_ids: set[str] = set()
     required_task_fields = {
         "task_id", "project_id", "shot_id", "platform", "status", "attempts",
@@ -111,17 +116,42 @@ def _read(path: Path) -> dict[str, Any]:
         if not isinstance(task_id, str) or not task_id or task_id in seen_task_ids:
             raise QueueError(f"malformed queue task #{index}: task_id must be a unique non-empty string")
         seen_task_ids.add(task_id)
-        if (not isinstance(task["project_id"], str) or not isinstance(task["shot_id"], str)
+        if (not isinstance(task["project_id"], str) or not task["project_id"]
+                or not isinstance(task["shot_id"], str) or not task["shot_id"]
                 or not isinstance(task["platform"], str) or not isinstance(task["status"], str)
                 or task["status"] not in STATES
+                or task_id != f"{task['project_id']}::{task['shot_id']}"
                 or not isinstance(task["attempts"], int) or isinstance(task["attempts"], bool)
                 or task["attempts"] < 0
                 or not isinstance(task["max_attempts"], int) or isinstance(task["max_attempts"], bool)
-                or task["max_attempts"] < 1
+                or task["max_attempts"] < 1 or task["attempts"] > task["max_attempts"]
                 or not isinstance(task["retryable"], bool)
                 or not isinstance(task["request"], dict)
-                or not isinstance(task["history"], list)):
+                or not isinstance(task["history"], list)
+                or (task["provider_task_id"] is not None and
+                    (not isinstance(task["provider_task_id"], str) or not task["provider_task_id"]))
+                or (task["result_path"] is not None and not isinstance(task["result_path"], str))
+                or (task["error"] is not None and not isinstance(task["error"], str))):
             raise QueueError(f"malformed queue task #{index}: invalid task field types or values")
+        try:
+            validate_request(task["request"])
+        except VideoRoutingError as exc:
+            raise QueueError(f"malformed queue task #{index}: invalid embedded request: {exc}") from exc
+        request = task["request"]
+        if (request["project_id"] != task["project_id"] or request["shot_id"] != task["shot_id"]
+                or request["platform"] != task["platform"]):
+            raise QueueError(f"malformed queue task #{index}: request identity does not match task identity")
+        if task["retryable"] and (task["status"] != "FAILED" or task["provider_task_id"] is not None):
+            raise QueueError(f"malformed queue task #{index}: retryable failure has an ambiguous provider state")
+        if task["status"] in {"SUBMITTED", "RUNNING"} and not task["provider_task_id"]:
+            raise QueueError(f"malformed queue task #{index}: provider task ID is required in {task['status']}")
+        for history_index, event in enumerate(task["history"], start=1):
+            if (not isinstance(event, dict) or not isinstance(event.get("status"), str)
+                    or event["status"] not in STATES or not isinstance(event.get("at_utc"), str)
+                    or not isinstance(event.get("note"), str)):
+                raise QueueError(
+                    f"malformed queue task #{index}: invalid history event #{history_index}"
+                )
     return data
 
 

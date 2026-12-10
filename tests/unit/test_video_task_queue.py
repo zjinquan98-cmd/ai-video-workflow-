@@ -112,6 +112,41 @@ class VideoTaskQueueTests(unittest.TestCase):
                     with self.assertRaisesRegex(QueueError, "invalid task field"):
                         _read(path)
 
+    def test_read_rejects_inconsistent_queue_metadata_and_task_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            valid = create_queue(path, [self.request()])
+            cases = []
+            wrong_count = dict(valid)
+            wrong_count["task_count"] = 2
+            cases.append(wrong_count)
+            wrong_identity = dict(valid)
+            wrong_identity["tasks"] = [dict(valid["tasks"][0], shot_id="shot-02")]
+            cases.append(wrong_identity)
+            wrong_request = dict(valid)
+            wrong_request["tasks"] = [dict(valid["tasks"][0], request=self.request("shot-02"))]
+            cases.append(wrong_request)
+            for malformed in cases:
+                path.write_text(json.dumps(malformed), encoding="utf-8")
+                with self.subTest(malformed=malformed):
+                    with self.assertRaisesRegex(QueueError, "malformed queue"):
+                        _read(path)
+
+    def test_read_rejects_invalid_history_and_retry_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            valid = create_queue(path, [self.request()])
+            for task in (
+                dict(valid["tasks"][0], history=["bad-event"]),
+                dict(valid["tasks"][0], retryable=True),
+            ):
+                malformed = dict(valid)
+                malformed["tasks"] = [task]
+                path.write_text(json.dumps(malformed), encoding="utf-8")
+                with self.subTest(task=task):
+                    with self.assertRaisesRegex(QueueError, "malformed queue task"):
+                        _read(path)
+
     def test_queue_lock_rejects_symlinked_lock_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
