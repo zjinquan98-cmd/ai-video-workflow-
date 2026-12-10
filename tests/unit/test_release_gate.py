@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check, _audio_listening_review_check, _path_has_symlink_component
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check, _render_provenance_check, _source_render_comparison_check, _temporal_review_check, _audio_listening_review_check, _frame_plan_provenance_check, _path_has_symlink_component
 from tools.validate_artifact import validate
 
 
@@ -75,6 +75,42 @@ class ReleaseGateUnitTests(unittest.TestCase):
                 self.skipTest("directory symlinks are unavailable on this runner")
             self.assertTrue(_path_has_symlink_component(linked / "release.json"))
             self.assertFalse(_path_has_symlink_component(real / "release.json"))
+
+    def test_optional_release_evidence_rejects_symlinked_parent_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-evidence"
+            real.mkdir()
+            linked = root / "linked-evidence"
+            try:
+                linked.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            continuity = {"project_id": "p1", "shot_order": ["s1"]}
+            self.assertEqual(
+                _frame_plan_provenance_check(linked / "timeline.json", linked / "plan.json", {})["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _render_provenance_check(linked / "receipt.json", root / "video.mp4", root / "timeline.json", root / "archive")["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _visual_review_provenance_check(root / "frames.json", {}, linked / "review-input.json")["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _audio_listening_review_check(root / "video.mp4", "p1", "v1", linked / "audio-report.json", root / "audio-input.json")["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _source_render_comparison_check(linked / "comparison.json", root / "video.mp4", root / "timeline.json", root / "archive")["status"],
+                "BLOCKED",
+            )
+            self.assertEqual(
+                _temporal_review_check(linked / "manifest.json", linked / "review-input.json", root / "report.json", root / "video.mp4", root / "timeline.json", root / "archive")["status"],
+                "BLOCKED",
+            )
 
     def test_shot_acceptance_blocks_acceptance_root_through_symlinked_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
