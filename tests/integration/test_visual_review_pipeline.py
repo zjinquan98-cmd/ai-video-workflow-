@@ -230,9 +230,10 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
 
             archive_root = root / "archive"
             acceptance_root = archive_root / "continuity-demo"
-            for shot_id in ("SH01", "SH02"):
+            for shot_id, asset_id in (("SH01", "asset01"), ("SH02", "asset02")):
                 archived = archive_video(
-                    video, archive_root, "continuity-demo", shot_id, "muse"
+                    video, archive_root, "continuity-demo", shot_id, "muse",
+                    asset_id=asset_id, asset_version="1", asset_role="render",
                 )
                 acceptance = evaluate_shot_media({
                     "project_id": "continuity-demo",
@@ -261,12 +262,13 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--media-sync-report", str(sync_path),
                 "--technical-qc-report", str(qc_path),
                 "--shot-acceptance-dir", str(acceptance_root),
+                "--asset-archive-dir", str(archive_root),
                 "--output", str(release_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
             release_report = json.loads(release_path.read_text(encoding="utf-8"))
             self.assertEqual(release_report["status"], "PASS")
-            self.assertEqual(release_report["pass_count"], 10)
+            self.assertEqual(release_report["pass_count"], 11)
             self.assertEqual(release_report["not_run_count"], 0)
 
 
