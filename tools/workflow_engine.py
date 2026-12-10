@@ -135,6 +135,7 @@ class WorkflowEngine:
         schema_results: list[str] = []
         structure_only: list[str] = []
         binary_integrity_only: list[str] = []
+        text_content_only: list[str] = []
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
@@ -179,6 +180,18 @@ class WorkflowEngine:
             schema_path = schema_paths.get(artifact["artifact_type"])
             media_type = artifact.get("media_type", "").lower()
             is_json = bool(schema_path) or media_type == "application/json" or media_type.endswith("+json") or candidate.suffix.lower() == ".json"
+            is_text = media_type.startswith("text/") or candidate.suffix.lower() in {".txt", ".md", ".yaml", ".yml", ".csv"}
+            if not is_json and is_text:
+                try:
+                    text_payload = candidate.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError) as exc:
+                    raise WorkflowError(
+                        f"artifact {artifact_id} content_ref is not readable UTF-8 text: {exc}"
+                    ) from exc
+                if not text_payload.strip():
+                    raise WorkflowError(f"artifact {artifact_id} text content is empty")
+                text_content_only.append(artifact_id)
+                continue
             if not is_json:
                 binary_integrity_only.append(artifact_id)
                 continue
@@ -214,6 +227,7 @@ class WorkflowEngine:
             "schema_validated_artifact_ids": schema_results,
             "structure_only_artifact_ids": structure_only,
             "binary_integrity_only_artifact_ids": binary_integrity_only,
+            "text_content_only_artifact_ids": text_content_only,
         }
 
     def check_module_readiness(
