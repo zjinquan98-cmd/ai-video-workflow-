@@ -123,7 +123,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
     def test_kling_api_poll_running_updates_state_without_downloading(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); queue=root/"queue.json"
-            create_queue(queue,[self.request("kling")])
+            create_queue(queue,[self.request("kling_api")])
             transition_task(queue,"p1::s1","SUBMITTING")
             transition_task(queue,"p1::s1","SUBMITTED",provider_task_id="kling-task-2")
             with patch("adapters.kling_video.query_video",return_value={"status":"RUNNING"}):
@@ -316,7 +316,7 @@ class VideoTaskWorkerTests(unittest.TestCase):
             create_queue(queue, [self.request("jimeng_visual")])
             transition_task(queue, "p1::s1", "SUBMITTING")
             transition_task(queue, "p1::s1", "MANUAL_HANDOFF", note="invalid fixture state")
-            with self.assertRaisesRegex(WorkerError, "only for Muse and LibTV"):
+            with self.assertRaisesRegex(WorkerError, "only for Muse, LibTV, and Kling"):
                 complete_manual_task(queue, "p1::s1", root / "missing.mp4", root / "archive")
 
     def test_concurrent_manual_completion_archives_only_once(self):
