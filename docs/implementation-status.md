@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881)  
-**Verified commit:** `cd5aefcf94c2b859afcf63b8831644e17eaa92ae`
+**Latest verified CI run:** [Run #358](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475891193)  
+**Verified commit:** `5cbd7159dc35ade35df8e62677dc3241de5def87`
 
 ## Implemented
 
@@ -15,7 +15,7 @@
 - Downloaders do not forward platform credentials to media URLs; they stream with a 500 MiB cap and refuse overwrite.
 - `tests/unit/test_jimeng_visual_adapter.py` injects a fake official SDK service; `tests/unit/test_volcengine_video_adapter.py` uses local HTTP fixtures and mocked media download. These are protocol/logic tests only, not live platform calls or actual video generation.
 - Optional official SDK dependency and configuration are documented in `requirements-video.txt`, `.env.example`, and `docs/provider-setup.md`. Exact account entitlement, current model lifecycle confirmation, retry/backoff, workflow-runner integration, and live smoke tests remain outstanding.
-- Muse (`https://muse.ai/`) is user-confirmed and uses an explicit manual handoff in this repository; no verified direct API route is configured. LibTV official Agent Plugin is documented but not installed or authorized in this repository.
+- Muse (`https://muse.ai/`) is user-confirmed and uses an explicit manual handoff in this repository; no verified direct API route is configured. `tools/muse_handoff.py` compiles normalized per-shot Muse requests into a copy-ready Markdown package with capability preflight, Secure VM/Confidential VM distinction, credit-approval guard, canonical prompts, reference locators, continuity/audio context, per-shot hashes, and completion evidence requirements. It does not access Muse or submit generation. LibTV official Agent Plugin is documented but not installed or authorized in this repository.
 
 
 ### Workflow foundation
@@ -88,10 +88,10 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 217 tests | [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881) |
+| Complete unit suite | PASS — 222 tests | [Run #358](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475891193) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #358](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475891193) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.956 seconds | Run #355 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.071 seconds | Run #358 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
