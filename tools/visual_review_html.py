@@ -117,6 +117,8 @@ def build_review_html(
         "project_id": packet["project_id"],
         "video_asset_id": packet["video_asset_id"],
         "packet_sha256": _sha256(packet_path),
+        "frame_manifest_sha256": _sha256(manifest_path),
+        "candidates_sha256": _sha256(candidates_path),
         "template": template,
         "frames": frames,
         "candidates": candidates,
@@ -151,7 +153,7 @@ footer{padding:20px 0;color:#5c6875;font-size:12px}
 </style>
 </head>
 <body>
-<header><div class="bar"><div style="flex:1"><h1>人工视觉审核工作页</h1><div id="summary" class="meta"></div></div><div id="progress" class="progress"></div><button id="export">导出人工审核 JSON</button></div></header>
+<header><div class="bar"><div style="flex:1"><h1>人工视觉审核工作页</h1><div id="summary" class="meta"></div></div><div id="progress" class="progress"></div><button id="save-draft" type="button">导出审核草稿</button><button id="load-draft" type="button">导入审核草稿</button><input id="draft-file" type="file" accept="application/json,.json" hidden><button id="export">导出人工审核 JSON</button></div><div id="draft-status" class="meta" aria-live="polite"></div></header>
 <main>
 <div class="notice">本页面离线运行。AI 建议不是事实，必须由人工逐项判断。页面不会联网、不会自动判定成片合格，也不会直接修改 M07 发布门禁。</div>
 <section class="card">
@@ -161,7 +163,7 @@ footer{padding:20px 0;color:#5c6875;font-size:12px}
 <section id="findings"></section>
 <section id="unobservable"></section>
 <section id="frames"></section>
-<footer>导出文件必须与原始 packet、候选结果和 frame manifest 一起保存。导出后仍需运行 human-confirm CLI 校验；此页面不是最终验收器。</footer>
+<footer>审核草稿仅用于断点续审，不是最终审核记录。JSON 草稿可跨设备保存；浏览器自动保存仅存在当前浏览器本地，清理网站数据、换设备或无痕模式可能导致丢失。导出的最终人工审核 JSON 仍需与原始 packet、候选结果和 frame manifest 一起保存，并运行 human-confirm CLI 校验。</footer>
 </main>
 <script id="review-data" type="application/json">__REVIEW_DATA__</script>
 <script>
@@ -172,6 +174,8 @@ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className
 const select=(choices,placeholder)=>{const s=el("select");const blank=el("option","",placeholder);blank.value="";s.append(blank);for(const v of choices){const o=el("option","",v);o.value=v;s.append(o);}return s;};
 const textarea=()=>el("textarea");
 const findingsState=[],unobservableState=[],assessments={};
+const DRAFT_VERSION=1;
+const draftStorageKey="visual-review-draft:"+D.project_id+":"+D.video_asset_id+":"+D.packet_sha256+":"+D.frame_manifest_sha256;
 const frameIds=Object.keys(D.frames);
 $("summary").textContent=D.project_id+" / "+D.video_asset_id+" · "+frameIds.length+" 帧 · "+D.candidates.findings.length+" 条建议";
 $("project").textContent=D.project_id+" / "+D.video_asset_id;
@@ -181,6 +185,7 @@ function updateProgress(){
  for(const x of [...findingsState,...unobservableState])if(x.choice.value&&x.notes.value.trim())done++;
  for(const id of frameIds)for(const cat of D.categories){const x=assessments[id][cat];if(x.status.value&&(x.status.value==="PASS"||x.notes.value.trim()))done++;}
  $("progress").textContent=done+" / "+total+" 项已填写";
+ saveLocalDraft();
 }
 function candidateCard(container,item,index,kind){
  const card=el("article","card"),f=D.frames[item.sample_id];
@@ -218,6 +223,38 @@ for(const id of frameIds){
  }
  $("frames").append(card);
 }
+function collectDraft(){
+ const categories={};
+ for(const id of frameIds){categories[id]={};for(const cat of D.categories){const x=assessments[id][cat];categories[id][cat]={status:x.status.value,notes:x.notes.value};}}
+ return {draft_version:DRAFT_VERSION,project_id:D.project_id,video_asset_id:D.video_asset_id,packet_sha256:D.packet_sha256,frame_manifest_sha256:D.frame_manifest_sha256,candidates_sha256:D.candidates_sha256,saved_at_utc:new Date().toISOString(),reviewer_ref:$("reviewer").value,candidate_findings:findingsState.map(x=>({disposition:x.choice.value,reviewer_notes:x.notes.value})),unobservable_acknowledgements:unobservableState.map(x=>({disposition:x.choice.value,reviewer_notes:x.notes.value})),assessments:categories};
+}
+function validateDraft(d){
+ if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("草稿根节点必须是 JSON 对象");
+ for(const k of ["draft_version","project_id","video_asset_id","packet_sha256","frame_manifest_sha256","candidates_sha256","candidate_findings","unobservable_acknowledgements","assessments"])if(!(k in d))throw new Error("草稿缺少字段："+k);
+ if(d.draft_version!==DRAFT_VERSION)throw new Error("不支持的草稿版本");
+ for(const k of ["project_id","video_asset_id","packet_sha256","frame_manifest_sha256","candidates_sha256"])if(d[k]!==D[k])throw new Error("草稿与当前审核材料不匹配："+k+"；拒绝恢复");
+ if(!Array.isArray(d.candidate_findings)||d.candidate_findings.length!==findingsState.length||!Array.isArray(d.unobservable_acknowledgements)||d.unobservable_acknowledgements.length!==unobservableState.length)throw new Error("候选项数量不匹配，拒绝恢复");
+ const valid=(x,choices)=>x&&typeof x==="object"&&!Array.isArray(x)&&typeof x.reviewer_notes==="string"&&(x.disposition===""||choices.includes(x.disposition));
+ if(!d.candidate_findings.every(x=>valid(x,["CONFIRMED","REJECTED","NEEDS_RECHECK"]))||!d.unobservable_acknowledgements.every(x=>valid(x,["ACKNOWLEDGED","DISAGREE"])))throw new Error("草稿中的候选结论格式非法");
+ if(!d.assessments||typeof d.assessments!=="object"||Array.isArray(d.assessments)||Object.keys(d.assessments).length!==frameIds.length)throw new Error("逐帧审核数据不完整或包含未知帧");
+ for(const id of frameIds){const row=d.assessments[id];if(!row||typeof row!=="object"||Object.keys(row).length!==D.categories.length)throw new Error("帧 "+id+" 的审核类别不完整");for(const cat of D.categories){const x=row[cat];if(!x||typeof x.status!=="string"||!["","PASS","FAIL","BLOCKED","NOT RUN"].includes(x.status)||typeof x.notes!=="string")throw new Error("帧 "+id+" / "+cat+" 的数据非法");}}
+ if(typeof d.reviewer_ref!=="string")throw new Error("审核人字段格式非法");
+}
+function applyDraft(d){
+ validateDraft(d);
+ $("reviewer").value=d.reviewer_ref;
+ d.candidate_findings.forEach((x,i)=>{findingsState[i].choice.value=x.disposition;findingsState[i].notes.value=x.reviewer_notes;});
+ d.unobservable_acknowledgements.forEach((x,i)=>{unobservableState[i].choice.value=x.disposition;unobservableState[i].notes.value=x.reviewer_notes;});
+ for(const id of frameIds)for(const cat of D.categories){const x=d.assessments[id][cat],target=assessments[id][cat];target.status.value=x.status;target.notes.value=x.notes;}
+ $("draft-status").textContent="已恢复审核草稿（仅恢复填写内容，不代表审核完成或通过）。";
+ updateProgress();
+}
+function saveLocalDraft(){
+ try{localStorage.setItem(draftStorageKey,JSON.stringify(collectDraft()));$("draft-status").textContent="自动保存到当前浏览器本地 · "+new Date().toLocaleTimeString();}catch(e){$("draft-status").textContent="浏览器本地自动保存不可用；请使用“导出审核草稿”保存。";}
+}
+function downloadJson(payload,name){const blob=new Blob([JSON.stringify(payload,null,2)+"\\n"],{type:"application/json"});const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportDraft(){downloadJson(collectDraft(),"visual-review-draft.json");$("draft-status").textContent="审核草稿已导出。它不是最终人工审核记录。";}
+async function importDraftFile(file){try{const d=JSON.parse(await file.text());applyDraft(d);}catch(e){$("draft-status").textContent="导入失败："+e.message;}}
 function exportDecisions(){
  const reviewer=$("reviewer").value.trim();if(!reviewer){alert("请填写审核人标识。");$("reviewer").focus();return;}
  const candidate_findings=findingsState.map((x,i)=>({finding_index:i,disposition:x.choice.value,reviewer_notes:x.notes.value.trim()}));
@@ -239,7 +276,11 @@ function exportDecisions(){
  alert("已导出 human-decisions.json。请将其与原始证据文件一起保存，并运行命令行校验。");
 }
 $("export").addEventListener("click",exportDecisions);
-updateProgress();
+$("save-draft").addEventListener("click",exportDraft);
+$("load-draft").addEventListener("click",()=>$("draft-file").click());
+$("draft-file").addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(file)importDraftFile(file);e.target.value="";});
+$("reviewer").addEventListener("input",updateProgress);
+try{const saved=localStorage.getItem(draftStorageKey);if(saved){applyDraft(JSON.parse(saved));}else{updateProgress();}}catch(e){$("draft-status").textContent="未能读取本地草稿；可通过导入 JSON 草稿恢复。";updateProgress();}
 </script>
 </body></html>'''
 
