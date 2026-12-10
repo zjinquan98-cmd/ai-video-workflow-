@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/narrative-outline.schema.json",
+  "title": "Narrative Outline",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "outline_id",
+    "dramatic_question",
+    "structure_type",
+    "beats"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outline_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dramatic_question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "structure_type": {
+      "enum": [
+        "three_act",
+        "linear",
+        "nonlinear",
+        "mystery_reveal",
+        "character_transformation",
+        "parallel",
+        "circular",
+        "custom"
+      ]
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "beat_id",
+          "sequence",
+          "function",
+          "description",
+          "character_ids",
+          "scene_ids",
+          "causal_predecessor_ids",
+          "state_change"
+        ],
+        "properties": {
+          "beat_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "function": {
+            "enum": [
+              "setup",
+              "inciting_incident",
+              "rising_action",
+              "turning_point",
+              "midpoint",
+              "crisis",
+              "climax",
+              "resolution",
+              "transition",
+              "other"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "character_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "scene_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "causal_predecessor_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "state_change": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
