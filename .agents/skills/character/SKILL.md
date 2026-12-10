@@ -707,3 +707,14 @@ Treat character continuity as a compact visual identity bible that can be reused
 
 Creator-facing delivery: reusable character passport, wardrobe/prop state, scene-specific state, and a short continuity lock paragraph ready to paste into a video prompt.
 
+
+## Machine-Validated Character Bible
+
+For every structured `character_bible`, validate with:
+
+```bash
+python -m tools.validate_artifact --schema character_bible --input path/to/character-bible.json
+```
+
+The canonical character bible records stable character IDs, role, age range, physical profile, distinctive features, voice profile, personality, behavioral patterns, relationships, identity anchors, and evidence references. Character IDs and identity anchors must be unique; relationship targets must resolve to another declared character and cannot point to the character itself. This validates referential integrity and required identity fields, not whether a generated face or voice actually matches the bible. Visual and audio matching remain downstream media-review responsibilities.
+
