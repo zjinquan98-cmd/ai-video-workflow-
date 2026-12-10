@@ -101,10 +101,11 @@ def compile_m04_artifact(envelope_path: Path, audio_envelope_path: Path, output_
         raise ShotBuildError("M05 shot audio context invalid: " + "; ".join(
             f"{'/'.join(map(str, error.absolute_path)) or '/'}: {error.message}" for error in audio_errors
         ))
-    audio_by_shot = {item["shot_id"]: item for item in audio_payload["shots"]}
+    audio_ids = [item["shot_id"] for item in audio_payload["shots"]]
     shot_ids = [item["shot_id"] for item in payload["shots"]]
-    if len(audio_by_shot) != len(audio_payload["shots"]) or set(audio_by_shot) != set(shot_ids):
-        raise ShotBuildError("M05 audio context shot IDs must match M04 shot IDs exactly, with no duplicates")
+    if len(audio_ids) != len(set(audio_ids)) or audio_ids != shot_ids:
+        raise ShotBuildError("M05 audio context shot IDs and order must match M04 exactly, with no duplicates")
+    audio_by_shot = {item["shot_id"]: item for item in audio_payload["shots"]}
 
     requests: list[dict[str, Any]] = []
     for shot in payload["shots"]:
