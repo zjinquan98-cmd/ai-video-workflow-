@@ -45,8 +45,11 @@ class ManualBatchSingleImportRaceTests(unittest.TestCase):
                 # Hold the per-task lock long enough for the competing worker
                 # to reach the same import operation.
                 time.sleep(0.08)
+                archived_video = root / "archive" / "p1" / "s1" / "source.mp4"
+                archived_video.parent.mkdir(parents=True, exist_ok=True)
+                archived_video.write_bytes(source_path.read_bytes())
                 return {
-                    "video_path": str(root / "archive" / "p1" / "s1" / "source.mp4"),
+                    "video_path": str(archived_video),
                     "manifest_path": str(root / "archive" / "p1" / "s1" / "media-manifest.json"),
                     "asset_id": "source",
                     "asset_version": "1",
