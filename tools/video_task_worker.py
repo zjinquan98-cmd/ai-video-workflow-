@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,16 @@ from tools.validate_artifact import validate as validate_artifact
 
 class WorkerError(RuntimeError):
     pass
+
+
+def _path_has_symlink_component(path: Path) -> bool:
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
 
 
 def dispatch_queued_task(
@@ -201,6 +212,8 @@ def _archive_or_reuse_manual_asset(
         else archive_root / task["project_id"] / task["shot_id"] / "assets" / asset_id
     )
     manifest_path = destination_dir / "media-manifest.json"
+    if _path_has_symlink_component(archive_root) or _path_has_symlink_component(destination_dir):
+        raise WorkerError(f"asset archive path traverses a symlink: {destination_dir}")
     if manifest_path.exists() or manifest_path.is_symlink():
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise WorkerError(f"existing asset manifest is unsafe: {manifest_path}")
@@ -240,7 +253,9 @@ def _archive_or_reuse_manual_asset(
                 else archive_root / task["project_id"] / task["shot_id"] / "assets" / parent_asset_id
             )
             parent_manifest_path = parent_dir / "media-manifest.json"
-            if parent_manifest_path.is_symlink() or not parent_manifest_path.is_file():
+            if (_path_has_symlink_component(parent_dir)
+                    or _path_has_symlink_component(parent_manifest_path)
+                    or parent_manifest_path.is_symlink() or not parent_manifest_path.is_file()):
                 raise WorkerError("existing derivative parent manifest is missing or unsafe")
             parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
             parent_errors = validate_artifact("media_archive_manifest", parent_manifest)
@@ -254,7 +269,7 @@ def _archive_or_reuse_manual_asset(
             if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
                 raise WorkerError("existing derivative parent manifest has an unsafe file name")
             parent_file = parent_dir / parent_name
-            if parent_file.is_symlink() or not parent_file.is_file():
+            if (_path_has_symlink_component(parent_file) or parent_file.is_symlink() or not parent_file.is_file()):
                 raise WorkerError("existing derivative parent file is missing or unsafe")
             parent_hash = _sha256_path(parent_file)
             if parent_hash != parent_manifest["sha256"] or parent_hash != manifest.get("parent_asset_sha256"):
@@ -355,12 +370,12 @@ def complete_manual_batch(
     archive_root: Path,
 ) -> dict[str, Any]:
     """Preflight and archive one or more versioned assets per actual Muse/LibTV task."""
-    if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise WorkerError("batch manifest must be an existing regular file, not a symlink")
-    if media_root.is_symlink() or not media_root.is_dir():
-        raise WorkerError("media_root must be an existing directory, not a symlink")
-    if archive_root.is_symlink():
-        raise WorkerError("archive_root must not be a symlink")
+    if _path_has_symlink_component(manifest_path) or not manifest_path.is_file():
+        raise WorkerError("batch manifest must be a regular file and must not traverse symlinks")
+    if _path_has_symlink_component(media_root) or not media_root.is_dir():
+        raise WorkerError("media_root must be a directory and must not traverse symlinks")
+    if _path_has_symlink_component(archive_root):
+        raise WorkerError("archive_root must not traverse symlinks")
     root = media_root.resolve()
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
