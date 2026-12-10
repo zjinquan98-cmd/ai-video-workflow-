@@ -83,6 +83,21 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertIn("--audio-review-report path/to/audio-review-report.json", content)
                 self.assertIn("audio_review_validator", content)
 
+    def test_external_origin_is_allowed_only_for_input_artifact_references(self):
+        from jsonschema import Draft202012Validator
+        for filename in ("workflow-run-plan.schema.json", "module-execution-request.schema.json"):
+            schema = json.loads((ROOT / "contracts" / filename).read_text(encoding="utf-8"))
+            allowed = schema["$defs"]["artifactRef"]["properties"]["source_module_id"]["enum"]
+            with self.subTest(schema=filename):
+                self.assertIn("EXTERNAL", allowed)
+
+        envelope = json.loads((ROOT / "contracts" / "module-envelope.schema.json").read_text(encoding="utf-8"))
+        input_origins = envelope["$defs"]["artifactRef"]["properties"]["source_module_id"]["enum"]
+        output_origins = envelope["$defs"]["artifact"]["properties"]["source_module_id"]["enum"]
+        self.assertIn("EXTERNAL", input_origins)
+        self.assertNotIn("EXTERNAL", output_origins)
+        Draft202012Validator.check_schema(envelope)
+
     def test_module_execution_request_schema_is_valid_and_registered(self):
         from jsonschema import Draft202012Validator
         schema = json.loads((ROOT / "contracts" / "module-execution-request.schema.json").read_text(encoding="utf-8"))
