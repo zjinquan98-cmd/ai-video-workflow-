@@ -365,9 +365,9 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = producer_envelope(artifact_types=["character_motivation_map"])
+            envelope = producer_envelope(artifact_types=["story_concept"])
             payload = {"project_id": "test-project", "motivation": "protect family"}
-            (artifacts_dir / "character_motivation_map.json").write_text(
+            (artifacts_dir / "story_concept.json").write_text(
                 json.dumps(payload), encoding="utf-8"
             )
             result = engine._validate_artifact_contents(envelope)
@@ -490,7 +490,7 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = producer_envelope()
+            envelope = producer_envelope(artifact_types=["story_concept", "dialogue_script", "narrative_constraints"])
             for artifact in envelope["artifacts"]:
                 (root / artifact["content_ref"]).write_text(
                     json.dumps({
