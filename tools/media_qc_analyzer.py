@@ -118,7 +118,7 @@ def parse_ffmpeg_diagnostics(log: str) -> dict[str, Any]:
     }
 
 
-def analyze(video_path: Path, black_min_seconds: float, freeze_min_seconds: float, silence_min_seconds: float, silence_threshold_db: float) -> dict[str, Any]:
+def analyze(video_path: Path, project_id: str, video_asset_id: str, black_min_seconds: float, freeze_min_seconds: float, silence_min_seconds: float, silence_threshold_db: float) -> dict[str, Any]:
     if not video_path.is_file():
         raise MediaQCError(f"video file does not exist: {video_path}")
     media = probe(video_path)
@@ -143,6 +143,8 @@ def analyze(video_path: Path, black_min_seconds: float, freeze_min_seconds: floa
     )
     return {
         "report_version": "1.0.0",
+        "project_id": project_id,
+        "video_asset_id": video_asset_id,
         "video_file_name": video_path.name,
         "video_sha256": sha256_file(video_path),
         "measured_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -169,6 +171,8 @@ def analyze(video_path: Path, black_min_seconds: float, freeze_min_seconds: floa
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path)
+    parser.add_argument("--project-id", required=True)
+    parser.add_argument("--video-asset-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--black-min-seconds", type=float, default=0.5)
     parser.add_argument("--freeze-min-seconds", type=float, default=1.0)
@@ -187,7 +191,8 @@ def main() -> int:
         if not -100 <= args.silence_threshold_db <= 0:
             raise ValueError("silence threshold must be between -100 and 0 dB")
         report = analyze(
-            args.video, args.black_min_seconds, args.freeze_min_seconds,
+            args.video, args.project_id, args.video_asset_id,
+            args.black_min_seconds, args.freeze_min_seconds,
             args.silence_min_seconds, args.silence_threshold_db,
         )
         errors = validate_artifact("media_technical_qc_report", report)
