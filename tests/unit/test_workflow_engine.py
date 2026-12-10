@@ -405,6 +405,21 @@ class WorkflowEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
                 engine._validate_artifact_contents(envelope)
 
+    def test_content_verification_treats_binary_media_as_integrity_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = module_envelope("M06", ["edited_video"])
+            envelope["artifacts"][0]["media_type"] = "video/mp4"
+            (artifacts_dir / "edited_video.mp4").write_bytes(b"fake-media-bytes")
+            envelope["artifacts"][0]["content_ref"] = "artifacts/edited_video.mp4"
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["binary_integrity_only_artifact_ids"], ["m06-artifact-0"])
+            self.assertEqual(result["schema_validated_artifact_ids"], [])
+            self.assertEqual(result["structure_only_artifact_ids"], [])
+
     def test_content_verification_applies_shot_spatial_sequence_schema(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
