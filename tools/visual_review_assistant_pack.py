@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import validate as validate_artifact
+from tools.continuity_engine import ContinuityEngine
 
 SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg$")
 CATEGORIES = (
@@ -51,9 +52,9 @@ def build_packet(manifest_path: Path, continuity_path: Path) -> dict[str, Any]:
     errors = validate_artifact("media_frame_evidence", manifest)
     if errors:
         raise VisualReviewPackError("frame manifest contract invalid: " + "; ".join(errors))
-    errors = validate_artifact("continuity_sequence", continuity)
+    errors = ContinuityEngine().validate_sequence(continuity)
     if errors:
-        raise VisualReviewPackError("continuity sequence contract invalid: " + "; ".join(errors))
+        raise VisualReviewPackError("continuity sequence invalid: " + "; ".join(errors))
     if manifest["project_id"] != continuity["project_id"]:
         raise VisualReviewPackError("project_id mismatch between frame manifest and continuity sequence")
 
