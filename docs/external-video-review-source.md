@@ -10,6 +10,8 @@ The user identifies the YouTube compilation as two consecutive Muse outputs:
 - first segment: 10-second source video;
 - second segment: 5-second edited version.
 
+The user reconfirmed that the first work in the compilation is ordered as the 10-second source first, followed by the 5-second edited version. This confirms the intended editorial order, not the exact encoded cut timestamp; inspect timestamps/frames from the actual media before asserting a frame-accurate boundary.
+
 Treat those segment boundaries as user-provided editorial metadata until verified against an actual local media file. Do not infer that the YouTube upload preserves the original Muse files' codecs, resolution, frame rate, audio, or exact frame boundaries. A hosted platform may provide a transcoded playback rendition.
 
 The compilation link is a review locator only. Do not store private or expiring download URLs, account credentials, cookies, or access tokens in the public repository.
