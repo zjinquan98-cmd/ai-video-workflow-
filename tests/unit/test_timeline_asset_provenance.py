@@ -156,6 +156,70 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
         )
         self.grandparent_media = shot_dir / source_manifest["file_name"]
 
+
+    def _configure_parent_chain_depth(self, intermediate_count):
+        """Build a valid chain with the requested number of derivative ancestors."""
+        self._configure_derivative_parent()
+        shot_dir = self.archive / "p1" / "shot01"
+        source_manifest = json.loads(
+            (shot_dir / "media-manifest.json").read_text(encoding="utf-8")
+        )
+        parent_id = "source"
+        parent_hash = source_manifest["sha256"]
+        first_parent_id = None
+        for index in reversed(range(intermediate_count)):
+            asset_id = f"lineage{index:02d}"
+            asset_dir = shot_dir / "assets" / asset_id
+            asset_dir.mkdir(parents=True)
+            media = asset_dir / "source.mp4"
+            media.write_bytes(f"lineage-media-{index}".encode("utf-8"))
+            media_hash = hashlib.sha256(media.read_bytes()).hexdigest()
+            manifest = {
+                "manifest_version": "1.0.0",
+                "project_id": "p1",
+                "shot_id": "shot01",
+                "asset_id": asset_id,
+                "asset_version": "1",
+                "asset_role": "derivative",
+                "parent_asset_id": parent_id,
+                "parent_asset_sha256": parent_hash,
+                "platform": "muse",
+                "provider_task_id": None,
+                "archived_at_utc": "2026-12-10T00:00:00+00:00",
+                "file_name": "source.mp4",
+                "size_bytes": media.stat().st_size,
+                "sha256": media_hash,
+                "media": {"duration_seconds": 10.0},
+                "source_file_name": "source.mp4",
+                "reencoded": False,
+            }
+            (asset_dir / "media-manifest.json").write_text(
+                json.dumps(manifest), encoding="utf-8"
+            )
+            parent_id, parent_hash = asset_id, media_hash
+            first_parent_id = asset_id
+        self.manifest["parent_asset_id"] = first_parent_id
+        self.manifest["parent_asset_sha256"] = parent_hash
+        (self.asset_dir / "media-manifest.json").write_text(
+            json.dumps(self.manifest), encoding="utf-8"
+        )
+
+    def test_parent_lineage_at_maximum_depth_is_accepted(self):
+        # Current asset -> 31 intermediate derivatives -> source = 32 parent edges.
+        self._configure_parent_chain_depth(intermediate_count=31)
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            report = verify_timeline_assets(self.timeline, self.archive)
+        self.assertEqual(report["status"], "PASS")
+
+    def test_parent_lineage_beyond_maximum_depth_is_rejected(self):
+        # Current asset -> 32 intermediate derivatives -> source = 33 parent edges.
+        self._configure_parent_chain_depth(intermediate_count=32)
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(
+                TimelineAssetProvenanceError, "exceeds maximum depth 32"
+            ):
+                verify_timeline_assets(self.timeline, self.archive)
+
     def test_multilevel_parent_chain_is_revalidated(self):
         self._configure_multilevel_parent_chain()
         with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
