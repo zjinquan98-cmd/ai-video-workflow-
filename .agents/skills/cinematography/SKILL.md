@@ -23,6 +23,16 @@ The skill supports:
 
 The primary objective is to ensure that camera instructions are precise, visually meaningful, physically plausible, and compatible with downstream video generation.
 
+## Mandatory upstream readiness gate
+
+Before starting structured M03 work, run:
+
+```bash
+python -m tools.workflow_engine check-readiness --producer-envelope path/to/M01-envelope.json --consumer M03
+```
+
+Do not begin structured cinematography design until the story envelope is PASS and all M03 inputs are present. The gate checks declared producer envelopes, PASS status, project identity, and required artifact types only; it does not execute the skill or validate the full contents of referenced artifacts. Continue with the domain-specific validators and manual/tool checks required by this skill.
+
 2. Core Principles
 
 2.1 Narrative-Driven Cinematography
