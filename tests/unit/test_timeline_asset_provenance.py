@@ -113,7 +113,7 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
 
     def test_blocks_parent_bytes_changed_after_derivative_archive(self):
         self._configure_derivative_parent()
-        self.parent_media.write_bytes(b"tampered-parent-source-bytes")
+        self.parent_media.write_bytes(b"X" * self.parent_media.stat().st_size)
         with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
             with self.assertRaisesRegex(TimelineAssetProvenanceError, "parent asset SHA-256"):
                 verify_timeline_assets(self.timeline, self.archive)
