@@ -17,6 +17,7 @@ from tools.media_frame_sampler import probe_frame, FrameSamplerError
 from tools.validate_artifact import validate as validate_artifact
 from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
 from tools.render_provenance import verify_render_receipt, RenderProvenanceError
+from tools.source_render_frame_compare import verify_source_render_comparison, SourceRenderComparisonError
 
 
 class ReleaseGateError(RuntimeError):
@@ -236,6 +237,29 @@ def _render_provenance_check(
     )
 
 
+
+def _source_render_comparison_check(
+    manifest_path: Path | None,
+    video_path: Path,
+    timeline_path: Path | None,
+    asset_archive_dir: Path | None,
+) -> dict[str, str]:
+    if manifest_path is None:
+        return _check("source_render_frame_comparison", "NOT RUN", "No paired source/render frame comparison manifest supplied.")
+    if timeline_path is None or asset_archive_dir is None:
+        return _check("source_render_frame_comparison", "BLOCKED", "Paired frame comparison requires the approved timeline and source archive.")
+    try:
+        verified = verify_source_render_comparison(
+            manifest_path, video_path, timeline_path, asset_archive_dir
+        )
+    except (OSError, ValueError, KeyError, TypeError, SourceRenderComparisonError) as exc:
+        return _check("source_render_frame_comparison", "BLOCKED", f"Paired frame evidence revalidation failed: {exc}")
+    return _check(
+        "source_render_frame_comparison", "PASS",
+        f"Rebuilt and byte-matched {verified['pair_count']} paired frames across {verified['source_clip_count']} clips against current video SHA-256 {verified['video_sha256']} and timeline SHA-256 {verified['timeline_sha256']}. This verifies evidence reproducibility, not creative correctness."
+    )
+
+
 def _visual_review_provenance_check(
     frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
 ) -> dict[str, str]:
@@ -307,6 +331,7 @@ def build_release_report(
     frame_sample_plan_path: Path | None = None,
     asset_archive_dir: Path | None = None,
     render_receipt_path: Path | None = None,
+    source_render_comparison_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -392,6 +417,7 @@ def build_release_report(
         _frame_plan_provenance_check(edit_timeline_path, frame_sample_plan_path, frame_manifest),
         _timeline_asset_provenance_check(edit_timeline_path, asset_archive_dir),
         _render_provenance_check(render_receipt_path, video_path, edit_timeline_path, asset_archive_dir),
+        _source_render_comparison_check(source_render_comparison_path, video_path, edit_timeline_path, asset_archive_dir),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
@@ -446,6 +472,7 @@ def main() -> int:
     parser.add_argument("--shot-acceptance-dir", type=Path, help="project archive directory containing one <shot_id>/shot-acceptance.json per ordered shot")
     parser.add_argument("--asset-archive-dir", type=Path, help="project archive root containing hash-addressed source assets referenced by the M06 timeline")
     parser.add_argument("--render-receipt", type=Path, help="post-render receipt binding final MP4 bytes, approved timeline bytes, and current source asset hashes")
+    parser.add_argument("--source-render-comparison", type=Path, help="source-render-frame-comparison.json; release gate deterministically rebuilds every paired frame")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -458,6 +485,7 @@ def main() -> int:
             *([args.edit_timeline.resolve()] if args.edit_timeline is not None else []),
             *([args.frame_sample_plan.resolve()] if args.frame_sample_plan is not None else []),
             *([args.render_receipt.resolve()] if args.render_receipt is not None else []),
+            *([args.source_render_comparison.resolve()] if args.source_render_comparison is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -469,7 +497,7 @@ def main() -> int:
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
             args.shot_acceptance_dir, args.visual_review_input,
             args.edit_timeline, args.frame_sample_plan, args.asset_archive_dir,
-            args.render_receipt,
+            args.render_receipt, args.source_render_comparison,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
