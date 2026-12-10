@@ -128,7 +128,8 @@ def verify_render_receipt(
         if path.is_symlink() or not path.is_file():
             raise RenderProvenanceError(f"{label} is missing or unsafe")
     timeline = _read_json(timeline_path, "edit timeline")
-    if (receipt["project_id"] != timeline["project_id"]
+    if (receipt["timeline_snapshot"] != timeline
+            or receipt["project_id"] != timeline["project_id"]
             or receipt["timeline_id"] != timeline["timeline_id"]
             or receipt["timeline_version"] != timeline["timeline_version"]
             or receipt["timeline_sha256"] != sha256_file(timeline_path)):
