@@ -14,14 +14,14 @@
   - Validates returned envelope identity, module output types, input provenance, module version, and PASS evidence.
   - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
   - Protects existing output directories and does not store adapter environment variables or credentials.
-  - Only the adapter protocol is implemented; no real AI provider adapter is configured or executed.
+  - Includes `adapters/openai_compatible_chat.py` for OpenAI-compatible Chat Completions endpoints, configurable by environment variables; CI uses a local HTTP mock, and no live provider credentials or requests have been used.
 - Provider-neutral external module executor: `tools/module_executor.py`.
   - Loads the canonical skill instructions and declared input artifact contents.
   - Invokes a configured external adapter using an explicit argv array (no shell).
   - Validates returned envelope identity, module output types, input provenance, and PASS evidence.
   - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
   - Protects existing output directories and never stores adapter environment variables or credentials.
-  - Only the adapter protocol is implemented; no real AI provider adapter is configured or executed.
+  - Provider adapter code is implemented, but no real provider credentials or live requests have been configured or executed.
 - Seven canonical skill specifications and seven byte-for-byte synchronized `.agents/skills/` project copies.
 - Versioned module exchange envelope, seven-module catalog, typed artifact outputs, and handoff rules.
 - Executable artifact validator: `tools/validate_artifact.py`.
@@ -68,7 +68,7 @@
 
 ## Partially implemented
 
-| External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
+| External module execution | Provider-neutral executor plus OpenAI-compatible Chat Completions adapter; local mock tests cover HTTP protocol and artifact persistence | Real provider credentials, billing, live model execution, and Codex runtime integration remain NOT RUN |
 
 | External module execution | Provider-neutral adapter protocol, skill/input delivery, envelope validation, artifact persistence, and local synthetic adapter tests | Actual AI provider/Codex adapter configuration, credentials, and live model execution remain NOT RUN |
 
