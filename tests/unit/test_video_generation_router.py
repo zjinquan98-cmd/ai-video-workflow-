@@ -105,7 +105,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("kling_api")
             request["reference_assets"] = [{"kind":"reference_image","path":"ref.png"}]
-            with self.assertRaisesRegex(VideoRoutingError, "Kling Omni reference assets"):
+            with self.assertRaisesRegex(VideoRoutingError, "reference asset kind: reference_image"):
                 dispatch_request(request, Path(tmp) / "blocked.json", allow_live_submit=True)
 
     def test_ark_routes_with_platform_specific_option_mapping(self):
@@ -159,7 +159,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("volcengine_ark")
             request["first_frame_path"] = "examples/frame.png"
-            with self.assertRaisesRegex(VideoRoutingError, "text prompts only"):
+            with self.assertRaisesRegex(VideoRoutingError, "does not currently expose first_frame_path"):
                 dispatch_request(request, Path(tmp) / "blocked.json", allow_live_submit=True)
 
     def test_rejects_invalid_platform_and_output_overwrite(self):
