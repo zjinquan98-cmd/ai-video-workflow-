@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.media_qc_analyzer import probe, MediaQCError
+from tools.validate_artifact import validate as validate_artifact
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 ALLOWED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm"}
@@ -31,10 +32,27 @@ def archive_video(
     shot_id: str,
     platform: str,
     provider_task_id: str | None = None,
+    *,
+    asset_id: str = "source",
+    asset_role: str = "source",
+    parent_asset_id: str | None = None,
 ) -> dict[str, Any]:
-    for label, value in (("project_id", project_id), ("shot_id", shot_id), ("platform", platform)):
+    for label, value in (("project_id", project_id), ("shot_id", shot_id),
+                         ("platform", platform), ("asset_id", asset_id)):
         if not isinstance(value, str) or not SAFE_ID.fullmatch(value):
             raise MediaArchiveError(f"{label} must be a safe filesystem identifier")
+    if asset_role not in {"source", "derivative", "render"}:
+        raise MediaArchiveError("asset_role must be source, derivative, or render")
+    if asset_role == "source" and parent_asset_id is not None:
+        raise MediaArchiveError("source assets cannot declare a parent_asset_id")
+    if asset_role == "derivative" and not parent_asset_id:
+        raise MediaArchiveError("derivative assets require parent_asset_id")
+    if parent_asset_id is not None and (
+        not isinstance(parent_asset_id, str) or not SAFE_ID.fullmatch(parent_asset_id)
+    ):
+        raise MediaArchiveError("parent_asset_id must be a safe filesystem identifier")
+    if parent_asset_id == asset_id:
+        raise MediaArchiveError("asset cannot be its own parent")
     if source.is_symlink():
         raise MediaArchiveError("source must be an existing regular file, not a symlink")
     source = source.resolve()
@@ -50,7 +68,8 @@ def archive_video(
     except MediaQCError as exc:
         raise MediaArchiveError(f"source is not a probeable video: {exc}") from exc
 
-    destination_dir = archive_root / project_id / shot_id
+    shot_dir = archive_root / project_id / shot_id
+    destination_dir = shot_dir if asset_id == "source" else shot_dir / "assets" / asset_id
     destination_dir.mkdir(parents=True, exist_ok=True)
     video_path = destination_dir / ("source" + source.suffix.lower())
     manifest_path = destination_dir / "media-manifest.json"
@@ -82,6 +101,9 @@ def archive_video(
             "manifest_version": "1.0.0",
             "project_id": project_id,
             "shot_id": shot_id,
+            "asset_id": asset_id,
+            "asset_role": asset_role,
+            "parent_asset_id": parent_asset_id,
             "platform": platform,
             "provider_task_id": provider_task_id,
             "archived_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -92,6 +114,11 @@ def archive_video(
             "source_file_name": source.name,
             "reencoded": False,
         }
+        manifest_errors = validate_artifact("media_archive_manifest", manifest)
+        if manifest_errors:
+            if video_path.exists():
+                video_path.unlink()
+            raise MediaArchiveError("archive manifest validation failed: " + "; ".join(manifest_errors))
         temp_manifest = manifest_path.with_name(manifest_path.name + ".tmp")
         try:
             temp_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -116,10 +143,15 @@ def main() -> int:
     parser.add_argument("--shot-id", required=True)
     parser.add_argument("--platform", required=True)
     parser.add_argument("--provider-task-id")
+    parser.add_argument("--asset-id", default="source", help="Unique media version ID within the shot (default: source)")
+    parser.add_argument("--asset-role", choices=["source", "derivative", "render"], default="source")
+    parser.add_argument("--parent-asset-id", help="Required for derivative assets, e.g. source")
     args = parser.parse_args()
     try:
         result = archive_video(args.video, args.archive_root, args.project_id, args.shot_id,
-                               args.platform, args.provider_task_id)
+                               args.platform, args.provider_task_id,
+                               asset_id=args.asset_id, asset_role=args.asset_role,
+                               parent_asset_id=args.parent_asset_id)
     except (OSError, MediaArchiveError, ValueError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
