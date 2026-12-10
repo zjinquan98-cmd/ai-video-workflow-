@@ -436,8 +436,8 @@ def build_release_report(
         "technical_qc": technical_qc_path,
     }
     for label, path in paths.items():
-        if path.is_symlink():
-            raise ReleaseGateError(f"{label} input must not be a symlink: {path}")
+        if _path_has_symlink_component(path):
+            raise ReleaseGateError(f"{label} input must not be a symlink or traverse symlinked parents: {path}")
         if not path.is_file():
             raise ReleaseGateError(f"{label} input does not exist: {path}")
 
