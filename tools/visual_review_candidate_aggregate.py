@@ -86,23 +86,22 @@ OPPOSING_MARKERS = (
 )
 
 
-def _opposition_tokens(text: str) -> set[str]:
+def _marker_sign(text: str, positive: str, negative: str) -> int:
     normalized = _normalize(text)
-    found: set[str] = set()
-    for group in OPPOSING_MARKERS:
-        for pair in group:
-            for token in pair:
-                if token in normalized:
-                    found.add(token)
-    return found
+    # Negative phrases may contain their positive phrase as a substring.
+    if negative in normalized:
+        return -1
+    if positive in normalized:
+        return 1
+    return 0
 
 
 def _has_opposing_markers(left: str, right: str) -> bool:
-    left_tokens = _opposition_tokens(left)
-    right_tokens = _opposition_tokens(right)
     for group in OPPOSING_MARKERS:
-        for a, b in group:
-            if (a in left_tokens and b in right_tokens) or (b in left_tokens and a in right_tokens):
+        for positive, negative in group:
+            left_sign = _marker_sign(left, positive, negative)
+            right_sign = _marker_sign(right, positive, negative)
+            if left_sign and right_sign and left_sign != right_sign:
                 return True
     return False
 
@@ -240,15 +239,6 @@ def aggregate_candidates(
                         "details": "Opposing textual state markers were detected across frames. This heuristic is not semantic proof; inspect both images and the planned action/state transitions.",
                     })
 
-    for index, finding in enumerate(deduped_findings):
-        frame = frame_index[finding["sample_id"]]
-        finding_groups[(finding["sample_id"], finding["category"])]
-        finding["evidence_locator"] = {
-            "shot_id": frame.get("shot_id"),
-            "timestamp_seconds": frame.get("timestamp_seconds"),
-            "purpose": frame.get("purpose"),
-            "sample_id": finding["sample_id"],
-        }
 
     aggregate = {
         "findings": deduped_findings,
