@@ -87,6 +87,28 @@ class VideoTaskQueueTests(unittest.TestCase):
                     with self.assertRaisesRegex(QueueError, "malformed queue"):
                         _read(path)
 
+    def test_read_rejects_malformed_task_entries_and_duplicate_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            valid = create_queue(path, [self.request()])
+            for tasks in (["not-an-object"], [{}], [valid["tasks"][0], valid["tasks"][0]]):
+                with self.subTest(tasks=tasks):
+                    malformed = dict(valid)
+                    malformed["tasks"] = tasks
+                    path.write_text(json.dumps(malformed), encoding="utf-8")
+                    with self.assertRaisesRegex(QueueError, "malformed queue task"):
+                        _read(path)
+
+    def test_read_rejects_invalid_task_state_and_field_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            valid = create_queue(path, [self.request()])
+            malformed = dict(valid)
+            malformed["tasks"] = [dict(valid["tasks"][0], status="ALIEN")]
+            path.write_text(json.dumps(malformed), encoding="utf-8")
+            with self.assertRaisesRegex(QueueError, "invalid task field"):
+                _read(path)
+
     def test_queue_lock_rejects_symlinked_lock_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

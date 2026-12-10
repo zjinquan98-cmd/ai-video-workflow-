@@ -98,6 +98,29 @@ def _read(path: Path) -> dict[str, Any]:
         raise QueueError("unsupported or malformed queue file")
     if data.get("queue_version") != QUEUE_VERSION or not isinstance(data.get("tasks"), list):
         raise QueueError("unsupported or malformed queue file")
+    seen_task_ids: set[str] = set()
+    required_task_fields = {
+        "task_id", "project_id", "shot_id", "platform", "status", "attempts",
+        "max_attempts", "retryable", "request", "provider_task_id",
+        "result_path", "error", "history",
+    }
+    for index, task in enumerate(data["tasks"], start=1):
+        if not isinstance(task, dict) or not required_task_fields.issubset(task):
+            raise QueueError(f"malformed queue task #{index}: expected a task object with required fields")
+        task_id = task["task_id"]
+        if not isinstance(task_id, str) or not task_id or task_id in seen_task_ids:
+            raise QueueError(f"malformed queue task #{index}: task_id must be a unique non-empty string")
+        seen_task_ids.add(task_id)
+        if (not isinstance(task["project_id"], str) or not isinstance(task["shot_id"], str)
+                or not isinstance(task["platform"], str) or task["status"] not in STATES
+                or not isinstance(task["attempts"], int) or isinstance(task["attempts"], bool)
+                or task["attempts"] < 0
+                or not isinstance(task["max_attempts"], int) or isinstance(task["max_attempts"], bool)
+                or task["max_attempts"] < 1
+                or not isinstance(task["retryable"], bool)
+                or not isinstance(task["request"], dict)
+                or not isinstance(task["history"], list)):
+            raise QueueError(f"malformed queue task #{index}: invalid task field types or values")
     return data
 
 
