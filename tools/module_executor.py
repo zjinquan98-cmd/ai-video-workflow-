@@ -150,6 +150,206 @@ def _validate_m06_media_delivery(
         fail("edited_video sha256 does not match the current file")
 
 
+def _resolve_m07_workspace_path(
+    repo_root: Path,
+    value: str,
+    label: str,
+    expect_directory: bool = False,
+) -> Path:
+    if not isinstance(value, str) or not value:
+        raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} must be a non-empty path")
+    relative = Path(value)
+    if relative.is_absolute() or "\\" in value or ".." in relative.parts:
+        raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} must be a normalized workspace-relative path")
+    candidate = repo_root / relative
+    try:
+        root = repo_root.resolve(strict=True)
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(root)
+    except (OSError, ValueError) as exc:
+        raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} is missing or escapes the workspace") from exc
+    current = candidate
+    while current != repo_root and current != current.parent:
+        if current.is_symlink():
+            raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} must not traverse symlinks")
+        current = current.parent
+    if expect_directory and not resolved.is_dir():
+        raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} must be an existing directory")
+    if not expect_directory and not resolved.is_file():
+        raise ModuleExecutionError(f"M07 trusted release gate rejected: {label} must be an existing regular file")
+    return resolved
+
+
+def _run_trusted_m07_release_gate(
+    envelope: dict[str, Any],
+    payloads: dict[str, Any],
+    request: dict[str, Any],
+    inputs: list[dict[str, Any]],
+    repo_root: Path,
+) -> None:
+    """Run the repository's release-gate implementation in-process for every M07 PASS."""
+    if request.get("module_id") != "M07" or envelope.get("status") != "PASS":
+        return
+
+    def fail(message: str) -> None:
+        raise ModuleExecutionError("M07 trusted release gate rejected PASS: " + message)
+
+    def unique_input(artifact_type: str) -> dict[str, Any]:
+        found = [item for item in inputs if item.get("reference", {}).get("artifact_type") == artifact_type]
+        if len(found) != 1:
+            fail(f"exactly one {artifact_type} input is required")
+        return found[0]
+
+    def unique_output(artifact_type: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        refs = [item for item in envelope.get("artifacts", []) if item.get("artifact_type") == artifact_type]
+        if len(refs) != 1:
+            fail(f"exactly one {artifact_type} output is required")
+        payload = payloads.get(refs[0].get("artifact_id"))
+        if not isinstance(payload, dict):
+            fail(f"{artifact_type} output payload must be a JSON object")
+        return refs[0], payload
+
+    manifest_input = unique_input("release_gate_execution_manifest")
+    if manifest_input.get("reference", {}).get("source_module_id") != "EXTERNAL":
+        fail("release_gate_execution_manifest must originate from EXTERNAL")
+    try:
+        manifest = json.loads(manifest_input["content_text"])
+    except (KeyError, json.JSONDecodeError, TypeError) as exc:
+        fail(f"execution manifest cannot be parsed: {exc}")
+    manifest_errors = validate_artifact("release_gate_execution_manifest", manifest)
+    if manifest_errors:
+        fail("execution manifest contract invalid: " + "; ".join(manifest_errors))
+    if manifest.get("project_id") != request.get("project_id"):
+        fail("execution manifest project_id does not match the execution request")
+
+    video_input = unique_input("edited_video")
+    export_input = unique_input("export_manifest")
+    timeline_input = unique_input("edit_timeline")
+    continuity_input = unique_input("cross_shot_continuity_sequence")
+    audio_input = unique_input("audio_review_input")
+    for item, label in (
+        (video_input, "edited_video"),
+        (export_input, "export_manifest"),
+        (timeline_input, "edit_timeline"),
+        (continuity_input, "cross_shot_continuity_sequence"),
+        (audio_input, "audio_review_input"),
+    ):
+        ref = item.get("reference", {})
+        if ref.get("source_module_id") == "EXTERNAL" and label not in {"audio_review_input"}:
+            fail(f"{label} must come from its declared production module")
+
+    try:
+        video = json.loads(video_input["content_text"])
+        export = json.loads(export_input["content_text"])
+    except (KeyError, json.JSONDecodeError, TypeError) as exc:
+        fail(f"M06 video handoff cannot be parsed: {exc}")
+    for schema_name, payload in (("edited_video", video), ("export_manifest", export)):
+        errors = validate_artifact(schema_name, payload)
+        if errors:
+            fail(f"{schema_name} input contract invalid: " + "; ".join(errors))
+    video_ref = video_input["reference"]
+    if export.get("edited_video_artifact_id") != video_ref.get("artifact_id"):
+        fail("M06 export manifest does not reference the exact edited_video input artifact")
+    for field in ("project_id", "video_asset_id", "file_name", "media_type", "size_bytes", "sha256"):
+        if export.get(field) != video.get(field):
+            fail(f"M06 export manifest {field} does not match edited_video")
+    if video.get("project_id") != request.get("project_id"):
+        fail("M06 edited_video project_id does not match the M07 execution request")
+    if manifest.get("video_asset_id") != video.get("video_asset_id"):
+        fail("execution manifest video_asset_id does not match the M06 edited_video")
+    if manifest.get("video_sha256") != video.get("sha256"):
+        fail("execution manifest video_sha256 does not match the M06 edited_video")
+    video_path = _resolve_m07_workspace_path(repo_root, video.get("file_path"), "M06 final video")
+    if video_path.name != video.get("file_name"):
+        fail("M06 final video filename does not match its resolved path")
+    if video_path.stat().st_size != video.get("size_bytes") or sha256_file(video_path) != video.get("sha256"):
+        fail("M06 final video bytes changed after the M06 handoff")
+
+    def input_path(item: dict[str, Any], label: str) -> Path:
+        reference = item.get("reference", {})
+        return _resolve_m07_workspace_path(repo_root, reference.get("content_ref"), label)
+
+    timeline_path = input_path(timeline_input, "M06 edit timeline input")
+    continuity_path = input_path(continuity_input, "M04 continuity sequence input")
+    audio_input_path = input_path(audio_input, "external audio review input")
+    if sha256_file(audio_input_path) != audio_input.get("content_sha256"):
+        fail("external audio review input changed after it was loaded")
+
+    manifest_path_fields = {
+        "frame_manifest_path": "media_frame_evidence",
+        "visual_review_report_path": "visual_review_report",
+        "media_sync_report_path": "media_sync_report",
+        "technical_qc_report_path": "media_technical_qc_report",
+        "frame_sample_plan_path": "frame_sample_plan",
+    }
+    evidence_paths = {
+        field: _resolve_m07_workspace_path(repo_root, manifest[field], field)
+        for field in (
+            "frame_manifest_path", "visual_review_input_path", "visual_review_report_path",
+            "media_sync_report_path", "technical_qc_report_path", "frame_sample_plan_path",
+            "render_receipt_path", "source_render_comparison_path",
+            "temporal_review_manifest_path", "temporal_review_input_path",
+            "temporal_review_report_path",
+        )
+    }
+    asset_archive_dir = _resolve_m07_workspace_path(repo_root, manifest["asset_archive_dir"], "asset_archive_dir", True)
+    shot_acceptance_dir = _resolve_m07_workspace_path(repo_root, manifest["shot_acceptance_dir"], "shot_acceptance_dir", True)
+
+    for field, artifact_type in manifest_path_fields.items():
+        _, payload = unique_output(artifact_type)
+        try:
+            on_disk = json.loads(evidence_paths[field].read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            fail(f"{field} cannot be read as JSON: {exc}")
+        if on_disk != payload:
+            fail(f"{artifact_type} output payload differs from the independently addressed evidence file")
+
+    _, audio_report = unique_output("audio_review_report")
+    audio_errors = validate_artifact("audio_review_report", audio_report)
+    if audio_errors:
+        fail("audio_review_report contract invalid: " + "; ".join(audio_errors))
+
+    from tools.release_gate import build_release_report, ReleaseGateError
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="m07-trusted-gate-", dir=repo_root) as temp_name:
+            audio_report_path = Path(temp_name) / "audio-review-report.json"
+            audio_report_path.write_text(json.dumps(audio_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            trusted_report = build_release_report(
+                video_path,
+                continuity_path,
+                evidence_paths["frame_manifest_path"],
+                evidence_paths["visual_review_report_path"],
+                evidence_paths["media_sync_report_path"],
+                evidence_paths["technical_qc_report_path"],
+                shot_acceptance_dir,
+                evidence_paths["visual_review_input_path"],
+                timeline_path,
+                evidence_paths["frame_sample_plan_path"],
+                asset_archive_dir,
+                evidence_paths["render_receipt_path"],
+                evidence_paths["source_render_comparison_path"],
+                evidence_paths["temporal_review_manifest_path"],
+                evidence_paths["temporal_review_input_path"],
+                evidence_paths["temporal_review_report_path"],
+                audio_input_path,
+                audio_report_path,
+            )
+    except (OSError, ValueError, KeyError, TypeError, ReleaseGateError) as exc:
+        fail(f"trusted in-process release gate execution failed: {exc}")
+
+    if trusted_report.get("status") != "PASS":
+        failed = [
+            f"{item.get('check_id')}={item.get('status')}"
+            for item in trusted_report.get("checks", [])
+            if item.get("status") != "PASS"
+        ]
+        fail("trusted release gate status is not PASS: " + ", ".join(failed))
+
+    gate_ref, _ = unique_output("release_gate_report")
+    payloads[gate_ref["artifact_id"]] = trusted_report
+
+
 def _validate_m07_pass_claim(
     envelope: dict[str, Any],
     payloads: dict[str, Any],
@@ -355,6 +555,7 @@ def execute_module(
     if envelope_errors:
         raise ModuleExecutionError("module envelope rejected: " + "; ".join(envelope_errors))
     _validate_m06_media_delivery(envelope, payloads, request, repo_root)
+    _run_trusted_m07_release_gate(envelope, payloads, request, inputs, repo_root)
     _validate_m07_pass_claim(envelope, payloads, request, inputs)
     for artifact in artifacts:
         if artifact["source_task_id"] != request["task_id"]:
