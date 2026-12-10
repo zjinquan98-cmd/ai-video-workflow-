@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import QueueError, create_queue, _read, transition_task
-from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task, complete_manual_batch
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -155,6 +155,80 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertFalse(result["provider_api_call_performed"])
             self.assertIsNone(_read(queue)["tasks"][0]["provider_task_id"])
             self.assertTrue(archived.is_file())
+
+    def test_manual_batch_imports_multiple_real_files_and_preserves_shot_mapping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            requests = [
+                {"schema_version": "1.0.0", "project_id": "p1", "shot_id": shot,
+                 "platform": platform, "prompt": "A continuous shot."}
+                for shot, platform in [("s1", "muse"), ("s2", "libtv")]
+            ]
+            create_queue(queue, requests)
+            for shot in ("s1", "s2"):
+                transition_task(queue, f"p1::{shot}", "SUBMITTING")
+                transition_task(queue, f"p1::{shot}", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            (media_root / "shot-01.mp4").write_bytes(b"video-one")
+            (media_root / "shot-02.mp4").write_bytes(b"video-two")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [
+                    {"task_id": "p1::s1", "video_file": "shot-01.mp4"},
+                    {"task_id": "p1::s2", "video_file": "shot-02.mp4"},
+                ],
+            }), encoding="utf-8")
+
+            def fake_archive(source, archive_root, project_id, shot_id, platform, provider_task_id):
+                target = archive_root / project_id / shot_id / "source.mp4"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+                return {"video_path": str(target), "manifest_path": str(target.parent / "media-manifest.json"),
+                        "sha256": "a" * 64, "media": {"duration_seconds": 5.0}}
+
+            with patch("tools.video_task_worker.archive_video", side_effect=fake_archive):
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        result = complete_manual_batch(queue, manifest, media_root, root / "archive")
+            self.assertEqual(result["status"], "COMPLETED")
+            self.assertEqual(result["succeeded_count"], 2)
+            self.assertEqual([item["task_id"] for item in result["results"]], ["p1::s1", "p1::s2"])
+            self.assertFalse(result["provider_api_calls_performed"])
+            self.assertFalse(result["provider_task_ids_created"])
+            self.assertEqual([task["status"] for task in _read(queue)["tasks"]], ["SUCCEEDED", "SUCCEEDED"])
+
+    def test_manual_batch_preflight_rejects_duplicate_or_outside_files_before_any_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            requests = [
+                {"schema_version": "1.0.0", "project_id": "p1", "shot_id": shot,
+                 "platform": "muse", "prompt": "A continuous shot."}
+                for shot in ("s1", "s2")
+            ]
+            create_queue(queue, requests)
+            for shot in ("s1", "s2"):
+                transition_task(queue, f"p1::{shot}", "SUBMITTING")
+                transition_task(queue, f"p1::{shot}", "MANUAL_HANDOFF")
+            media_root = root / "incoming"
+            media_root.mkdir()
+            (media_root / "one.mp4").write_bytes(b"video")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [
+                    {"task_id": "p1::s1", "video_file": "one.mp4"},
+                    {"task_id": "p1::s2", "video_file": "../outside.mp4"},
+                ],
+            }), encoding="utf-8")
+            with patch("tools.video_task_worker.archive_video") as archive:
+                with self.assertRaisesRegex(WorkerError, "stay inside media_root"):
+                    complete_manual_batch(queue, manifest, media_root, root / "archive")
+            archive.assert_not_called()
+            self.assertEqual([task["status"] for task in _read(queue)["tasks"]], ["MANUAL_HANDOFF", "MANUAL_HANDOFF"])
 
     def test_manual_completion_rejects_non_handoff_or_direct_provider_tasks(self):
         with tempfile.TemporaryDirectory() as tmp:
