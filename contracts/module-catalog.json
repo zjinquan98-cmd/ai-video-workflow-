@@ -268,6 +268,7 @@
     "visual_review_report": "contracts/visual-review-report.schema.json",
     "release_gate_report": "contracts/release-gate-report.schema.json",
     "audio_review_report": "contracts/audio-review-report.schema.json",
+    "audio_review_input": "contracts/audio-review-input.schema.json",
     "video_generation_requests": "contracts/video-generation-manifest.schema.json",
     "shot_audio_context": "contracts/shot-audio-context.schema.json",
     "shot_media_acceptance": "contracts/shot-media-acceptance.schema.json",
