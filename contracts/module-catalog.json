@@ -274,6 +274,7 @@
     "narrative_outline": "contracts/narrative-outline.schema.json",
     "scene_breakdown": "contracts/scene-breakdown.schema.json",
     "character_motivation_map": "contracts/character-motivation-map.schema.json",
-    "story_concept": "contracts/story-concept.schema.json"
+    "story_concept": "contracts/story-concept.schema.json",
+    "dialogue_script": "contracts/dialogue-script.schema.json"
   }
 }
