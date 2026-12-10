@@ -18,6 +18,9 @@ from tools.vision_review_batch import run_batch_review
 from tools.visual_review_assistant_pack import build_packet, write_packet
 from tools.visual_review_html import build_review_html, write_review_html
 from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
+from tools.source_render_frame_compare import (
+    build_source_render_comparison, SourceRenderComparisonError,
+)
 
 
 class MediaAcceptancePipelineError(RuntimeError):
@@ -104,6 +107,23 @@ def run_acceptance_pipeline(
         frames_dir = output_dir / "frame-evidence"
         packet_path = frames_dir / "visual-review-assistant-packet.json"
         vision_workspace = output_dir / "vision-review-workspace"
+        comparison_status = "NOT RUN"
+        comparison_manifest_path = None
+        comparison_html_path = None
+        if asset_archive_root is not None:
+            try:
+                comparison_dir = output_dir / "source-render-comparison"
+                comparison_manifest = build_source_render_comparison(
+                    video_path, timeline_path, asset_archive_root, comparison_dir
+                )
+                comparison_status = "READY_FOR_HUMAN_REVIEW"
+                comparison_manifest_path = comparison_dir / "source-render-frame-comparison.json"
+                comparison_html_path = comparison_dir / "source-render-frame-comparison.html"
+            except (OSError, ValueError, KeyError, TypeError,
+                    SourceRenderComparisonError, TimelineAssetProvenanceError) as exc:
+                raise MediaAcceptancePipelineError(
+                    f"source/render paired frame comparison blocked: {exc}"
+                ) from exc
 
         plan = build_frame_sample_plan(timeline, video_asset_id)
         write_plan(plan, plan_path)
@@ -173,11 +193,16 @@ def run_acceptance_pipeline(
                 "manual_review_candidates": manual_candidates_path.name,
                 "offline_human_review_workspace": human_review_html_path.name,
                 "vision_review_workspace": vision_workspace.name,
+                **({
+                    "source_render_frame_comparison_manifest": str(comparison_manifest_path.relative_to(output_dir)),
+                    "source_render_frame_comparison_html": str(comparison_html_path.relative_to(output_dir)),
+                } if comparison_manifest_path is not None and comparison_html_path is not None else {}),
             },
             "acceptance_boundary": (
                 "READY_FOR_HUMAN_REVIEW is a preparation status, not an overall quality PASS. "
                 "AI vision candidates require explicit human confirmation. No provider request "
-                "was submitted and no release decision was made."
+                "was submitted and no release decision was made. "
+                "Paired source/render frames, when present, are evidence for human comparison only."
             ),
         }
         errors = validate_artifact("media_acceptance_pipeline_report", report)
