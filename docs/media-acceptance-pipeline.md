@@ -70,3 +70,55 @@ This measures audio onset relative to human-authored visual timestamps; it is no
 - The audio sync analyzer remains a separate measured-event workflow because it requires reviewer-authored visual event markers.
 
 The output directory must not already exist. Failed runs preserve partial evidence for diagnosis rather than deleting files.
+
+## Final M07 release-gate handoff
+
+The offline preparation pipeline intentionally stops before release. After the human worksheet has been completed and exported, run the following sequence from the repository root (replace paths with the actual evidence paths):
+
+```bash
+# 1. Compile the completed human decisions. This rejects missing categories,
+#    missing frames, stale packet/manifest hashes, and unresolved placeholders.
+python -m tools.visual_review_human_confirm \
+  --packet acceptance-run/frame-evidence/visual-review-assistant-packet.json \
+  --candidates acceptance-run/manual-review-candidates.json \
+  --decisions path/to/human-decisions.json \
+  --manifest acceptance-run/frame-evidence/frame-evidence-manifest.json \
+  --output acceptance-run/visual-review-input.json
+
+# 2. Validate the reviewer-authored input against the actual extracted frames.
+python -m tools.visual_review_validator \
+  --manifest acceptance-run/frame-evidence/frame-evidence-manifest.json \
+  --review acceptance-run/visual-review-input.json \
+  --output acceptance-run/visual-review-report.json
+
+# 3. Measure audio-event onset using reviewer-authored visual event timestamps.
+#    This is a separate stage; do not invent markers or timestamps.
+python -m tools.media_sync_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --markers path/to/reviewed-sync-markers.json \
+  --output acceptance-run/media-sync-report.json
+
+# 4. Run the authoritative M07 evidence-aggregated release gate.
+python -m tools.release_gate \
+  --video path/to/rendered-video.mp4 \
+  --continuity-sequence path/to/continuity-sequence.json \
+  --frame-manifest acceptance-run/frame-evidence/frame-evidence-manifest.json \
+  --edit-timeline path/to/edit-timeline.json \
+  --frame-sample-plan acceptance-run/frame-sample-plan.json \
+  --visual-review-report acceptance-run/visual-review-report.json \
+  --visual-review-input acceptance-run/visual-review-input.json \
+  --media-sync-report acceptance-run/media-sync-report.json \
+  --technical-qc-report acceptance-run/media-technical-qc-report.json \
+  --shot-acceptance-dir path/to/project-archive \
+  --output acceptance-run/release-gate-report.json
+
+python -m tools.validate_artifact \
+  --schema release_gate_report \
+  --input acceptance-run/release-gate-report.json
+```
+
+The release gate is authoritative; READY_FOR_HUMAN_REVIEW from this preparation pipeline is not. The gate requires the same exact video bytes across the frame manifest, visual review, sync report, and technical QC report; the approved timeline and freshly reproducible sample plan; complete per-shot start/midpoint/end coverage; and one identity-matched, hash-verified per-shot acceptance report for every ordered shot. The project archive must contain the archived media and each <shot_id>/shot-acceptance.json expected by the gate.
+
+A missing sync report, missing per-shot acceptance report, incomplete human assessment, unresolved technical finding, stale hash, or any non-PASS mandatory check prevents an overall release PASS. A FAIL, BLOCKED, NOT RUN, or REVIEW_REQUIRED result must remain visible and be resolved with new evidence; never edit a report status by hand to force a pass. See docs/release-gate.md for the authoritative check definitions and status precedence.
+
+The generated pipeline workspace is a preparation package, not a complete production archive. It does not manufacture per-shot acceptance reports, sync markers, provider provenance, or human judgments. No live vision provider is required for this workflow.
