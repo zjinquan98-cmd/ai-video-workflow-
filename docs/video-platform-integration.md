@@ -57,6 +57,20 @@ The compiler accepts one Muse request object or a non-empty array of Muse reques
 
 The handoff instructs Muse to check the active VM type and account-level video-generation availability before acting. It distinguishes Confidential VM from standard Secure VM, requires explicit user approval before any credit-consuming action, and requires real submission/download evidence. The compiler itself does not access Muse, submit generation, spend credits, or establish that Muse Video is enabled.
 
+## LibTV Agent Plugin copy-ready handoff compiler
+
+Compile the normalized M04/M05 per-shot requests into a LibTV-specific execution package:
+
+```bash
+python -m tools.libtv_handoff \\
+  --requests runs/project-001/video-generation-requests.json \\
+  --output runs/project-001/libtv-video-handoff.md
+```
+
+The compiler accepts one LibTV request or a non-empty array for one project. It validates each request against the normalized schema, rejects mixed platforms/projects and duplicate shots, preserves canonical prompts verbatim, includes per-shot request SHA-256 values, reference locators, continuity/audio context, and completion evidence requirements. It does not install or invoke the plugin, access LibTV, upload assets, submit jobs, or spend credits.
+
+The handoff requires the authorized agent runtime to verify that the official `libtv@libtv` plugin is installed and enabled, that its own OAuth authorization reports the intended account connected, and that a harmless capability/status operation succeeds. It then requires model-specific control/asset/output capability discovery and a per-shot credit estimate. Missing plugin, failed authorization, unsupported controls, inaccessible references, or unknown cost must be reported as blockers rather than guessed. Explicit user approval is required before any credit-consuming submission. The package never requests passwords, cookies, tokens, or undocumented private endpoints.
+
 ## Canonical adapter contract
 
 A platform adapter should consume a platform-neutral shot-generation request and return a normalized task record. It must not rewrite or silently truncate the canonical prompt.
