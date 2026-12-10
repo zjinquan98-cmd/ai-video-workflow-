@@ -75,4 +75,10 @@ python -m tools.media_archive --video generated.mp4 --archive-root runs/archive 
 Run `python -m tools.timeline_asset_provenance --timeline edit-timeline.json --archive-root runs/archive --output provenance.json` to verify all video clip references. The checker matches project, shot, asset ID, and version; verifies archived file size and SHA-256; probes the actual file duration; and checks the source trim interval against measured duration and timeline clip length. The current timeline contract does not declare speed changes, so non-1x source-to-timeline duration mappings are blocked rather than silently accepted.
 
 Older archive manifests created before `asset_version` became required must be re-archived or migrated with a reviewed version value before they can be used for this provenance check. Do not infer a version from a filename.
+## Final render receipt and release-time revalidation
 
+Use `tools.render_provenance` after export to create a receipt bound to the final MP4, the exact M06 timeline file, and the current hash-verified source assets. The receipt carries the full timeline snapshot (video/audio tracks, transition declarations, cue references and delivery settings), final file hash/size/measured duration, renderer name/version, and per-clip source asset hashes. The final measured duration must agree with the timeline's final video endpoint within 50 ms.
+
+The M07 release gate rechecks the receipt against the current final MP4, timeline and source archive. Replacing the MP4, editing the timeline, changing a referenced source asset, or changing the measured duration invalidates the receipt.
+
+This is a post-render operator attestation, not independent proof of render causality. It cannot prove that a particular editor consumed the declared timeline or that output pixels/audio implement each clip, transition or cue. Renderer-native signed logs and decoded frame/audio comparison would be needed for that stronger claim.
