@@ -1,10 +1,17 @@
 """Tests for external module adapter protocol and persisted artifacts."""
+import copy
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools.module_executor import execute_module, ModuleExecutionError
+from tools.module_executor import (
+    execute_module,
+    ModuleExecutionError,
+    _validate_m07_pass_claim,
+    M07_REQUIRED_RELEASE_CHECKS,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,7 +42,144 @@ def adapter_script(path: Path, *, wrong_project=False, wrong_output=False):
     )
 
 
+AUDIO_REVIEW_CATEGORIES = [
+    "dialogue_accuracy",
+    "speaker_attribution",
+    "intelligibility_pronunciation",
+    "voice_consistency",
+    "foley_effects_realism_timing",
+    "ambience_continuity",
+    "music_balance",
+    "clipping_distortion_noise",
+    "stereo_channel_integrity",
+    "audio_video_sync_perceived",
+]
+
+
+def m07_pass_claim_fixture():
+    video_sha = "a" * 64
+    audio_input = {
+        "project_id": "p1",
+        "video_asset_id": "video001",
+        "video_file_name": "final.mp4",
+        "video_sha256": video_sha,
+        "audio_stream_ordinal": 0,
+        "reviewer_ref": "reviewer-fixture",
+        "reviewed_at_utc": "2026-12-10T12:00:00+00:00",
+        "playback_completed": True,
+        "reviewed_duration_seconds": 10.0,
+        "playback_method": "full-duration local playback",
+        "assessments": {name: {"status": "PASS"} for name in AUDIO_REVIEW_CATEGORIES},
+    }
+    input_text = json.dumps(audio_input, sort_keys=True)
+    input_sha = hashlib.sha256(input_text.encode("utf-8")).hexdigest()
+    audio_report = {
+        "report_version": "1.0.0",
+        "project_id": "p1",
+        "video_asset_id": "video001",
+        "video_file_name": "final.mp4",
+        "video_sha256": video_sha,
+        "audio_stream_ordinal": 0,
+        "reviewer_ref": "reviewer-fixture",
+        "reviewed_at_utc": "2026-12-10T12:00:00+00:00",
+        "playback_completed": True,
+        "reviewed_duration_seconds": 10.0,
+        "playback_method": "full-duration local playback",
+        "review_input_sha256": input_sha,
+        "assessment_count": 10,
+        "category_summary": {
+            name: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+            for name in AUDIO_REVIEW_CATEGORIES
+        },
+        "failed_assessments": [],
+        "status": "PASS",
+        "acceptance_boundary": "Synthetic test fixture; not a real human listening review.",
+    }
+    check_ids = [
+        "source_media_identity", "frame_plan_provenance", "timeline_asset_provenance",
+        "structured_continuity", "frame_evidence_integrity", "visual_review_provenance",
+        "frame_shot_coverage", "visual_review", "audio_video_sync", "technical_media_qc",
+        "shot_media_acceptance", "render_provenance", "source_render_frame_comparison",
+        "temporal_video_quality_review", "audio_listening_review",
+    ]
+    gate_report = {
+        "report_version": "1.0.0",
+        "project_id": "p1",
+        "video_asset_id": "video001",
+        "video_file_name": "final.mp4",
+        "video_sha256": video_sha,
+        "generated_at_utc": "2026-12-10T12:01:00+00:00",
+        "status": "PASS",
+        "check_count": len(check_ids),
+        "pass_count": len(check_ids),
+        "fail_count": 0,
+        "blocked_count": 0,
+        "review_required_count": 0,
+        "not_run_count": 0,
+        "checks": [
+            {"check_id": name, "status": "PASS", "details": "Synthetic fixture only."}
+            for name in check_ids
+        ],
+        "scope_boundary": "Synthetic test fixture; not a real media release decision.",
+    }
+    envelope = {
+        "module_id": "M07",
+        "status": "PASS",
+        "artifacts": [
+            {"artifact_id": "gate", "artifact_type": "release_gate_report"},
+            {"artifact_id": "audio", "artifact_type": "audio_review_report"},
+        ],
+    }
+    request = {"module_id": "M07", "project_id": "p1"}
+    payloads = {"gate": gate_report, "audio": audio_report}
+    inputs = [{
+        "reference": {"artifact_type": "audio_review_input"},
+        "content_text": input_text,
+        "content_sha256": input_sha,
+    }]
+    return envelope, payloads, request, inputs
+
+
 class ModuleExecutorTests(unittest.TestCase):
+    def test_m07_pass_requires_complete_schema_valid_release_and_audio_reports(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
+    def test_m07_pass_rejects_missing_release_gate_report(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        envelope["artifacts"] = [item for item in envelope["artifacts"] if item["artifact_type"] != "release_gate_report"]
+        with self.assertRaisesRegex(ModuleExecutionError, "exactly one release_gate_report"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
+    def test_m07_pass_rejects_incomplete_or_nonpass_release_checks(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        payloads["gate"]["checks"] = [
+            item for item in payloads["gate"]["checks"] if item["check_id"] != "audio_listening_review"
+        ]
+        payloads["gate"]["check_count"] -= 1
+        payloads["gate"]["pass_count"] -= 1
+        with self.assertRaisesRegex(ModuleExecutionError, "check coverage mismatch"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        payloads["gate"]["checks"][0]["status"] = "NOT RUN"
+        payloads["gate"]["pass_count"] -= 1
+        payloads["gate"]["not_run_count"] += 1
+        payloads["gate"]["status"] = "NOT RUN"
+        with self.assertRaisesRegex(ModuleExecutionError, "status is 'NOT RUN'"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
+    def test_m07_pass_rejects_audio_hash_or_video_identity_mismatch(self):
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        payloads["gate"]["video_sha256"] = "b" * 64
+        with self.assertRaisesRegex(ModuleExecutionError, "release_gate_report video_sha256"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
+        envelope, payloads, request, inputs = m07_pass_claim_fixture()
+        payloads["audio"]["review_input_sha256"] = "b" * 64
+        with self.assertRaisesRegex(ModuleExecutionError, "review_input_sha256"):
+            _validate_m07_pass_claim(envelope, payloads, request, inputs)
+
     def request(self):
         return {
             "request_version":"1.0.0","project_id":"p1","task_id":"t1","module_id":"M01",
