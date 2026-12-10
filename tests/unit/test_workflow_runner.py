@@ -118,7 +118,7 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "'status':'PASS','method':'SIMULATED','summary':'Synthetic orchestration fixture only.',"
                 "'evidence_refs':['fixture://synthetic-adapter']}]}\n"
                 "print(json.dumps({'envelope':env,'artifact_payloads':payloads,"
-                "'adapter_metadata':{'execution_kind':'synthetic_test_fixture'}}))\n",
+                "'adapter_metadata':{'execution_kind':'synthetic_test_fixture',**audio_meta}}))\n",
                 encoding="utf-8",
             )
             output = root / "seven-module-output"
