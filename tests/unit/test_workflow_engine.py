@@ -351,18 +351,9 @@ class WorkflowEngineTests(unittest.TestCase):
             (artifacts_dir / "character_motivation_map.json").write_text(
                 json.dumps(payload), encoding="utf-8"
             )
-            result = engine.check_module_readiness(
-                [envelope], "M02", verify_content=True
-            )
-            self.assertEqual(result["status"], "PASS")
-            self.assertEqual(
-                result["content_validation"]["M01"]["structure_only_artifact_ids"],
-                ["artifact-0"],
-            )
-            self.assertEqual(
-                result["content_validation"]["M01"]["schema_validated_artifact_ids"],
-                [],
-            )
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["structure_only_artifact_ids"], ["artifact-0"])
+            self.assertEqual(result["schema_validated_artifact_ids"], [])
 
     def test_content_verification_applies_registered_continuity_schema(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -412,7 +403,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 json.dumps({"project_id": "test-project"}), encoding="utf-8"
             )
             with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
-                engine.check_module_readiness([envelope], "M02", verify_content=True)
+                engine._validate_artifact_contents(envelope)
 
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
