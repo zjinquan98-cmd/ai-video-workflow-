@@ -94,5 +94,64 @@ class NarrativeOutlineValidationTests(unittest.TestCase):
         self.assertTrue(any("contiguous" in e for e in errors))
 
 
+
+class SceneBreakdownValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "breakdown_id": "breakdown-1",
+            "scenes": [
+                {
+                    "scene_id": "scene-1", "sequence": 1, "location": "Family kitchen",
+                    "time_context": "Late night", "character_ids": ["character-1"],
+                    "objectives": ["Prepare to sleep"], "conflict": "A storm approaches",
+                    "key_actions": ["The character turns off the radio"],
+                    "emotional_progression": "Calm becomes uneasy",
+                    "beginning_state": "The family is relaxed",
+                    "ending_state": "The family notices the storm",
+                    "causal_predecessor_scene_ids": [], "narrative_function": "setup",
+                    "evidence_ref": "story/scenes.md#scene-1",
+                },
+                {
+                    "scene_id": "scene-2", "sequence": 2, "location": "Family kitchen",
+                    "time_context": "Moments later", "character_ids": ["character-1"],
+                    "objectives": ["Find the source of the noise"], "conflict": "The lights fail",
+                    "key_actions": ["The character reaches for a flashlight"],
+                    "emotional_progression": "Unease becomes fear",
+                    "beginning_state": "The room is lit",
+                    "ending_state": "The room is dark",
+                    "causal_predecessor_scene_ids": ["scene-1"], "narrative_function": "inciting_incident",
+                    "evidence_ref": "story/scenes.md#scene-2",
+                },
+            ],
+        }
+
+    def test_valid_scene_breakdown_passes(self):
+        self.assertEqual(validate("scene_breakdown", self.valid), [])
+
+    def test_scene_breakdown_rejects_unknown_predecessor(self):
+        self.valid["scenes"][1]["causal_predecessor_scene_ids"] = ["missing"]
+        self.assertTrue(any("unknown predecessor" in e for e in validate("scene_breakdown", self.valid)))
+
+    def test_scene_breakdown_rejects_future_predecessor(self):
+        self.valid["scenes"][0]["causal_predecessor_scene_ids"] = ["scene-2"]
+        self.assertTrue(any("must occur earlier" in e for e in validate("scene_breakdown", self.valid)))
+
+    def test_scene_breakdown_rejects_duplicate_ids_and_sequence_gaps(self):
+        self.valid["scenes"][1]["scene_id"] = "scene-1"
+        self.valid["scenes"][1]["sequence"] = 3
+        errors = validate("scene_breakdown", self.valid)
+        self.assertTrue(any("must be unique" in e for e in errors))
+        self.assertTrue(any("contiguous" in e for e in errors))
+
+    def test_scene_breakdown_rejects_unchanged_state_without_transition_function(self):
+        self.valid["scenes"][1]["ending_state"] = self.valid["scenes"][1]["beginning_state"]
+        self.assertTrue(any("meaningful state change" in e for e in validate("scene_breakdown", self.valid)))
+
+    def test_first_scene_cannot_reference_an_in_document_predecessor(self):
+        self.valid["scenes"][0]["causal_predecessor_scene_ids"] = ["scene-1"]
+        errors = validate("scene_breakdown", self.valid)
+        self.assertTrue(any("first scene cannot" in e for e in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
