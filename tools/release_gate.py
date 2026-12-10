@@ -16,6 +16,7 @@ from tools.frame_sample_plan_builder import build_frame_sample_plan, FramePlanBu
 from tools.media_frame_sampler import probe_frame, FrameSamplerError
 from tools.validate_artifact import validate as validate_artifact
 from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAssetProvenanceError
+from tools.render_provenance import verify_render_receipt, RenderProvenanceError
 
 
 class ReleaseGateError(RuntimeError):
@@ -210,6 +211,31 @@ def _timeline_asset_provenance_check(
     )
 
 
+
+
+def _render_provenance_check(
+    receipt_path: Path | None,
+    video_path: Path,
+    timeline_path: Path | None,
+    asset_archive_dir: Path | None,
+) -> dict[str, str]:
+    if receipt_path is None:
+        return _check("render_provenance", "NOT RUN", "No post-render provenance receipt supplied.")
+    if timeline_path is None or asset_archive_dir is None:
+        return _check("render_provenance", "BLOCKED", "Render receipt requires the approved timeline and source asset archive.")
+    if receipt_path.is_symlink() or not receipt_path.is_file():
+        return _check("render_provenance", "BLOCKED", "Render provenance receipt is missing or is a symlink.")
+    try:
+        receipt = _read_json(receipt_path, "render provenance receipt")
+        verified = verify_render_receipt(receipt, video_path, timeline_path, asset_archive_dir)
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, RenderProvenanceError) as exc:
+        return _check("render_provenance", "BLOCKED", f"Render receipt revalidation failed: {exc}")
+    return _check(
+        "render_provenance", "PASS",
+        f"Receipt revalidated final-video SHA-256, timeline SHA-256, and {verified['verified_source_clip_count']} current source asset hashes. Renderer identity is operator-declared; pixel-level render causality is not independently proven."
+    )
+
+
 def _visual_review_provenance_check(
     frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
 ) -> dict[str, str]:
@@ -280,6 +306,7 @@ def build_release_report(
     edit_timeline_path: Path | None = None,
     frame_sample_plan_path: Path | None = None,
     asset_archive_dir: Path | None = None,
+    render_receipt_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -364,6 +391,7 @@ def build_release_report(
         ),
         _frame_plan_provenance_check(edit_timeline_path, frame_sample_plan_path, frame_manifest),
         _timeline_asset_provenance_check(edit_timeline_path, asset_archive_dir),
+        _render_provenance_check(render_receipt_path, video_path, edit_timeline_path, asset_archive_dir),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
@@ -417,6 +445,7 @@ def main() -> int:
     parser.add_argument("--technical-qc-report", required=True, type=Path)
     parser.add_argument("--shot-acceptance-dir", type=Path, help="project archive directory containing one <shot_id>/shot-acceptance.json per ordered shot")
     parser.add_argument("--asset-archive-dir", type=Path, help="project archive root containing hash-addressed source assets referenced by the M06 timeline")
+    parser.add_argument("--render-receipt", type=Path, help="post-render receipt binding final MP4 bytes, approved timeline bytes, and current source asset hashes")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -428,6 +457,7 @@ def main() -> int:
             *([args.visual_review_input.resolve()] if args.visual_review_input is not None else []),
             *([args.edit_timeline.resolve()] if args.edit_timeline is not None else []),
             *([args.frame_sample_plan.resolve()] if args.frame_sample_plan is not None else []),
+            *([args.render_receipt.resolve()] if args.render_receipt is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -439,6 +469,7 @@ def main() -> int:
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
             args.shot_acceptance_dir, args.visual_review_input,
             args.edit_timeline, args.frame_sample_plan, args.asset_archive_dir,
+            args.render_receipt,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
