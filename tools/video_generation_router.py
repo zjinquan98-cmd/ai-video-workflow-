@@ -111,13 +111,21 @@ def dispatch_request(
             raise VideoRoutingError(
                 "direct Jimeng adapter does not currently expose: " + ", ".join(sorted(unsupported))
             )
-        if request.get("reference_assets"):
-            raise VideoRoutingError("direct Jimeng adapter currently accepts only first_frame_path")
+        jimeng_assets = request.get("reference_assets", [])
+        unsupported_jimeng_assets = [asset for asset in jimeng_assets if asset.get("kind") != "first_frame"]
+        if unsupported_jimeng_assets:
+            raise VideoRoutingError("direct Jimeng adapter accepts only one first_frame reference asset")
+        if len(jimeng_assets) > 1:
+            raise VideoRoutingError("direct Jimeng adapter accepts only one first-frame image")
+        if request.get("first_frame_path") and jimeng_assets:
+            raise VideoRoutingError("provide Jimeng first frame using either first_frame_path or one first_frame reference asset, not both")
         if not allow_live_submit:
             raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
         image_path = None
-        if request.get("first_frame_path"):
-            image_path = _safe_local_path(request["first_frame_path"], repo_root)
+        first_frame_asset = jimeng_assets[0] if jimeng_assets else None
+        image_locator = request.get("first_frame_path") or (first_frame_asset or {}).get("path")
+        if image_locator:
+            image_path = _safe_local_path(image_locator, repo_root)
         result = submit_video(
             request["prompt"],
             aspect_ratio=request.get("aspect_ratio", "16:9"),
