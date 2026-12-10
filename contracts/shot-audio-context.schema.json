@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/shot-audio-context.schema.json",
+  "title": "M05 per-shot audio continuity context",
+  "description": "M05-authored sound plan keyed one-to-one to M04 shot IDs for safe video queue compilation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project_id", "shots"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "project_id": {"type": "string", "minLength": 1},
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shot_id", "audio_and_sync", "cue_ids"],
+        "properties": {
+          "shot_id": {"type": "string", "minLength": 1, "maxLength": 128},
+          "audio_and_sync": {"type": "string", "minLength": 1},
+          "cue_ids": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "mix_notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}
