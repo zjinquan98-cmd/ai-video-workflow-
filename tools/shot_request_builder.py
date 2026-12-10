@@ -75,8 +75,11 @@ def compile_m04_artifact(envelope_path: Path, output_path: Path) -> list[dict[st
     if relative.is_absolute():
         raise ShotBuildError("M04 artifact content_ref must be relative to its task output directory")
     task_root = envelope_path.parent.resolve()
-    payload_path = (task_root / relative).resolve()
-    if task_root not in payload_path.parents or not payload_path.is_file() or payload_path.is_symlink():
+    candidate_path = task_root / relative
+    if candidate_path.is_symlink():
+        raise ShotBuildError("M04 artifact payload must not be a symlink")
+    payload_path = candidate_path.resolve()
+    if task_root not in payload_path.parents or not payload_path.is_file():
         raise ShotBuildError("M04 artifact payload is missing or escapes its task output directory")
     expected_hash = artifact.get("sha256")
     actual_hash = hashlib.sha256(payload_path.read_bytes()).hexdigest()
