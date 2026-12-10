@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from tools.media_frame_sampler import FrameSamplerError
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check, _timeline_asset_provenance_check
 from tools.validate_artifact import validate
 
 
@@ -348,6 +348,97 @@ class ReleaseGateUnitTests(unittest.TestCase):
             {"status":"PASS"}, {"status":"NOT RUN"}
         ]), "NOT RUN")
 
+
+
+    def test_timeline_asset_provenance_is_not_run_without_archive_root(self):
+        self.assertEqual(_timeline_asset_provenance_check(None, None)["status"], "NOT RUN")
+
+    def test_timeline_asset_provenance_blocks_missing_timeline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "archive"
+            archive.mkdir()
+            self.assertEqual(
+                _timeline_asset_provenance_check(root / "missing.json", archive)["status"],
+                "BLOCKED",
+            )
+
+    def test_timeline_asset_provenance_passes_only_hash_verified_matching_version(self):
+        import json
+        from tools.media_hash import sha256_file
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "archive"
+            asset_dir = archive / "p1" / "shot01" / "assets" / "asset01"
+            asset_dir.mkdir(parents=True)
+            media = asset_dir / "source.mp4"
+            media.write_bytes(b"actual-archived-video")
+            manifest = {
+                "manifest_version": "1.0.0", "project_id": "p1", "shot_id": "shot01",
+                "asset_id": "asset01", "asset_version": "1", "asset_role": "render",
+                "parent_asset_id": None, "parent_asset_sha256": None, "platform": "muse",
+                "provider_task_id": "task-1", "archived_at_utc": "2026-12-10T00:00:00+00:00",
+                "file_name": "source.mp4", "size_bytes": media.stat().st_size,
+                "sha256": sha256_file(media), "media": {"duration_seconds": 10.0},
+                "source_file_name": "source.mp4", "reencoded": False,
+            }
+            (asset_dir / "media-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            timeline = {
+                "project_id": "p1", "timeline_id": "tl1", "timeline_version": "1",
+                "timebase": {"unit": "seconds"},
+                "tracks": [{"track_id": "v1", "track_type": "video", "clips": [{
+                    "clip_id": "clip01", "shot_id": "shot01", "source_asset_id": "asset01",
+                    "source_asset_version": "1", "source_in": 0, "source_out": 5,
+                    "timeline_start": 0, "timeline_end": 5,
+                }]}],
+            }
+            timeline_path = root / "timeline.json"
+            timeline_path.write_text(json.dumps(timeline), encoding="utf-8")
+            with patch("tools.timeline_asset_provenance.probe", return_value={
+                "duration_seconds": 10.0, "video": {"width": 1280, "height": 720}
+            }):
+                result = _timeline_asset_provenance_check(timeline_path, archive)
+            self.assertEqual(result["status"], "PASS")
+            self.assertIn("SHA-256", result["details"])
+
+    def test_timeline_asset_provenance_blocks_tampered_asset_bytes(self):
+        import json
+        from tools.media_hash import sha256_file
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "archive"
+            asset_dir = archive / "p1" / "shot01" / "assets" / "asset01"
+            asset_dir.mkdir(parents=True)
+            media = asset_dir / "source.mp4"
+            media.write_bytes(b"original")
+            manifest = {
+                "manifest_version": "1.0.0", "project_id": "p1", "shot_id": "shot01",
+                "asset_id": "asset01", "asset_version": "1", "asset_role": "render",
+                "parent_asset_id": None, "parent_asset_sha256": None, "platform": "muse",
+                "provider_task_id": None, "archived_at_utc": "2026-12-10T00:00:00+00:00",
+                "file_name": "source.mp4", "size_bytes": media.stat().st_size,
+                "sha256": sha256_file(media), "media": {"duration_seconds": 10.0},
+                "source_file_name": "source.mp4", "reencoded": False,
+            }
+            (asset_dir / "media-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            media.write_bytes(b"tampered")
+            timeline = {
+                "project_id": "p1", "timeline_id": "tl1", "timeline_version": "1",
+                "timebase": {"unit": "seconds"},
+                "tracks": [{"track_id": "v1", "track_type": "video", "clips": [{
+                    "clip_id": "clip01", "shot_id": "shot01", "source_asset_id": "asset01",
+                    "source_asset_version": "1", "source_in": 0, "source_out": 5,
+                    "timeline_start": 0, "timeline_end": 5,
+                }]}],
+            }
+            timeline_path = root / "timeline.json"
+            timeline_path.write_text(json.dumps(timeline), encoding="utf-8")
+            with patch("tools.timeline_asset_provenance.probe", return_value={
+                "duration_seconds": 10.0, "video": {"width": 1280, "height": 720}
+            }):
+                result = _timeline_asset_provenance_check(timeline_path, archive)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("SHA-256", result["details"])
 
 if __name__ == "__main__":
     unittest.main()
