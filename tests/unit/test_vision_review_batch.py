@@ -79,6 +79,12 @@ class VisionReviewBatchTests(unittest.TestCase):
                     self.assertEqual(combined, candidate)
                     self.assertTrue((workspace / "deduplicated-candidate-findings.json").is_file())
                     self.assertTrue((workspace / "candidate-review-index.json").is_file())
+                    self.assertTrue((workspace / "human-decision-template.json").is_file())
+                    template = json.loads((workspace / "human-decision-template.json").read_text())
+                    self.assertIn("REQUIRES_HUMAN_ASSESSMENT", json.dumps(template))
+                    self.assertEqual(manifest["human_decision_template_sha256"], hashlib.sha256(
+                        (workspace / "human-decision-template.json").read_bytes()
+                    ).hexdigest())
                     self.assertEqual(manifest["deduplicated_candidate_sha256"], hashlib.sha256(
                         (workspace / "deduplicated-candidate-findings.json").read_bytes()
                     ).hexdigest())
