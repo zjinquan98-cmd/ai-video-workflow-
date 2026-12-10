@@ -103,6 +103,47 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
         detail += " Review required for: " + ", ".join(review_ids) + "."
     return _check("shot_media_acceptance", status, detail)
 
+
+def _frame_evidence_integrity_check(manifest_path: Path, frame_manifest: dict[str, Any]) -> dict[str, str]:
+    samples = frame_manifest.get("samples")
+    if not isinstance(samples, list) or not samples:
+        return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest has no sample list.")
+    if frame_manifest.get("sample_count") != len(samples):
+        return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest sample_count does not match its samples array.")
+    sample_ids = [sample.get("sample_id") for sample in samples if isinstance(sample, dict)]
+    if len(sample_ids) != len(samples) or any(not isinstance(value, str) or not value for value in sample_ids):
+        return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest contains a malformed sample entry or sample ID.")
+    if len(sample_ids) != len(set(sample_ids)):
+        return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest contains duplicate sample IDs.")
+    image_names = [sample.get("image_file") for sample in samples]
+    if len(image_names) != len(set(image_names)):
+        return _check("frame_evidence_integrity", "BLOCKED", "Multiple samples reuse the same image file.")
+    media_duration = frame_manifest.get("media", {}).get("duration_seconds")
+    evidence_root = manifest_path.parent.resolve()
+    for sample in samples:
+        image_name = sample.get("image_file")
+        if not isinstance(image_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg", image_name):
+            return _check("frame_evidence_integrity", "BLOCKED", "Frame manifest contains an unsafe image filename.")
+        image_path = manifest_path.parent / image_name
+        if image_path.is_symlink():
+            return _check("frame_evidence_integrity", "BLOCKED", f"Frame evidence is a symlink: {image_name}.")
+        resolved = image_path.resolve()
+        if resolved.parent != evidence_root or not resolved.is_file():
+            return _check("frame_evidence_integrity", "BLOCKED", f"Frame evidence is missing or escapes its manifest directory: {image_name}.")
+        if image_path.stat().st_size != sample.get("file_size_bytes"):
+            return _check("frame_evidence_integrity", "FAIL", f"Frame evidence size mismatch: {image_name}.")
+        digest = sample.get("sha256")
+        if not isinstance(digest, str) or not SAFE_SHA256.fullmatch(digest) or sha256_file(resolved) != digest:
+            return _check("frame_evidence_integrity", "FAIL", f"Frame evidence SHA-256 mismatch: {image_name}.")
+        timestamp = sample.get("timestamp_seconds")
+        if not isinstance(timestamp, (int, float)) or timestamp < 0 or (
+            isinstance(media_duration, (int, float)) and timestamp >= media_duration
+        ):
+            return _check("frame_evidence_integrity", "BLOCKED", f"Frame timestamp is outside source media duration: {sample.get('sample_id')}.")
+    return _check("frame_evidence_integrity", "PASS", f"Verified {len(samples)} unique, on-disk frame files against manifest hashes and sizes.")
+
+
+
 def _frame_shot_coverage_check(continuity: dict[str, Any], frame_manifest: dict[str, Any]) -> dict[str, str]:
     shot_order = continuity.get("shot_order")
     samples = frame_manifest.get("samples")
@@ -110,6 +151,11 @@ def _frame_shot_coverage_check(continuity: dict[str, Any], frame_manifest: dict[
         return _check("frame_shot_coverage", "BLOCKED", "Ordered shot IDs or frame samples are missing.")
     if any(not isinstance(shot_id, str) or not SAFE_SHOT_ID.fullmatch(shot_id) for shot_id in shot_order):
         return _check("frame_shot_coverage", "BLOCKED", "Continuity sequence contains an unsafe shot ID.")
+    if len(shot_order) != len(set(shot_order)):
+        return _check("frame_shot_coverage", "BLOCKED", "Continuity sequence contains duplicate shot IDs.")
+    sample_ids = [sample.get("sample_id") for sample in samples if isinstance(sample, dict)]
+    if len(sample_ids) != len(samples) or len(sample_ids) != len(set(sample_ids)):
+        return _check("frame_shot_coverage", "BLOCKED", "Frame manifest contains malformed or duplicate sample IDs.")
     expected = set(shot_order)
     observed = set()
     purposes_by_shot: dict[str, set[str]] = {}
@@ -227,6 +273,7 @@ def build_release_report(
                 "; ".join(continuity_errors) if continuity_errors else "Required structured coverage is incomplete."
             ),
         ),
+        _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _check(
             "visual_review",
