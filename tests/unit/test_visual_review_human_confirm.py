@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.visual_review_human_confirm import compile_human_review, HumanConfirmationError, sha256_file
+from tools.visual_review_human_confirm import (\n    build_decision_template, compile_human_review, HumanConfirmationError, sha256_file\n)
 from tools.visual_review_validator import CATEGORIES
 
 
@@ -106,6 +106,15 @@ class VisualReviewHumanConfirmTests(unittest.TestCase):
         decisions_path = root / "decisions.json"
         decisions_path.write_text(json.dumps(decisions), encoding="utf-8")
         return manifest_path, packet_path, candidates_path, decisions_path, image, decisions
+
+    def test_template_requires_explicit_decisions_for_every_category(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, packet, candidates, _, _, _ = self.make_fixture(Path(directory))
+            template = build_decision_template(packet, candidates)
+        self.assertEqual(len(template["assessments"]), 1)
+        self.assertEqual(set(template["assessments"][0]["categories"]), set(CATEGORIES))
+        self.assertEqual(template["candidate_findings"][0]["disposition"], "REQUIRES_HUMAN_DECISION")
+        self.assertEqual(template["assessments"][0]["categories"]["wardrobe"]["status"], "REQUIRES_HUMAN_ASSESSMENT")
 
     def test_explicit_human_decisions_compile_to_existing_review_input_contract(self):
         with tempfile.TemporaryDirectory() as directory:
