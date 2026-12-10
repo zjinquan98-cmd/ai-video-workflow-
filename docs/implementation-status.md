@@ -214,3 +214,19 @@ Verification:
 - Latest validation commit: `1b3477617ccef37221ffc1132b90ef998a991a3f`; GitHub Actions run #548 completed SUCCESS: 312 unit tests, 9 integration tests, and continuity stress test (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.161 seconds).
 - Two earlier CI attempts exposed incomplete test fixtures (missing shot IDs); those fixtures were corrected before the successful run. No failing test is represented as passing.
 
+## Versioned media assets and verified derivative lineage (2026-12-10)
+
+A shot archive can now retain an original and one or more separately identified derivatives without overwriting the canonical source:
+- The default `asset_id=source` preserves the established `<project>/<shot>/source.mp4` path used by the release-gate handoff.
+- Additional versions are stored under `<project>/<shot>/assets/<asset-id>/`, each with an independent media manifest and SHA-256.
+- Derivatives declare `parent_asset_id`; the archiver validates the parent manifest, verifies project/shot/asset identity, hashes the parent's actual archived bytes, and requires the hash to match the manifest before accepting the child.
+- The manifest records `asset_role`, `parent_asset_id`, and `parent_asset_sha256`, and is checked against `contracts/media-archive-manifest.schema.json`.
+- Example workflow: archive the 10-second original as `source`, then archive the edited 5-second cut as `asset_id=cut-5s`, `asset_role=derivative`, `parent_asset_id=source`. This establishes byte-level identity and declared lineage; actual trim boundaries still require measured media/timeline review.
+
+Verification:
+- Latest code commit: `d49d71c9b00a8a16e78e9322393bcab10b2bd17c`.
+- Latest test commit: `65a06898e0d3044122d61943ccebde14d8d4e885`.
+- GitHub Actions run #557 completed SUCCESS: 317 unit tests, 9 integration tests, and continuity stress test (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.815 seconds).
+- Run #553 initially exposed missing test imports; fixed in the subsequent commit. Run #557 validates the final code and tests.
+- No real Muse/LibTV video was archived in this repository run; this is software-level validation using test fixtures, not a real-media acceptance result.
+
