@@ -15,7 +15,7 @@ from typing import Any
 from tools.validate_artifact import validate as validate_artifact
 from tools.continuity_engine import ContinuityEngine
 
-SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg$")
+SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.jpg$")
 CATEGORIES = (
     "character_identity", "wardrobe", "prop_continuity", "screen_direction",
     "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
