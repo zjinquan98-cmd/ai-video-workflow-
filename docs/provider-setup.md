@@ -37,7 +37,7 @@ VOLCENGINE_VIDEO_MODEL=your-enabled-model-id-or-endpoint-id
 VOLCENGINE_TIMEOUT_SECONDS=60
 ```
 
-Check configuration without a network request:
+Check configuration without a network request (this does not validate entitlement):
 
 ```bash
 python -m adapters.volcengine_video check-config
@@ -46,7 +46,7 @@ python -m adapters.volcengine_video check-config
 Submit a prompt from a UTF-8 text file:
 
 ```bash
-python -m adapters.volcengine_video submit --prompt-file prompt.txt --options-json video-options.json
+python -m adapters.volcengine_video submit --prompt-file prompt.txt --options-json video-options.json --allow-live-submit
 ```
 
 Example `video-options.json` (only include parameters supported by the selected model):
@@ -73,6 +73,8 @@ When the normalized status is `SUCCEEDED` and the provider response contains an 
 ```bash
 python -m adapters.volcengine_video download --video-url "https://..." --output runs/video.mp4
 ```
+
+Direct `submit` also requires `--allow-live-submit`; the normalized router and queue worker independently enforce the same explicit authorization. Without that flag, the adapter refuses to contact the paid generation endpoint.
 
 The provider's generated media URL is time-limited (the official task query documentation currently states 24 hours for video URLs). The downloader does not forward the Ark API bearer token to the media host, streams the response with a 500 MiB safety limit, and calculates SHA-256. Run ffprobe/FFmpeg media QC after download.
 
