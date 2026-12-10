@@ -186,6 +186,11 @@ See `docs/release-gate.md` for the complete command and status interpretation.
 Frame extraction proves which frame bytes were captured. The visual review validator proves the supplied review covers those exact bytes and categories; it does not prove the reviewer's judgment is correct. Audio onset analysis measures the extracted waveform against reviewer timestamps, not visual timing automatically. Technical QC detects measurable intervals but does not decide whether they are editorially intentional. A release-gate PASS on synthetic fixtures validates the aggregator logic, not a production video's quality.
 
 
+### Latest review-source and Android checklist follow-up
+- The user reconfirmed the compilation order: the first work is the 10-second Muse source, followed by the 5-second edited version. `docs/external-video-review-source.md` records that order as user-provided editorial metadata; exact encoded cut timing remains NOT VERIFIED until media timestamps/frames are inspected.
+- The Android manual acceptance result template now includes the MOB-13 TalkBack/screen-reader case. It remains NOT RUN because no physical-device test evidence is available.
+- Documentation-only commits: `ce8431dd79b007adac85db1e3644a5dd0930f5d6` and `d704be2e74c349ce196eb86d36ed7d67700a2470`. GitHub Actions returned no workflow runs for either docs-only commit; the latest verified code CI remains Run #543.
+
 ### Latest mobile worksheet accessibility update
 - `tools/visual_review_html.py` now exposes explicit accessible names for each per-frame category status selector and notes field, groups category controls with an accessible label, and labels AI-candidate/unobservable decision and notes controls.
 - `tests/unit/test_visual_review_html.py` asserts these accessible-name hooks are present in generated worksheet HTML.
