@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest full CI run:** [Run #764](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48558486798) — PASS (399 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 1.216 seconds).  
-**CI-tested commit:** `12e9d6e39395ee3ff13b9bc5ce8bac79afeeff4a`  
+**Latest full CI run:** [Run #788](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48565495862) — PASS (412 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS in 2.002 seconds).  
+**CI-tested commit:** `9f1a74702929e2d469abcbd7e4e2728c7856c427`  
 **Scope:** unit/artifact validation, a seven-module M01–M07 orchestration test using an explicitly synthetic adapter, real local FFmpeg integration fixtures, and continuity scale stress test. No live provider submission or user-media visual review occurred.
 
 ## Implemented
@@ -427,5 +427,8 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - CI #783 passed on 76a7c786e43a5afebbfbafac0620d9b374f8f2fa; CI #784 passed on 998c99ddc489c8442e8d78b3bb9d83c61d9bedd3.
 - CI #785 passed on 5f6257502341346e296e5ba54671847b7516b3ff: 410 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.030 seconds).
 - CI #786 passed on 8cbf4270f9a1d07cfa3891769b1fa000c30f841d: 411 unit/artifact tests, 10 FFmpeg integration tests, same continuity stress fixture PASS (1.046 seconds).
-- CI #787 exposed an error in the new test fixture: the simulated derivative interruption was triggered on every retry, rather than only once. The fixture was corrected to interrupt only the first derivative attempt. CI #787 is recorded as FAIL; no test failure is represented as passing. The corrected test is under CI #788 and remains pending.
+- CI #787 exposed an error in the new test fixture: the simulated derivative interruption was triggered on every retry, rather than only once. The fixture was corrected to interrupt only the first derivative attempt. CI #787 is recorded as FAIL; no test failure is represented as passing.
+- CI #788 passed on `9f1a74702929e2d469abcbd7e4e2728c7856c427`: 412 unit/artifact tests, 10 FFmpeg integration tests (101.300 seconds), and continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 2.002 seconds).
 - Scope boundary: these checks validate queue/worker serialization and recoverable archive orchestration. They do not inspect or accept the user's MP4 files, verify Muse UI/credits, or constitute a real-media M07 PASS.
+
+- Remaining recovery boundary under review: a process interruption after the archived video bytes are committed but before the matching media manifest is committed can leave an orphan media file. The current retry path fails closed on such an unrecognized destination; crash-window recovery is not yet implemented or tested.
