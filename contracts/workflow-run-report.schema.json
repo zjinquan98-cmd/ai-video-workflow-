@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/workflow-run-report.schema.json",
+  "title": "Multi-module workflow execution report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "workflow_id",
+    "project_id",
+    "started_at_utc",
+    "completed_at_utc",
+    "status",
+    "task_count",
+    "pass_count",
+    "fail_count",
+    "blocked_count",
+    "not_run_count",
+    "tasks",
+    "scope_boundary"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "1.0.0"
+    },
+    "workflow_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT RUN"
+      ]
+    },
+    "task_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pass_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fail_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "blocked_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "not_run_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "module_id",
+          "status",
+          "details",
+          "artifact_count",
+          "output_directory",
+          "adapter_metadata"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "module_id": {
+            "enum": [
+              "M01",
+              "M02",
+              "M03",
+              "M04",
+              "M05",
+              "M06",
+              "M07"
+            ]
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "artifact_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "output_directory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "adapter_metadata": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "scope_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
