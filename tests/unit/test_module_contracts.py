@@ -50,6 +50,7 @@ class ModuleContractTests(unittest.TestCase):
             "media_technical_qc_report": ("media-technical-qc-report.schema.json", {"video_file_name", "findings", "finding_count", "status"}),
             "visual_review_report": ("visual-review-report.schema.json", {"project_id", "video_asset_id", "category_summary", "status"}),
             "release_gate_report": ("release-gate-report.schema.json", {"project_id", "video_asset_id", "video_sha256", "checks", "status"}),
+            "audio_review_report": ("audio-review-report.schema.json", {"project_id", "video_asset_id", "video_sha256", "review_input_sha256", "assessment_count", "status"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
