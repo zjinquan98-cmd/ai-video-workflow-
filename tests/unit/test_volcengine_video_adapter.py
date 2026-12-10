@@ -66,7 +66,8 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         self.assertEqual(Handler.captured["path"], "/api/v3/contents/generations/tasks")
         self.assertEqual(Handler.captured["auth"], "Bearer local-test-secret")
         self.assertEqual(Handler.captured["body"]["content"][0]["text"], "一只猫在窗边打哈欠")
-        self.assertEqual(Handler.captured["body"]["duration"], 5)\n        self.assertEqual(Handler.captured["body"]["seed"], -1)
+        self.assertEqual(Handler.captured["body"]["duration"], 5)
+        self.assertEqual(Handler.captured["body"]["seed"], -1)
 
     def test_query_normalizes_terminal_status_and_media_metadata(self):
         result = query_video("task-123", self.env)
