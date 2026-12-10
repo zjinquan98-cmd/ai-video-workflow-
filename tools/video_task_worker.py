@@ -10,7 +10,7 @@ from typing import Any
 
 from tools.video_task_queue import QueueError, _read, transition_task
 from tools.video_generation_router import dispatch_request
-from tools.media_archive import archive_video
+from tools.media_archive import archive_video\nfrom tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
 
 
 class WorkerError(RuntimeError):
