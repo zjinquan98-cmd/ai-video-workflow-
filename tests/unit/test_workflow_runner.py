@@ -81,6 +81,18 @@ class WorkflowRunnerTests(unittest.TestCase):
         plan = json.loads((ROOT / "examples" / "full-production-workflow-plan.example.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             root = Path(directory)
+            audio_review_input = root / "audio-review-input-fixture.json"
+            audio_review_bytes = json.dumps({"fixture_only": True}).encode("utf-8")
+            audio_review_input.write_bytes(audio_review_bytes)
+            plan["tasks"][-1]["input_artifacts"] = [{
+                "artifact_id": "external-audio-review-input",
+                "artifact_type": "audio_review_input",
+                "version": "1.0.0",
+                "source_module_id": "EXTERNAL",
+                "source_task_id": "human-audio-review",
+                "content_ref": str(audio_review_input.relative_to(ROOT)),
+                "media_type": "application/json",
+            }]
             adapter = root / "seven_module_fixture_adapter.py"
             adapter.write_text(
                 "import json,sys\n"
