@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "project_id": "demo-project",
+  "shots": [
+    {
+      "shot_id": "shot-001",
+      "audio_and_sync": "连续室内冰箱低频运行声；人物拿起陶瓷杯时出现轻微杯壁碰触声，起点与手指接触画面事件一致；无对白、无配乐。这里只是设计意图，尚未对真实视频测量同步偏差。",
+      "cue_ids": [
+        "cue-kitchen-roomtone-001",
+        "cue-ceramic-contact-002"
+      ],
+      "mix_notes": "保留自然家用DV机内置麦克风的空间感，避免过度降噪或电影化低频增强。"
+    }
+  ]
+}
