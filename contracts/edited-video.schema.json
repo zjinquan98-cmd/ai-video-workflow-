@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/edited-video.schema.json",
+  "title": "M06 Rendered Video Artifact",
+  "description": "A repository-workspace-relative reference to the actual rendered final video bytes, not a plan or remote URL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "project_id",
+    "video_asset_id",
+    "file_name",
+    "file_path",
+    "media_type",
+    "size_bytes",
+    "sha256"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file_path": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^(?:/|[A-Za-z]:|\\\\\\\\)"
+      }
+    },
+    "media_type": {
+      "const": "video/mp4"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
