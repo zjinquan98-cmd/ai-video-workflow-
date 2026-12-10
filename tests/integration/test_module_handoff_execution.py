@@ -55,7 +55,7 @@ for index, artifact_type in enumerate(module["declared_outputs"], start=1):
             for text in input_payloads
         ],
         "fixture_marker": "local-process-handoff-integration",
-    })
+    }
 
 envelope = {
     "schema_version": "1.0.0",
