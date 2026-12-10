@@ -232,7 +232,7 @@ def _render_provenance_check(
         return _check("render_provenance", "BLOCKED", f"Render receipt revalidation failed: {exc}")
     return _check(
         "render_provenance", "PASS",
-        f"Receipt revalidated final-video SHA-256, timeline SHA-256, and {verified['verified_source_clip_count']} current source asset hashes. Renderer identity is operator-declared; pixel-level render causality is not independently proven."
+        f"Receipt SHA-256={sha256_file(receipt_path)}; final-video SHA-256={verified['video_sha256']}; timeline SHA-256={verified['timeline_sha256']}; revalidated {verified['verified_source_clip_count']} current source asset hashes. Renderer identity is operator-declared; pixel-level render causality is not independently proven."
     )
 
 
