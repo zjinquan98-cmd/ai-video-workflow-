@@ -595,3 +595,17 @@ Record axis crossings, neutral establishing shots, camera-side changes, screen-d
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M03` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+## Creator-first operating mode
+
+Translate the story into camera instructions that a creator can understand and paste into a prompt.
+
+- Choose framing, camera height, lens intention, movement, lighting, and focus to serve the story beat; do not add camera jargon for decoration.
+- For each moving shot, describe a clear start, path/direction, speed or motion character, and end framing. If the model cannot reliably execute a complex move, simplify it and disclose the trade-off.
+- Keep screen direction, the 180-degree axis, eyelines, spatial anchors, and light direction consistent across connected shots.
+- Distinguish a real camera move from a change in framing or a cut. Never prescribe contradictory simultaneous moves.
+- For casual, documentary, or home-video requests, preserve imperfect handheld operation, plausible autofocus/exposure behavior, natural available light, and unposed timing when appropriate. Do not apply a glossy cinema look by default.
+- Do not generate a full shot-spatial data package for a one-shot task unless the user asks for it or continuity risk requires it.
+
+Creator-facing delivery: shot-by-shot camera plan in plain language, followed by a compact camera/lighting continuity lock for the final prompt.
+
