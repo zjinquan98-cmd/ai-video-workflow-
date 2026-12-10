@@ -1,0 +1,45 @@
+# Media Synchronization Analyzer
+
+## Purpose and scope
+
+`tools/media_sync_analyzer.py` inspects an actual video container with `ffprobe`, extracts its first audio stream to mono 16-bit PCM with `ffmpeg`, and measures sustained waveform onset around reviewer-authored visual event timestamps.
+
+It computes:
+
+```text
+measured_offset_seconds = detected_audio_onset_seconds - visual_event_time_seconds
+```
+
+Positive means audio follows the visual event; negative means audio leads it.
+
+## Inputs
+
+Create a marker JSON conforming to `contracts/sync-marker-set.schema.json`. Each marker must identify a visual event and audio cue and provide:
+- frame-reviewed visual event timestamp in seconds;
+- expected offset and tolerance in milliseconds;
+- RMS threshold in dBFS;
+- minimum sustained threshold duration;
+- pre-event and post-event search windows.
+
+The visual timestamp is a human review annotation. The tool does not infer visual event timing from frames.
+
+## Run
+
+```bash
+python -m tools.validate_artifact --schema sync_marker_set --input examples/sync-marker-set.example.json
+python -m tools.media_sync_analyzer \
+  --video path/to/rendered-video.mp4 \
+  --markers path/to/reviewed-sync-markers.json \
+  --output path/to/media-sync-report.json
+python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
+```
+
+Existing reports are not overwritten unless `--overwrite` is supplied. The report includes container/stream metadata, ffmpeg/ffprobe version strings, detector parameters, event-level measured offsets, tolerance deviations, and limitations.
+
+## Interpretation
+
+- `PASS`: every marker's measured audio onset is within its declared tolerance.
+- `FAIL`: one or more audio events were not detected or exceeded tolerance.
+- `ERROR` / exit 2: invalid input, unsupported media, missing tools, or processing failure.
+
+This is an audio-onset timing measurement against reviewer timestamps. It does not perform speech recognition, phoneme alignment, automated visual event detection, or full lip-sync verification. A PASS must not be generalized to overall audiovisual quality.
