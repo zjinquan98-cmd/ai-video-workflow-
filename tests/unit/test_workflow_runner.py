@@ -99,6 +99,8 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "data=json.loads(sys.stdin.read())\n"
                 "req=data['request']\n"
                 "module=req['module_id']\n"
+                "audio_inputs=[item for item in data['input_artifacts'] if item['reference']['artifact_type']=='audio_review_input']\n"
+                "audio_meta={'audio_review_input_count':len(audio_inputs),'audio_review_input_sha256':audio_inputs[0]['content_sha256'] if audio_inputs else None}\n"
                 "artifacts=[]\n"
                 "payloads={}\n"
                 "for artifact_type in data['module']['declared_outputs']:\n"
