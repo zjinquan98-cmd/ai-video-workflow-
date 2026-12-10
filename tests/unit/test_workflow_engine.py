@@ -380,12 +380,9 @@ class WorkflowEngineTests(unittest.TestCase):
             (artifacts_dir / "character_continuity_sequence.json").write_text(
                 json.dumps(payload), encoding="utf-8"
             )
-            result = engine.check_module_readiness(
-                [envelope], "M04", verify_content=True
-            )
+            result = engine._validate_artifact_contents(envelope)
             self.assertEqual(
-                result["content_validation"]["M02"]["schema_validated_artifact_ids"],
-                ["character-artifact-0"],
+                result["schema_validated_artifact_ids"], ["character-artifact-0"]
             )
 
     def test_content_verification_rejects_path_traversal(self):
@@ -395,7 +392,7 @@ class WorkflowEngineTests(unittest.TestCase):
             envelope = producer_envelope(artifact_types=["character_motivation_map"])
             envelope["artifacts"][0]["content_ref"] = "../outside.json"
             with self.assertRaisesRegex(WorkflowError, "unsafe repository-relative content_ref"):
-                engine.check_module_readiness([envelope], "M02", verify_content=True)
+                engine._validate_artifact_contents(envelope)
 
     def test_content_verification_rejects_project_mismatch_and_bad_hash(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -409,7 +406,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 json.dumps({"project_id": "wrong-project"}), encoding="utf-8"
             )
             with self.assertRaisesRegex(WorkflowError, "payload project_id"):
-                engine.check_module_readiness([envelope], "M02", verify_content=True)
+                engine._validate_artifact_contents(envelope)
             envelope["artifacts"][0]["sha256"] = "0" * 64
             artifact_path.write_text(
                 json.dumps({"project_id": "test-project"}), encoding="utf-8"
