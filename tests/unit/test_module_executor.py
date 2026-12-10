@@ -10,6 +10,7 @@ from tools.module_executor import (
     execute_module,
     ModuleExecutionError,
     _validate_m07_pass_claim,
+    _validate_m06_media_delivery,
     M07_REQUIRED_RELEASE_CHECKS,
 )
 
@@ -140,7 +141,100 @@ def m07_pass_claim_fixture():
     return envelope, payloads, request, inputs
 
 
+def m06_pass_claim_fixture(repo_root):
+    video_path = repo_root / "renders" / "final.mp4"
+    video_path.parent.mkdir(parents=True)
+    video_bytes = b"synthetic MP4 bytes for path/hash contract test"
+    video_path.write_bytes(video_bytes)
+    video_hash = hashlib.sha256(video_bytes).hexdigest()
+    video = {
+        "report_version": "1.0.0",
+        "project_id": "p1",
+        "video_asset_id": "video001",
+        "file_name": "final.mp4",
+        "file_path": "renders/final.mp4",
+        "media_type": "video/mp4",
+        "size_bytes": len(video_bytes),
+        "sha256": video_hash,
+    }
+    export = {
+        "report_version": "1.0.0",
+        "project_id": "p1",
+        "video_asset_id": "video001",
+        "edited_video_artifact_id": "video",
+        "file_name": "final.mp4",
+        "media_type": "video/mp4",
+        "size_bytes": len(video_bytes),
+        "sha256": video_hash,
+        "exported_at_utc": "2026-12-10T12:00:00+00:00",
+        "delivery": {
+            "container": "mp4",
+            "video_codec": "h264",
+            "audio_codec": "aac",
+            "width": 1920,
+            "height": 1080,
+            "frame_rate_fps": 30.0,
+            "duration_seconds": 10.0,
+        },
+    }
+    envelope = {
+        "module_id": "M06",
+        "status": "PASS",
+        "artifacts": [
+            {"artifact_id": "video", "artifact_type": "edited_video"},
+            {"artifact_id": "export", "artifact_type": "export_manifest"},
+        ],
+    }
+    request = {"module_id": "M06", "project_id": "p1"}
+    return envelope, {"video": video, "export": export}, request
+
+
 class ModuleExecutorTests(unittest.TestCase):
+    def test_m06_pass_requires_hash_verified_rendered_video_and_export_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            _validate_m06_media_delivery(envelope, payloads, request, root)
+
+    def test_m06_pass_rejects_missing_video_or_export_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            envelope["artifacts"] = [item for item in envelope["artifacts"] if item["artifact_type"] != "edited_video"]
+            with self.assertRaisesRegex(ModuleExecutionError, "exactly one edited_video"):
+                _validate_m06_media_delivery(envelope, payloads, request, root)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            envelope["artifacts"] = [item for item in envelope["artifacts"] if item["artifact_type"] != "export_manifest"]
+            with self.assertRaisesRegex(ModuleExecutionError, "exactly one export_manifest"):
+                _validate_m06_media_delivery(envelope, payloads, request, root)
+
+    def test_m06_pass_rejects_stale_hash_and_path_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            payloads["video"]["sha256"] = "b" * 64
+            payloads["export"]["sha256"] = "b" * 64
+            with self.assertRaisesRegex(ModuleExecutionError, "sha256 does not match"):
+                _validate_m06_media_delivery(envelope, payloads, request, root)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            payloads["video"]["file_path"] = "../outside.mp4"
+            with self.assertRaisesRegex(ModuleExecutionError, "escapes the repository workspace"):
+                _validate_m06_media_delivery(envelope, payloads, request, root)
+
+    def test_m06_pass_rejects_export_manifest_identity_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope, payloads, request = m06_pass_claim_fixture(root)
+            payloads["export"]["edited_video_artifact_id"] = "other-video"
+            with self.assertRaisesRegex(ModuleExecutionError, "does not reference the exact edited_video"):
+                _validate_m06_media_delivery(envelope, payloads, request, root)
+
     def test_m07_pass_requires_complete_schema_valid_release_and_audio_reports(self):
         envelope, payloads, request, inputs = m07_pass_claim_fixture()
         _validate_m07_pass_claim(envelope, payloads, request, inputs)
