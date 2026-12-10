@@ -84,3 +84,22 @@ Each referenced asset must have a valid `media-manifest.json` under `<archive-ro
 The offline acceptance pipeline accepts `--asset-archive-root runs/archive` and performs this verification before creating its review workspace. If omitted, the report records `timeline_asset_provenance=NOT RUN`; it does not imply that source assets were verified.
 
 The authoritative release gate also accepts `--asset-archive-dir runs/archive`. Omitting it produces a `NOT RUN` check and prevents release PASS. A mismatch or tampered asset is BLOCKED. This check establishes source identity and time-range provenance; it does not prove the selected source interval contains the intended visual content.
+## Final render provenance receipt
+
+After the final MP4 has been exported and archived source assets plus the approved M06 timeline are available, create a post-render receipt:
+
+```bash
+python -m tools.render_provenance \
+  --video path/to/final.mp4 \
+  --timeline path/to/approved-edit-timeline.json \
+  --archive-root runs/archive \
+  --renderer "your-editor-or-renderer" \
+  --renderer-version "version-or-build" \
+  --output path/to/render-provenance-receipt.json
+```
+
+The command records the final MP4 filename, byte size, SHA-256 and measured duration; the exact timeline file SHA-256 and a complete timeline snapshot (including video/audio tracks, transition declarations, cue references and delivery settings); the declared renderer name/version; and every video clip's freshly verified source asset ID, version and SHA-256. It rejects a final-video duration that differs from the timeline's final video endpoint by more than 50 ms.
+
+Pass `--render-receipt path/to/render-provenance-receipt.json` to the release gate. At release time, the gate recomputes the final MP4 and timeline hashes, re-probes duration, and re-verifies every referenced source asset. Missing receipts are NOT RUN and prevent release PASS; stale or mismatched receipts are BLOCKED.
+
+**Evidence boundary:** this is a post-render operator record, not a cryptographically signed renderer log. It proves that the exact final file, exact timeline file and current source hashes match the receipt. The renderer name/version is operator-declared. It does not independently prove that the editor actually consumed that timeline, that each frame was rendered from the declared source interval, or that transitions/audio edits were visually and audibly executed as intended. Those require renderer-native project/export logs or frame/audio comparison evidence and human review.
