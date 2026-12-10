@@ -1,5 +1,6 @@
 """Tests for hash-addressed media archiving; ffprobe is mocked in unit tests."""
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
