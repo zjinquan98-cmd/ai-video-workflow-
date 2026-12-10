@@ -1,5 +1,7 @@
 # Seedance Prompt Regression Pack
 
+Worked integrated example: [Creative Pressure Test 01 — The Kitchen Light](creative-pressure-test-01-kitchen-light.md). This is a prompt-specification/static-review artifact; generated-media checks remain NOT RUN.
+
 > Status: prompt-specification fixtures created; no Seedance generation or rendered-media inspection has been performed.
 > A fixture is not a model test result.
 
