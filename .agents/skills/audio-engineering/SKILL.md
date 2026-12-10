@@ -829,3 +829,8 @@ python -m tools.validate_artifact --schema media_sync_report --input path/to/med
 The analyzer uses ffprobe to inspect streams, ffmpeg to extract mono 16-bit PCM audio, and a configurable sustained RMS threshold to measure each audio onset. It computes `audio_onset - reviewer_visual_event_time`, compares the result with the declared expected offset/tolerance, and records the threshold and method.
 
 This is an actual audio-track measurement when run against a real rendered file. It does not infer the visual event, recognize dialogue, align phonemes, or prove lip synchronization. Lip-sync still requires frame-level review or a dedicated audiovisual speech-alignment system. If ffmpeg/ffprobe or a valid audio stream is unavailable, record the check as BLOCKED rather than PASS.
+
+
+## Per-shot audio continuity handoff to video generation
+
+In addition to the cue sheet and synchronization references, M05 must emit exactly one `shot_audio_context` artifact conforming to `contracts/shot-audio-context.schema.json`. It must contain exactly one entry for every M04 shot ID, with no missing, extra, or duplicate shots. Each entry summarizes the approved dialogue, ambience, Foley, effects, music policy, visible sound-source timing, synchronization points, and any intentional silence. Include the relevant `cue_ids`; use an empty list only when the shot intentionally has no cues and explain that decision in `audio_and_sync`. Do not claim measured synchronization unless it was measured against actual media.
