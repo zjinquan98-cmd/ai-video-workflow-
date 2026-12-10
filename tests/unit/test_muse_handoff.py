@@ -40,7 +40,7 @@ class MuseHandoffTests(unittest.TestCase):
         self.assertIn("10-second video generation succeeded", content)
         self.assertIn("999M before to 997M after", content)
         self.assertIn("exact debit and per-video price remain UNKNOWN", content)
-        self.assertIn("Additional tokens balance", content)
+        self.assertIn("Additional Tokens balance", content)
         self.assertIn("BLOCKED_FOR_QUOTA", content)
         self.assertIn("A continuous handheld shot. Preserve all constraints.", content)
         self.assertIn("character_identity_and_state", content)
