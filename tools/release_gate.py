@@ -19,6 +19,7 @@ from tools.timeline_asset_provenance import verify_timeline_assets, TimelineAsse
 from tools.render_provenance import verify_render_receipt, RenderProvenanceError
 from tools.source_render_frame_compare import verify_source_render_comparison, SourceRenderComparisonError
 from tools.temporal_review import verify_temporal_evidence, validate_temporal_review, TemporalReviewError
+from tools.audio_review_validator import validate_audio_review, AudioReviewError
 
 
 class ReleaseGateError(RuntimeError):
@@ -312,6 +313,42 @@ def _visual_review_provenance_check(
 
 
 
+
+def _audio_listening_review_check(
+    video_path: Path,
+    project_id: str,
+    video_asset_id: str,
+    review_report_path: Path | None,
+    review_input_path: Path | None,
+) -> dict[str, str]:
+    if review_report_path is None or review_input_path is None:
+        return _check(
+            "audio_listening_review", "NOT RUN",
+            "A reviewer-authored full-duration listening input and validated report are both required.",
+        )
+    for label, path in (("audio review report", review_report_path), ("audio review input", review_input_path)):
+        if path.is_symlink() or not path.is_file():
+            return _check("audio_listening_review", "BLOCKED", f"{label} is missing or is a symlink.")
+    try:
+        expected = validate_audio_review(video_path, review_input_path)
+        submitted = _read_json(review_report_path, "audio listening review report")
+        errors = validate_artifact("audio_review_report", submitted)
+        if errors:
+            return _check("audio_listening_review", "BLOCKED", "Audio review report contract invalid: " + "; ".join(errors))
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, AudioReviewError) as exc:
+        return _check("audio_listening_review", "BLOCKED", f"Audio listening review could not be revalidated: {exc}")
+    if expected.get("project_id") != project_id or expected.get("video_asset_id") != video_asset_id:
+        return _check("audio_listening_review", "FAIL", "Audio review project/video asset identity does not match the release evidence.")
+    submitted_compare = {key: value for key, value in submitted.items() if key != "generated_at_utc"}
+    expected_compare = {key: value for key, value in expected.items() if key != "generated_at_utc"}
+    if submitted_compare != expected_compare:
+        return _check("audio_listening_review", "FAIL", "Submitted audio review report differs from fresh validation of the reviewer input and current final video.")
+    return _check(
+        "audio_listening_review", expected["status"],
+        f"Full-duration listening checklist by {expected['reviewer_ref']} covers {expected['assessment_count']} audio quality categories and is bound to the current final video SHA-256.",
+    )
+
+
 def _frame_shot_coverage_check(continuity: dict[str, Any], frame_manifest: dict[str, Any]) -> dict[str, str]:
     shot_order = continuity.get("shot_order")
     samples = frame_manifest.get("samples")
@@ -368,6 +405,8 @@ def build_release_report(
     temporal_review_manifest_path: Path | None = None,
     temporal_review_input_path: Path | None = None,
     temporal_review_report_path: Path | None = None,
+    audio_review_input_path: Path | None = None,
+    audio_review_report_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -474,6 +513,7 @@ def build_release_report(
             f"{technical_qc['finding_count']} black/freeze/silence intervals detected; review required for intentional intervals.",
         ),
         _shot_acceptance_check(continuity, shot_acceptance_dir),
+        _audio_listening_review_check(video_path, project_id, video_asset_id, audio_review_report_path, audio_review_input_path),
     ]
     statuses = [item["status"] for item in checks]
     return {
@@ -513,6 +553,8 @@ def main() -> int:
     parser.add_argument("--temporal-review-manifest", type=Path, help="hash-bound per-clip summary plus dense motion/cut-boundary temporal evidence manifest")
     parser.add_argument("--temporal-review-input", type=Path, help="human-authored temporal quality assessments")
     parser.add_argument("--temporal-review-report", type=Path, help="validated temporal quality review report")
+    parser.add_argument("--audio-review-input", type=Path, help="original reviewer-authored full-duration audio listening checklist")
+    parser.add_argument("--audio-review-report", type=Path, help="validated hash-bound audio listening review report")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -529,6 +571,8 @@ def main() -> int:
             *([args.temporal_review_manifest.resolve()] if args.temporal_review_manifest is not None else []),
             *([args.temporal_review_input.resolve()] if args.temporal_review_input is not None else []),
             *([args.temporal_review_report.resolve()] if args.temporal_review_report is not None else []),
+            *([args.audio_review_input.resolve()] if args.audio_review_input is not None else []),
+            *([args.audio_review_report.resolve()] if args.audio_review_report is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -542,6 +586,7 @@ def main() -> int:
             args.edit_timeline, args.frame_sample_plan, args.asset_archive_dir,
             args.render_receipt, args.source_render_comparison,
             args.temporal_review_manifest, args.temporal_review_input, args.temporal_review_report,
+            args.audio_review_input, args.audio_review_report,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
