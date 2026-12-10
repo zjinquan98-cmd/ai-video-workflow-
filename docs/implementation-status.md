@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48470149383)  
-**Verified commit:** `1ada337129f702aca43549cdc2f09f29ab66097c`
+**Latest verified CI run:** [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881)  
+**Verified commit:** `cd5aefcf94c2b859afcf63b8831644e17eaa92ae`
 
 ## Implemented
 
@@ -88,18 +88,18 @@
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 214 tests | [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #352](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| Complete unit suite | PASS — 217 tests | [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #355](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48475556881) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 2.002 seconds | Run #352 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.956 seconds | Run #355 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
 ## Partially implemented
 
-| External module execution | Provider-neutral executor plus OpenAI-compatible Chat Completions adapter; local mock tests cover HTTP protocol and artifact persistence | Real provider credentials, billing, live model execution, and Codex runtime integration remain NOT RUN |
-
-| External module execution | Provider-neutral executor, OpenAI-compatible adapter, ordered multi-module runner, catalog handoffs, and local mock tests | Actual AI provider credentials, live model execution, and Codex runtime integration remain NOT RUN |
+| Capability | Current scope | Remaining work |
+|---|---|---|
+| External module execution | Provider-neutral executor, OpenAI-compatible adapter, ordered multi-module runner, catalog handoffs, and local mock tests | Actual AI provider credentials, billing, live model execution, and Codex runtime integration remain NOT RUN |
 
 | Capability | Current scope | Remaining work |
 |---|---|---|
