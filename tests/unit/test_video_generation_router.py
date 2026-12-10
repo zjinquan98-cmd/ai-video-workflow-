@@ -24,6 +24,9 @@ class VideoGenerationRouterTests(unittest.TestCase):
             record = dispatch_request(self.request("muse"), out)
             self.assertEqual(record["result"]["status"], "MANUAL_HANDOFF")
             self.assertIsNone(record["result"]["provider_task_id"])
+            self.assertEqual(record["result"]["handoff_mode"], "META_PERSONAL_AGENT")
+            self.assertIn("Meta Muse personal agent", record["result"]["instructions"])
+            self.assertIn("passwords", record["result"]["instructions"])
             self.assertTrue(out.is_file())
             self.assertEqual(json.loads(out.read_text())["result"]["status"], "MANUAL_HANDOFF")
 
@@ -31,6 +34,8 @@ class VideoGenerationRouterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             record = dispatch_request(self.request("libtv"), Path(tmp) / "libtv.json")
         self.assertEqual(record["result"]["status"], "MANUAL_HANDOFF")
+        self.assertEqual(record["result"]["handoff_mode"], "LIBTV_AGENT_PLUGIN")
+        self.assertIn("authorized LibTV agent plugin", record["result"]["instructions"])
 
     def test_jimeng_routes_to_direct_visual_adapter(self):
         expected = {"platform": "jimeng-volcengine-visual", "provider_task_id": "j-1", "status": "SUBMITTED"}
