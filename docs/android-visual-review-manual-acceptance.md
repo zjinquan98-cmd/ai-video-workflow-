@@ -41,6 +41,7 @@ For every case, record exactly one result: `PASS`, `FAIL`, or `NOT RUN`. Attach 
 | MOB-10 | Final export guard | Attempt final export with required fields missing; then complete the worksheet and cancel the final confirmation; finally confirm it. | Incomplete review is blocked. Cancel produces no final download. Confirm downloads `human-decisions.json`; the page does not claim M07 approval. |
 | MOB-11 | Rotation and return | Rotate the device and return to portrait while positioned in the middle of the frame list. | Layout reflows without losing current form state or trapping the reviewer away from the current section. |
 | MOB-12 | Long review | On a representative multi-frame sample, navigate between early and late frames and edit notes near the bottom. | Scrolling and input remain responsive; no frame or category is silently omitted. |
+| MOB-13 | Accessible control names | Use Android TalkBack or another screen reader to move through reviewer, AI-candidate, and per-frame controls. | Every status selector and notes field announces its frame/category and purpose; controls are not exposed as unlabeled inputs. |
 
 ## Result record
 
