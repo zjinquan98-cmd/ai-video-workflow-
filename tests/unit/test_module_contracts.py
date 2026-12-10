@@ -45,6 +45,7 @@ class ModuleContractTests(unittest.TestCase):
             "character_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
             "shot_spatial_sequence": ("shot-spatial-sequence.schema.json", {"project_id", "shot_order", "shot_specs", "shot_contexts"}),
             "cross_shot_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
+            "media_sync_report": ("media-sync-report.schema.json", {"project_id", "video_asset_id", "measurement_method", "results"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -54,6 +55,20 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertFalse(payload_schema["additionalProperties"])
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
+    def test_sync_marker_example_validates_against_contract(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / "contracts" / "sync-marker-set.schema.json").read_text(encoding="utf-8"))
+        example = json.loads((ROOT / "examples" / "sync-marker-set.example.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        self.assertEqual(list(Draft202012Validator(schema).iter_errors(example)), [])
+
+    def test_media_sync_report_schema_is_closed_and_registered(self):
+        schema = json.loads((ROOT / "contracts" / "media-sync-report.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(self.catalog["artifact_schemas"]["media_sync_report"], "contracts/media-sync-report.schema.json")
+        self.assertIn("media_sync_report", self.catalog["modules"][-1]["produces"])
 
     def test_character_sequence_example_validates_against_contract(self):
         from jsonschema import Draft202012Validator
