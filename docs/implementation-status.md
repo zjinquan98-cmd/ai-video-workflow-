@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #187](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415)  
-**Verified commit:** `e20a576d5b80b41af3ebb067e95aaf6cb45afa41`
+**Latest verified CI run:** [Run #201](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750)  
+**Verified commit:** `d4052b3baa9c69f92a259d3fcc82c17481f9689b`
 
 ## Implemented
 
@@ -48,6 +48,7 @@
   - Validates marker inputs and output reports against dedicated JSON Schemas and report-level count/evidence invariants.
   - Does not infer visual event timestamps or perform speech/phoneme/lip-sync alignment.
 - Media sync contracts and example: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`, and `examples/sync-marker-set.example.json`.
+- Frame evidence contracts and example: `contracts/frame-sample-plan.schema.json`, `contracts/media-frame-evidence.schema.json`, and `examples/frame-sample-plan.example.json`.
 - Frame evidence contracts: `contracts/frame-sample-plan.schema.json` and `contracts/media-frame-evidence.schema.json`.
 - Unit tests for waveform onset detection, frame-plan safety, and real ffmpeg/ffprobe integration tests using generated synthetic audiovisual clips and extracted still frames.
 - GitHub Actions installs ffmpeg and executes the media integration suite.
@@ -56,16 +57,17 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven canonical skills and seven project copies match | PASS | Run #187 |
-| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #187 |
-| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #187 |
-| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #187 |
-| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #187 |
-| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #187 |
-| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #187 |
-| Complete unit suite | PASS — 121 tests | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
-| Real ffmpeg/ffprobe media sync CLI integration | PASS — 2 tests: aligned event and missing event detection on generated synthetic MP4 | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.179 seconds | [Run #48455593415](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48455593415) |
+| Seven canonical skills and seven project copies match | PASS | Run #201 |
+| Catalog/schema consistency and M02/M03/M04 typed handoffs | PASS | Run #201 |
+| Character/prop state lineage, identity, event cardinality, and transfer provenance | PASS | Run #201 |
+| Axis, neutral establishing, screen direction, eyelines, anchors, camera, blocking, lighting, and lens gates | PASS | Run #201 |
+| M02/M03 merge: matching project, exact shot order, per-shot specs/contexts, atomic output and read-back | PASS | Run #201 |
+| CLI strict complete-coverage gate and negative exit-code behavior | PASS | Run #201 |
+| M02-to-M04, M03-to-M04/M07, and M04-to-M06/M07 handoff fixtures | PASS | Run #201 |
+| Complete unit suite | PASS — 126 tests | [Run #48456477750](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750) |
+| ffmpeg/ffprobe integration suite | PASS — 3 tests: audio onset alignment, missing-event detection, and frame extraction with SHA-256 manifest | [Run #48456477750](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750) |
+| Real ffmpeg/ffprobe media sync CLI integration | PASS — 2 tests: aligned event and missing event detection on generated synthetic MP4 | [Run #48456477750](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, 140 transition events in 1.402 seconds | [Run #48456477750](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48456477750) |
 
 The continuity scale test uses synthetic structured JSON. The media integration test generates a synthetic MP4 and exercises the real ffprobe/ffmpeg extraction and waveform analyzer; it is not a test of a user-produced video or a live AI creative-module workflow.
 
@@ -78,9 +80,9 @@ The continuity scale test uses synthetic structured JSON. The media integration 
 | Automatic retrieval of M02/M03 artifacts from live model/agent runs | NOT IMPLEMENTED |
 | Automatic persistence of model-generated module artifacts | NOT IMPLEMENTED |
 | Live module-to-module integration using actual creative outputs | NOT RUN |
-| Visual identity, costume, accessory, prop, eyeline, screen direction, and spatial verification from generated video frames | NOT IMPLEMENTED |
+| Visual identity, costume, accessory, prop, eyeline, screen direction, and spatial verification from generated video frames | NOT IMPLEMENTED; timestamped frame evidence extraction is available, but semantic review is still manual/not run |
 | Independent detection of the actual 180-degree axis and camera movement from footage | NOT IMPLEMENTED |
-| Video rendering, media inspection, audio mixing, and export | NOT IMPLEMENTED |
+| Video rendering, media inspection, audio mixing, and export | NOT IMPLEMENTED; frame/audio evidence extraction and onset analysis are available, but rendering/mixing and full media review are not |
 | Independent waveform/frame-based A/V offset measurement from actual media | PARTIALLY IMPLEMENTED: audio onset measured against reviewer-authored visual timestamps; no automated visual/phoneme alignment |
 | End-to-end generated-media acceptance | NOT RUN |
 
@@ -138,4 +140,4 @@ python -m tools.workflow_engine check-handoff --producer-envelope path/to/produc
 
 A merger or continuity-engine PASS means that the submitted JSON records satisfy the implemented schemas and semantic rules. `COMPLETE_STRUCTURED` means shot specs and explicit spatial context categories were supplied for every ordered shot. Neither result proves that generated footage visually matches the records.
 
-The media analyzer measures audio onset from the actual audio track but relies on reviewer-authored visual timestamps and a configured RMS threshold; it does not infer visual events or align phonemes. A media-sync PASS is not full lip-sync acceptance. An `evidence_ref` is checked for presence and linkage only; the continuity engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, automated visual event detection, phoneme/lip-sync alignment, visual continuity review of generated footage, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
+The media analyzer measures audio onset from the actual audio track but relies on reviewer-authored visual timestamps and a configured RMS threshold; it does not infer visual events or align phonemes. A media-sync PASS is not full lip-sync acceptance. An `evidence_ref` is checked for presence and linkage only; the continuity engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, automated visual event detection, phoneme/lip-sync alignment, semantic visual continuity review of generated footage, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
