@@ -70,11 +70,7 @@ class WorkflowRunnerTests(unittest.TestCase):
         self.assertTrue(any("M03" in error for error in result["errors"]))
 
     def test_full_seven_module_plan_has_valid_dependency_order(self):
-        modules=["M01","M02","M03","M04","M05","M06","M07"]
-        plan={
-            "plan_version":"1.0.0","workflow_id":"wf-full","project_id":"p1",
-            "tasks":[{"task_id":f"task-{module}","module_id":module,"module_version":"1.0.0","user_instruction":f"execute {module}"} for module in modules]
-        }
+        plan=json.loads((ROOT / "examples" / "full-production-workflow-plan.example.json").read_text(encoding="utf-8"))
         result=preflight_plan(plan)
         self.assertEqual(result["status"],"PASS",result["errors"])
         self.assertEqual(result["task_count"],7)
