@@ -11,7 +11,7 @@
 | Runtime type | PASS — Secure VM (standard Secure VM) | User's live environment report; not Confidential VM. |
 | Subscription | No subscription | User's live account report. |
 | Weekly free allowance before generation | 100% used | User's account UI report. |
-| Additional Tokens before generation | 999M remaining | UI rounds balance to M; exact integer unavailable. |
+| Additional Tokens before generation | 999M remaining | User stated this balance came from inviting friends; UI rounds balance to M; exact integer unavailable. |
 | Generation after free allowance exhausted | PASS | User reports a real video-generation task completed. |
 | Additional Tokens after generation | 997M remaining | UI rounds balance to M; approximate displayed decrease is 2M. |
 | Cash purchase / top-up / subscription | None | User confirms no payment or purchase. |
