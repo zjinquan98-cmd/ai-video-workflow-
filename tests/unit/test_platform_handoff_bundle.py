@@ -241,6 +241,21 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             self.assertIn("seed", manifest["adaptation_notes"][platform]["unknown_or_ui_dependent_capabilities"])
             self.assertIn("dynamic_range", manifest["adaptation_notes"][platform]["unknown_or_ui_dependent_capabilities"])
 
+    def test_direct_provider_bundle_rejects_uncompiled_continuity_and_audio_cues(self):
+        for platform in ("jimeng_visual", "volcengine_ark", "kling_api"):
+            request = self.request(platform, f"shot-{platform}")
+            if platform == "jimeng_visual":
+                request.pop("duration_seconds")
+                request.pop("generate_audio")
+            request["continuity_context"] = {"wardrobe_and_accessories": "same blue coat"}
+            with self.subTest(platform=platform), self.assertRaisesRegex(PlatformBundleError, "does not compile structured continuity_context"):
+                build_bundle([request])
+
+            request.pop("continuity_context")
+            request["audio_cue_ids"] = ["ambience-01"]
+            with self.subTest(platform=platform + "-audio"), self.assertRaisesRegex(PlatformBundleError, "does not resolve audio_cue_ids"):
+                build_bundle([request])
+
     def test_capability_contract_fails_closed_for_unsupported_controls(self):
         request = self.request("jimeng_visual", "shot-jimeng")
         request.pop("duration_seconds")
