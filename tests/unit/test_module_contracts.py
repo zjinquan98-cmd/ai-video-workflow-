@@ -64,6 +64,7 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(list(Draft202012Validator(schema).iter_errors(example)), [])
 
     def test_media_sync_report_schema_is_closed_and_registered(self):
+        from jsonschema import Draft202012Validator
         schema = json.loads((ROOT / "contracts" / "media-sync-report.schema.json").read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         self.assertFalse(schema["additionalProperties"])
