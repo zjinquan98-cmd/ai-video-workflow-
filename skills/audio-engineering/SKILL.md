@@ -36,10 +36,10 @@ python -m tools.workflow_engine check-readiness \
   --producer-envelope path/to/M01-envelope.json \
   --producer-envelope path/to/M02-envelope.json \
   --producer-envelope path/to/M04-envelope.json \
-  --consumer M05
+  --consumer M05 --verify-content
 ```
 
-M05 requires story/dialogue constraints, character voice identity, and M04 timed visual instructions before structured audio design. The gate checks declared producer envelopes, PASS status, project identity, and required artifact types only; it does not execute the skill or validate the full contents of referenced artifacts. Continue with the domain-specific validators and manual/tool checks required by this skill.
+M05 requires story/dialogue constraints, character voice identity, and M04 timed visual instructions before structured audio design. With --verify-content, the gate also reads every repository-relative JSON content_ref, checks optional SHA-256 and project identity, and validates catalog-registered JSON Schemas. Unregistered artifact types receive structure-only JSON checks and are explicitly reported as such; this is not a claim of full domain-semantic or media-quality validation. Continue with the domain-specific validators and manual/tool checks required by this skill.
 
 2. Core Principles
 
