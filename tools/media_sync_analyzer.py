@@ -70,7 +70,13 @@ def probe_media(video_path: Path) -> dict[str, Any]:
         if video_duration not in (None, "N/A", "")
         else None
     )
+    ffmpeg_version = _run(["ffmpeg", "-version"])
+    ffprobe_version = _run(["ffprobe", "-version"])
     return {
+        "tool_versions": {
+            "ffmpeg": ffmpeg_version.stdout.splitlines()[0] if ffmpeg_version.stdout else "unknown",
+            "ffprobe": ffprobe_version.stdout.splitlines()[0] if ffprobe_version.stdout else "unknown",
+        },
         "container_format": fmt.get("format_name"),
         "duration_seconds": duration_value,
         "video": {
@@ -279,9 +285,15 @@ def main() -> int:
     parser.add_argument("--video", required=True, type=Path, help="Video file containing video and audio streams")
     parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
     parser.add_argument("--output", required=True, type=Path, help="Destination measurement report JSON")
+    parser.add_argument("--overwrite", action="store_true", help="Allow replacing an existing report")
     args = parser.parse_args()
     try:
         payload = json.loads(args.markers.read_text(encoding="utf-8"))
+        output_path = args.output.resolve()
+        if output_path in {args.video.resolve(), args.markers.resolve()}:
+            raise ValueError("output path must differ from both media and marker inputs")
+        if output_path.exists() and not args.overwrite:
+            raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
         report = analyze(args.video, payload)
         _validate_json_schema(REPORT_SCHEMA, report, "measurement report")
         args.output.parent.mkdir(parents=True, exist_ok=True)
