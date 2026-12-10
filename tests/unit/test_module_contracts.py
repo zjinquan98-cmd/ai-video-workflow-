@@ -46,6 +46,7 @@ class ModuleContractTests(unittest.TestCase):
             "shot_spatial_sequence": ("shot-spatial-sequence.schema.json", {"project_id", "shot_order", "shot_specs", "shot_contexts"}),
             "cross_shot_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
             "media_sync_report": ("media-sync-report.schema.json", {"project_id", "video_asset_id", "measurement_method", "results"}),
+            "media_frame_evidence": ("media-frame-evidence.schema.json", {"project_id", "video_asset_id", "samples", "sample_count"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -55,6 +56,14 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertFalse(payload_schema["additionalProperties"])
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
+    def test_frame_sample_plan_and_media_evidence_schemas_are_valid(self):
+        from jsonschema import Draft202012Validator
+        plan = json.loads((ROOT / "contracts" / "frame-sample-plan.schema.json").read_text(encoding="utf-8"))
+        manifest = json.loads((ROOT / "contracts" / "media-frame-evidence.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(plan)
+        Draft202012Validator.check_schema(manifest)
+        self.assertEqual(self.catalog["artifact_schemas"]["media_frame_evidence"], "contracts/media-frame-evidence.schema.json")
 
     def test_sync_marker_example_validates_against_contract(self):
         from jsonschema import Draft202012Validator
