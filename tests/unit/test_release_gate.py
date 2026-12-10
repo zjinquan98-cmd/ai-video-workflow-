@@ -3,7 +3,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
-from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError, _shot_acceptance_check, _frame_shot_coverage_check, _frame_evidence_integrity_check, _visual_review_provenance_check
 from tools.validate_artifact import validate
 
 
@@ -150,6 +150,60 @@ class ReleaseGateUnitTests(unittest.TestCase):
             path.write_text(json.dumps(report), encoding="utf-8")
             result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
             self.assertEqual(result["status"], "BLOCKED")
+
+    def test_visual_review_provenance_revalidates_original_assessment_input(self):
+        import json
+        from tools.visual_review_validator import CATEGORIES, validate_visual_review
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            frame = root / "frame01.jpg"
+            frame.write_bytes(b"frame-for-review")
+            digest = hashlib.sha256(frame.read_bytes()).hexdigest()
+            manifest = {
+                "manifest_version": "1.0.0", "project_id": "p1", "video_asset_id": "v1",
+                "video_file_name": "render.mp4", "video_sha256": "b" * 64,
+                "generated_at_utc": "2026-12-10T00:00:00+00:00",
+                "media": {
+                    "tool_versions": {"ffmpeg": "test", "ffprobe": "test"},
+                    "container_format": "mp4", "duration_seconds": 2.0,
+                    "codec": "h264", "width": 160, "height": 120,
+                    "frame_rate": "25/1", "time_base": "1/1"
+                },
+                "sample_count": 1,
+                "samples": [{
+                    "sample_id": "s01", "shot_id": "shot01", "timestamp_seconds": 1.0,
+                    "purpose": "visual_event", "image_file": "frame01.jpg",
+                    "sha256": digest, "file_size_bytes": frame.stat().st_size,
+                    "width": 160, "height": 120
+                }],
+                "review_boundary": "test"
+            }
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            review = {
+                "project_id": "p1", "video_asset_id": "v1", "reviewer_ref": "reviewer-01",
+                "reviewed_at_utc": "2026-12-10T00:00:00+00:00",
+                "assessments": [{
+                    "sample_id": "s01", "sha256": digest,
+                    "categories": {category: {"status": "PASS"} for category in CATEGORIES}
+                }]
+            }
+            review_path = root / "review.json"
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            report = validate_visual_review(manifest_path, review_path)
+            self.assertEqual(
+                _visual_review_provenance_check(manifest_path, report, review_path)["status"],
+                "PASS"
+            )
+            report["reviewer_ref"] = "forged-reviewer"
+            self.assertEqual(
+                _visual_review_provenance_check(manifest_path, report, review_path)["status"],
+                "FAIL"
+            )
+            self.assertEqual(
+                _visual_review_provenance_check(manifest_path, report, None)["status"],
+                "NOT RUN"
+            )
 
     def test_frame_evidence_integrity_verifies_real_file_hash_size_and_timestamp(self):
         with tempfile.TemporaryDirectory() as tmp:
