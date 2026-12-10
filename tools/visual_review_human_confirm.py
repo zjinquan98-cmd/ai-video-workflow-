@@ -275,9 +275,8 @@ def write_review_input(payload: dict[str, Any], output: Path, overwrite: bool = 
         raise HumanConfirmationError("output must not be a symlink")
     if output.exists() and not overwrite:
         raise HumanConfirmationError(f"output already exists: {output}")
-    errors = validate_artifact("visual_review_input", payload)
-    if errors:
-        raise HumanConfirmationError("compiled review input invalid: " + "; ".join(errors))
+    input_schema = json.loads((ROOT / "contracts/visual-review-input.schema.json").read_text(encoding="utf-8"))
+    _validate(input_schema, payload, "compiled review input")
     output.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary_name = tempfile.mkstemp(
         prefix=output.name + ".", suffix=".tmp", dir=output.parent
