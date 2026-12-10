@@ -195,7 +195,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
     def test_router_record_preserves_canonical_request_and_contract_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("muse")
-            request["prompt"] = "  A continuous handheld cinematic shot.\\nKeep exact spacing.  "
+            request["prompt"] = "  A continuous handheld cinematic shot.\nKeep exact spacing.  "
             request["audio_cue_ids"] = ["ambience-01"]
             request["continuity_context"] = {
                 "character_identity_and_state": "same person",
