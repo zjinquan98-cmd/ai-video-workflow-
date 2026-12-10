@@ -89,3 +89,24 @@ An adapter is not considered integrated until all of the following are true:
 - The resulting media passes the repository's technical QC and evidence requirements, or is explicitly marked REVIEW_REQUIRED / NOT RUN.
 
 Until then, platform status remains **DOCUMENTED / NOT CONNECTED**.
+
+
+## Per-shot task queue and retry safety
+
+`tools/video_task_queue.py` is a persistent JSON state ledger for one or more shot requests. It is intentionally separate from provider submission: creating or inspecting a queue never makes a network request or incurs generation cost.
+
+Create a queue from a JSON array of normalized requests:
+
+```bash
+python -m tools.video_task_queue create \
+  --requests examples/video-generation-requests.example.json \
+  --queue runs/project-001/video-queue.json \
+  --max-attempts 2
+python -m tools.video_task_queue show --queue runs/project-001/video-queue.json
+```
+
+Task states are explicit: `PENDING -> SUBMITTING -> SUBMITTED -> RUNNING -> SUCCEEDED`, with `MANUAL_HANDOFF` for Muse/LibTV and `FAILED` for errors. A task cannot become `SUBMITTED` without a provider task ID, or `SUCCEEDED` without a result path. Muse/LibTV handoff is not provider submission.
+
+Retry policy is deliberately conservative. Only a failure positively known to have occurred before provider submission may be marked retryable. Retrying requires the explicit `--confirm-no-provider-task` flag and is bounded by `max_attempts`. A timeout or connection loss after a submission may have reached the provider is ambiguous and must not be blindly retried, because that can create duplicate paid generations.
+
+The queue is a state ledger, not yet an autonomous worker: it does not poll providers, download results, or call external services. Provider calls remain a separate, explicit operation through `tools/video_generation_router.py`; do not use that router for paid generation unless you intend to submit a real task. Queue unit tests use local temporary files only.
