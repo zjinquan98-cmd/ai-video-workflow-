@@ -100,7 +100,8 @@
         "first_frame": "supported",
         "reference_images": "unsupported",
         "reference_video": "unsupported",
-        "seed": "supported"
+        "seed": "supported",
+        "dynamic_range": "unsupported"
       },
       "constraints": [
         "Only first_frame_path is accepted; generic reference_assets are rejected."
@@ -119,7 +120,8 @@
         "first_frame": "unsupported",
         "reference_images": "unsupported",
         "reference_video": "unsupported",
-        "seed": "supported"
+        "seed": "supported",
+        "dynamic_range": "unsupported"
       },
       "constraints": [
         "Current adapter accepts text prompts only; reference asset upload is not implemented."
