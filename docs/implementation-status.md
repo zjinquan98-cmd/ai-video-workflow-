@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #598](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48526179411)  
-**Verified code commit:** `7a4ccdbf7a5f20c5bd7c9d5c36c9a029274a1edc`
+**Latest verified CI run:** [Run #625](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48528622109)  
+**Verified code commit:** `cabcaf3505748cf1d2abe8c0daef5a856473190b`
 
 ## Implemented
 
@@ -283,4 +283,6 @@ The approved M06 timeline must include a `delivery` profile declaring at least c
 - Integrated the check into M07 as `source_render_frame_comparison` via `--source-render-comparison`. Missing evidence is NOT RUN; unsafe, stale, tampered or non-reproducible evidence is BLOCKED.
 - Release check PASS means the evidence can be reproduced byte-for-byte from current inputs. It does not assert visual similarity or edit correctness; human review remains required for creative judgement.
 - Expanded unit tests for successful rebuild and tampered JPEG/HTML rejection; FFmpeg integration fixtures now generate paired evidence and submit it to M07.
-- CI verification for this increment is pending. No real Muse/LibTV final render was generated or inspected.
+- GitHub Actions run #625 completed SUCCESS on code commit `cabcaf3505748cf1d2abe8c0daef5a856473190b`: 352 unit tests, 9 FFmpeg integration tests, and the continuity scale stress test passed. The stress fixture covered 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.852 seconds.
+- Earlier runs #619–#624 exposed test-expectation and missing-integration-argument issues; the failures were corrected and are retained as failed runs. Run #625 is the successful verification of the corrected implementation.
+- No real Muse/LibTV final render was generated or inspected.
