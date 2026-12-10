@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/visual-review-draft.schema.json",
+  "title": "Partial offline visual review draft",
+  "description": "Portable, incomplete browser worksheet state. This artifact is never a final human decision or release approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "draft_version",
+    "project_id",
+    "video_asset_id",
+    "packet_sha256",
+    "frame_manifest_sha256",
+    "candidates_sha256",
+    "saved_at_utc",
+    "reviewer_ref",
+    "candidate_findings",
+    "unobservable_acknowledgements",
+    "assessments"
+  ],
+  "properties": {
+    "draft_version": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "frame_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidates_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "saved_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewer_ref": {
+      "type": "string"
+    },
+    "candidate_findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidateDecision"
+      }
+    },
+    "unobservable_acknowledgements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unobservableDecision"
+      }
+    },
+    "assessments": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/frameAssessment"
+      }
+    }
+  },
+  "$defs": {
+    "candidateDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "reviewer_notes"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "",
+            "CONFIRMED",
+            "REJECTED",
+            "NEEDS_RECHECK"
+          ]
+        },
+        "reviewer_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "unobservableDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "reviewer_notes"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "",
+            "ACKNOWLEDGED",
+            "DISAGREE"
+          ]
+        },
+        "reviewer_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "categoryAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "",
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT RUN"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "frameAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "character_identity",
+        "wardrobe",
+        "prop_continuity",
+        "screen_direction",
+        "eyeline",
+        "spatial_continuity",
+        "lighting_continuity",
+        "camera_continuity"
+      ],
+      "properties": {
+        "character_identity": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "wardrobe": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "prop_continuity": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "screen_direction": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "eyeline": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "spatial_continuity": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "lighting_continuity": {
+          "$ref": "#/$defs/categoryAssessment"
+        },
+        "camera_continuity": {
+          "$ref": "#/$defs/categoryAssessment"
+        }
+      }
+    }
+  }
+}
