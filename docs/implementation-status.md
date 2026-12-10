@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #263](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614)  
-**Verified commit:** `032559e72ef6829273541b66d86830a97e8bd24c`
+**Latest verified CI run:** [Run #269](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013)  
+**Verified commit:** `30f9afee4c948a900c94097580256cf5e2ae9fe7`
 
 ## Implemented
 
@@ -55,14 +55,14 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #263 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #263 |
-| Continuity engine, merger, and routing tests | PASS | Run #263 |
-| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #263 |
-| Complete unit suite | PASS — 150 tests | [Run #48460367614](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48460367614](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48460367614) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #263 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.642 seconds | Run #263 |
+| Seven skill copies synchronized | PASS | Run #269 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #269 |
+| Continuity engine, merger, and routing tests | PASS | Run #269 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #269 |
+| Complete unit suite | PASS — 154 tests | [Run #48461093013](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461093013](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #269 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.479 seconds | Run #269 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
