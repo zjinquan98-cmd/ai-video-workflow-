@@ -21,6 +21,12 @@ class ReleaseGateUnitTests(unittest.TestCase):
     def test_all_pass_is_release_pass(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}] * 5), "PASS")
 
+    def test_empty_evidence_is_blocked_not_passed(self):
+        self.assertEqual(aggregate_status([]), "BLOCKED")
+
+    def test_unknown_status_fails_closed(self):
+        self.assertEqual(aggregate_status([{"status":"PASS"}, {"status":"SKIPPED"}]), "BLOCKED")
+
     def test_fail_takes_precedence(self):
         self.assertEqual(aggregate_status([
             {"status":"PASS"}, {"status":"REVIEW_REQUIRED"}, {"status":"FAIL"}
