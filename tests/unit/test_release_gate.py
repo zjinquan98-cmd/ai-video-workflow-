@@ -1,9 +1,23 @@
 """Unit tests for release gate status aggregation."""
 import unittest
 from tools.release_gate import aggregate_status
+from tools.validate_artifact import validate
 
 
 class ReleaseGateUnitTests(unittest.TestCase):
+    def test_report_schema_semantics_reject_inconsistent_pass_counts(self):
+        report = {
+            "report_version":"1.0.0","project_id":"p1","video_asset_id":"v1",
+            "video_file_name":"render.mp4","video_sha256":"a"*64,
+            "generated_at_utc":"2026-12-10T00:00:00+00:00",
+            "status":"PASS","check_count":1,"pass_count":0,"fail_count":0,
+            "blocked_count":0,"review_required_count":0,"not_run_count":0,
+            "checks":[{"check_id":"source_media_identity","status":"PASS","details":"ok"}],
+            "scope_boundary":"test"
+        }
+        errors = validate("release_gate_report", report)
+        self.assertTrue(any("pass_count" in error for error in errors))
+
     def test_all_pass_is_release_pass(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}] * 5), "PASS")
 
