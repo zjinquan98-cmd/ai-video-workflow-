@@ -145,3 +145,24 @@ This extracts source and final frames at 5%, 50%, and 95% of every video clip, w
 Pass the manifest to M07 with `--source-render-comparison runs/review/source-render-pairs/source-render-frame-comparison.json`. At release time, M07 verifies every stored JPEG and the HTML artifact, checks their hashes and decoded dimensions, then rebuilds all source/final pairs from the current MP4, timeline and archive in a temporary workspace and byte-compares the regenerated evidence with the submitted manifest. Missing evidence is NOT RUN; stale or non-reproducible evidence is BLOCKED.
 
 A PASS on this check means the paired evidence is authentic and reproducible from the current inputs. It does **not** mean the source and final images should be identical or that the edit is creatively correct. Human visual review remains responsible for judging clip selection, framing, transitions, continuity and intended changes.
+
+## Paired source/render frame evidence
+
+When the offline acceptance pipeline is run with `--asset-archive-root`, it extracts three paired frame positions (5%, 50%, 95%) for every M06 video clip and writes a self-contained review page plus `source-render-frame-comparison.json`.
+
+Pass the manifest to the release gate:
+
+```bash
+python -m tools.release_gate \
+  --video path/to/rendered-video.mp4 \
+  --edit-timeline path/to/edit-timeline.json \
+  --asset-archive-dir runs/archive \
+  --source-render-comparison acceptance-run/source-render-comparison/source-render-frame-comparison.json \
+  ...the other required release evidence arguments... \
+  --output acceptance-run/release-gate-report.json
+```
+
+At release time, the gate verifies the manifest contract, timeline and final-video hashes, every paired JPEG's filename/size/SHA-256/decodability/dimensions, and the offline HTML worksheet hash. It then deterministically re-extracts all source/render pairs from the current archived assets, approved timeline, and final MP4 and compares the rebuilt evidence. Missing evidence is `NOT RUN`; stale or modified evidence is `BLOCKED`.
+
+This establishes reproducible timestamp-to-frame evidence for human inspection. It does not automatically decide whether the source and rendered frames are visually equivalent or whether transitions, speed changes, overlays, motion, or audio are correct. Human review remains mandatory. A three-position sample is not a frame-by-frame proof of the entire clip.
+
