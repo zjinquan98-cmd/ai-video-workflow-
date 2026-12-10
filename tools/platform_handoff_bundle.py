@@ -56,7 +56,7 @@ def _validate_platform_compatibility(request: dict[str, Any], index: int) -> Non
         if field in request and controls.get(capability) == "unsupported":
             raise PlatformBundleError(
                 f"request #{index} ({request['shot_id']}) targets {platform}, "
-                f"whose capability contract marks {capability} unsupported ({field})"
+                f"which does not currently expose: {field} (capability contract: {capability}=unsupported)"
             )
 
     if capability_spec["mode"] == "guarded_api":
