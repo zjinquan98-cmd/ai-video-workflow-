@@ -283,7 +283,7 @@ def write_review_input(payload: dict[str, Any], output: Path, overwrite: bool = 
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n")
+            handle.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
         if output.exists() and not overwrite:
             raise HumanConfirmationError(f"output appeared during write: {output}")
         Path(temporary_name).replace(output)
@@ -314,7 +314,7 @@ def main() -> int:
             if args.output.is_symlink() or (args.output.exists() and not args.overwrite):
                 raise HumanConfirmationError(f"template output exists or is a symlink: {args.output}")
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             print(json.dumps({
                 "status": "HUMAN_DECISION_TEMPLATE_CREATED",
                 "sample_count": len(payload["assessments"]),
