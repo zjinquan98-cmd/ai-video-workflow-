@@ -96,7 +96,7 @@ class RenderProvenanceTests(unittest.TestCase):
 
     def test_blocks_source_asset_change_after_receipt(self):
         receipt = self._create()
-        self.source.write_bytes(b"tampered-source-video")
+        self.source.write_bytes(b"X" * self.source.stat().st_size)
         with patch("tools.timeline_asset_provenance.probe", side_effect=self._probe_source), patch(
             "tools.render_provenance.probe", side_effect=self._probe_final
         ):
