@@ -319,6 +319,8 @@ def validate_temporal_review(
 ) -> dict[str, Any]:
     manifest = _read_json(manifest_path, "temporal review manifest")
     review = _read_json(review_path, "temporal review input")
+    if isinstance(review.get("assessments"), list) and not review["assessments"]:
+        raise TemporalReviewError("review assessments must cover every clip exactly once")
     errors = validate_artifact("temporal_review_manifest", manifest)
     if errors:
         raise TemporalReviewError("temporal manifest contract invalid: " + "; ".join(errors))
