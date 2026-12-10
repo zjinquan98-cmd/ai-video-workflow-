@@ -1,0 +1,84 @@
+"""Tests for normalized video request routing; no live provider calls."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.video_generation_router import VideoRoutingError, dispatch_request, validate_request
+
+
+class VideoGenerationRouterTests(unittest.TestCase):
+    def request(self, platform):
+        return {
+            "schema_version": "1.0.0",
+            "project_id": "project-1",
+            "shot_id": "shot-01",
+            "platform": platform,
+            "prompt": "A continuous handheld cinematic shot.",
+        }
+
+    def test_muse_returns_explicit_manual_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "muse-task.json"
+            record = dispatch_request(self.request("muse"), out)
+            self.assertEqual(record["result"]["status"], "MANUAL_HANDOFF")
+            self.assertIsNone(record["result"]["provider_task_id"])
+            self.assertTrue(out.is_file())
+            self.assertEqual(json.loads(out.read_text())["result"]["status"], "MANUAL_HANDOFF")
+
+    def test_libtv_returns_explicit_manual_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = dispatch_request(self.request("libtv"), Path(tmp) / "libtv.json")
+        self.assertEqual(record["result"]["status"], "MANUAL_HANDOFF")
+
+    def test_jimeng_routes_to_direct_visual_adapter(self):
+        expected = {"platform": "jimeng-volcengine-visual", "provider_task_id": "j-1", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "adapters.jimeng_visual.submit_video", return_value=expected
+        ) as submit:
+            request = self.request("jimeng_visual")
+            request["aspect_ratio"] = "9:16"
+            record = dispatch_request(request, Path(tmp) / "jimeng.json")
+        self.assertEqual(record["result"], expected)
+        self.assertEqual(submit.call_args.args[0], request["prompt"])
+        self.assertEqual(submit.call_args.kwargs["aspect_ratio"], "9:16")
+
+    def test_ark_routes_with_platform_specific_option_mapping(self):
+        expected = {"platform": "volcengine-ark", "provider_task_id": "a-1", "status": "SUBMITTED"}
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "adapters.volcengine_video.submit_video", return_value=expected
+        ) as submit:
+            request = self.request("volcengine_ark")
+            request.update({"duration_seconds": 5, "aspect_ratio": "16:9", "generate_audio": True})
+            record = dispatch_request(request, Path(tmp) / "ark.json")
+        self.assertEqual(record["result"], expected)
+        self.assertEqual(submit.call_args.args[1], {"ratio": "16:9", "duration": 5, "generate_audio": True})
+
+    def test_ark_reference_input_is_blocked_until_upload_is_implemented(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("volcengine_ark")
+            request["first_frame_path"] = "examples/frame.png"
+            with self.assertRaisesRegex(VideoRoutingError, "text prompts only"):
+                dispatch_request(request, Path(tmp) / "blocked.json")
+
+    def test_rejects_invalid_platform_and_output_overwrite(self):
+        request = self.request("unknown")
+        with self.assertRaises(VideoRoutingError):
+            validate_request(request)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "existing.json"
+            out.write_text("{}")
+            with self.assertRaisesRegex(VideoRoutingError, "already exists"):
+                dispatch_request(self.request("muse"), out)
+
+    def test_rejects_path_traversal_for_jimeng_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("jimeng_visual")
+            request["first_frame_path"] = "../outside.png"
+            with self.assertRaisesRegex(VideoRoutingError, "repository-relative"):
+                dispatch_request(request, Path(tmp) / "bad.json")
+
+
+if __name__ == "__main__":
+    unittest.main()
