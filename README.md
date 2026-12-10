@@ -240,6 +240,7 @@ The seven specialist skills can be used as a lightweight creative assistant or a
 
 
 - [Seedance Model Adapter](docs/seedance-model-adapter.md) — task-specific prompt design for Seedance workflows.
+- [Creative Pressure Test 01 — The Kitchen Light](docs/creative-pressure-test-01-kitchen-light.md) — integrated seven-skill test with a copy-ready Seedance prompt and explicit validation status.
 
 ## Codex skill installation
 
