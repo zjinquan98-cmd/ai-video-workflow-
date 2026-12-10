@@ -25,6 +25,16 @@ class MediaArchiveError(RuntimeError):
     pass
 
 
+def _file_signature(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        stat_result.st_dev,
+        stat_result.st_ino,
+        stat_result.st_size,
+        stat_result.st_mtime_ns,
+        stat_result.st_ctime_ns,
+    )
+
+
 def archive_video(
     source: Path,
     archive_root: Path,
@@ -64,13 +74,17 @@ def archive_video(
         raise MediaArchiveError("source must be an existing regular file, not a symlink")
     if source.suffix.lower() not in ALLOWED_SUFFIXES:
         raise MediaArchiveError("unsupported video file extension")
-    size = source.stat().st_size
+    source_stat = source.stat()
+    source_signature = _file_signature(source_stat)
+    size = source_stat.st_size
     if size <= 0 or size > MAX_BYTES:
         raise MediaArchiveError("video must be non-empty and no larger than 2 GiB")
     try:
         media = probe(source)
     except MediaQCError as exc:
         raise MediaArchiveError(f"source is not a probeable video: {exc}") from exc
+    if _file_signature(source.stat()) != source_signature:
+        raise MediaArchiveError("source file changed while it was being probed")
 
     shot_dir = archive_root / project_id / shot_id
     parent_asset_sha256 = None
@@ -115,21 +129,26 @@ def archive_video(
     digest = hashlib.sha256()
     copied = 0
     try:
-        with source.open("rb") as src, os.fdopen(fd, "wb") as dst:
-            while True:
-                chunk = src.read(1024 * 1024)
-                if not chunk:
-                    break
-                copied += len(chunk)
-                if copied > MAX_BYTES:
-                    raise MediaArchiveError("video exceeds 2 GiB archive limit")
-                digest.update(chunk)
-                dst.write(chunk)
-            dst.flush()
-            os.fsync(dst.fileno())
-        temp_video = Path(temp_name)
-        if copied != size:
+        with source.open("rb") as src:
+            if _file_signature(os.fstat(src.fileno())) != source_signature:
+                raise MediaArchiveError("source file changed before archive copy began")
+            with os.fdopen(fd, "wb") as dst:
+                while True:
+                    chunk = src.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    copied += len(chunk)
+                    if copied > MAX_BYTES:
+                        raise MediaArchiveError("video exceeds 2 GiB archive limit")
+                    digest.update(chunk)
+                    dst.write(chunk)
+                dst.flush()
+                os.fsync(dst.fileno())
+            if _file_signature(os.fstat(src.fileno())) != source_signature:
+                raise MediaArchiveError("source file changed while it was being archived")
+        if _file_signature(source.stat()) != source_signature or copied != size:
             raise MediaArchiveError("source file changed while it was being archived")
+        temp_video = Path(temp_name)
         sha = digest.hexdigest()
         temp_video.replace(video_path)
         manifest = {
