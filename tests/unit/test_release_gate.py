@@ -214,7 +214,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         samples = []
         for shot_id in continuity["shot_order"]:
             for purpose in ("shot_start", "shot_midpoint", "shot_end"):
-                samples.append({"shot_id": shot_id, "purpose": purpose})
+                samples.append({"sample_id": f"{shot_id}_{purpose}", "shot_id": shot_id, "purpose": purpose})
         result = _frame_shot_coverage_check(continuity, {"samples": samples})
         self.assertEqual(result["status"], "PASS")
         incomplete = [item for item in samples if not (
@@ -227,7 +227,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
     def test_frame_shot_coverage_blocks_missing_shots_and_rejects_extra_shots(self):
         continuity = {"shot_order": ["s1", "s2"]}
         samples = [
-            {"shot_id": "s1", "purpose": purpose}
+            {"sample_id": f"s1_{purpose}", "shot_id": "s1", "purpose": purpose}
             for purpose in ("shot_start", "shot_midpoint", "shot_end")
         ]
         self.assertEqual(
@@ -235,11 +235,11 @@ class ReleaseGateUnitTests(unittest.TestCase):
             "BLOCKED",
         )
         samples.extend([
-            {"shot_id": "s2", "purpose": purpose}
+            {"sample_id": f"s2_{purpose}", "shot_id": "s2", "purpose": purpose}
             for purpose in ("shot_start", "shot_midpoint", "shot_end")
         ])
         samples.extend([
-            {"shot_id": "unexpected", "purpose": purpose}
+            {"sample_id": f"unexpected_{purpose}", "shot_id": "unexpected", "purpose": purpose}
             for purpose in ("shot_start", "shot_midpoint", "shot_end")
         ])
         self.assertEqual(
