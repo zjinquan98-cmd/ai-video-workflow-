@@ -359,3 +359,14 @@ This section records a research update and separates official product facts from
 - Referral Additional Tokens eligibility for video: SUPPORTED BY LIMITED COMMUNITY OBSERVATION, NOT OFFICIALLY CONFIRMED.
 - Public Muse Video generation API: NOT VERIFIED.
 - ChatGPT-side direct access to the user's Muse browser/VM: NOT AVAILABLE in this runtime.
+
+## Platform capability preflight in bundle compilation
+
+The unified handoff compiler now rejects known unsupported direct-provider fields before writing any bundle artifacts:
+
+- **Jimeng Visual:** rejects `duration_seconds`, `resolution`, and `generate_audio` because the current adapter does not expose those controls; rejects `reference_assets` because only `first_frame_path` is currently wired; rejects prompts longer than the adapter's current 800-character limit.
+- **Volcengine Ark:** rejects `first_frame_path` and `reference_assets` because reference-asset upload is not implemented in the current adapter.
+- **Muse / LibTV:** remain instruction-only handoffs; their declared prompt, continuity context, audio cue IDs, and reference locators are retained in the handoff document.
+
+This is a fail-closed compatibility check, not a live provider capability query. It does not prove current account entitlement, model availability, pricing, or asset accessibility. The router retains its own defensive checks at dispatch time. No provider call or credit use occurs during bundle compilation.
+
