@@ -51,3 +51,40 @@ The compiler validates the frame-manifest and continuity contracts, project iden
 Attach the exact image files referenced by the packet to a multimodal vision model and provide the packet's `model_instructions`. The model response is restricted to candidate observations with a sample ID, category, visible evidence detail, confidence, and mandatory human confirmation; it has no PASS/FAIL or release-decision field. Unobservable categories must be reported as unobservable rather than guessed.
 
 This is a packet compiler, not an AI inference integration: it does not call a vision model, upload images, or author the human review input. A human must inspect candidate findings and create the existing `visual-review-input.json`; the existing validator and M07 release gate remain authoritative. The tool reports `READY_FOR_MULTIMODAL_REVIEW`, never visual acceptance.
+
+## Human confirmation of AI candidate findings
+
+The vision model output is advisory and must never be copied directly into the reviewer-authored input. Use the human-confirmation tool to create an intentionally incomplete decision worksheet:
+
+```bash
+python -m tools.visual_review_human_confirm \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/vision-candidate-findings.json \\
+  --create-template \\
+  --output runs/archive/PROJECT/video/visual-review-human-decisions.json
+```
+
+Edit the worksheet manually. Replace every `REQUIRES_*` placeholder, identify the human reviewer and UTC review time, and explicitly assign one status to all eight categories for every frame. Add a non-empty explanation for every `FAIL`, `BLOCKED`, or `NOT RUN` decision.
+
+Every AI candidate finding must receive exactly one human disposition:
+
+- `CONFIRMED`: the corresponding category must be `FAIL`.
+- `REJECTED`: record why the model suggestion was not supported.
+- `NEEDS_RECHECK`: the corresponding category must be `BLOCKED` or `NOT RUN`.
+
+Every model-reported unobservable item must also be acknowledged or disputed. Acknowledging an unobservable item requires `BLOCKED` or `NOT RUN` for that category. AI output never supplies a category status.
+
+Compile the completed human decisions into the existing reviewer input contract:
+
+```bash
+python -m tools.visual_review_human_confirm \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/vision-candidate-findings.json \\
+  --decisions runs/archive/PROJECT/video/visual-review-human-decisions.json \\
+  --manifest runs/archive/PROJECT/video/frame-evidence-manifest.json \\
+  --output runs/archive/PROJECT/video/visual-review-input.json
+```
+
+The compiler checks packet/manifest identity and hashes, re-verifies the actual frame bytes, validates the candidate response against the packet's restricted response schema, requires complete human dispositions and all eight explicit category assessments for every frame, and enforces the status/disposition consistency rules. It then emits the existing `visual-review-input.json` format. Run the existing `visual_review_validator` afterward; its report and the M07 release gate remain authoritative.
+
+The generated worksheet deliberately contains invalid `REQUIRES_*` sentinels. It cannot be compiled until a human replaces them with explicit decisions. The tool does not call a vision model, does not infer human decisions, and does not grant release approval.
