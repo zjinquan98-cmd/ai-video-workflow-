@@ -5,8 +5,8 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **24**
-- Types without a catalog schema mapping: **18**
+- Types with catalog schema mappings: **25**
+- Types without a catalog schema mapping: **17**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
@@ -29,6 +29,7 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 - `dialogue_script` → `contracts/dialogue-script.schema.json`: scene-ordered dialogue beats with speaker, delivery intent, subtext, response references, and explicit nonverbal handling.
 - `narrative_constraints` → `contracts/narrative-constraints.schema.json`: global point-of-view/tone/continuity/physical-realism policies plus scoped constraints with severity, enforcement, validation, and affected IDs.
 - `character_bible` → `contracts/character-bible.schema.json`: canonical physical and voice identity, behavioral patterns, relationship references, and identity anchors.
+- `voice_identity_spec` → `contracts/voice-identity-spec.schema.json`: stable voice-generation parameters, pronunciation and consistency anchors, avoidance rules, and reference basis.
 
 - `causal_chain` → `contracts/causal-chain.schema.json`: unique ordered events, explicit actors, cause references restricted to earlier events, resulting state changes, and evidence references.
 - `narrative_outline` → `contracts/narrative-outline.schema.json`: ordered dramatic beats, scene/character references, state changes, and causal predecessors restricted to earlier beats.
