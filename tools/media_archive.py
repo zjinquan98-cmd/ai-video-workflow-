@@ -73,10 +73,16 @@ def archive_video(
     if parent_asset_id is not None:
         parent_dir = shot_dir if parent_asset_id == "source" else shot_dir / "assets" / parent_asset_id
         parent_manifest_path = parent_dir / "media-manifest.json"
+        if (parent_dir.is_symlink() or parent_manifest_path.is_symlink()
+                or not parent_manifest_path.is_file()):
+            raise MediaArchiveError(f"parent asset {parent_asset_id!r} is not archived with a valid manifest")
         try:
             parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
-            parent_file = parent_dir / parent_manifest["file_name"]
-        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            parent_name = parent_manifest["file_name"]
+            if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
+                raise ValueError("unsafe parent file name")
+            parent_file = parent_dir / parent_name
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
             raise MediaArchiveError(f"parent asset {parent_asset_id!r} is not archived with a valid manifest") from exc
         if (parent_manifest.get("project_id") != project_id
                 or parent_manifest.get("shot_id") != shot_id
@@ -155,6 +161,8 @@ def archive_video(
             Path(temp_name).unlink()
 
     return {"video_path": str(video_path), "manifest_path": str(manifest_path),
+            "asset_id": asset_id, "asset_role": asset_role,
+            "parent_asset_id": parent_asset_id, "parent_asset_sha256": parent_asset_sha256,
             "size_bytes": copied, "sha256": sha, "media": media}
 
 
