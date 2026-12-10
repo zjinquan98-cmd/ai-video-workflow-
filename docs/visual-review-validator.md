@@ -221,3 +221,28 @@ The offline worksheet includes a narrow-screen layout at viewport widths up to 6
 The final `human-decisions.json` export validates the required fields first, then asks for explicit confirmation before downloading. The export control is temporarily disabled during the download action to reduce accidental repeated taps. Importing a draft validates it before changing the page; if any current reviewer entries exist, a second confirmation is required before those entries can be overwritten. Cancelling leaves the current form unchanged. This confirmation is an interaction safeguard only; it does not replace command-line schema validation, human-confirmation compilation, visual-review validation, or M07 provenance checks.
 
 These are source-level responsive and interaction safeguards. CI checks generated HTML content and behavior hooks, but does not emulate a real Android browser, test device-specific file-picker/download behavior, or certify actual touch usability. Perform a manual Android check before production use.
+## Temporal video-quality review (motion and cut-boundary evidence)
+
+The still-frame review above covers identity, wardrobe, props, screen direction, eyeline, spatial, lighting and camera continuity. It cannot establish motion coherence or physical plausibility. Use the separate temporal review workflow for those judgments:
+
+```bash
+python -m tools.temporal_review build \
+  --video runs/archive/PROJECT/final.mp4 \
+  --timeline runs/project/edit-timeline.json \
+  --archive-root runs/archive \
+  --output-dir runs/archive/PROJECT/temporal-review
+
+# After a human watches the source video and the ordered evidence page,
+# complete temporal-review-input.json with one assessment per clip,
+# then validate it:
+python -m tools.temporal_review validate \
+  --manifest runs/archive/PROJECT/temporal-review/temporal-review-manifest.json \
+  --review runs/archive/PROJECT/temporal-review/temporal-review-input.json \
+  --output runs/archive/PROJECT/temporal-review/temporal-review-report.json
+```
+
+The evidence page includes five summary frames per clip, a default 0.5-second temporal sampling sequence, and denser 0.1-second sampling within 0.5 seconds of adjacent cuts. The default total temporal sample limit is 5,000 frames; the builder refuses larger plans rather than silently truncating them. Use `--motion-interval`, `--boundary-window`, `--boundary-interval`, or `--max-temporal-frames` only when the review plan requires it.
+
+The human reviewer must explicitly assess six categories for every clip: motion coherence, physical plausibility, temporal stability/flicker, anatomy and geometry stability, prompt adherence, and style fidelity. Every FAIL, BLOCKED or NOT RUN requires a written explanation. A complete PASS is still a reviewer-authored judgment, not an automatic AI verdict. Dense stills are temporal sampling evidence, not a substitute for watching the actual video at normal speed.
+
+Pass all three temporal artifacts to M07 using `--temporal-review-manifest`, `--temporal-review-input`, and `--temporal-review-report`. Release-time validation re-extracts every summary and dense temporal frame from the current final video and approved timeline, verifies all frame/HTML hashes and decodability, and reproduces the human report from the exact input.
