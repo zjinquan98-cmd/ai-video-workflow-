@@ -44,6 +44,13 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertEqual(submit.call_args.args[0], request["prompt"])
         self.assertEqual(submit.call_args.kwargs["aspect_ratio"], "9:16")
 
+    def test_jimeng_rejects_unsupported_options_instead_of_dropping_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("jimeng_visual")
+            request["duration_seconds"] = 10
+            with self.assertRaisesRegex(VideoRoutingError, "does not currently expose"):
+                dispatch_request(request, Path(tmp) / "unsupported.json")
+
     def test_ark_routes_with_platform_specific_option_mapping(self):
         expected = {"platform": "volcengine-ark", "provider_task_id": "a-1", "status": "SUBMITTED"}
         with tempfile.TemporaryDirectory() as tmp, patch(
