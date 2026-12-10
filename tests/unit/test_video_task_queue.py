@@ -133,6 +133,24 @@ class VideoTaskQueueTests(unittest.TestCase):
                     with self.assertRaisesRegex(QueueError, "malformed queue"):
                         _read(path)
 
+    def test_read_rejects_empty_or_impossible_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.json"
+            valid = create_queue(path, [self.request()])
+            invalid_histories = (
+                [],
+                [{"status": "PENDING", "at_utc": "now", "note": "queued"},
+                 {"status": "SUCCEEDED", "at_utc": "now", "note": "impossible"}],
+                [{"status": "FAILED", "at_utc": "now", "note": "wrong current state"}],
+            )
+            for history in invalid_histories:
+                malformed = dict(valid)
+                malformed["tasks"] = [dict(valid["tasks"][0], history=history)]
+                path.write_text(json.dumps(malformed), encoding="utf-8")
+                with self.subTest(history=history):
+                    with self.assertRaisesRegex(QueueError, "malformed queue task"):
+                        _read(path)
+
     def test_read_rejects_invalid_history_and_retry_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "queue.json"

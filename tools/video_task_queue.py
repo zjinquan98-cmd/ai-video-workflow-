@@ -131,7 +131,9 @@ def _read(path: Path) -> dict[str, Any]:
                 or (task["provider_task_id"] is not None and
                     (not isinstance(task["provider_task_id"], str) or not task["provider_task_id"]))
                 or (task["result_path"] is not None and not isinstance(task["result_path"], str))
-                or (task["error"] is not None and not isinstance(task["error"], str))):
+                or (task["error"] is not None and not isinstance(task["error"], str))
+                or ("dispatch_record_path" in task and task["dispatch_record_path"] is not None
+                    and not isinstance(task["dispatch_record_path"], str))):
             raise QueueError(f"malformed queue task #{index}: invalid task field types or values")
         try:
             validate_request(task["request"])
@@ -145,6 +147,9 @@ def _read(path: Path) -> dict[str, Any]:
             raise QueueError(f"malformed queue task #{index}: retryable failure has an ambiguous provider state")
         if task["status"] in {"SUBMITTED", "RUNNING"} and not task["provider_task_id"]:
             raise QueueError(f"malformed queue task #{index}: provider task ID is required in {task['status']}")
+        if not task["history"]:
+            raise QueueError(f"malformed queue task #{index}: history must not be empty")
+        history_statuses: list[str] = []
         for history_index, event in enumerate(task["history"], start=1):
             if (not isinstance(event, dict) or not isinstance(event.get("status"), str)
                     or event["status"] not in STATES or not isinstance(event.get("at_utc"), str)
@@ -152,6 +157,12 @@ def _read(path: Path) -> dict[str, Any]:
                 raise QueueError(
                     f"malformed queue task #{index}: invalid history event #{history_index}"
                 )
+            history_statuses.append(event["status"])
+        if history_statuses[0] != "PENDING" or history_statuses[-1] != task["status"]:
+            raise QueueError(f"malformed queue task #{index}: history does not match task status")
+        for previous, current in zip(history_statuses, history_statuses[1:]):
+            if current not in TRANSITIONS[previous]:
+                raise QueueError(f"malformed queue task #{index}: impossible history transition {previous} -> {current}")
     return data
 
 
