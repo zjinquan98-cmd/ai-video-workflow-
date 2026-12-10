@@ -49,6 +49,13 @@ class MuseHandoffTests(unittest.TestCase):
         self.assertIn("refs/person.png", content)
         self.assertIn("not an API submission", content)
 
+    def test_preserves_prompt_verbatim_when_it_contains_markdown_fences(self):
+        request = self.request()
+        request["prompt"] = "First line with ``` code.\\nSecond line with ~~~ fence.\\nKeep both exactly."
+        content = build_handoff([request])
+        self.assertIn("\\n" + request["prompt"] + "\\n", content)
+        self.assertIn("````text", content)
+
     def test_rejects_non_muse_platform(self):
         request = self.request()
         request["platform"] = "libtv"
