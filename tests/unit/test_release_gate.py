@@ -1,6 +1,8 @@
-"""Unit tests for release gate status aggregation."""
+"""Unit tests for release gate status aggregation and input safety."""
+import tempfile
 import unittest
-from tools.release_gate import aggregate_status
+from pathlib import Path
+from tools.release_gate import aggregate_status, build_release_report, ReleaseGateError
 from tools.validate_artifact import validate
 
 
@@ -26,6 +28,19 @@ class ReleaseGateUnitTests(unittest.TestCase):
 
     def test_unknown_status_fails_closed(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}, {"status":"SKIPPED"}]), "BLOCKED")
+
+    def test_symlink_video_input_is_rejected_before_evidence_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actual = root / "actual.mp4"
+            actual.write_bytes(b"not-used")
+            linked = root / "linked.mp4"
+            linked.symlink_to(actual)
+            with self.assertRaisesRegex(ReleaseGateError, "must not be a symlink"):
+                build_release_report(
+                    linked, root / "continuity.json", root / "frames.json",
+                    root / "review.json", root / "sync.json", root / "qc.json",
+                )
 
     def test_fail_takes_precedence(self):
         self.assertEqual(aggregate_status([
