@@ -354,9 +354,14 @@ class WorkflowEngineTests(unittest.TestCase):
         contracts = root / "contracts"
         contracts.mkdir(parents=True, exist_ok=True)
         source_catalog = self.engine.root / "contracts/module-catalog.json"
-        (contracts / "module-catalog.json").write_text(
-            source_catalog.read_text(encoding="utf-8"), encoding="utf-8"
-        )
+        catalog_text = source_catalog.read_text(encoding="utf-8")
+        (contracts / "module-catalog.json").write_text(catalog_text, encoding="utf-8")
+        catalog = json.loads(catalog_text)
+        for relative_schema in catalog.get("artifact_schemas", {}).values():
+            source_schema = self.engine.root / relative_schema
+            target_schema = root / relative_schema
+            target_schema.parent.mkdir(parents=True, exist_ok=True)
+            target_schema.write_text(source_schema.read_text(encoding="utf-8"), encoding="utf-8")
         return WorkflowEngine(root=root)
 
     def test_content_verification_reads_json_and_reports_schema_coverage(self):
