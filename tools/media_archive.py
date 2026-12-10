@@ -69,6 +69,28 @@ def archive_video(
         raise MediaArchiveError(f"source is not a probeable video: {exc}") from exc
 
     shot_dir = archive_root / project_id / shot_id
+    parent_asset_sha256 = None
+    if parent_asset_id is not None:
+        parent_dir = shot_dir if parent_asset_id == "source" else shot_dir / "assets" / parent_asset_id
+        parent_manifest_path = parent_dir / "media-manifest.json"
+        try:
+            parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
+            parent_file = parent_dir / parent_manifest["file_name"]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            raise MediaArchiveError(f"parent asset {parent_asset_id!r} is not archived with a valid manifest") from exc
+        if (parent_manifest.get("project_id") != project_id
+                or parent_manifest.get("shot_id") != shot_id
+                or parent_manifest.get("asset_id") != parent_asset_id
+                or not parent_file.is_file()
+                or parent_file.is_symlink()):
+            raise MediaArchiveError("parent asset identity or archived file does not match this project/shot")
+        parent_digest = hashlib.sha256()
+        with parent_file.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                parent_digest.update(chunk)
+        parent_asset_sha256 = parent_digest.hexdigest()
+        if parent_asset_sha256 != parent_manifest.get("sha256"):
+            raise MediaArchiveError("parent asset SHA-256 does not match its manifest")
     destination_dir = shot_dir if asset_id == "source" else shot_dir / "assets" / asset_id
     destination_dir.mkdir(parents=True, exist_ok=True)
     video_path = destination_dir / ("source" + source.suffix.lower())
@@ -104,6 +126,7 @@ def archive_video(
             "asset_id": asset_id,
             "asset_role": asset_role,
             "parent_asset_id": parent_asset_id,
+            "parent_asset_sha256": parent_asset_sha256,
             "platform": platform,
             "provider_task_id": provider_task_id,
             "archived_at_utc": datetime.now(timezone.utc).isoformat(),
