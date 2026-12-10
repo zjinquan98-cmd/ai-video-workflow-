@@ -391,6 +391,16 @@ python -m tools.validate_artifact --schema character_motivation_map --input path
 
 For each character, record an external objective, internal need, conscious motivation, fear, beliefs, stakes, constraints, knowledge state, decision logic, conflicts, arc start/target states, and evidence reference. Decision entries must identify the trigger, options genuinely perceived by the character, chosen action, rationale, and expected consequence. The chosen action must belong to the declared perceived options; duplicate decision triggers are rejected. Knowledge entries must be chronologically ordered and identify when and from what source the character learned each fact. These checks enforce traceable decision structure, not psychological truth or dramatic quality; those still require narrative review.
 
+7.4 Machine-Validated Story Concept
+
+When producing a structured `story_concept`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema story_concept --input path/to/story-concept.json
+```
+
+The concept contract records the premise, logline, genre, theme, dramatic question, synopsis, tone, audience, target duration, narrative perspective, emotional promise, production constraints, and evidence reference. The schema rejects empty or materially underdeveloped concept statements and synopsis, invalid duration, and duplicate genre/tone tags. It checks completeness and basic structure only; originality, clarity, emotional force, and feasibility still require human narrative review.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
