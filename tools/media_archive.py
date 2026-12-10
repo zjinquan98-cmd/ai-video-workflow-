@@ -77,6 +77,7 @@ def archive_video(
         raise MediaArchiveError("parent_asset_id must be a safe filesystem identifier")
     if parent_asset_id == asset_id:
         raise MediaArchiveError("asset cannot be its own parent")
+    _reject_symlink_components(source, "source path")
     if source.is_symlink():
         raise MediaArchiveError("source must be an existing regular file, not a symlink")
     source = source.resolve()
