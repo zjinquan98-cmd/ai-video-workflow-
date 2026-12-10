@@ -54,6 +54,7 @@ class ModuleContractTests(unittest.TestCase):
             "audio_review_input": ("audio-review-input.schema.json", {"project_id", "video_asset_id", "video_file_name", "video_sha256", "reviewer_ref", "assessments"}),
             "edited_video": ("edited-video.schema.json", {"project_id", "video_asset_id", "file_name", "file_path", "size_bytes", "sha256"}),
             "export_manifest": ("export-manifest.schema.json", {"project_id", "video_asset_id", "edited_video_artifact_id", "file_name", "sha256", "delivery"}),
+            "release_gate_execution_manifest": ("release-gate-execution-manifest.schema.json", {"project_id", "video_asset_id", "video_sha256", "frame_manifest_path", "visual_review_input_path", "shot_acceptance_dir"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
