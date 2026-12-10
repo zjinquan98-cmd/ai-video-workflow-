@@ -80,13 +80,20 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         # the production function intentionally rejects non-HTTPS media URLs.
         from unittest.mock import patch
         class Response:
+            headers = {}
+            def __init__(self): self.data = b"fake-video-bytes"
             def __enter__(self): return self
             def __exit__(self, *_): pass
-            def read(self): return b"fake-video-bytes"
+            def read(self, size=-1):
+                chunk, self.data = self.data[:size], self.data[size:]
+                return chunk
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp) / "video.mp4"
-            with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+            with patch("adapters.volcengine_video.urlopen", return_value=Response()) as mocked:
                 result = download_video("https://media.example.test/video.mp4", dest, self.env)
+            request = mocked.call_args.args[0]
+            self.assertIsNone(request.get_header("Authorization"),
+                              "Ark bearer token must never be sent to the external media host")
             self.assertTrue(dest.exists())
             self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
             self.assertEqual(len(result["sha256"]), 64)
