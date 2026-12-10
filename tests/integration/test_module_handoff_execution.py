@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from tools.module_executor import execute_module
-from tools.workflow_engine import WorkflowEngine
+from tools.workflow_engine import WorkflowEngine, WorkflowError
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / "contracts" / "module-catalog.json").read_text(encoding="utf-8"))
@@ -303,6 +303,70 @@ class ModuleHandoffExecutionIntegrationTests(unittest.TestCase):
                     {item["artifact_type"] for item in m05_inputs},
                 )
                 self.assertEqual(hashlib.sha256(artifact_path.read_bytes()).hexdigest(), artifact["sha256"])
+
+
+    def test_m04_m05_inputs_reach_m06_and_nonpassing_m06_is_blocked_from_m07(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary)
+            import shutil
+            staged = workspace / "repo-m06"
+            staged.mkdir()
+            shutil.copytree(ROOT / "contracts", staged / "contracts")
+            shutil.copytree(ROOT / "skills", staged / "skills")
+            shutil.copytree(workspace / "m04-output", staged / "m04-output")
+            shutil.copytree(workspace / "m05-output", staged / "m05-output")
+
+            m04_envelope = json.loads((workspace / "m04-output" / "module-envelope.json").read_text(encoding="utf-8"))
+            m05_envelope = json.loads((workspace / "m05-output" / "module-envelope.json").read_text(encoding="utf-8"))
+            required_by_producer = {
+                "M04": {"video_prompt_package", "timed_shot_instruction", "cross_shot_continuity_sequence"},
+                "M05": {"audio_cue_sheet", "audio_asset", "sync_reference_set", "audio_mix_spec"},
+            }
+            m06_inputs = []
+            for producer_id, envelope in (("M04", m04_envelope), ("M05", m05_envelope)):
+                handoff = WorkflowEngine(root=staged).check_handoff(envelope, "M06")
+                self.assertEqual(handoff["status"], "PASS")
+                required = required_by_producer[producer_id]
+                self.assertEqual(set(handoff["required_artifact_types"]), required)
+                available = {item["artifact_type"]: item for item in envelope["artifacts"]}
+                self.assertTrue(required.issubset(available))
+                for artifact_type in sorted(required):
+                    item = available[artifact_type]
+                    m06_inputs.append({
+                        "artifact_id": item["artifact_id"],
+                        "artifact_type": item["artifact_type"],
+                        "version": item["version"],
+                        "source_module_id": item["source_module_id"],
+                        "source_task_id": item["source_task_id"],
+                        "content_ref": f"{producer_id.lower()}-output/{item['content_ref']}",
+                        "media_type": item["media_type"],
+                    })
+
+            adapter = workspace / "nonpassing_m06_adapter.py"
+            write_synthetic_adapter(adapter)
+            adapter.write_text(
+                adapter.read_text(encoding="utf-8").replace('"status": "PASS",', '"status": "NOT RUN",'),
+                encoding="utf-8",
+            )
+            result = execute_module(
+                request_for("M06", "task-m06-not-run", m06_inputs),
+                [__import__("sys").executable, str(adapter)],
+                workspace / "m06-output",
+                repo_root=staged,
+            )
+            self.assertEqual(result["status"], "NOT RUN")
+            m06_envelope = json.loads(
+                (workspace / "m06-output" / "module-envelope.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                {item["artifact_type"] for item in m06_envelope["input_artifacts"]},
+                required_by_producer["M04"] | required_by_producer["M05"],
+            )
+            self.assertEqual(len(m06_envelope["input_artifacts"]), 7)
+
+            # The catalog's M06 -> M07 route must refuse an unvalidated edit.
+            with self.assertRaisesRegex(WorkflowError, "producer status is NOT RUN"):
+                WorkflowEngine(root=staged).check_handoff(m06_envelope, "M07")
 
 
 if __name__ == "__main__":
