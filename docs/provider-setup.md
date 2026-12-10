@@ -161,3 +161,27 @@ Meta's consumer Muse agent and Meta Model API are separate surfaces. The Model A
 
 Official references: [Meta Muse agent](https://ai.meta.com/muse/), [Meta Model API](https://dev.meta.ai/docs/overview), [Muse Video announcement](https://ai.meta.com/blog/introducing-muse-image-muse-video-msl).
 
+## Multimodal AI visual-review assistant (explicit image transmission)
+
+The optional vision adapter reuses `AI_VIDEO_API_BASE_URL`, `AI_VIDEO_API_KEY`, `AI_VIDEO_MODEL`, and `AI_VIDEO_TIMEOUT_SECONDS`. Configure a model that explicitly supports image input on the selected OpenAI-compatible endpoint. A text-only model is not sufficient.
+
+Check the redacted configuration without network access:
+
+```bash
+python -m adapters.openai_compatible_vision_review --check-config
+```
+
+After compiling the visual-review packet and obtaining the exact frame images beside it, explicitly submit them:
+
+```bash
+python -m adapters.openai_compatible_vision_review \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --output runs/archive/PROJECT/video/vision-candidate-findings.json \\
+  --submit
+```
+
+**Privacy and cost boundary:** `--submit` is mandatory. When invoked, the adapter transmits the actual JPEG frame bytes (as base64 image data) and the associated continuity context to the configured provider endpoint. The endpoint may be OpenAI, OpenRouter, or another compatible service selected in local environment configuration. Do not use an endpoint unless you trust its data handling and understand its billing. CI uses only a local HTTP mock and never sends frames to a live provider.
+
+Before transmission, the adapter re-checks safe in-directory filenames, non-symlink status, file size, SHA-256, actual JPEG decoding, and decoded dimensions. One request is limited to 8 frames, 4 MiB per frame, and 20 MiB total image bytes. If the selected model does not support vision, the provider may reject the request; configuration checks do not prove model capability or account entitlement.
+
+The response is schema-checked candidate findings only. It cannot issue PASS/FAIL or approve release. Use the human-confirmation worksheet and existing visual-review validator afterward. The adapter does not modify the human review input and does not bypass M07.
