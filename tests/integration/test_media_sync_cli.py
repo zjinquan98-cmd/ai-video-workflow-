@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 from tools.media_frame_sampler import probe_frame, FrameSamplerError
+from tools.media_archive import archive_video
+from tools.shot_media_acceptance import evaluate_shot_media, write_acceptance_report
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -153,23 +155,27 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
         acceptance_root = self.directory / "shot-acceptance"
-        video_hash = __import__("hashlib").sha256(self.video.read_bytes()).hexdigest()
         for shot_id in ("SH01", "SH02"):
-            shot_dir = acceptance_root / shot_id
-            shot_dir.mkdir(parents=True)
-            archived_shot = shot_dir / "source.mp4"
-            archived_shot.write_bytes(self.video.read_bytes())
-            (shot_dir / "shot-acceptance.json").write_text(json.dumps({
-                "report_version": "1.0.0",
+            archived = archive_video(
+                self.video, acceptance_root, "continuity-demo", shot_id, "muse"
+            )
+            request = {
                 "project_id": "continuity-demo",
                 "shot_id": shot_id,
                 "platform": "muse",
-                "archive_sha256": video_hash,
-                "archive_video_path": str(archived_shot),
-                "status": "PASS",
-                "scope": "metadata-only",
-                "checks": []
-            }), encoding="utf-8")
+                "aspect_ratio": "4:3",
+                "generate_audio": True,
+                "duration_seconds": 2.0,
+            }
+            acceptance = evaluate_shot_media(request, archived)
+            self.assertEqual(acceptance["status"], "PASS")
+            self.assertEqual(
+                {item["name"]: item["status"] for item in acceptance["checks"]},
+                {"aspect_ratio": "PASS", "audio_stream": "PASS", "duration_observation": "INFO"},
+            )
+            write_acceptance_report(
+                acceptance, Path(archived["manifest_path"]).with_name("shot-acceptance.json")
+            )
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
