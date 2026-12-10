@@ -225,15 +225,30 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertIn("character_continuity_sequence", result["required_artifact_types"])
 
 
-    def test_audio_to_video_prompt_native_audio_handoff_passes(self):
-        result = self.engine.check_handoff(audio_envelope(), "M04")
+    def test_conditional_audio_to_video_prompt_handoff_blocks_without_context(self):
+        with self.assertRaisesRegex(WorkflowError, "native_audio_generation=true"):
+            self.engine.check_handoff(audio_envelope(), "M04")
+
+    def test_conditional_audio_to_video_prompt_handoff_blocks_for_post_produced_audio(self):
+        with self.assertRaisesRegex(WorkflowError, "native_audio_generation=true"):
+            self.engine.check_handoff(
+                audio_envelope(), "M04", context={"native_audio_generation": False}
+            )
+
+    def test_audio_to_video_prompt_native_audio_handoff_passes_when_explicitly_enabled(self):
+        result = self.engine.check_handoff(
+            audio_envelope(), "M04", context={"native_audio_generation": True}
+        )
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["required_artifact_types"], ["audio_cue_sheet"])
+        self.assertEqual(result["conditions_satisfied"], {"native_audio_generation": True})
 
     def test_audio_to_video_prompt_handoff_requires_cue_sheet(self):
         envelope = audio_envelope(["dialogue_track_plan", "sync_reference_set"])
         with self.assertRaisesRegex(WorkflowError, "audio_cue_sheet"):
-            self.engine.check_handoff(envelope, "M04")
+            self.engine.check_handoff(
+                envelope, "M04", context={"native_audio_generation": True}
+            )
 
     def test_undeclared_edge_is_rejected(self):
         with self.assertRaisesRegex(WorkflowError, "no catalog handoff"):
