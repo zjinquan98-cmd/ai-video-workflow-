@@ -185,6 +185,8 @@ python -m tools.video_task_queue create \\
 The compiler requires both M04 and M05 `PASS` envelopes, exactly one declared visual manifest and one M05 `shot_audio_context` artifact, payloads contained within their respective task output directories, and matching artifact SHA-256 values. It validates every shot and all eight visual continuity fields, requires the M05 shot-ID set to match exactly, merges approved per-shot sound/synchronization notes and cue IDs, adds the combined contract to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The full workflow runner is not yet automatically chained to this builder; this is a verified artifact-to-queue handoff command, not an automatic M01–M07-to-provider pipeline.
 
 
+The M04-to-M05 catalog handoff now passes the exact `video_generation_requests` shot set into M05. M05 must return a matching `shot_audio_context` artifact; missing or extra shot IDs block queue creation.
+
 The workflow runner can perform this local-only queue stage after the configured M01–M07 module sequence:
 
 ```bash
