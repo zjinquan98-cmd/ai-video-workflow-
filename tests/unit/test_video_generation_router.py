@@ -44,10 +44,17 @@ class VideoGenerationRouterTests(unittest.TestCase):
         ) as submit:
             request = self.request("jimeng_visual")
             request["aspect_ratio"] = "9:16"
-            record = dispatch_request(request, Path(tmp) / "jimeng.json")
+            record = dispatch_request(request, Path(tmp) / "jimeng.json", allow_live_submit=True)
         self.assertEqual(record["result"], expected)
         self.assertEqual(submit.call_args.args[0], request["prompt"])
         self.assertEqual(submit.call_args.kwargs["aspect_ratio"], "9:16")
+        self.assertTrue(submit.call_args.kwargs["allow_live_submit"])
+
+    def test_direct_provider_routes_require_explicit_live_submit_opt_in(self):
+        for platform in ("jimeng_visual", "volcengine_ark"):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(VideoRoutingError, "live provider submission is disabled"):
+                    dispatch_request(self.request(platform), Path(tmp) / "blocked.json")
 
     def test_jimeng_rejects_unsupported_options_instead_of_dropping_them(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,7 +70,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
         ) as submit:
             request = self.request("volcengine_ark")
             request.update({"duration_seconds": 5, "aspect_ratio": "16:9", "generate_audio": True})
-            record = dispatch_request(request, Path(tmp) / "ark.json")
+            record = dispatch_request(request, Path(tmp) / "ark.json", allow_live_submit=True)
         self.assertEqual(record["result"], expected)
         self.assertEqual(submit.call_args.args[1], {"ratio": "16:9", "duration": 5, "generate_audio": True})
 
