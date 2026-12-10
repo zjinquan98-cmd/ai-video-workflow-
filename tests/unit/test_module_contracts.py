@@ -60,6 +60,18 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
 
+    def test_workflow_run_plan_and_report_schemas_are_valid(self):
+        from jsonschema import Draft202012Validator
+        for filename in ("workflow-run-plan.schema.json", "workflow-run-report.schema.json"):
+            schema = json.loads((ROOT / "contracts" / filename).read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema)
+        from tools.validate_artifact import validate
+        example = {
+            "plan_version":"1.0.0","workflow_id":"wf001","project_id":"p1",
+            "tasks":[{"task_id":"t1","module_id":"M01","module_version":"1.0.0","user_instruction":"Create story."}]
+        }
+        self.assertEqual(validate("workflow_run_plan", example), [])
+
     def test_module_execution_request_schema_is_valid_and_registered(self):
         from jsonschema import Draft202012Validator
         schema = json.loads((ROOT / "contracts" / "module-execution-request.schema.json").read_text(encoding="utf-8"))
