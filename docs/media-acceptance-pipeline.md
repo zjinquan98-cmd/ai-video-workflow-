@@ -112,6 +112,8 @@ python -m tools.release_gate \
   --visual-review-input acceptance-run/visual-review-input.json \
   --media-sync-report acceptance-run/media-sync-report.json \
   --technical-qc-report acceptance-run/media-technical-qc-report.json \
+  --audio-review-input acceptance-run/audio-review-input.json \
+  --audio-review-report acceptance-run/audio-review-report.json \
   --shot-acceptance-dir path/to/project-archive \
   --output acceptance-run/release-gate-report.json
 
