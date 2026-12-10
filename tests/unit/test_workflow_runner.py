@@ -161,7 +161,7 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "    if item['artifact_type']=='audio_review_report': payloads[item['artifact_id']]=audio_report\n"
                 "    if item['artifact_type']=='release_gate_report': payloads[item['artifact_id']]=gate_report\n"
                 "env={'schema_version':'1.0.0','project_id':req['project_id'],"
-                "'task_id':req['task_id'],'module_id':module,'status':'PASS',"
+                "'task_id':req['task_id'],'module_id':module,'status':('BLOCKED' if module=='M07' else 'PASS'),"
                 "'contract_version':data['contract_version'],'module_version':req['module_version'],"
                 "'input_artifacts':req['input_artifacts'],'artifacts':artifacts,'decisions':[],"
                 "'warnings':[],'errors':[],'validation_results':[{'check_id':'fixture-adapter',"
@@ -174,11 +174,12 @@ class WorkflowRunnerTests(unittest.TestCase):
             output = root / "seven-module-output"
             report = run_workflow(plan, ["python", str(adapter)], output, repo_root=ROOT)
 
-            self.assertEqual(report["status"], "PASS", report["tasks"])
+            self.assertEqual(report["status"], "BLOCKED", report["tasks"])
             self.assertEqual(report["task_count"], 7)
-            self.assertEqual(report["pass_count"], 7)
-            self.assertEqual(report["blocked_count"], 0)
+            self.assertEqual(report["pass_count"], 6)
+            self.assertEqual(report["blocked_count"], 1)
             self.assertEqual(report["not_run_count"], 0)
+            self.assertIn("BLOCKED", report["tasks"][-1]["details"])
 
             expected_modules = [f"M0{i}" for i in range(1, 8)]
             self.assertEqual([item["module_id"] for item in report["tasks"]], expected_modules)
@@ -186,7 +187,9 @@ class WorkflowRunnerTests(unittest.TestCase):
                 task_dir = output / task["task_id"]
                 envelope = json.loads((task_dir / "module-envelope.json").read_text(encoding="utf-8"))
                 record = json.loads((task_dir / "execution-record.json").read_text(encoding="utf-8"))
-                self.assertEqual(envelope["status"], "PASS")
+                expected_status = "BLOCKED" if task["module_id"] == "M07" else "PASS"
+                self.assertEqual(envelope["status"], expected_status)
+                self.assertEqual(record["status"], expected_status)
                 self.assertEqual(record["scope"].split(".")[0], "External adapter process execution")
                 self.assertTrue(all((task_dir / item["content_ref"]).is_file() for item in envelope["artifacts"]))
 
