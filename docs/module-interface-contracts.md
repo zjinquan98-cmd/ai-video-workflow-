@@ -79,6 +79,10 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 
 M07 receives a typed evidence handoff from every production module, in addition to test cases, source assets, execution logs, and supporting evidence. The validation module must preserve provenance rather than flattening away source versions.
 
+### Conditional native-audio prompt revision
+
+The normal production dependency is M04 timed visual prompt instructions → M05 audio design. M05 finalizes cue timing against those shot instructions. If (and only if) the chosen generator is expected to create native audio from the prompt, M05 may return its approved `audio_cue_sheet` to M04 for a controlled final prompt revision. This is an additional catalog-declared M05 → M04 handoff, not a requirement for post-produced audio. M04 may incorporate only cues compatible with the verified model/interface; it must preserve story-owned dialogue wording, M02 voice identity, and approved visual/timing decisions. The revised M04 package increments its version and records the M05 artifact in `input_artifacts`. If the cue sheet changes after that revision, repeat the revision/approval loop; do not silently overwrite either artifact.
+
 ## 6. Interface rules
 
 1. **Upstream authority:** downstream modules may recommend changes but may not silently overwrite approved upstream decisions.
