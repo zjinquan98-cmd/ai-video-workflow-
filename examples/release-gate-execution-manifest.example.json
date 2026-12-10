@@ -1,0 +1,19 @@
+{
+  "manifest_version": "1.0.0",
+  "project_id": "REPLACE_PROJECT_ID",
+  "video_asset_id": "REPLACE_M06_VIDEO_ASSET_ID",
+  "video_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "frame_manifest_path": "runs/PROJECT_ID/acceptance/frame-evidence/frame-evidence-manifest.json",
+  "visual_review_input_path": "runs/PROJECT_ID/acceptance/visual-review-input.json",
+  "visual_review_report_path": "runs/PROJECT_ID/acceptance/visual-review-report.json",
+  "media_sync_report_path": "runs/PROJECT_ID/acceptance/media-sync-report.json",
+  "technical_qc_report_path": "runs/PROJECT_ID/acceptance/media-technical-qc-report.json",
+  "frame_sample_plan_path": "runs/PROJECT_ID/acceptance/frame-sample-plan.json",
+  "asset_archive_dir": "runs/archive/PROJECT_ID",
+  "render_receipt_path": "runs/PROJECT_ID/render-receipt.json",
+  "source_render_comparison_path": "runs/PROJECT_ID/source-render-frame-comparison.json",
+  "temporal_review_manifest_path": "runs/PROJECT_ID/temporal-review/temporal-review-manifest.json",
+  "temporal_review_input_path": "runs/PROJECT_ID/temporal-review/temporal-review-input.json",
+  "temporal_review_report_path": "runs/PROJECT_ID/temporal-review/temporal-review-report.json",
+  "shot_acceptance_dir": "runs/archive/PROJECT_ID"
+}
