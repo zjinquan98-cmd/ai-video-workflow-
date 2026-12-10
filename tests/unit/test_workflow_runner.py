@@ -89,7 +89,7 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "audio_video_sync_perceived",
             ]
             audio_input_payload = {
-                "project_id": "project001", "video_asset_id": "video001",
+                "project_id": plan["project_id"], "video_asset_id": "video001",
                 "video_file_name": "fixture-final.mp4", "video_sha256": "a" * 64,
                 "audio_stream_ordinal": 0, "reviewer_ref": "synthetic-reviewer-fixture",
                 "reviewed_at_utc": "2026-12-10T12:00:00+00:00",
