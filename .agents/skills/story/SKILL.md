@@ -381,6 +381,16 @@ python -m tools.validate_artifact --schema scene_breakdown --input path/to/scene
 
 Each scene must declare its location, time context, characters, objectives, conflict, key actions, emotional progression, beginning and ending states, narrative function, causal predecessor references, and evidence reference. IDs and sequence numbers must be unique and contiguous; causal predecessors must resolve to earlier scenes. A scene with no state change must be explicitly classified as a transition or other, rather than silently presented as a major dramatic beat. Machine validation checks internal consistency, not artistic merit or whether the referenced evidence genuinely supports the scene.
 
+7.3 Machine-Validated Character Motivation Map
+
+When producing a structured `character_motivation_map`, validate it with:
+
+```bash
+python -m tools.validate_artifact --schema character_motivation_map --input path/to/character-motivation-map.json
+```
+
+For each character, record an external objective, internal need, conscious motivation, fear, beliefs, stakes, constraints, knowledge state, decision logic, conflicts, arc start/target states, and evidence reference. Decision entries must identify the trigger, options genuinely perceived by the character, chosen action, rationale, and expected consequence. The chosen action must belong to the declared perceived options; duplicate decision triggers are rejected. Knowledge entries must be chronologically ordered and identify when and from what source the character learned each fact. These checks enforce traceable decision structure, not psychological truth or dramatic quality; those still require narrative review.
+
 8. Output Status
 
 Every completed story-design task must report one of these statuses:
