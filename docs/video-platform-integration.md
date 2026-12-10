@@ -163,3 +163,22 @@ python -m tools.video_task_worker poll \
 ```
 
 Polling queries an existing provider task; it does not submit a new generation. On provider success, the worker downloads the HTTPS media URL, archives the original file, probes its streams, computes SHA-256, and only then marks the queue item `SUCCEEDED`. A queued/running provider task remains non-terminal. Muse/LibTV remain external-agent handoffs and are completed by attaching the actual resulting file path through the queue's explicit transition command.
+
+
+## M04-to-queue compilation (continuity-preserving)
+
+M04 now declares one additional artifact type, `video_generation_requests`, using `contracts/video-generation-manifest.schema.json`. Each shot must carry a canonical prompt and explicit character identity/state, wardrobe/accessories, prop ownership/state, spatial blocking, camera/lens/movement, lighting/exposure, audio/synchronization, and continuity constraints. The manifest is not an unstructured prompt list: its schema rejects missing fields and unknown keys.
+
+After the M04 module has actually executed and written its output envelope and artifact payload, compile it into the queue's normalized request array:
+
+```bash
+python -m tools.shot_request_builder \\
+  --m04-envelope runs/<workflow>/<m04-task>/module-envelope.json \\
+  --output runs/<workflow>/video-generation-requests.json
+
+python -m tools.video_task_queue create \\
+  --requests runs/<workflow>/video-generation-requests.json \\
+  --queue runs/<workflow>/video-queue.json
+```
+
+The compiler requires an M04 `PASS` envelope, exactly one declared `video_generation_requests` artifact, a payload contained within the M04 task output directory, and a matching artifact SHA-256. It validates every shot and all eight continuity fields, adds those constraints to the provider-facing prompt, and retains the structured context in the request record. This compilation is local-only: it does not submit paid jobs. The queue worker still requires explicit live-submit authorization for direct 即梦/Ark API calls. The full workflow runner is not yet automatically chained to this builder; this is a verified artifact-to-queue handoff command, not an automatic M01–M07-to-provider pipeline.
