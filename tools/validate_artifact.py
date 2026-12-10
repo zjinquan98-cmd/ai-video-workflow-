@@ -34,6 +34,7 @@ SCHEMAS = {
     "causal_chain": ROOT / "contracts/causal-chain.schema.json",
     "narrative_outline": ROOT / "contracts/narrative-outline.schema.json",
     "scene_breakdown": ROOT / "contracts/scene-breakdown.schema.json",
+    "character_motivation_map": ROOT / "contracts/character-motivation-map.schema.json",
 }
 
 
@@ -150,6 +151,37 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"scenes[{index}] must describe a meaningful state change or use transition/other")
         if scenes and scenes[0].get("causal_predecessor_scene_ids"):
             errors.append("first scene cannot have an in-document predecessor")
+
+    elif schema_name == "character_motivation_map":
+        characters = data.get("characters", [])
+        character_ids = [item.get("character_id") for item in characters if isinstance(item, dict)]
+        if len(character_ids) != len(set(character_ids)):
+            errors.append("character_id values must be unique")
+        for index, character in enumerate(characters):
+            if not isinstance(character, dict):
+                continue
+            decisions = character.get("decision_logic", [])
+            triggers = [item.get("trigger") for item in decisions if isinstance(item, dict)]
+            if len(triggers) != len(set(triggers)):
+                errors.append(f"characters[{index}] decision triggers must be unique; merge duplicate decision entries")
+            for decision_index, decision in enumerate(decisions):
+                if not isinstance(decision, dict):
+                    continue
+                options = decision.get("perceived_options", [])
+                chosen = decision.get("chosen_action")
+                if options and chosen not in options:
+                    errors.append(
+                        f"characters[{index}].decision_logic[{decision_index}] chosen_action "
+                        "must be one of the character's perceived_options"
+                    )
+            knowledge = character.get("knowledge_state", [])
+            knowledge_sequences = [
+                item.get("known_from_sequence") for item in knowledge if isinstance(item, dict)
+            ]
+            if knowledge_sequences != sorted(knowledge_sequences):
+                errors.append(f"characters[{index}] knowledge_state must be ordered by known_from_sequence")
+            if len(knowledge_sequences) != len(set(knowledge_sequences)):
+                errors.append(f"characters[{index}] knowledge_state known_from_sequence values must be unique")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
