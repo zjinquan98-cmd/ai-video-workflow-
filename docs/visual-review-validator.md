@@ -212,3 +212,12 @@ python -m tools.validate_artifact \\
 ```
 
 The schema deliberately permits empty reviewer identity, blank dispositions, and blank category statuses because a draft may be incomplete. It still requires version 1, all three evidence hashes, project/video identity, a save timestamp, and the complete eight-category structure for each included frame. Passing this schema check means only that the partial draft is structurally valid; it does not mean the review is complete, and it cannot replace `visual-review-human-decisions.schema.json` or the human-confirmation compiler.
+
+
+## Mobile browser usability and accidental-action safeguards
+
+The offline worksheet includes a narrow-screen layout at viewport widths up to 640 CSS pixels: a single-column reviewer form, compact cards, responsive evidence images, 16px form controls to avoid mobile browser auto-zoom, and touch targets with a 44px minimum height. The header provides a quick-jump selector for the reviewer section, candidate findings, unobservable items, the frame section, and each individual frame. Smooth scrolling is disabled when the operating system requests reduced motion.
+
+The final `human-decisions.json` export validates the required fields first, then asks for explicit confirmation before downloading. The export control is temporarily disabled during the download action to reduce accidental repeated taps. This confirmation is an interaction safeguard only; it does not replace command-line schema validation, human-confirmation compilation, visual-review validation, or M07 provenance checks.
+
+These are source-level responsive and interaction safeguards. CI checks generated HTML content and behavior hooks, but does not emulate a real Android browser, test device-specific file-picker/download behavior, or certify actual touch usability. Perform a manual Android check before production use.
