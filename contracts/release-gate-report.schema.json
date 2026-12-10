@@ -104,7 +104,8 @@
               "technical_media_qc",
               "shot_media_acceptance",
               "render_provenance",
-              "source_render_frame_comparison"
+              "source_render_frame_comparison",
+              "temporal_video_quality_review"
             ]
           },
           "status": {
