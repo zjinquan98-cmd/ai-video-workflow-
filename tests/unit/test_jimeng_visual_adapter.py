@@ -81,6 +81,27 @@ class JimengVisualAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(JimengAdapterError, "task_id"):
             query_video("../bad", self.env, factory)
 
+    def test_rejects_boolean_seed_and_non_string_ratio(self):
+        service = FakeVisualService([])
+        factory = self.factory_for(service)
+        with self.assertRaisesRegex(JimengAdapterError, "seed"):
+            submit_video("test", seed=True, environ=self.env, service_factory=factory, allow_live_submit=True)
+        with self.assertRaisesRegex(JimengAdapterError, "aspect_ratio"):
+            submit_video("test", aspect_ratio=["16:9"], environ=self.env, service_factory=factory, allow_live_submit=True)
+
+    def test_rejects_symlinked_first_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "real.png"
+            target.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nimage-data")
+            link = root / "linked.png"
+            link.symlink_to(target)
+            service = FakeVisualService([])
+            with self.assertRaisesRegex(JimengAdapterError, "reference image not found"):
+                submit_video("test", image_path=link, environ=self.env,
+                             service_factory=self.factory_for(service), allow_live_submit=True)
+            self.assertIsNone(service.submitted)
+
     def test_config_redacts_ak_and_sk(self):
         result = sanitized_config(self.env)
         rendered = json.dumps(result)
