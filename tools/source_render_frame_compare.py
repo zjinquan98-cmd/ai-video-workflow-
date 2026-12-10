@@ -275,50 +275,6 @@ def verify_source_render_comparison(
     }
 
 
-def verify_source_render_comparison(
-    manifest_path: Path,
-    video_path: Path,
-    timeline_path: Path,
-    archive_root: Path,
-) -> dict[str, Any]:
-    if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise SourceRenderComparisonError("comparison manifest must be an existing regular non-symlink file")
-    try:
-        recorded = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise SourceRenderComparisonError(f"cannot read comparison manifest: {exc}") from exc
-    errors = validate_artifact("source_render_frame_comparison", recorded)
-    if errors:
-        raise SourceRenderComparisonError("comparison manifest contract invalid: " + "; ".join(errors))
-    if recorded["rendered_video_file_name"] != video_path.name:
-        raise SourceRenderComparisonError("comparison manifest references a different final video filename")
-    with tempfile.TemporaryDirectory(prefix="source-render-recheck-") as temporary:
-        rebuilt = build_source_render_comparison(
-            video_path, timeline_path, archive_root, Path(temporary) / "rebuilt"
-        )
-    stable_fields = (
-        "project_id", "timeline_id", "timeline_version", "timeline_sha256",
-        "rendered_video_file_name", "rendered_video_sha256",
-        "source_clip_count", "pair_count", "pairs",
-    )
-    changed = [
-        field for field in stable_fields
-        if recorded.get(field) != rebuilt.get(field)
-    ]
-    if changed:
-        raise SourceRenderComparisonError(
-            "paired source/render evidence is stale or altered: " + ", ".join(changed)
-        )
-    return {
-        "status": "PASS",
-        "project_id": rebuilt["project_id"],
-        "timeline_sha256": rebuilt["timeline_sha256"],
-        "video_sha256": rebuilt["rendered_video_sha256"],
-        "source_clip_count": rebuilt["source_clip_count"],
-        "pair_count": rebuilt["pair_count"],
-    }
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path)
