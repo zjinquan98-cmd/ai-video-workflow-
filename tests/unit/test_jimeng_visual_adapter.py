@@ -55,7 +55,7 @@ class JimengVisualAdapterTests(unittest.TestCase):
         result = query_video("task-1", self.env, self.factory_for(service))
         self.assertEqual(result["status"], "SUCCEEDED")
         self.assertEqual(result["video_url"], "https://media.example.test/v.mp4")
-        self.assertEqual(service.queried, {"req_key": "jimeng_ti2v_v30_pro", "task_id": "task-1"})
+        self.assertEqual(service.queried, {"req_key": "jimeng-test-enabled", "task_id": "task-1"})
 
     def test_wait_polls_to_terminal_state(self):
         service = FakeVisualService([
