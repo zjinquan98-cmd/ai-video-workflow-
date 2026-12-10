@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from adapters.jimeng_visual import (
-    JimengAdapterError, query_video, sanitized_config, submit_video, wait_video,
+    JimengAdapterError, download_video, query_video, sanitized_config, submit_video, wait_video,
 )
 
 
@@ -111,6 +111,26 @@ class JimengVisualAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(JimengAdapterError, "task_id"):
             submit_video("test", environ=self.env,
                          service_factory=self.factory_for(missing_id), allow_live_submit=True)
+
+    def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
+        from unittest.mock import patch
+        from urllib.error import URLError
+        class InterruptedResponse:
+            headers = {}
+            def __init__(self): self.calls = 0
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                self.calls += 1
+                if self.calls == 1: return b"partial-video"
+                raise URLError("connection reset")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "video.mp4"
+            with patch("adapters.jimeng_visual.urlopen", return_value=InterruptedResponse()):
+                with self.assertRaisesRegex(JimengAdapterError, "download failed"):
+                    download_video("https://media.example.test/video.mp4", dest)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
 
     def test_config_redacts_ak_and_sk(self):
         result = sanitized_config(self.env)
