@@ -146,6 +146,26 @@ class KlingVideoAdapterTests(unittest.TestCase):
             self.assertIsNone(call.call_args.args[0].get_header("Authorization"))
             self.assertEqual(result["sha256"],hashlib.sha256(payload).hexdigest())
 
+    def test_download_rejects_empty_body_and_oversized_content_length(self):
+        class Response:
+            def __init__(self, headers): self.headers = headers
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1): return b""
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            with patch("adapters.kling_video.urlopen",return_value=Response({})):
+                with self.assertRaisesRegex(KlingAdapterError,"empty"):
+                    download_video("https://media.example/empty.mp4",dest,self.env())
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name+".part").exists())
+            with patch("adapters.kling_video.urlopen",return_value=Response(
+                    {"Content-Length":str(500*1024*1024+1)})):
+                with self.assertRaisesRegex(KlingAdapterError,"500 MiB"):
+                    download_video("https://media.example/large.mp4",dest,self.env())
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name+".part").exists())
+
     def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
         from urllib.error import URLError
         class InterruptedResponse:
