@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #269](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013)  
-**Verified commit:** `30f9afee4c948a900c94097580256cf5e2ae9fe7`
+**Latest verified CI run:** [Run #271](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410)  
+**Verified commit:** `c5841c54461685bbcedea16a91d0f929ff87289f`
 
 ## Implemented
 
@@ -14,7 +14,7 @@
   - Validates returned envelope identity, module output types, input provenance, module version, and PASS evidence.
   - Persists structured output payloads, rewrites content references, computes SHA-256 hashes, and writes an execution record.
   - Protects existing output directories and does not store adapter environment variables or credentials.
-  - Includes `adapters/openai_compatible_chat.py` for OpenAI-compatible Chat Completions endpoints, a placeholder-only `.env.example`, `.gitignore` protection, and a redacted `--check-config` command. CI uses a local HTTP mock; no live provider credentials or requests have been used.
+  - Includes `adapters/openai_compatible_chat.py` for OpenAI-compatible Chat Completions endpoints, a placeholder-only `.env.example`, `.gitignore` protection, and a redacted `--check-config` command. CI verifies JSON-mode requests, bearer auth, optional OpenRouter attribution headers, and safe config display through a local HTTP mock; no live provider credentials or requests have been used.
 - Provider-neutral external module executor: `tools/module_executor.py`.
   - Loads the canonical skill instructions and declared input artifact contents.
   - Invokes a configured external adapter using an explicit argv array (no shell).
@@ -55,14 +55,14 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #269 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #269 |
-| Continuity engine, merger, and routing tests | PASS | Run #269 |
-| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #269 |
-| Complete unit suite | PASS — 154 tests | [Run #48461093013](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461093013](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461093013) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #269 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.479 seconds | Run #269 |
+| Seven skill copies synchronized | PASS | Run #271 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #271 |
+| Continuity engine, merger, and routing tests | PASS | Run #271 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #271 |
+| Complete unit suite | PASS — 156 tests | [Run #48461338410](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461338410](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461338410) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #271 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.139 seconds | Run #271 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
