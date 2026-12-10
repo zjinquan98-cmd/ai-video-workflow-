@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from adapters.volcengine_video import (
-    VideoAdapterError, download_video, query_video, sanitized_config, submit_video,
+    VideoAdapterError, download_video, query_video, sanitized_config, submit_video, wait_video,
 )
 
 
@@ -97,6 +97,21 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
             self.assertTrue(dest.exists())
             self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
             self.assertEqual(len(result["sha256"]), 64)
+
+    def test_wait_polls_until_success_and_stops(self):
+        from unittest.mock import patch
+        queued = {"status": "RUNNING", "provider_task_id": "task-123"}
+        done = {"status": "SUCCEEDED", "provider_task_id": "task-123"}
+        with patch("adapters.volcengine_video.query_video", side_effect=[queued, done]) as query, \
+             patch("adapters.volcengine_video.time.sleep"):
+            result = wait_video("task-123", poll_interval_seconds=0.01,
+                                max_wait_seconds=1, environ=self.env)
+        self.assertEqual(result["status"], "SUCCEEDED")
+        self.assertEqual(query.call_count, 2)
+
+    def test_wait_rejects_nonpositive_limits(self):
+        with self.assertRaisesRegex(VideoAdapterError, "must be positive"):
+            wait_video("task-123", poll_interval_seconds=0, environ=self.env)
 
     def test_config_output_redacts_secret(self):
         result = sanitized_config(self.env)
