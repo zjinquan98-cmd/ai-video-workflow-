@@ -896,3 +896,21 @@ If validation returns FAIL or INCOMPLETE, stop the handoff and repair the source
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M04` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+## Creator-first operating mode
+
+This is the primary creator-facing compiler. Its default output is a complete, copy-ready prompt in the user's requested language (Chinese by default when the user is communicating in Chinese), not a report about how the prompt was constructed.
+
+- Preserve the user's concept and approved story. Do not silently add plot events, dialogue, characters, visual styles, or actions.
+- Use a right-sized workflow: a simple single-shot request gets a concise prompt; a multi-shot or continuity-sensitive request gets the full story, character, blocking, camera, lighting, physical-action, timeline, audio, and continuity treatment.
+- Organize timecoded actions so every phase has a clear starting state, observable action, contact/result where relevant, and ending state. Durations must add up to the requested clip length.
+- Lock recurring character identity separately from changing costume, prop, expression, and physical state. Track who holds each object and where it ends up.
+- Describe camera position and movement concretely. Keep movement physically feasible and consistent with screen direction, eyelines, and spatial anchors.
+- Include sound only when supported by the request or creative intent. Attribute dialogue to a specific speaker; align important Foley with visible contact/action. Do not claim lip-sync or audio synchronization is guaranteed by prompt wording.
+- Adapt wording to the named model and its documented/current capabilities when known. Separate universal creative intent from model-specific syntax or limitations. If model/version is unknown, avoid invented capability claims and provide a broadly compatible prompt.
+- Use negative constraints selectively for likely failure modes; avoid bloating the prompt with repetitive prohibitions. Prompt length is not a quality metric.
+- Default style preference when the user has not specified another look: Chinese, naturalistic and physically grounded imagery; for an early-2000s consumer-DV look, specify plausible handheld micro-jitter, imperfect autofocus/exposure, available-light color, consumer-camera texture, and unposed behavior. Treat this as a selectable style, never override a different requested aesthetic.
+- Deliver the prompt first. Put brief assumptions or critical warnings after it. Include internal schemas, module IDs, command lines, or artifact envelopes only when the user explicitly requests engineering output.
+
+Creator-facing delivery order: (1) copy-ready prompt, (2) only essential continuity/audio notes, (3) model-specific caveats if verified. A prompt-design PASS does not mean the generated video passed review.
+
