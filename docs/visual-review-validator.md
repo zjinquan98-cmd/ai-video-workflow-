@@ -199,3 +199,16 @@ The offline HTML worksheet supports two draft recovery paths:
 - **Browser-local autosave:** the page attempts to save each change in the current browser local storage. This is only a convenience for reopening the same browser profile; clearing site data, using private browsing, changing browsers/devices, or browser storage restrictions can remove or prevent this copy. Export JSON regularly when the review matters.
 
 Draft version 1 binds the project ID, video asset ID, review-packet SHA-256, frame-manifest SHA-256, and candidate-file SHA-256. Import rejects a different version, project/video, packet, manifest, candidate set, frame/category coverage, or malformed decision values before changing the worksheet. A valid draft restores only the entered text and selections; blank or unfinished values remain blank. Draft recovery does not create human-decisions.json, does not satisfy the human-confirmation compiler, does not create reviewer input, and cannot set any M07 status. Only the separate final export plus visual_review_human_confirm validation can enter the existing review flow.
+
+
+### Machine-checkable partial draft contract
+
+Portable partial drafts use `contracts/visual-review-draft.schema.json` and can be checked independently before transfer or archival:
+
+```bash
+python -m tools.validate_artifact \\
+  --schema visual_review_draft \\
+  --input runs/archive/PROJECT/video/visual-review-draft.json
+```
+
+The schema deliberately permits empty reviewer identity, blank dispositions, and blank category statuses because a draft may be incomplete. It still requires version 1, all three evidence hashes, project/video identity, a save timestamp, and the complete eight-category structure for each included frame. Passing this schema check means only that the partial draft is structurally valid; it does not mean the review is complete, and it cannot replace `visual-review-human-decisions.schema.json` or the human-confirmation compiler.
