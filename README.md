@@ -79,7 +79,7 @@ ai-video-workflow/
 ├── skills/                         # Canonical skill specifications
 ├── contracts/
 │   ├── module-envelope.schema.json
-│   └── video-generation-request.schema.json
+│   ├── video-generation-request.schema.json
 │   ├── module-execution-request.schema.json
 │   ├── module-catalog.json
 │   ├── workflow-run-plan.schema.json
@@ -110,7 +110,8 @@ ai-video-workflow/
 │   ├── visual_review_validator.py
 │   ├── media_sync_analyzer.py
 │   ├── media_qc_analyzer.py
-│   └── release_gate.py
+│   ├── release_gate.py
+│   └── video_generation_router.py
 ├── examples/
 │   ├── continuity-sequence.example.json
 │   ├── character-continuity-sequence.example.json
@@ -119,7 +120,8 @@ ai-video-workflow/
 │   ├── frame-sample-plan.example.json
 │   ├── module-execution-request.example.json
 │   ├── workflow-run-plan.example.json
-│   └── full-production-workflow-plan.example.json
+│   ├── full-production-workflow-plan.example.json
+│   └── video-generation-request.example.json
 ├── docs/
 │   ├── architecture.md
 │   ├── acceptance-policy.md
