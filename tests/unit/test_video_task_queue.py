@@ -30,6 +30,38 @@ class VideoTaskQueueTests(unittest.TestCase):
             with self.assertRaisesRegex(QueueError, "already exists"):
                 create_queue(path, [self.request()])
 
+    def test_queue_path_rejects_symlinked_parent_and_queue_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            linked = root / "linked"
+            linked.symlink_to(real, target_is_directory=True)
+            with self.assertRaisesRegex(QueueError, "symlink"):
+                create_queue(linked / "queue.json", [self.request()])
+            target = real / "target.json"
+            create_queue(target, [self.request()])
+            alias = real / "alias.json"
+            alias.symlink_to(target)
+            with self.assertRaisesRegex(QueueError, "symlink"):
+                _read(alias)
+            with self.assertRaisesRegex(QueueError, "symlink"):
+                transition_task(alias, "project-1::shot-01", "SUBMITTING")
+
+    def test_queue_lock_rejects_symlinked_lock_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "queue.json"
+            create_queue(path, [self.request()])
+            target = root / "outside-lock"
+            target.write_text("do not touch", encoding="utf-8")
+            lock = path.with_name(path.name + ".lock")
+            lock.symlink_to(target)
+            with self.assertRaisesRegex(QueueError, "lock path.*symlink"):
+                transition_task(path, "project-1::shot-01", "SUBMITTING")
+            self.assertEqual(target.read_text(encoding="utf-8"), "do not touch")
+            self.assertTrue(lock.is_symlink())
+
     def test_valid_lifecycle_requires_provider_id_and_verified_result_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "queue.json"
