@@ -30,6 +30,8 @@ SCHEMAS = {
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
     "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
+    "workflow_run_plan": ROOT / "contracts/workflow-run-plan.schema.json",
+    "workflow_run_report": ROOT / "contracts/workflow-run-report.schema.json",
 }
 
 
@@ -85,6 +87,32 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         "measured_offset exceeds tolerance from expected_offset "
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
+
+    elif schema_name == "workflow_run_report":
+        tasks = data.get("tasks", [])
+        statuses = [item.get("status") for item in tasks if isinstance(item, dict)]
+        if data.get("task_count") != len(tasks):
+            errors.append("task_count must equal the number of task records")
+        expected_counts = {
+            "pass_count": statuses.count("PASS"),
+            "fail_count": statuses.count("FAIL"),
+            "blocked_count": statuses.count("BLOCKED"),
+            "not_run_count": statuses.count("NOT RUN"),
+        }
+        for key, expected in expected_counts.items():
+            if data.get(key) != expected:
+                errors.append(f"{key} must match task statuses")
+        if statuses:
+            if "FAIL" in statuses:
+                expected_status = "FAIL"
+            elif "BLOCKED" in statuses:
+                expected_status = "BLOCKED"
+            elif "NOT RUN" in statuses:
+                expected_status = "NOT RUN"
+            else:
+                expected_status = "PASS"
+            if data.get("status") != expected_status:
+                errors.append(f"overall workflow status must be {expected_status}")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
