@@ -173,3 +173,19 @@ The structured gate checks the revised plan, not the rendered edit. M07 must ind
 ## Machine-Readable Module Exchange Contract
 
 This skill uses module ID `M06` and contract version `1.0.0`. Wrap module inputs and outputs in the common envelope defined by `contracts/module-envelope.schema.json`. Use only this module's declared output artifact types in `contracts/module-catalog.json`. Preserve artifact IDs, versions, source module/task IDs, and resolvable content references. Record consumed artifacts in `input_artifacts`; do not silently overwrite upstream decisions. Report PASS only after execution and evidence; otherwise use FAIL, BLOCKED, or NOT RUN as defined by the contract. See `docs/module-interface-contracts.md` for handoff requirements and versioning rules.
+
+## Machine-readable Shot Identity for Final Review
+
+Every M06 video clip in `edit_timeline` must carry an explicit `shot_id` equal to the authoritative M04 shot ID. Do not infer shot identity from a filename, clip order, or source asset name. If one timeline clip contains material from multiple shots, split it into separate clips with their own shot IDs. Keep clip IDs unique and filesystem-safe.
+
+After the final render exists, build the review sample plan from the approved timeline:
+
+```bash
+python -m tools.frame_sample_plan_builder \
+  --timeline path/to/edit-timeline.json \
+  --video-asset-id final-video-001 \
+  --output path/to/frame-sample-plan.json
+```
+
+The builder places three review samples inside each video clip (near start, midpoint, near end), converting the timeline's declared seconds, milliseconds, or frame timebase. Pass the generated plan to the M07 frame sampler against the actual final rendered video. This preserves a deterministic link from final-timeline samples to M04 shot IDs. Sampling and hashing prove evidence provenance only; visual judgments still require actual frame review.
+
