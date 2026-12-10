@@ -10,8 +10,8 @@
     "project_id": {"type": "string", "minLength": 1},
     "shot_id": {"type": "string", "minLength": 1},
     "platform": {"enum": ["jimeng_visual", "volcengine_ark", "muse", "libtv"]},
-    "archive_sha256": {"type": ["string", "null"]},
-    "archive_video_path": {"type": ["string", "null"]},
+    "archive_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "archive_video_path": {"type": "string", "minLength": 1},
     "status": {"enum": ["PASS", "REVIEW_REQUIRED"]},
     "scope": {"type": "string", "minLength": 1},
     "checks": {
