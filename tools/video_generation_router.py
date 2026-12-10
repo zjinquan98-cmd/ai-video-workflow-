@@ -149,8 +149,12 @@ def dispatch_request(
         from adapters.kling_video import submit_video
         if not allow_live_submit:
             raise VideoRoutingError("live provider submission is disabled; pass allow_live_submit=True only after confirming model access and cost")
-        if request.get("reference_assets"):
-            raise VideoRoutingError("Kling Omni reference assets are not yet implemented; only an optional first_frame_path is supported")
+        kling_assets = request.get("reference_assets", [])
+        unsupported_kling_assets = [asset for asset in kling_assets if asset.get("kind") != "first_frame"]
+        if unsupported_kling_assets:
+            raise VideoRoutingError("Kling Omni reference assets are not yet implemented; only first_frame is supported")
+        if len([asset for asset in kling_assets if asset.get("kind") == "first_frame"]) > 1:
+            raise VideoRoutingError("Kling accepts only one first-frame image")
         if "seed" in request:
             raise VideoRoutingError("Kling 4.0 adapter does not currently expose a seed parameter")
         options = {}
@@ -159,7 +163,11 @@ def dispatch_request(
                                ("dynamic_range","dynamic_range")):
             if source in request:
                 options[target] = request[source]
-        image_path = _safe_local_path(request["first_frame_path"], repo_root) if request.get("first_frame_path") else None
+        first_frame_asset = next((asset for asset in kling_assets if asset.get("kind") == "first_frame"), None)
+        if request.get("first_frame_path") and first_frame_asset:
+            raise VideoRoutingError("provide the Kling first frame using either first_frame_path or one first_frame reference asset, not both")
+        first_frame_locator = request.get("first_frame_path") or (first_frame_asset or {}).get("path")
+        image_path = _safe_local_path(first_frame_locator, repo_root) if first_frame_locator else None
         result = submit_video(request["prompt"], options or None, first_frame_path=image_path,
                               allow_live_submit=True)
     else:
