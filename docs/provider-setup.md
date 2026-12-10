@@ -24,7 +24,7 @@ Create a module execution request and command file, then run `tools.module_execu
 
 CI uses a local HTTP mock. No live provider request or billing is part of repository CI.
 
-## Volcengine Ark video generation (即梦 / Seedance API route)
+## Volcengine Ark Seedance video generation (separate API route)
 
 This is a separate video-generation adapter; it does not use the OpenAI-compatible text-model settings above. It targets the official Ark asynchronous task API, not the consumer 即梦 website or mobile app.
 
