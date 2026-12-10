@@ -110,6 +110,18 @@ class VisionReviewBatchTests(unittest.TestCase):
                         retry.assert_called_once()
             self.assertEqual(submit.call_count, 1)
 
+    def test_existing_workspace_lock_blocks_second_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet = self.make_packet(root, frame_count=1)
+            workspace = root / "review-run"
+            lock = root / ".review-run.vision-review.lock"
+            lock.write_text('{"pid":123}', encoding="utf-8")
+            with self.assertRaisesRegex(VisionBatchError, "another run owns"):
+                run_batch_review(packet, workspace)
+            self.assertFalse(workspace.exists())
+            self.assertEqual(lock.read_text(encoding="utf-8"), '{"pid":123}')
+
     def test_source_packet_change_blocks_resume(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
