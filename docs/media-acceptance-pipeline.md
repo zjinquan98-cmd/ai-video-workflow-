@@ -137,3 +137,16 @@ For every video clip, three deterministic positions are sampled (5%, 50%, and 95
 
 Open the HTML file locally and compare the source frame with the corresponding final-render frame. This is evidence preparation only: no image similarity threshold or automatic edit-correctness decision is asserted. Transitions, speed changes, overlays, audio, and motion between the sampled instants still require dedicated review. If the archive root is omitted, this comparison stage is explicitly `NOT RUN`.
 
+## Dense temporal motion and cut-boundary evidence
+
+When `--asset-archive-root` is supplied, the acceptance pipeline now also invokes the canonical `tools.temporal_review` builder and writes:
+
+- `temporal-review/temporal-review-manifest.json`
+- `temporal-review/temporal-review.html`
+
+In addition to the existing five summary positions per clip, the default evidence samples the rendered video every 0.5 seconds within each clip and samples adjacent hard-cut neighborhoods every 0.1 seconds across a 0.5-second window on either side. The default maximum is 5,000 temporal frames; exceeding the cap blocks the run instead of silently reducing coverage.
+
+The HTML contains separate ordered sections for the motion sequence and cut-boundary sequence. The manifest binds each image to its video/timeline/source archive identities, clip/shot/track, source and render timestamps, image hash, byte size, and decoded dimensions. M07 can independently rebuild and verify the temporal manifest using the current media inputs.
+
+This remains a human-review preparation stage. It does not infer motion coherence, physical plausibility, anatomy stability, camera movement, transition quality, or prompt adherence. A 0.5-second interval is not frame-by-frame coverage. See `docs/temporal-video-quality-review.md` for the review-input contract and M07 handoff.
+
