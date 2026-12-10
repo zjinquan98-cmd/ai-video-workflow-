@@ -86,7 +86,9 @@ def _request(method: str, url: str, config: dict[str, Any], body: dict[str, Any]
     return result
 
 
-def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: dict[str, str] | None = None) -> dict[str, Any]:
+def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: dict[str, str] | None = None, *, allow_live_submit: bool = False) -> dict[str, Any]:
+    if not allow_live_submit:
+        raise VideoAdapterError("paid video submission is disabled; explicitly pass allow_live_submit=True after confirming model access and cost")
     if not isinstance(prompt, str) or not prompt.strip():
         raise VideoAdapterError("prompt must be a non-empty string")
     cfg = load_config(environ)
@@ -213,6 +215,7 @@ def main() -> int:
     submit = sub.add_parser("submit")
     submit.add_argument("--prompt-file", required=True, type=Path)
     submit.add_argument("--options-json", type=Path)
+    submit.add_argument("--allow-live-submit", action="store_true", help="explicitly authorize a potentially billable provider submission")
     status = sub.add_parser("status")
     status.add_argument("--task-id", required=True)
     wait = sub.add_parser("wait")
@@ -228,7 +231,7 @@ def main() -> int:
             result = sanitized_config()
         elif args.command == "submit":
             options = json.loads(args.options_json.read_text(encoding="utf-8")) if args.options_json else None
-            result = submit_video(args.prompt_file.read_text(encoding="utf-8"), options)
+            result = submit_video(args.prompt_file.read_text(encoding="utf-8"), options, allow_live_submit=args.allow_live_submit)
         elif args.command == "status":
             result = query_video(args.task_id)
         elif args.command == "wait":
