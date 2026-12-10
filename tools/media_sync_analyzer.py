@@ -22,10 +22,11 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from tools.validate_artifact import validate as validate_artifact
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKER_SCHEMA = ROOT / "contracts/sync-marker-set.schema.json"
-REPORT_SCHEMA = ROOT / "contracts/media-sync-report.schema.json"
 WINDOW_MS = 10
 EXTRACT_SAMPLE_RATE = 16_000
 
@@ -295,7 +296,9 @@ def main() -> int:
         if output_path.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
         report = analyze(args.video, payload)
-        _validate_json_schema(REPORT_SCHEMA, report, "measurement report")
+        report_errors = validate_artifact("media_sync_report", report)
+        if report_errors:
+            raise ValueError("measurement report validation failed: " + "; ".join(report_errors))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.output.with_name(args.output.name + ".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
