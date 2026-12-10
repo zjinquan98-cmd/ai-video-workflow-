@@ -260,6 +260,55 @@ class VideoTaskWorkerTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkerError, "only for Muse and LibTV"):
                 complete_manual_task(queue, "p1::s1", root / "missing.mp4", root / "archive")
 
+    def test_concurrent_manual_completion_archives_only_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+            source = root / "actual-result.mp4"
+            source.write_bytes(b"video bytes")
+            archive_calls = []
+            outcomes = []
+            call_lock = threading.Lock()
+
+            def fake_archive(*args, **kwargs):
+                with call_lock:
+                    archive_calls.append(1)
+                threading.Event().wait(0.05)
+                archived = root / "archive" / "p1" / "s1" / "actual-result.mp4"
+                archived.parent.mkdir(parents=True, exist_ok=True)
+                archived.write_bytes(source.read_bytes())
+                return {
+                    "video_path": str(archived),
+                    "manifest_path": str(archived.parent / "media-manifest.json"),
+                    "asset_id": "source", "asset_version": "1", "asset_role": "source",
+                    "parent_asset_id": None, "parent_asset_sha256": None,
+                    "size_bytes": source.stat().st_size, "sha256": "a" * 64,
+                    "media": {"duration_seconds": 5.0},
+                }
+
+            def run_completion():
+                try:
+                    result = complete_manual_task(queue, "p1::s1", source, root / "archive")
+                    outcomes.append(("success", result["task"]["status"]))
+                except Exception as exc:
+                    outcomes.append(("error", type(exc).__name__))
+
+            with patch("tools.video_task_worker.archive_video", side_effect=fake_archive):
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        workers = [threading.Thread(target=run_completion) for _ in range(2)]
+                        for worker in workers:
+                            worker.start()
+                        for worker in workers:
+                            worker.join(timeout=2)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(len(archive_calls), 1)
+            self.assertEqual(sorted(kind for kind, _ in outcomes), ["error", "success"])
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+
     def test_dispatch_exception_is_not_automatically_retryable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
