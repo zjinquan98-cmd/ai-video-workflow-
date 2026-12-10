@@ -61,7 +61,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
             request = self.request("jimeng_visual")
             request["duration_seconds"] = 10
             with self.assertRaisesRegex(VideoRoutingError, "does not currently expose"):
-                dispatch_request(request, Path(tmp) / "unsupported.json")
+                dispatch_request(request, Path(tmp) / "unsupported.json", allow_live_submit=True)
 
     def test_ark_routes_with_platform_specific_option_mapping(self):
         expected = {"platform": "volcengine-ark", "provider_task_id": "a-1", "status": "SUBMITTED"}
@@ -79,7 +79,7 @@ class VideoGenerationRouterTests(unittest.TestCase):
             request = self.request("volcengine_ark")
             request["first_frame_path"] = "examples/frame.png"
             with self.assertRaisesRegex(VideoRoutingError, "text prompts only"):
-                dispatch_request(request, Path(tmp) / "blocked.json")
+                dispatch_request(request, Path(tmp) / "blocked.json", allow_live_submit=True)
 
     def test_rejects_invalid_platform_and_output_overwrite(self):
         request = self.request("unknown")
