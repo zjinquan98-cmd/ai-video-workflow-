@@ -1,4 +1,5 @@
 """Tests for Meta Muse handoff compilation; no Muse access or generation."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -48,6 +49,8 @@ class MuseHandoffTests(unittest.TestCase):
         self.assertIn("cue-01", content)
         self.assertIn("refs/person.png", content)
         self.assertIn("not an API submission", content)
+        expected = hashlib.sha256(self.request()["prompt"].encode("utf-8")).hexdigest()
+        self.assertIn(f"Canonical prompt UTF-8 SHA-256: {expected}", content)
 
     def test_preserves_prompt_verbatim_when_it_contains_markdown_fences(self):
         request = self.request()
