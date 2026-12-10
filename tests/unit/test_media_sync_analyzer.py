@@ -74,6 +74,59 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         self.assertFalse(detection["detected"])
         self.assertEqual(result["status"], "FAIL")
 
+
+    def test_measured_report_schema_and_semantics_accept_consistent_pass(self):
+        report = {
+            "report_version": "1.0.0",
+            "project_id": "p1",
+            "video_asset_id": "v1",
+            "video_file_name": "render.mp4",
+            "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
+            "measured_at_utc": "2026-12-10T00:00:00+00:00",
+            "media": {
+                "tool_versions": {"ffmpeg": "ffmpeg test", "ffprobe": "ffprobe test"},
+                "container_format": "mov,mp4",
+                "duration_seconds": 2.0,
+                "video": {"codec": "h264", "width": 160, "height": 120, "frame_rate": "25/1", "time_base": "1/12800"},
+                "audio": {"codec": "aac", "sample_rate_hz": 48000, "channel_count": 2, "time_base": "1/48000"}
+            },
+            "analysis_parameters": {
+                "extracted_sample_rate_hz": 16000,
+                "analysis_window_ms": 10,
+                "visual_timestamp_source": "reviewer_supplied_frame_review_markers",
+                "limitations": ["visual timestamp is reviewer supplied"]
+            },
+            "status": "PASS", "event_count": 1, "pass_count": 1, "fail_count": 0,
+            "results": [{
+                "event_id": "e1", "cue_id": "c1",
+                "visual_event_time_seconds": 1.0, "expected_offset_seconds": 0.0,
+                "tolerance_ms": 50, "status": "PASS",
+                "measured_offset_seconds": 0.01, "deviation_from_expected_ms": 10.0,
+                "detection": {"detected": True, "audio_onset_seconds": 1.01,
+                              "peak_window_dbfs": -18.0, "threshold_dbfs": -30.0,
+                              "window_ms": 10, "sustained_windows": 3,
+                              "audio_duration_seconds": 2.0}
+            }]
+        }
+        self.assertEqual(validate("media_sync_report", report), [])
+
+    def test_report_cannot_claim_pass_when_event_counts_disagree(self):
+        report = {
+            "report_version": "1.0.0", "project_id": "p1", "video_asset_id": "v1",
+            "video_file_name": "render.mp4",
+            "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
+            "measured_at_utc": "2026-12-10T00:00:00+00:00",
+            "media": {"tool_versions":{"ffmpeg":"f","ffprobe":"p"},"container_format":"mp4",
+                      "duration_seconds":2.0,
+                      "video":{"codec":"h264","width":160,"height":120,"frame_rate":"25/1","time_base":"1/1"},
+                      "audio":{"codec":"aac","sample_rate_hz":48000,"channel_count":2,"time_base":"1/1"}},
+            "analysis_parameters":{"extracted_sample_rate_hz":16000,"analysis_window_ms":10,
+                                   "visual_timestamp_source":"reviewer_supplied_frame_review_markers","limitations":[]},
+            "status":"PASS","event_count":2,"pass_count":2,"fail_count":0,"results":[]
+        }
+        errors = validate("media_sync_report", report)
+        self.assertTrue(any("event_count" in error for error in errors))
+
     def test_marker_ids_must_be_unique(self):
         payload = {"project_id": "p1", "video_asset_id": "v1",
                    "markers": [BASE_MARKER, dict(BASE_MARKER)]}
