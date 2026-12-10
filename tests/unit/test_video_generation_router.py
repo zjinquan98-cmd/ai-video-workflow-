@@ -108,6 +108,32 @@ class VideoGenerationRouterTests(unittest.TestCase):
         self.assertEqual(record["result"], expected)
         self.assertEqual(submit.call_args.args[1], {"ratio": "16:9", "duration": 5, "generate_audio": True})
 
+    def test_router_rejects_undeclared_provider_controls_before_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("volcengine_ark")
+            request["dynamic_range"] = "hdr"
+            with self.assertRaisesRegex(VideoRoutingError, "no declared capability"):
+                dispatch_request(request, Path(tmp) / "undeclared.json", allow_live_submit=True)
+
+    def test_router_record_preserves_canonical_request_and_contract_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = self.request("muse")
+            request["audio_cue_ids"] = ["ambience-01"]
+            request["continuity_context"] = {
+                "character_identity_and_state": "same person",
+                "wardrobe_and_accessories": "same jacket",
+                "props_and_ownership": "same bag",
+                "spatial_blocking": "left to right",
+                "camera_and_lens": "handheld wide",
+                "lighting_and_exposure": "warm practical light",
+                "audio_and_sync": "room tone continuous",
+                "continuity_constraints": "no jump cuts"
+            }
+            record = dispatch_request(request, Path(tmp) / "muse.json")
+        self.assertEqual(record["canonical_request"], request)
+        self.assertEqual(record["provider_capability_contract"]["schema_version"], "1.0.0")
+        self.assertEqual(len(record["provider_capability_contract"]["sha256"]), 64)
+
     def test_ark_reference_input_is_blocked_until_upload_is_implemented(self):
         with tempfile.TemporaryDirectory() as tmp:
             request = self.request("volcengine_ark")
