@@ -156,7 +156,8 @@
       "to": "M05",
       "required_artifact_types": [
         "timed_shot_instruction",
-        "generation_constraints"
+        "generation_constraints",
+        "video_generation_requests"
       ]
     },
     {
@@ -244,7 +245,7 @@
     "unknown_fields": "Envelope and nested records reject undocumented fields. Extend the schema with a versioned compatibility review rather than silently accepting them.",
     "timebase": "Time values in media-specific artifacts must declare an explicit unit or timebase; frame-based values must identify frame rate.",
     "synchronization": "Synchronization offsets must declare sign convention, unit, measurement method, and tolerance. Never infer measured values from a prompt.",
-    "continuity": "M02 supplies character/prop state lineage; M03 supplies ordered shot specs and spatial contexts; M04 assembles them into cross_shot_continuity_sequence and validates it with --require-complete. Each detected transition requires exactly one matching event; prop ownership transfers bind to transfer_event_id. Structured PASS does not establish visual media continuity. M04 also emits video_generation_requests: one manifest entry per shot with required character, wardrobe, prop, spatial, camera, lighting, audio, and continuity context. The shot_request_builder verifies envelope provenance and payload SHA-256 before queue compilation. M05 emits shot_audio_context keyed one-to-one to M04 shot IDs; queue compilation requires exact shot-set equality and combines M05 sound/synchronization context with M04 visual continuity context."
+    "continuity": "M02 supplies character/prop state lineage; M03 supplies ordered shot specs and spatial contexts; M04 assembles them into cross_shot_continuity_sequence and validates it with --require-complete. Each detected transition requires exactly one matching event; prop ownership transfers bind to transfer_event_id. Structured PASS does not establish visual media continuity. M04 also emits video_generation_requests: one manifest entry per shot with required character, wardrobe, prop, spatial, camera, lighting, audio, and continuity context. The shot_request_builder verifies envelope provenance and payload SHA-256 before queue compilation. M05 emits shot_audio_context keyed one-to-one to M04 shot IDs; queue compilation requires exact shot-set equality and combines M05 sound/synchronization context with M04 visual continuity context. M04 video_generation_requests is passed to M05 so M05 can author shot_audio_context against the exact approved shot set; queue compilation requires exact one-to-one shot-ID equality."
   },
   "artifact_schemas": {
     "shot_list": "contracts/shot-spec.schema.json",
