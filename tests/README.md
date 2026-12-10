@@ -7,6 +7,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `unit/test_skill_layout.py`: verifies all seven canonical skill files and Codex project copies, frontmatter, byte-for-byte equality, and documented paths.
 - `unit/test_module_contracts.py`: checks schema/catalog structure, module IDs, typed handoffs, and skill-to-module consistency.
 - `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
+- `unit/test_release_gate.py`: tests release gate status precedence and acceptance.
 - `unit/test_visual_review_validator.py`: tests complete frame coverage, exact manifest hash binding, on-disk evidence integrity, and visual finding status.
 - `unit/test_media_qc_analyzer.py`: tests parsing of FFmpeg black-frame, freeze, silence, and sample-level audio statistics.
 - `unit/test_media_frame_sampler.py`: tests frame-plan schema validation, unique sample IDs, safe output identifiers, and timestamp bounds.
@@ -22,6 +23,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `tools/media_frame_sampler.py`: extracts selected review frames, records dimensions and SHA-256 hashes, and writes a schema-validated evidence manifest.
 - `tools/media_qc_analyzer.py`: detects black intervals, frozen frames, silence intervals, and sample-peak/mean-volume metrics in actual media.
 - `tools/visual_review_validator.py`: validates human-authored visual continuity assessments against the exact extracted frame hashes and requires complete category coverage.
+- `tools/release_gate.py`: aggregates continuity, frame-linked visual review, measured A/V onset, technical QC, and source-video hash identity into a single M07 decision.
 - `.github/workflows/skill-layout-tests.yml`: installs Python dependencies and ffmpeg/ffprobe, then runs unit, real-media synthetic integration, and continuity scale tests on pushes to `main`, pull requests, and manual dispatch.
 
 Install the development dependency and run tests from the repository root:
@@ -40,7 +42,7 @@ python -m tools.continuity_engine --input path/to/continuity-sequence.json
 python -m tools.continuity_engine --input examples/continuity-sequence.example.json
 ```
 
-The frame sampler creates hash-addressed still-frame evidence but does not perform semantic visual review. The artifact validator and continuity engine check JSON structure and defined cross-field invariants. The separate `tools/media_sync_analyzer.py` probes actual video files and measures audio onset from the extracted waveform against reviewer-authored visual timestamps. It does not infer visual events or measure phoneme-level lip sync. A supplied `measured_offset` in a cue record remains input evidence; the new media analyzer independently measures audio onset when run against actual media.
+The frame sampler creates hash-addressed still-frame evidence but does not perform semantic visual review. The release gate returns PASS only when all evidence checks pass; detected technical QC intervals remain REVIEW_REQUIRED. The artifact validator and continuity engine check JSON structure and defined cross-field invariants. The separate `tools/media_sync_analyzer.py` probes actual video files and measures audio onset from the extracted waveform against reviewer-authored visual timestamps. It does not infer visual events or measure phoneme-level lip sync. A supplied `measured_offset` in a cue record remains input evidence; the new media analyzer independently measures audio onset when run against actual media.
 
 ## Test levels
 
