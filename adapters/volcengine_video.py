@@ -94,7 +94,7 @@ def submit_video(prompt: str, options: dict[str, Any] | None = None, environ: di
     cfg = load_config(environ)
     body: dict[str, Any] = {
         "model": cfg["model"],
-        "content": [{"type": "text", "text": prompt.strip()}],
+        "content": [{"type": "text", "text": prompt}],
     }
     if options is not None:
         if not isinstance(options, dict):
