@@ -111,5 +111,118 @@ class ManualBatchSingleImportRaceTests(unittest.TestCase):
             self.assertEqual(len(successful), 1, outcomes)
 
 
+    def test_multi_asset_batch_and_single_import_share_one_task_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [{
+                "schema_version": "1.0.0",
+                "project_id": "p1",
+                "shot_id": "s1",
+                "platform": "muse",
+                "prompt": "A continuous shot.",
+            }])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF")
+
+            media_root = root / "incoming"
+            media_root.mkdir()
+            source = media_root / "source-10s.mp4"
+            derivative = media_root / "cut-5s.mp4"
+            source.write_bytes(b"source-ten-seconds")
+            derivative.write_bytes(b"derivative-five-seconds")
+            manifest = root / "mapping.json"
+            manifest.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "entries": [{
+                    "task_id": "p1::s1",
+                    "assets": [
+                        {"video_file": "source-10s.mp4", "asset_id": "source",
+                         "asset_role": "source", "asset_version": "1"},
+                        {"video_file": "cut-5s.mp4", "asset_id": "cut-5s",
+                         "asset_role": "derivative", "asset_version": "1",
+                         "parent_asset_id": "source"},
+                    ],
+                }],
+            }), encoding="utf-8")
+
+            archive_calls = []
+            archive_guard = threading.Lock()
+
+            def fake_archive(source_path, archive_root, task, asset):
+                asset_id = (asset or {}).get("asset_id", "source")
+                asset_role = (asset or {}).get("asset_role", "source")
+                with archive_guard:
+                    archive_calls.append(asset_id)
+                time.sleep(0.08)
+                if asset_id == "source":
+                    archived_video = root / "archive" / "p1" / "s1" / "source.mp4"
+                    sha256 = "a" * 64
+                else:
+                    archived_video = root / "archive" / "p1" / "s1" / "assets" / asset_id / source_path.name
+                    sha256 = "b" * 64
+                archived_video.parent.mkdir(parents=True, exist_ok=True)
+                archived_video.write_bytes(source_path.read_bytes())
+                return {
+                    "video_path": str(archived_video.resolve()),
+                    "manifest_path": str(archived_video.parent / "media-manifest.json"),
+                    "asset_id": asset_id,
+                    "asset_version": (asset or {}).get("asset_version", "1"),
+                    "asset_role": asset_role,
+                    "parent_asset_id": (asset or {}).get("parent_asset_id"),
+                    "parent_asset_sha256": None,
+                    "sha256": sha256,
+                    "size_bytes": source_path.stat().st_size,
+                    "media": {"duration_seconds": 10.0 if asset_id == "source" else 5.0},
+                    "reused_existing": False,
+                    "provider_task_id": None,
+                }
+
+            start = threading.Barrier(3)
+            outcomes = []
+            outcome_guard = threading.Lock()
+
+            def record_outcome(kind, call):
+                start.wait()
+                try:
+                    result = call()
+                    outcome = (kind, result["status"] if kind == "batch" else result["task"]["status"])
+                except Exception as exc:
+                    outcome = (kind, type(exc).__name__)
+                with outcome_guard:
+                    outcomes.append(outcome)
+
+            workers = [
+                threading.Thread(target=record_outcome, args=(
+                    "batch", lambda: complete_manual_batch(queue, manifest, media_root, root / "archive")
+                )),
+                threading.Thread(target=record_outcome, args=(
+                    "single", lambda: complete_manual_task(queue, "p1::s1", source, root / "archive")
+                )),
+            ]
+
+            with patch("tools.video_task_worker._archive_or_reuse_asset", side_effect=fake_archive):
+                with patch("tools.video_task_worker.evaluate_shot_media", return_value={"status": "PASS"}):
+                    with patch("tools.video_task_worker.write_acceptance_report", side_effect=lambda report, path: path):
+                        for worker in workers:
+                            worker.start()
+                        start.wait()
+                        for worker in workers:
+                            worker.join(timeout=5)
+                        self.assertTrue(all(not worker.is_alive() for worker in workers))
+
+            self.assertEqual(_read(queue)["tasks"][0]["status"], "SUCCEEDED")
+            self.assertEqual(archive_calls.count("source"), 1, archive_calls)
+            self.assertLessEqual(archive_calls.count("cut-5s"), 1, archive_calls)
+            successful = [item for item in outcomes if item[1] in {"COMPLETED", "SUCCEEDED"}]
+            self.assertEqual(len(successful), 1, outcomes)
+            if "cut-5s" in archive_calls:
+                self.assertEqual(dict(outcomes)["batch"], "COMPLETED")
+                self.assertNotEqual(dict(outcomes)["single"], "SUCCEEDED")
+            else:
+                self.assertEqual(dict(outcomes)["single"], "SUCCEEDED")
+                self.assertNotEqual(dict(outcomes)["batch"], "COMPLETED")
+
+
 if __name__ == "__main__":
     unittest.main()
