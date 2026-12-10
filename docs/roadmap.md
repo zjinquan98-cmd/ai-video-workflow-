@@ -21,7 +21,7 @@ Remaining acceptance:
 
 ## Stage 5 — Temporal and visual quality acceptance
 
-**Implementation: IN PROGRESS; CI and real-media acceptance pending.**
+**Software implementation and CI: VERIFIED. Real-media acceptance: NOT VERIFIED.**
 
 Implemented:
 - Five ordered summary frames per clip.
@@ -32,7 +32,6 @@ Implemented:
 - Temporal review status surfaced by the unified offline media acceptance pipeline and enforced by M07.
 
 Remaining acceptance:
-- Finish CI verification for the integrated pipeline and release-gate path.
 - Review an actual Muse/即梦/LibTV video at normal playback speed; synthetic FFmpeg fixtures do not count.
 - Confirm the rubric catches real motion defects, flicker, geometry drift, implausible movement, prompt deviations, and style drift.
 
