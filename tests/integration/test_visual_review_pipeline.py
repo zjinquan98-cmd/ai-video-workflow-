@@ -249,6 +249,18 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                     acceptance_root / shot_id / "shot-acceptance.json",
                 )
 
+            render_receipt_path = root / "render-provenance-receipt.json"
+            render_receipt = subprocess.run([
+                __import__("sys").executable, "-m", "tools.render_provenance",
+                "--video", str(video),
+                "--timeline", str(timeline_path),
+                "--archive-root", str(archive_root),
+                "--renderer", "synthetic-ffmpeg-fixture",
+                "--renderer-version", "integration-test",
+                "--output", str(render_receipt_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(render_receipt.returncode, 0, render_receipt.stdout + render_receipt.stderr)
+
             release_path = root / "m07-release-gate-report.json"
             release_result = subprocess.run([
                 __import__("sys").executable, "-m", "tools.release_gate",
@@ -263,12 +275,13 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "--technical-qc-report", str(qc_path),
                 "--shot-acceptance-dir", str(acceptance_root),
                 "--asset-archive-dir", str(archive_root),
+                "--render-receipt", str(render_receipt_path),
                 "--output", str(release_path),
             ], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(release_result.returncode, 0, release_result.stdout + release_result.stderr)
             release_report = json.loads(release_path.read_text(encoding="utf-8"))
             self.assertEqual(release_report["status"], "PASS")
-            self.assertEqual(release_report["pass_count"], 11)
+            self.assertEqual(release_report["pass_count"], 12)
             self.assertEqual(release_report["not_run_count"], 0)
 
 
