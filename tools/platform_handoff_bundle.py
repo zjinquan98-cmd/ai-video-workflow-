@@ -18,6 +18,20 @@ from tools.kling_handoff import build_handoff as build_kling_handoff
 DIRECT_PLATFORMS = {"jimeng_visual", "volcengine_ark", "kling_api"}
 SUPPORTED_PLATFORMS = DIRECT_PLATFORMS | {"muse", "libtv", "kling"}
 
+_CAPABILITY_CONTRACT_PATH = Path(__file__).resolve().parents[1] / "contracts" / "provider-capabilities.json"
+with _CAPABILITY_CONTRACT_PATH.open(encoding="utf-8") as _contract_file:
+    PROVIDER_CAPABILITIES = json.load(_contract_file)["routes"]
+
+_REQUEST_CAPABILITY_FIELDS = {
+    "duration_seconds": "duration",
+    "aspect_ratio": "aspect_ratio",
+    "resolution": "resolution",
+    "generate_audio": "native_audio",
+    "first_frame_path": "first_frame",
+    "seed": "seed",
+    "dynamic_range": "dynamic_range",
+}
+
 
 class PlatformBundleError(RuntimeError):
     pass
@@ -33,6 +47,32 @@ def _digest(value: Any) -> str:
 def _validate_platform_compatibility(request: dict[str, Any], index: int) -> None:
     """Fail before packaging when the current direct adapter cannot honor a request."""
     platform = request["platform"]
+    capability_spec = PROVIDER_CAPABILITIES.get(platform)
+    if capability_spec is None:
+        raise PlatformBundleError(f"no provider capability contract is registered for platform: {platform}")
+
+    controls = capability_spec["controls"]
+    for field, capability in _REQUEST_CAPABILITY_FIELDS.items():
+        if field in request and controls.get(capability) == "unsupported":
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                f"whose capability contract marks {capability} unsupported ({field})"
+            )
+
+    if capability_spec["mode"] == "guarded_api":
+        unknown = [
+            capability for capability, status in controls.items()
+            if status == "unknown" and capability in {
+                "duration", "aspect_ratio", "resolution", "native_audio",
+                "first_frame", "reference_images", "reference_video"
+            }
+        ]
+        if unknown:
+            raise PlatformBundleError(
+                f"request #{index} ({request['shot_id']}) targets {platform}, "
+                "whose capability contract requires live preflight for: " + ", ".join(sorted(unknown))
+            )
+
     if platform == "jimeng_visual":
         unsupported = {"duration_seconds", "resolution", "generate_audio"} & set(request)
         if unsupported:
