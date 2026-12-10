@@ -43,6 +43,7 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn('JSON.stringify(payload,null,2)+"\\n"', page)
             self.assertIn("仅恢复填写内容，不代表审核完成或通过", page)
             self.assertIn("@media(max-width:640px)", page)
+            self.assertIn("scroll-margin-top:250px", page)
             self.assertIn("min-height:44px", page)
             self.assertIn("快速定位", page)
             self.assertIn("jump-button", page)
