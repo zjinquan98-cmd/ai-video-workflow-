@@ -80,6 +80,33 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
 
+    elif schema_name == "media_sync_report":
+        results = data.get("results", [])
+        statuses = [item.get("status") for item in results if isinstance(item, dict)]
+        pass_count = statuses.count("PASS")
+        fail_count = statuses.count("FAIL")
+        if data.get("event_count") != len(results):
+            errors.append("event_count must equal the number of results")
+        if data.get("pass_count") != pass_count or data.get("fail_count") != fail_count:
+            errors.append("pass_count/fail_count must match event result statuses")
+        if pass_count + fail_count != len(results):
+            errors.append("every media sync result must have PASS or FAIL status")
+        if data.get("status") == "PASS" and (fail_count or pass_count != len(results)):
+            errors.append("overall media_sync_report PASS requires every event to PASS")
+        for index, item in enumerate(results):
+            if not isinstance(item, dict):
+                continue
+            detection = item.get("detection", {})
+            if item.get("status") == "PASS":
+                if not detection.get("detected"):
+                    errors.append(f"results[{index}] PASS requires a detected audio event")
+                if item.get("measured_offset_seconds") is None:
+                    errors.append(f"results[{index}] PASS requires measured_offset_seconds")
+                if item.get("deviation_from_expected_ms") is None:
+                    errors.append(f"results[{index}] PASS requires deviation_from_expected_ms")
+                elif abs(item["deviation_from_expected_ms"]) > item.get("tolerance_ms", -1):
+                    errors.append(f"results[{index}] PASS exceeds its declared tolerance")
+
     elif schema_name == "edit_timeline":
         tracks = data.get("tracks", [])
         track_ids: set[str] = set()
