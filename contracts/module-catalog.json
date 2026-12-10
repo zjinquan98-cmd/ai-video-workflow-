@@ -163,7 +163,8 @@
       "required_artifact_types": [
         "audio_cue_sheet"
       ],
-      "condition": "Conditional: invoke only when the selected video generator must create native audio from the final prompt; skip for post-produced audio."
+      "condition_id": "native_audio_generation",
+      "condition": "Invoke only when the selected video generator must create native audio from the final prompt; skip for post-produced audio."
     },
     {
       "from": "M04",
