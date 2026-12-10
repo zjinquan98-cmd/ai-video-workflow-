@@ -70,9 +70,13 @@ class ManualBatchSingleImportRaceTests(unittest.TestCase):
 
             def run_batch():
                 start.wait()
-                result = complete_manual_batch(queue, manifest, media_root, root / "archive")
+                try:
+                    result = complete_manual_batch(queue, manifest, media_root, root / "archive")
+                    outcome = ("batch", result["status"])
+                except Exception as exc:
+                    outcome = ("batch", type(exc).__name__)
                 with outcome_guard:
-                    outcomes.append(("batch", result["status"]))
+                    outcomes.append(outcome)
 
             def run_single():
                 start.wait()
