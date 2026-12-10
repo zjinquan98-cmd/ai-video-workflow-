@@ -2,20 +2,20 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #301](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48464452012)  
-**Verified commit:** `f2b4fd08ea0bf1b8028e7c914717bcc740d8c69e`
+**Latest verified CI run:** [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155)  
+**Verified commit:** `9fdc7959e48b8937aecd73729a1ef46746e8cd0c`
 
 ## Implemented
 
 ### Video-platform adapters and normalized router (initial)
 - `contracts/video-generation-request.schema.json` and `tools/video_generation_router.py` provide one typed request format and dispatch to Jimeng Visual or Ark Seedance. Muse and LibTV explicitly return `MANUAL_HANDOFF`; unsupported platform options are rejected rather than silently ignored. Router output records the canonical request SHA-256.
-- The normalized router is not yet connected to `tools/workflow_runner.py`; platform task execution remains a separate stage.
+- The normalized provider router remains a separate guarded worker stage. The workflow runner now has an optional `--build-video-queue` stage that compiles verified M04 visual prompts plus M05 per-shot audio context into a local queue; it does not submit provider jobs.
 - `adapters/jimeng_visual.py` targets the direct 即梦 Visual API through the official Volcengine Python SDK: AK/SK credential configuration, text-to-video, first-frame JPEG/PNG input, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted configuration. It is separate from Ark authentication.
 - `adapters/volcengine_video.py` targets the separate Ark Seedance asynchronous task API using Bearer API-key auth: text prompt submission, task query, bounded polling, HTTPS download, streaming SHA-256, and redacted diagnostics.
 - Downloaders do not forward platform credentials to media URLs; they stream with a 500 MiB cap and refuse overwrite.
 - `tests/unit/test_jimeng_visual_adapter.py` injects a fake official SDK service; `tests/unit/test_volcengine_video_adapter.py` uses local HTTP fixtures and mocked media download. These are protocol/logic tests only, not live platform calls or actual video generation.
 - Optional official SDK dependency and configuration are documented in `requirements-video.txt`, `.env.example`, and `docs/provider-setup.md`. Exact account entitlement, current model lifecycle confirmation, retry/backoff, workflow-runner integration, and live smoke tests remain outstanding.
-- Muse is confirmed by the user as their video-generation platform, but its exact product URL/operator/API route is still unverified; keep manual handoff. LibTV official Agent Plugin is documented but not installed or authorized in this repository.
+- Muse (`https://muse.ai/`) is user-confirmed and uses an explicit manual handoff in this repository; no verified direct API route is configured. LibTV official Agent Plugin is documented but not installed or authorized in this repository.
 
 
 ### Workflow foundation
@@ -23,6 +23,7 @@
 - Catalog-driven multi-module orchestrator: `tools/workflow_runner.py`.
   - Includes a no-network `--dry-run` preflight that checks all required producer modules appear earlier in the plan.
   - The complete seven-module plan example passes dependency-order preflight.
+  - Optional `--build-video-queue` compiles the M04 `video_generation_requests` artifact and M05 `shot_audio_context` artifact after both modules PASS; both payload hashes and exact ordered shot IDs are checked. It writes a local queue and sidecar report without network calls.
   - Runs ordered task plans and resolves required upstream producer tasks from the module catalog.
   - Calls `WorkflowEngine.check_handoff` for each required producer-consumer edge.
   - Passes persisted upstream artifact files into downstream module requests.
@@ -45,6 +46,14 @@
 - Executable artifact validator: `tools/validate_artifact.py`.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
 - Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, media evidence, external module execution requests, and workflow run plans/reports.
+
+
+### M04/M05 per-shot queue handoff
+- `contracts/video-generation-manifest.schema.json` defines one canonical prompt and platform per shot, with required character, wardrobe, prop, spatial, camera, lighting, audio, and continuity context.
+- M04 declares `video_generation_requests` and passes it to M05 through the catalog handoff.
+- `contracts/shot-audio-context.schema.json` requires M05 to return one sound/synchronization plan for each exact M04 shot ID and order, with cue IDs.
+- `tools/shot_request_builder.py` verifies M04/M05 PASS envelopes, artifact SHA-256 values, project identity, exact ordered shot coverage, schema validity, and safe paths. It merges the M05 audio plan into the provider-facing prompt while preserving structured continuity metadata.
+- `tools/workflow_runner.py --build-video-queue` performs this local-only queue stage after the configured module run. It never submits paid jobs; provider submission remains separately guarded by `tools/video_task_worker.py`.
 
 ### Cross-shot continuity
 - `tools/continuity_engine.py` validates character identity/state lineage, event-backed costume/accessory/physical/action/scene/position changes, prop ownership/transfers/state/location/presence, axis crossings, screen direction, eyelines, anchors, camera paths, action-cut blocking, lighting, and lens changes.
@@ -73,14 +82,14 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #301 |
+| Seven skill copies synchronized | PASS | Run #349 |
 | Module catalog, schemas, and typed handoffs | PASS | Run #283 |
 | Continuity engine, merger, and routing tests | PASS | Run #283 |
 | Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
-| Complete unit suite | PASS — 187 tests | [Run #48461956229](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461956229](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229) |
+| Complete unit suite | PASS — 212 tests | [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #349](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48469901155) |
 | Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.645 seconds | Run #283 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.949 seconds | Run #349 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
@@ -116,8 +125,8 @@ A platform integration strategy is documented in [video-platform-integration.md]
 
 | Platform | Current verified route | Repository status |
 |---|---|---|
-| Muse Video (Meta) | Meta's public preview announcement and current model catalog; no official video-generation API documented in the catalog | MANUAL HANDOFF / NOT CONNECTED |
-| 即梦 | Official Volcengine task-based video-generation interfaces | ADAPTER NOT IMPLEMENTED / NOT CONNECTED |
+| Muse (`https://muse.ai/`) | User-confirmed platform URL; manual agent handoff only, no direct API verified in this repository | MANUAL HANDOFF / NOT CONNECTED |
+| 即梦 | Direct official Volcengine Visual SDK adapter plus separate Ark Seedance adapter | ADAPTER IMPLEMENTED / LIVE AUTH NOT RUN |
 | LibTV | Official LibTV Agent Plugin installation and account-authorization flow | DOCUMENTED / NOT INSTALLED OR AUTHORIZED |
 
 No platform has been live-authenticated from this repository. No real video generation has been run. Third-party account-automation bridges are excluded unless separately reviewed and explicitly approved.
