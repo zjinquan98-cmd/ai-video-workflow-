@@ -10,6 +10,7 @@ from pathlib import Path
 from tools.media_sync_analyzer import (
     MediaToolError, detect_audio_onset, evaluate_marker, validate_markers,
 )
+from tools.validate_artifact import validate
 
 BASE_MARKER = {
     "event_id": "VIS-001",
