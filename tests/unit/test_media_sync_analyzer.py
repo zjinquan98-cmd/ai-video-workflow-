@@ -123,7 +123,13 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
                       "audio":{"codec":"aac","sample_rate_hz":48000,"channel_count":2,"time_base":"1/1"}},
             "analysis_parameters":{"extracted_sample_rate_hz":16000,"analysis_window_ms":10,
                                    "visual_timestamp_source":"reviewer_supplied_frame_review_markers","limitations":[]},
-            "status":"PASS","event_count":2,"pass_count":2,"fail_count":0,"results":[]
+            "status":"PASS","event_count":2,"pass_count":2,"fail_count":0,
+            "results":[{
+                "event_id":"e1","cue_id":"c1","visual_event_time_seconds":1.0,
+                "expected_offset_seconds":0.0,"tolerance_ms":50,"status":"PASS",
+                "measured_offset_seconds":0.0,"deviation_from_expected_ms":0.0,
+                "detection":{"detected":True}
+            }]
         }
         errors = validate("media_sync_report", report)
         self.assertTrue(any("event_count" in error for error in errors))
