@@ -115,3 +115,6 @@ The tool probes the actual MP4 with ffprobe and compares container, video codec,
 This is post-render operator-recorded evidence. Renderer identity is not cryptographically authenticated, and the receipt does not prove the renderer actually followed every edit decision or that transitions/audio content are semantically correct. Visual review and A/V event checks remain separate requirements.
 
 The approved M06 timeline must include a `delivery` profile declaring at least container, video codec, resolution, and frame rate. The receipt probes the final MP4 and checks these fields against actual ffprobe metadata; optional declared audio codec, sample rate, and channel count are also enforced. Missing or mismatched delivery specifications block receipt creation.
+## Paired source/render frame evidence
+
+For each M06 video clip, `tools.source_render_frame_compare` extracts source and final-output frames at 5%, 50%, and 95% of the respective clip intervals. It produces a hash-bound JSON manifest and a side-by-side HTML review artifact. M07 can deterministically regenerate the pairs at release time and rejects changed frame bytes, changed HTML, altered timeline/video hashes, or source-asset drift. Reproducibility is evidence integrity, not a visual-quality verdict; a human reviewer must still judge the actual paired images.
