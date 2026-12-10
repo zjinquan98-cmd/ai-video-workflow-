@@ -67,6 +67,74 @@ class TimelineAssetProvenanceTests(unittest.TestCase):
     def fake_probe(self, path):
         return {"duration_seconds": 10.0, "video": {"width": 1280, "height": 720}}
 
+    def _configure_derivative_parent(self):
+        parent_dir = self.archive / "p1" / "shot01"
+        parent_dir.mkdir(parents=True, exist_ok=True)
+        self.parent_media = parent_dir / "source.mp4"
+        self.parent_media.write_bytes(b"original-ten-second-source")
+        parent_hash = hashlib.sha256(self.parent_media.read_bytes()).hexdigest()
+        parent_manifest = {
+            "manifest_version": "1.0.0",
+            "project_id": "p1",
+            "shot_id": "shot01",
+            "asset_id": "source",
+            "asset_version": "1",
+            "asset_role": "source",
+            "parent_asset_id": None,
+            "parent_asset_sha256": None,
+            "platform": "muse",
+            "provider_task_id": None,
+            "archived_at_utc": "2026-12-10T00:00:00+00:00",
+            "file_name": "source.mp4",
+            "size_bytes": self.parent_media.stat().st_size,
+            "sha256": parent_hash,
+            "media": {"duration_seconds": 10.0},
+            "source_file_name": "original.mp4",
+            "reencoded": False,
+        }
+        (parent_dir / "media-manifest.json").write_text(
+            json.dumps(parent_manifest), encoding="utf-8"
+        )
+        self.manifest.update({
+            "asset_role": "derivative",
+            "parent_asset_id": "source",
+            "parent_asset_sha256": parent_hash,
+        })
+        (self.asset_dir / "media-manifest.json").write_text(
+            json.dumps(self.manifest), encoding="utf-8"
+        )
+
+    def test_derivative_parent_lineage_is_revalidated(self):
+        self._configure_derivative_parent()
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            report = verify_timeline_assets(self.timeline, self.archive)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["verified_clip_count"], 1)
+
+    def test_blocks_parent_bytes_changed_after_derivative_archive(self):
+        self._configure_derivative_parent()
+        self.parent_media.write_bytes(b"tampered-parent-source-bytes")
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "parent asset SHA-256"):
+                verify_timeline_assets(self.timeline, self.archive)
+
+    def test_blocks_missing_derivative_parent_manifest(self):
+        self._configure_derivative_parent()
+        (self.archive / "p1" / "shot01" / "media-manifest.json").unlink()
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "parent asset manifest missing"):
+                verify_timeline_assets(self.timeline, self.archive)
+
+    def test_blocks_parent_manifest_with_wrong_shot_identity(self):
+        self._configure_derivative_parent()
+        parent_manifest_path = self.archive / "p1" / "shot01" / "media-manifest.json"
+        parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
+        parent_manifest["shot_id"] = "another-shot"
+        parent_manifest_path.write_text(json.dumps(parent_manifest), encoding="utf-8")
+        with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
+            with self.assertRaisesRegex(TimelineAssetProvenanceError, "parent asset project/shot/asset identity mismatch"):
+                verify_timeline_assets(self.timeline, self.archive)
+
     def test_passes_exact_asset_version_hash_and_source_interval(self):
         with patch("tools.timeline_asset_provenance.probe", side_effect=self.fake_probe):
             report = verify_timeline_assets(self.timeline, self.archive)
