@@ -103,6 +103,40 @@ def _shot_acceptance_check(continuity: dict[str, Any], acceptance_dir: Path | No
         detail += " Review required for: " + ", ".join(review_ids) + "."
     return _check("shot_media_acceptance", status, detail)
 
+def _frame_shot_coverage_check(continuity: dict[str, Any], frame_manifest: dict[str, Any]) -> dict[str, str]:
+    shot_order = continuity.get("shot_order")
+    samples = frame_manifest.get("samples")
+    if not isinstance(shot_order, list) or not shot_order or not isinstance(samples, list) or not samples:
+        return _check("frame_shot_coverage", "BLOCKED", "Ordered shot IDs or frame samples are missing.")
+    if any(not isinstance(shot_id, str) or not SAFE_SHOT_ID.fullmatch(shot_id) for shot_id in shot_order):
+        return _check("frame_shot_coverage", "BLOCKED", "Continuity sequence contains an unsafe shot ID.")
+    expected = set(shot_order)
+    observed = set()
+    purposes_by_shot: dict[str, set[str]] = {}
+    for sample in samples:
+        shot_id = sample.get("shot_id")
+        if not isinstance(shot_id, str) or not SAFE_SHOT_ID.fullmatch(shot_id):
+            return _check("frame_shot_coverage", "BLOCKED", "Frame manifest contains an unsafe or missing shot ID.")
+        observed.add(shot_id)
+        purposes_by_shot.setdefault(shot_id, set()).add(sample.get("purpose"))
+    extra = sorted(observed - expected)
+    missing = sorted(expected - observed)
+    if extra:
+        return _check("frame_shot_coverage", "FAIL", "Frame evidence references shots outside the approved sequence: " + ", ".join(extra) + ".")
+    if missing:
+        return _check("frame_shot_coverage", "BLOCKED", "No extracted frame evidence for ordered shots: " + ", ".join(missing) + ".")
+    required = {"shot_start", "shot_midpoint", "shot_end"}
+    incomplete = {
+        shot_id: sorted(required - purposes_by_shot.get(shot_id, set()))
+        for shot_id in shot_order
+        if required - purposes_by_shot.get(shot_id, set())
+    }
+    if incomplete:
+        details = "; ".join(f"{shot_id} missing {', '.join(purposes)}" for shot_id, purposes in incomplete.items())
+        return _check("frame_shot_coverage", "BLOCKED", "Each shot requires start, midpoint, and end review frames: " + details + ".")
+    return _check("frame_shot_coverage", "PASS", f"All {len(shot_order)} ordered shots have start, midpoint, and end frame evidence.")
+
+
 def build_release_report(
     video_path: Path,
     continuity_path: Path,
@@ -193,6 +227,7 @@ def build_release_report(
                 "; ".join(continuity_errors) if continuity_errors else "Required structured coverage is incomplete."
             ),
         ),
+        _frame_shot_coverage_check(continuity, frame_manifest),
         _check(
             "visual_review",
             visual_review["status"],
