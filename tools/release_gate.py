@@ -252,7 +252,7 @@ def _source_render_comparison_check(
         verified = verify_source_render_comparison(
             manifest_path, video_path, timeline_path, asset_archive_dir
         )
-    except (OSError, ValueError, KeyError, TypeError, SourceRenderComparisonError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, SourceRenderComparisonError, TimelineAssetProvenanceError) as exc:
         return _check("source_render_frame_comparison", "BLOCKED", f"Paired frame evidence revalidation failed: {exc}")
     return _check(
         "source_render_frame_comparison", "PASS",
