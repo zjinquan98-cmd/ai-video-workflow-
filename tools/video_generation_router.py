@@ -258,6 +258,9 @@ def dispatch_request(
         "request_sha256": __import__("hashlib").sha256(
             json.dumps(request, ensure_ascii=False, sort_keys=True).encode("utf-8")
         ).hexdigest(),
+        "canonical_prompt_sha256": __import__("hashlib").sha256(
+            request["prompt"].encode("utf-8")
+        ).hexdigest(),
         "result": result,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
