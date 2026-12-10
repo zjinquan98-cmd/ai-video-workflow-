@@ -68,7 +68,7 @@ class PlatformHandoffBundleTests(unittest.TestCase):
             build_bundle([request])
 
     def test_rejects_overlong_jimeng_prompt_during_bundle_preflight(self):
-        request = self.request("jimeng_visual")
+        request = self.request("jimeng_visual", "shot-jimeng")
         request.pop("duration_seconds")
         request.pop("generate_audio")
         request["prompt"] = "x" * 801
