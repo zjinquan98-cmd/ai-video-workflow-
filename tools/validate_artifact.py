@@ -34,6 +34,7 @@ SCHEMAS = {
     "shot_media_acceptance": ROOT / "contracts/shot-media-acceptance.schema.json",
     "media_archive_manifest": ROOT / "contracts/media-archive-manifest.schema.json",
     "render_provenance_receipt": ROOT / "contracts/render-provenance-receipt.schema.json",
+    "source_render_frame_comparison": ROOT / "contracts/source-render-frame-comparison.schema.json",
     "module_execution_request": ROOT / "contracts/module-execution-request.schema.json",
     "workflow_run_plan": ROOT / "contracts/workflow-run-plan.schema.json",
     "workflow_run_report": ROOT / "contracts/workflow-run-report.schema.json",
