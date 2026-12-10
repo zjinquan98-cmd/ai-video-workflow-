@@ -10,7 +10,7 @@ from pathlib import Path
 from tools.media_sync_analyzer import (
     MediaToolError, detect_audio_onset, evaluate_marker, validate_markers,
 )
-from tools.validate_artifact import validate
+from tools.validate_artifact import semantic_errors, validate
 
 BASE_MARKER = {
     "event_id": "VIS-001",
@@ -131,8 +131,8 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
                 "detection":{"detected":True}
             }]
         }
-        errors = validate("media_sync_report", report)
-        self.assertTrue(any("event_count" in error for error in errors))
+        errors = semantic_errors("media_sync_report", report)
+        self.assertTrue(any("event_count" in error for error in errors), errors)
 
     def test_marker_ids_must_be_unique(self):
         payload = {"project_id": "p1", "video_asset_id": "v1",
