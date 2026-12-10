@@ -877,7 +877,7 @@ Before beginning structured M04 work, run the aggregate readiness gate with both
 python -m tools.workflow_engine check-readiness \
   --producer-envelope path/to/M02-envelope.json \
   --producer-envelope path/to/M03-envelope.json \
-  --consumer M04
+  --consumer M04 --verify-content
 ```
 
 Do not begin structured prompt compilation if readiness is BLOCKED. A PASS verifies upstream envelope status and required artifact types only; it does not replace validation of the actual continuity-sequence payloads or prove media quality.
