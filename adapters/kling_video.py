@@ -130,7 +130,7 @@ def submit_video(prompt: str, options: dict[str,Any] | None = None,
     if first_frame_path is not None and "aspect_ratio" in settings:
         raise KlingAdapterError("Kling 4.0 image-to-video derives aspect ratio from the first frame; aspect_ratio is not supported")
     if first_frame_path is None:
-        body={"prompt":prompt.strip(),"settings":settings,"options":{"watermark_info":{"enabled":False}}}
+        body={"prompt":prompt,"settings":settings,"options":{"watermark_info":{"enabled":False}}}
         endpoint="/text-to-video/"+cfg["model"]
     else:
         path=Path(first_frame_path)
@@ -142,7 +142,7 @@ def submit_video(prompt: str, options: dict[str,Any] | None = None,
         if size<=0 or size>MAX_IMAGE_BYTES:
             raise KlingAdapterError("first frame must be non-empty and no larger than 30 MiB")
         encoded=base64.b64encode(path.read_bytes()).decode("ascii")
-        body={"contents":[{"type":"prompt","text":prompt.strip()},
+        body={"contents":[{"type":"prompt","text":prompt},
                           {"type":"first_frame","url":encoded,"id":"first_frame"}],
               "settings":settings,"options":{"watermark_info":{"enabled":False}}}
         endpoint="/image-to-video/"+cfg["model"]
