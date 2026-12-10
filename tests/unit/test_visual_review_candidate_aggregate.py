@@ -55,7 +55,7 @@ class CandidateAggregationTests(unittest.TestCase):
             "video_asset_id": "v1",
             "candidate_response_schema": packet_schema(),
             "frames": frames or [
-                {"sample_id": "s1", "shot_id": "shot1", "timestamp_seconds": 1.0, "purpose": "start"},
+                {"sample_id": "s1", "shot_id": "shot1", "timestamp_seconds": 1.0, "purpose": "start", "image_file": "frame01.jpg"},
                 {"sample_id": "s2", "shot_id": "shot1", "timestamp_seconds": 2.0, "purpose": "end"},
             ],
         }
@@ -87,6 +87,7 @@ class CandidateAggregationTests(unittest.TestCase):
             self.assertEqual(index["exact_duplicate_count"], 1)
             self.assertEqual(index["findings"][0]["shot_id"], "shot1")
             self.assertEqual(index["findings"][0]["timestamp_seconds"], 1.0)
+            self.assertEqual(index["findings"][0]["image_file"], "frame01.jpg")
             self.assertNotIn("evidence_locator", aggregate["findings"][0])
             self.assertTrue(index["human_review_required"])
 
