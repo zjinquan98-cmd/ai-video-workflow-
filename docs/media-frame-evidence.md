@@ -36,3 +36,7 @@ The builder converts seconds, milliseconds, or frame-based timeline positions to
 ## Acceptance boundary
 
 A frame manifest proves which stills were extracted from which input video and at what timestamps. It does not establish that a character, prop, costume, eyeline, screen direction, lighting setup, or camera move is correct. A human reviewer or a separately validated vision system must inspect the extracted images and record findings. Extraction success is not visual-quality PASS.
+
+## Release-time frame-byte verification
+
+The release gate does not trust the frame manifest's declared dimensions or a `.jpg` filename. For every sample it rechecks the file's size and SHA-256, uses `ffprobe` to require the JPEG/MJPEG codec and read the actual width/height, and fully decodes the image with FFmpeg (`-xerror`). A missing/undecodable/non-JPEG image is `BLOCKED`; a valid image whose decoded dimensions differ from the manifest is `FAIL`. This closes the gap where arbitrary bytes renamed `.jpg`, or a forged dimension declaration, could previously pass hash-only checks. FFmpeg/ffprobe must therefore be available at release validation time.
