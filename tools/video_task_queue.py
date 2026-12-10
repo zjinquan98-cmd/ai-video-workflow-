@@ -102,7 +102,7 @@ def create_queue(path: Path, requests: list[dict[str, Any]], max_attempts: int =
 def transition_task(
     path: Path, task_id: str, new_status: str, *, note: str = "",
     provider_task_id: str | None = None, result_path: str | None = None,
-    retryable: bool = False,
+    retryable: bool = False, dispatch_record_path: str | None = None,
 ) -> dict[str, Any]:
     data = _read(path)
     task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
@@ -128,6 +128,7 @@ def transition_task(
     task.update({"status": new_status, "retryable": bool(retryable) if new_status == "FAILED" else False,
                  "provider_task_id": provider_task_id or task.get("provider_task_id"),
                  "result_path": result_path or task.get("result_path"),
+                 "dispatch_record_path": dispatch_record_path or task.get("dispatch_record_path"),
                  "error": note if new_status == "FAILED" else None})
     task["history"].append({"status": new_status, "at_utc": _now(), "note": note})
     data["updated_at_utc"] = _now()
