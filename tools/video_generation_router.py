@@ -103,6 +103,15 @@ def dispatch_request(
     if output_path.exists():
         raise VideoRoutingError(f"output file already exists: {output_path}")
     platform = request["platform"]
+    if platform in {"jimeng_visual", "volcengine_ark", "kling_api"}:
+        if request.get("continuity_context"):
+            raise VideoRoutingError(
+                f"{platform} direct adapter does not compile structured continuity_context into the provider prompt; encode it explicitly in prompt or use a manual handoff route"
+            )
+        if request.get("audio_cue_ids"):
+            raise VideoRoutingError(
+                f"{platform} direct adapter does not resolve audio_cue_ids into provider audio assets; encode audio requirements in prompt or use a manual handoff route"
+            )
     result: dict[str, Any]
     if platform == "jimeng_visual":
         from adapters.jimeng_visual import submit_video
