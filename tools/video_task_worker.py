@@ -246,6 +246,10 @@ def _archive_or_reuse_manual_asset(
             parent_errors = validate_artifact("media_archive_manifest", parent_manifest)
             if parent_errors:
                 raise WorkerError("existing derivative parent manifest is invalid: " + "; ".join(parent_errors))
+            if (parent_manifest.get("project_id") != task["project_id"]
+                    or parent_manifest.get("shot_id") != task["shot_id"]
+                    or parent_manifest.get("asset_id") != parent_asset_id):
+                raise WorkerError("existing derivative parent identity does not match this task")
             parent_name = parent_manifest["file_name"]
             if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
                 raise WorkerError("existing derivative parent manifest has an unsafe file name")
