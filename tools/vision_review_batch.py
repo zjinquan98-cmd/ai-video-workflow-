@@ -17,7 +17,7 @@ from adapters.openai_compatible_vision_review import (
     VisionReviewAdapterError, call_vision_review, prepare_vision_request,
 )
 
-SAFE_JPEG_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.jpg$")
+SAFE_JPEG_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.jpg$")
 MAX_PACKET_FRAMES = 5000
 
 
