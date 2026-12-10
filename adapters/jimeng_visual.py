@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-DEFAULT_REQ_KEY = "jimeng_ti2v_v30_pro"
+DEFAULT_REQ_KEY = ""
 ASPECT_RATIOS = {"16:9", "4:3", "1:1", "3:4", "9:16", "21:9"}
 
 
@@ -33,8 +33,8 @@ def load_config(environ: dict[str, str] | None = None) -> dict[str, str]:
         raise JimengAdapterError("VOLCENGINE_ACCESS_KEY is missing or still a placeholder")
     if not sk or sk.lower() in {"replace-with-your-secret-key", "your-sk"}:
         raise JimengAdapterError("VOLCENGINE_SECRET_KEY is missing or still a placeholder")
-    if not req_key:
-        raise JimengAdapterError("JIMENG_VIDEO_REQ_KEY must not be empty")
+    if not req_key or req_key.lower() in {"replace-with-enabled-req-key", "your-req-key"}:
+        raise JimengAdapterError("JIMENG_VIDEO_REQ_KEY must explicitly match a currently enabled product in the Volcengine console")
     return {"ak": ak, "sk": sk, "req_key": req_key}
 
 
@@ -104,7 +104,10 @@ def submit_video(
     image_path: Path | None = None,
     environ: dict[str, str] | None = None,
     service_factory: Callable[[dict[str, str]], Any] | None = None,
+    allow_live_submit: bool = False,
 ) -> dict[str, Any]:
+    if not allow_live_submit:
+        raise JimengAdapterError("paid video submission is disabled; explicitly pass allow_live_submit=True after confirming model access and cost")
     if not isinstance(prompt, str) or not prompt.strip():
         raise JimengAdapterError("prompt must be non-empty")
     if len(prompt) > 800:
@@ -240,6 +243,7 @@ def main() -> int:
     submit.add_argument("--aspect-ratio", default="16:9")
     submit.add_argument("--seed", type=int, default=-1)
     submit.add_argument("--image", type=Path)
+    submit.add_argument("--allow-live-submit", action="store_true", help="explicitly authorize a potentially billable provider submission")
     status = sub.add_parser("status")
     status.add_argument("--task-id", required=True)
     wait = sub.add_parser("wait")
@@ -254,7 +258,7 @@ def main() -> int:
         if args.command == "check-config":
             result = sanitized_config()
         elif args.command == "submit":
-            result = submit_video(args.prompt_file.read_text(encoding="utf-8"), args.aspect_ratio, args.seed, args.image)
+            result = submit_video(args.prompt_file.read_text(encoding="utf-8"), args.aspect_ratio, args.seed, args.image, allow_live_submit=args.allow_live_submit)
         elif args.command == "status":
             result = query_video(args.task_id)
         elif args.command == "wait":
