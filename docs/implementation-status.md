@@ -415,3 +415,17 @@ Stage 7 final integration remains downstream of these gates. Automated CI succes
 - Final combined CI #776 passed on `429d9ce082818f9332d8331161aa6281526c6145`: 406 unit/artifact tests, 10 FFmpeg integration tests, continuity scale stress test PASS (2.004 seconds). [Run #776](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48561256850).
 - Interim CI #769–#772 exposed a missing `os` import in the new release-gate path helper; the import was added, and subsequent complete runs passed. No test was removed or weakened.
 - Scope boundary: these changes harden file/path integrity and metadata-to-byte consistency. They do not constitute visual/audio review of user-provided Muse videos, live platform verification, or a real-media M07 release PASS. Those acceptance gates remain open.
+
+
+### Stage 7 — manual media import concurrency and recovery (2026-12-10)
+
+- Added a task-scoped inter-process lock around both single-file manual completion and multi-asset manual completion. The lock spans archive/reuse, source acceptance report creation, and the queue transition to SUCCEEDED, so two workers cannot archive the same task concurrently or race the task's terminal transition.
+- Added test_concurrent_manual_completion_archives_only_once, which starts two workers against the same manual-handoff task and verifies exactly one archive operation succeeds while the other observes the terminal task state.
+- Reviewed multi-asset batch recovery semantics. If the source asset is archived but a later derivative archive is interrupted, the task remains MANUAL_HANDOFF; a subsequent import can verify/reuse the existing source asset and continue with the derivative rather than silently marking the task complete or requiring the source to be overwritten.
+- Added test_manual_batch_resumes_after_partial_asset_archive_failure to exercise that interruption/retry path. This test uses a controlled archive stub for the failure boundary; actual archive byte/hash/manifest behavior remains covered separately by the FFmpeg-backed integration suite.
+- CI #781 passed on 7255f0d49193df5ef3097938fdaac999800ca633; CI #782 passed on b92f2706f9e819603f68ecc225fc5349af85a363. Both include unit/artifact, 10 FFmpeg integration, and continuity scale stress checks.
+- CI #783 passed on 76a7c786e43a5afebbfbafac0620d9b374f8f2fa; CI #784 passed on 998c99ddc489c8442e8d78b3bb9d83c61d9bedd3.
+- CI #785 passed on 5f6257502341346e296e5ba54671847b7516b3ff: 410 unit/artifact tests, 10 FFmpeg integration tests, continuity stress PASS (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 1.030 seconds).
+- CI #786 passed on 8cbf4270f9a1d07cfa3891769b1fa000c30f841d: 411 unit/artifact tests, 10 FFmpeg integration tests, same continuity stress fixture PASS (1.046 seconds).
+- CI #787 is running against the added partial-recovery regression test; its result is not yet claimed here.
+- Scope boundary: these checks validate queue/worker serialization and recoverable archive orchestration. They do not inspect or accept the user's MP4 files, verify Muse UI/credits, or constitute a real-media M07 PASS.
