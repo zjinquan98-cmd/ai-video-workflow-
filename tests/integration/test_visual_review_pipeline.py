@@ -79,6 +79,11 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 "timeline_id": "visual-review-e2e",
                 "timeline_version": "1",
                 "timebase": {"unit": "seconds"},
+                "delivery": {
+                    "container": "mp4", "video_codec": "mpeg4", "resolution": "160x120",
+                    "frame_rate_fps": 25, "audio_codec": "aac",
+                    "audio_sample_rate_hz": 48000, "channel_count": 1,
+                },
                 "tracks": [{
                     "track_id": "V1",
                     "track_type": "video",
