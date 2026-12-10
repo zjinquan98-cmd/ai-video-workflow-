@@ -89,6 +89,15 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(PlatformBundleError, "reference asset kind: reference_image"):
             build_bundle([request])
 
+    def test_bundle_accepts_jimeng_first_frame_reference_asset(self):
+        request = self.request("jimeng_visual", "shot-jimeng")
+        request.pop("duration_seconds")
+        request.pop("generate_audio")
+        request["reference_assets"] = [{"kind": "first_frame", "path": "refs/first.png"}]
+        outputs = build_bundle([request])
+        direct = json.loads(outputs["direct-provider-requests.json"])
+        self.assertEqual(direct[0]["reference_assets"][0]["kind"], "first_frame")
+
     def test_rejects_overlong_jimeng_prompt_during_bundle_preflight(self):
         request = self.request("jimeng_visual", "shot-jimeng")
         request.pop("duration_seconds")
