@@ -35,7 +35,16 @@
   - `examples/shot-spatial-sequence.example.json`
 - Unit tests for skill synchronization, schemas, module routing, artifact semantics, continuity engine, and M02/M03 merge behavior.
 - Synthetic continuity scale test: `tests/stress/test_continuity_scale.py`, including event-backed state transitions.
-- GitHub Actions runs the unit suite and scale test on relevant pushes and pull requests.
+- Measured media audio-onset analyzer: `tools/media_sync_analyzer.py`.
+  - Uses ffprobe to inspect the actual video/audio streams and records ffmpeg/ffprobe versions.
+  - Uses ffmpeg to extract the first audio stream as mono 16-bit PCM.
+  - Measures sustained RMS threshold crossings around frame-reviewed visual event timestamps.
+  - Computes signed audio-minus-visual offsets and evaluates declared expected offsets/tolerances.
+  - Validates marker inputs and output reports against dedicated JSON Schemas and report-level count/evidence invariants.
+  - Does not infer visual event timestamps or perform speech/phoneme/lip-sync alignment.
+- Media sync contracts and example: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`, and `examples/sync-marker-set.example.json`.
+- Unit tests for waveform onset detection and real ffmpeg/ffprobe integration tests using generated synthetic audiovisual clips.
+- GitHub Actions installs ffmpeg and executes the media integration suite.
 
 ## Executed verification
 
@@ -65,7 +74,7 @@ The scale test uses synthetic structured JSON. It is a real execution/performanc
 | Visual identity, costume, accessory, prop, eyeline, screen direction, and spatial verification from generated video frames | NOT IMPLEMENTED |
 | Independent detection of the actual 180-degree axis and camera movement from footage | NOT IMPLEMENTED |
 | Video rendering, media inspection, audio mixing, and export | NOT IMPLEMENTED |
-| Independent waveform/frame-based A/V offset measurement from actual media | NOT IMPLEMENTED |
+| Independent waveform/frame-based A/V offset measurement from actual media | PARTIALLY IMPLEMENTED: audio onset measured against reviewer-authored visual timestamps; no automated visual/phoneme alignment |
 | End-to-end generated-media acceptance | NOT RUN |
 
 ## How to run
@@ -76,10 +85,11 @@ Install dependencies:
 python -m pip install -r requirements-dev.txt
 ```
 
-Run unit tests and the scale test:
+Run unit tests, real-media integration tests, and the scale test:
 
 ```bash
 python -m unittest discover -s tests/unit -v
+python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
@@ -90,6 +100,16 @@ python -m tools.merge_continuity_sequence \
   --character-input path/to/character-continuity-sequence.json \
   --spatial-input path/to/shot-spatial-sequence.json \
   --output path/to/cross-shot-continuity-sequence.json
+```
+
+Measure audio onset in an actual rendered video (visual timestamps must first be frame-reviewed):
+
+```bash
+python -m tools.media_sync_analyzer \\
+  --video path/to/rendered-video.mp4 \\
+  --markers path/to/reviewed-sync-markers.json \\
+  --output path/to/media-sync-report.json
+python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
 ```
 
 Run strict structured continuity acceptance:
@@ -111,4 +131,4 @@ python -m tools.workflow_engine check-handoff --producer-envelope path/to/produc
 
 A merger or continuity-engine PASS means that the submitted JSON records satisfy the implemented schemas and semantic rules. `COMPLETE_STRUCTURED` means shot specs and explicit spatial context categories were supplied for every ordered shot. Neither result proves that generated footage visually matches the records.
 
-An `evidence_ref` is checked for presence and linkage only; the engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, visual media inspection, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
+The media analyzer measures audio onset from the actual audio track but relies on reviewer-authored visual timestamps and a configured RMS threshold; it does not infer visual events or align phonemes. A media-sync PASS is not full lip-sync acceptance. An `evidence_ref` is checked for presence and linkage only; the continuity engine does not fetch or authenticate the referenced asset. Live AI module execution, automatic artifact retrieval/persistence, visual media inspection, and end-to-end media acceptance remain NOT RUN or NOT IMPLEMENTED as listed above.
