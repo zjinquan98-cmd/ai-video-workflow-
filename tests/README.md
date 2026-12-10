@@ -8,6 +8,7 @@ This directory contains executable repository checks and plans for higher-level 
 - `unit/test_module_contracts.py`: checks schema/catalog structure, module IDs, typed handoffs, and skill-to-module consistency.
 - `unit/test_semantic_validation.py`: exercises JSON Schema validation and cross-field rules for audio synchronization measurements, frame-based timebases, PASS evidence requirements, and edit-timeline clip ranges.
 - `unit/test_release_gate.py`: tests release gate status precedence and acceptance.
+- `unit/test_volcengine_video_adapter.py`: tests Ark async task submission, status normalization, bounded polling, HTTPS media download, streaming SHA-256, redacted configuration, unsafe task IDs, and credential non-forwarding using local HTTP fixtures/mocks; no live provider calls.
 - `unit/test_openai_compatible_adapter.py`: tests the OpenAI-compatible adapter against a local HTTP mock, including JSON mode, authentication header, optional attribution headers, redacted config check, placeholder rejection, missing configuration, and HTTPS enforcement.
 - `unit/test_workflow_runner.py`: tests two-module execution, catalog handoff routing, missing required artifacts, and stop-on-block behavior.
 - `unit/test_module_executor.py`: runs a synthetic local adapter process and verifies skill request delivery, envelope validation, safe artifact persistence, SHA-256, and failure cases.
