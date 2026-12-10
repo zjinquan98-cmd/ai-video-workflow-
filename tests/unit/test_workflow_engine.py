@@ -243,6 +243,15 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertEqual(result["required_artifact_types"], ["audio_cue_sheet"])
         self.assertEqual(result["conditions_satisfied"], {"native_audio_generation": True})
 
+    def test_conditional_audio_handoff_rejects_truthy_non_boolean_context(self):
+        for invalid_value in (1, "true", "yes"):
+            with self.subTest(value=invalid_value):
+                with self.assertRaisesRegex(WorkflowError, "native_audio_generation=true"):
+                    self.engine.check_handoff(
+                        audio_envelope(), "M04",
+                        context={"native_audio_generation": invalid_value},
+                    )
+
     def test_audio_to_video_prompt_handoff_requires_cue_sheet(self):
         envelope = audio_envelope(["dialogue_track_plan", "sync_reference_set"])
         with self.assertRaisesRegex(WorkflowError, "audio_cue_sheet"):
