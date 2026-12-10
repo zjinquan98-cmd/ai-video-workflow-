@@ -38,6 +38,7 @@ SCHEMAS = {
     "story_concept": ROOT / "contracts/story-concept.schema.json",
     "dialogue_script": ROOT / "contracts/dialogue-script.schema.json",
     "narrative_constraints": ROOT / "contracts/narrative-constraints.schema.json",
+    "character_bible": ROOT / "contracts/character-bible.schema.json",
 }
 
 
@@ -232,6 +233,31 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"constraints[{index}] continuity/identity constraints must identify applies_to_ids")
             if item.get("enforcement_method", "").strip().lower() in {"none", "unspecified", "tbd"}:
                 errors.append(f"constraints[{index}] must specify an enforcement_method")
+
+    elif schema_name == "character_bible":
+        characters = data.get("characters", [])
+        ids = [item.get("character_id") for item in characters if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("character_id values must be unique")
+        known = set(ids)
+        for index, character in enumerate(characters):
+            if not isinstance(character, dict):
+                continue
+            anchors = character.get("identity_anchors", [])
+            if len(anchors) != len(set(anchors)):
+                errors.append(f"characters[{index}] identity_anchors must be unique")
+            relationship_targets = [
+                relationship.get("other_character_id")
+                for relationship in character.get("relationships", [])
+                if isinstance(relationship, dict)
+            ]
+            if len(relationship_targets) != len(set(relationship_targets)):
+                errors.append(f"characters[{index}] relationship targets must be unique")
+            for target in relationship_targets:
+                if target not in known:
+                    errors.append(f"characters[{index}] references unknown relationship character {target!r}")
+                elif target == character.get("character_id"):
+                    errors.append(f"characters[{index}] cannot define a relationship to itself")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
