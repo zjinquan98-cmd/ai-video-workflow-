@@ -334,6 +334,29 @@ class WorkflowEngineTests(unittest.TestCase):
             native["conditions_satisfied"], {"native_audio_generation": True}
         )
 
+    def test_module_readiness_rejects_missing_artifact_from_present_producer(self):
+        incomplete = character_envelope([
+            "character_bible", "character_continuity_sheet", "prop_state_ledger"
+        ])
+        with self.assertRaisesRegex(
+            WorkflowError, "missing artifacts from M02.*character_continuity_sequence"
+        ):
+            self.engine.check_module_readiness(
+                [incomplete, cinematography_envelope()], "M04"
+            )
+
+    def test_module_readiness_rejects_duplicate_producer_and_non_boolean_condition(self):
+        with self.assertRaisesRegex(WorkflowError, "duplicate producer envelope for M02"):
+            self.engine.check_module_readiness(
+                [character_envelope(), character_envelope(), cinematography_envelope()],
+                "M04",
+            )
+        with self.assertRaisesRegex(WorkflowError, "must be a JSON boolean"):
+            self.engine.check_module_readiness(
+                [character_envelope(), cinematography_envelope()],
+                "M04", context={"native_audio_generation": "true"},
+            )
+
     def test_module_readiness_cli_accepts_multiple_producer_envelopes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
