@@ -60,3 +60,8 @@ The frame sampler creates hash-addressed still-frame evidence but does not perfo
 - `stress/`: high-complexity and high-volume scenarios; record workload and environment.
 
 Until a test is actually executed in its target environment, its status remains NOT RUN.
+
+
+## Provider submission safety
+
+- `unit/test_jimeng_visual_adapter.py` and `unit/test_volcengine_video_adapter.py` verify that direct 即梦 Visual and Ark adapter submissions refuse to call the provider without explicit paid-submit authorization. Router tests also verify the same default-deny behavior. Jimeng tests require an explicitly configured request key rather than silently defaulting to a potentially retired model identifier.
