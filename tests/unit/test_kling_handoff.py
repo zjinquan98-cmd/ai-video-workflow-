@@ -28,8 +28,8 @@ class KlingHandoffTests(unittest.TestCase):
         result=build_handoff([request])
         self.assertIn(prompt,result)
         self.assertIn('"note": "连续性数据包含围栏：~~~json\\nnot a real block"',result)
-        self.assertIn("~~~~~text\n" + prompt + "\n~~~~~",result)
-        self.assertIn("~~~~json\n",result)
+        self.assertIn("`"*3+"text\n"+prompt+"\n"+"`"*3,result)
+        self.assertIn("`"*3+"json\n",result)
 
     def test_rejects_non_kling_request_and_duplicate_shots(self):
         request=self.request(); request["platform"]="muse"
