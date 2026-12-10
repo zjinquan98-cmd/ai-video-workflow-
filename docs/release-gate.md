@@ -100,7 +100,7 @@ python -m tools.render_provenance \
   --output path/to/render-provenance-receipt.json
 ```
 
-The command records the final MP4 filename, byte size, SHA-256 and measured duration; the exact timeline file SHA-256 and a complete timeline snapshot (including video/audio tracks, transition declarations, cue references and delivery settings); the declared renderer name/version; and every video clip's freshly verified source asset ID, version and SHA-256. It rejects a final-video duration that differs from the timeline's final video endpoint by more than 50 ms.
+The command records the final MP4 filename, byte size, SHA-256 and measured duration; the exact timeline file SHA-256 and a complete timeline snapshot (including video/audio tracks, transition declarations, cue references and delivery settings); the declared renderer name/version; and every video clip's freshly verified source asset ID, version and SHA-256. It rejects a final-video duration that differs from the timeline's final sequence endpoint across all timeline tracks by more than 50 ms.
 
 Pass `--render-receipt path/to/render-provenance-receipt.json` to the release gate. At release time, the gate recomputes the final MP4 and timeline hashes, re-probes duration, and re-verifies every referenced source asset. Missing receipts are NOT RUN and prevent release PASS; stale or mismatched receipts are BLOCKED.
 
