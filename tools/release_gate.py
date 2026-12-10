@@ -12,6 +12,7 @@ from typing import Any
 from tools.continuity_engine import ContinuityEngine
 from tools.media_hash import sha256_file
 from tools.visual_review_validator import validate_visual_review
+from tools.frame_sample_plan_builder import build_frame_sample_plan
 from tools.validate_artifact import validate as validate_artifact
 
 
@@ -146,6 +147,40 @@ def _frame_evidence_integrity_check(manifest_path: Path, frame_manifest: dict[st
 
 
 
+
+def _frame_plan_provenance_check(
+    timeline_path: Path | None,
+    plan_path: Path | None,
+    frame_manifest: dict[str, Any],
+) -> dict[str, str]:
+    if timeline_path is None or plan_path is None:
+        return _check("frame_plan_provenance", "NOT RUN", "Approved M06 edit timeline or generated frame sample plan was not supplied.")
+    if timeline_path.is_symlink() or plan_path.is_symlink() or not timeline_path.is_file() or not plan_path.is_file():
+        return _check("frame_plan_provenance", "BLOCKED", "Edit timeline or frame sample plan is missing or is a symlink.")
+    try:
+        timeline = _read_json(timeline_path, "approved M06 edit timeline")
+        supplied_plan = _read_json(plan_path, "frame sample plan")
+        expected_plan = build_frame_sample_plan(timeline, frame_manifest.get("video_asset_id"))
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+        return _check("frame_plan_provenance", "BLOCKED", f"Timeline or frame plan could not be validated: {exc}")
+    if supplied_plan != expected_plan:
+        return _check("frame_plan_provenance", "FAIL", "Submitted frame sample plan does not match a fresh plan built from the supplied M06 edit timeline.")
+    expected_samples = [
+        {key: sample[key] for key in ("sample_id", "shot_id", "timestamp_seconds", "purpose")}
+        for sample in expected_plan["samples"]
+    ]
+    manifest_samples = [
+        {key: sample.get(key) for key in ("sample_id", "shot_id", "timestamp_seconds", "purpose")}
+        for sample in frame_manifest.get("samples", [])
+    ]
+    if manifest_samples != expected_samples:
+        return _check("frame_plan_provenance", "FAIL", "Extracted frame manifest sample identities, shot IDs, purposes, or timestamps do not match the approved M06-derived plan.")
+    if frame_manifest.get("project_id") != expected_plan["project_id"]:
+        return _check("frame_plan_provenance", "FAIL", "Frame manifest project identity does not match the approved M06 edit timeline.")
+    return _check("frame_plan_provenance", "PASS", f"All {len(expected_samples)} extracted frame records match a freshly rebuilt plan from the approved M06 edit timeline.")
+
+
+
 def _visual_review_provenance_check(
     frame_manifest_path: Path, review_report: dict[str, Any], review_input_path: Path | None
 ) -> dict[str, str]:
@@ -213,6 +248,8 @@ def build_release_report(
     technical_qc_path: Path,
     shot_acceptance_dir: Path | None = None,
     visual_review_input_path: Path | None = None,
+    edit_timeline_path: Path | None = None,
+    frame_sample_plan_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -295,6 +332,7 @@ def build_release_report(
                 "; ".join(continuity_errors) if continuity_errors else "Required structured coverage is incomplete."
             ),
         ),
+        _frame_plan_provenance_check(edit_timeline_path, frame_sample_plan_path, frame_manifest),
         _frame_evidence_integrity_check(frame_manifest_path, frame_manifest),
         _frame_shot_coverage_check(continuity, frame_manifest),
         _visual_review_provenance_check(frame_manifest_path, visual_review, visual_review_input_path),
@@ -340,6 +378,8 @@ def main() -> int:
     parser.add_argument("--video", required=True, type=Path)
     parser.add_argument("--continuity-sequence", required=True, type=Path)
     parser.add_argument("--frame-manifest", required=True, type=Path)
+    parser.add_argument("--edit-timeline", type=Path, help="approved M06 edit timeline used to derive frame sampling")
+    parser.add_argument("--frame-sample-plan", type=Path, help="frame sample plan generated from the approved M06 timeline")
     parser.add_argument("--visual-review-report", required=True, type=Path)
     parser.add_argument("--visual-review-input", type=Path, help="original reviewer-authored assessment JSON; revalidated at release time")
     parser.add_argument("--media-sync-report", required=True, type=Path)
@@ -354,6 +394,8 @@ def main() -> int:
             args.frame_manifest.resolve(), args.visual_review_report.resolve(),
             args.media_sync_report.resolve(), args.technical_qc_report.resolve(),
             *([args.visual_review_input.resolve()] if args.visual_review_input is not None else []),
+            *([args.edit_timeline.resolve()] if args.edit_timeline is not None else []),
+            *([args.frame_sample_plan.resolve()] if args.frame_sample_plan is not None else []),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -364,6 +406,7 @@ def main() -> int:
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.media_sync_report, args.technical_qc_report,
             args.shot_acceptance_dir, args.visual_review_input,
+            args.edit_timeline, args.frame_sample_plan,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
