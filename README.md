@@ -86,6 +86,7 @@ ai-video-workflow/
 │   ├── media_sync_analyzer.py
 │   ├── media_frame_sampler.py
 │   ├── media_qc_analyzer.py
+│   └── visual_review_validator.py
 │   ├── validate_artifact.py
 │   ├── workflow_engine.py
 │   ├── continuity_engine.py
@@ -157,6 +158,20 @@ python -m tools.validate_artifact --schema media_technical_qc_report --input pat
 ```
 
 It reports black, freeze, and silence intervals plus sample-level audio volume. Detected intervals are `REVIEW_REQUIRED`, not automatic defects, because they may be intentional. It does not assess narrative or visual continuity and does not certify loudness standards.
+
+## Evidence-linked visual review
+
+For each extracted frame, reviewers record PASS/FAIL/BLOCKED/NOT RUN for identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting, and camera continuity. Validate the review against the exact frame evidence:
+
+```bash
+python -m tools.visual_review_validator \
+  --manifest path/to/frame-evidence/frame-evidence-manifest.json \
+  --review path/to/visual-review-input.json \
+  --output path/to/visual-review-report.json
+python -m tools.validate_artifact --schema visual_review_report --input path/to/visual-review-report.json
+```
+
+The tool verifies frame hashes and complete review coverage. It validates human-authored assessments; it is not an automated vision model.
 
 ## Testing
 
