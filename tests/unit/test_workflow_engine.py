@@ -1,7 +1,13 @@
 """Tests for catalog-driven module routing and handoff gates."""
+import json
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
 
-from tools.workflow_engine import WorkflowEngine, WorkflowError
+from tools.workflow_engine import WorkflowEngine, WorkflowError, main
 
 
 def producer_envelope(status="PASS", artifact_types=None):
@@ -257,6 +263,31 @@ class WorkflowEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "audio_cue_sheet"):
             self.engine.check_handoff(
                 envelope, "M04", context={"native_audio_generation": True}
+            )
+
+    def test_cli_check_handoff_accepts_explicit_native_audio_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            producer_path = root / "producer.json"
+            context_path = root / "context.json"
+            producer_path.write_text(json.dumps(audio_envelope()), encoding="utf-8")
+            context_path.write_text(
+                json.dumps({"native_audio_generation": True}), encoding="utf-8"
+            )
+            output = StringIO()
+            argv = [
+                "workflow_engine", "check-handoff",
+                "--producer-envelope", str(producer_path),
+                "--consumer", "M04",
+                "--context", str(context_path),
+            ]
+            with patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(
+                result["conditions_satisfied"], {"native_audio_generation": True}
             )
 
     def test_undeclared_edge_is_rejected(self):
