@@ -246,7 +246,7 @@ class VisualReviewPipelineIntegrationTests(unittest.TestCase):
                 self.assertEqual(acceptance["status"], "PASS")
                 write_acceptance_report(
                     acceptance,
-                    Path(archived["manifest_path"]).with_name("shot-acceptance.json"),
+                    acceptance_root / shot_id / "shot-acceptance.json",
                 )
 
             release_path = root / "m07-release-gate-report.json"
