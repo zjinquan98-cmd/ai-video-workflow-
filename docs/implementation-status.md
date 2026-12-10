@@ -247,4 +247,16 @@ Verification:
 - The integration release tests now pass `--asset-archive-dir` for both clean and review-required paths; per-shot acceptance reports remain at the canonical shot root while individual media versions remain under `assets/<asset_id>/`.
 - Earlier runs exposed two test-integration issues (tamper fixture changed file size before reaching hash verification; acceptance report was written inside the asset-version subdirectory instead of the canonical shot root). Both fixtures were corrected before run #576; no failed run is marked successful.
 - CI validates synthetic media and archive fixtures. It does not verify the user's real Muse video or confirm visual trim content.
+## Final render provenance receipt (2026-12-10)
 
+Implemented:
+- New `tools/render_provenance.py` creates a post-render receipt only after verifying every M06 video source reference against the archive and probing the final MP4.
+- Receipt binds the final file name, byte size, SHA-256 and measured duration; exact timeline file SHA-256 plus full timeline snapshot; renderer name/version (operator-declared); and per-clip source asset ID/version/SHA-256/source interval.
+- The receipt rejects a final duration that differs from the timeline's final video endpoint by more than 50 ms.
+- M07 release gate accepts `--render-receipt`, rechecks final MP4 hash/size/duration, timeline snapshot/hash, and all current source asset hashes. Missing receipt is NOT RUN and prevents PASS; stale or mismatched evidence is BLOCKED.
+- Unit coverage exercises valid receipt, replaced final video, modified timeline, modified source bytes, duration mismatch, and missing/insufficient release evidence. FFmpeg integration fixtures exercise receipt creation and release-time revalidation.
+
+Evidence boundary:
+- Receipt is a post-render operator record, not a signed renderer-native execution log. It binds bytes and declarations but cannot independently prove the renderer consumed the declared timeline or that the output pixels/audio realize each edit, transition or cue.
+- CI uses synthetic local FFmpeg fixtures only. No real Muse/LibTV production render was generated or visually inspected by this change.
+- No provider submission, credit spend, purchase, subscription, or external video generation was performed.
