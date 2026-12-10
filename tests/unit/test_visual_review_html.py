@@ -25,6 +25,7 @@ class VisualReviewHtmlTests(unittest.TestCase):
             self.assertIn("human-decisions.json", page)
             self.assertIn("default-src 'none'", page)
             self.assertNotIn("https://", page)
+            self.assertNotIn("image_path", page)
 
     def test_tampered_frame_is_rejected_before_html_creation(self):
         with tempfile.TemporaryDirectory() as directory:
