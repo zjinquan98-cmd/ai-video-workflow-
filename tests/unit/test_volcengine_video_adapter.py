@@ -128,6 +128,18 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(VideoAdapterError, "unsupported"):
             submit_video("test", {"imaginary_parameter": True}, self.env, allow_live_submit=True)
 
+    def test_rejects_invalid_option_types_before_network(self):
+        invalid = [
+            ({"duration": True}, "positive integer"),
+            ({"generate_audio": "yes"}, "boolean"),
+            ({"seed": True}, "unsigned 64-bit integer"),
+            ({"return_last_frame": 1}, "boolean"),
+            (["not", "an", "object"], "JSON object"),
+        ]
+        for options, message in invalid:
+            with self.subTest(options=options), self.assertRaisesRegex(VideoAdapterError, message):
+                submit_video("test", options, self.env, allow_live_submit=True)
+
     def test_rejects_unsafe_task_id_and_non_https_media_url(self):
         with self.assertRaisesRegex(VideoAdapterError, "task_id"):
             query_video("../secret", self.env)
