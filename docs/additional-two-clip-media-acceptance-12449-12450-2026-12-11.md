@@ -65,11 +65,11 @@ The very high waveform correlation supports near-duplicate audio content over th
 
 ## Repository regression run
 
-The report commit was validated by GitHub Actions Run 940 (`48626095484`), which completed with conclusion **SUCCESS**:
+The initial media-report commit `182488652e4adc3d17ca8b48c8a09aac9c893aa1` was validated by GitHub Actions Run 940 (`48626095484`), which completed with conclusion **SUCCESS**. The later documentation-only addendum in commit `9da9ced608e43524b57c25545ae83c16e6af8912` was not rerun by CI because its path is outside the workflow trigger filters:
 
 - Manual import concurrency regression: 4 tests passed.
 - Unit and artifact validation: 516 tests passed.
 - Media synchronization integration: 11 tests passed.
 - Continuity stress test: PASS for 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events; zero errors.
 
-The stress test uses synthetic structured data and is not a live provider or real-media test. This run validates the PR #2 branch at its exact report commit; it does not validate the separate PR #1 conditional-audio router changes.
+The stress test uses synthetic structured data and is not a live provider or real-media test. This run validates the PR #2 source at the initial report commit only; it does not validate the later documentation-only addendum or the separate PR #1 conditional-audio router changes.
