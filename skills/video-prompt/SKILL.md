@@ -914,3 +914,10 @@ This is the primary creator-facing compiler. Its default output is a complete, c
 
 Creator-facing delivery order: (1) copy-ready prompt, (2) only essential continuity/audio notes, (3) model-specific caveats if verified. A prompt-design PASS does not mean the generated video passed review.
 
+## Seedance model adapter
+
+When the target is Seedance, do not treat all generation tasks as one prompt mode. First identify whether the user is doing text-to-video, image-to-video, reference-to-video, editing, extension, or a first/last-frame workflow. Assign every supplied reference asset a clear role and priority, then compile a prompt appropriate to that mode.
+
+Use the detailed, maintained guidance in [Seedance Model Adapter](../../docs/seedance-model-adapter.md). It covers task-specific prompt structures, asset-role mapping, preserve/transform rules, timecoded action design, camera and audio instructions, version/interface safeguards, and creator-facing output.
+
+Default to a copy-ready Chinese prompt for Chinese-language users. Use the shortest structure that preserves the creative intent; do not force full engineering artifacts into ordinary prompt requests. Never invent Seedance version limits or UI/API parameters, and never claim a prompt has passed generated-media validation without inspecting the actual output.
