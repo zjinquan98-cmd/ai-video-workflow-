@@ -67,6 +67,16 @@ def validate_provider_capabilities(request: dict[str, Any]) -> None:
             raise VideoRoutingError(f"unknown reference asset kind: {asset.get('kind')}")
         if capability not in controls or controls.get(capability) == "unsupported":
             raise VideoRoutingError(f"{platform} does not currently support reference asset kind: {asset.get('kind')}")
+    if platform == "kling_api":
+        has_first_frame = bool(request.get("first_frame_path")) or any(
+            asset.get("kind") == "first_frame"
+            for asset in request.get("reference_assets", [])
+        )
+        if has_first_frame and "aspect_ratio" in request:
+            raise VideoRoutingError(
+                "Kling image-to-video derives aspect ratio from the first frame; "
+                "remove aspect_ratio when supplying a first-frame image"
+            )
     if spec["mode"] == "guarded_api":
         unknown = sorted(
             name for name, status in controls.items()
