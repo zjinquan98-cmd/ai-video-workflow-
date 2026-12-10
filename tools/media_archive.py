@@ -43,6 +43,8 @@ def archive_video(
             raise MediaArchiveError(f"{label} must be a safe filesystem identifier")
     if asset_role not in {"source", "derivative", "render"}:
         raise MediaArchiveError("asset_role must be source, derivative, or render")
+    if (asset_role == "source") != (asset_id == "source"):
+        raise MediaArchiveError("asset_id 'source' is reserved for the source asset; source role must use asset_id 'source'")
     if asset_role == "source" and parent_asset_id is not None:
         raise MediaArchiveError("source assets cannot declare a parent_asset_id")
     if asset_role == "derivative" and not parent_asset_id:
@@ -78,6 +80,9 @@ def archive_video(
             raise MediaArchiveError(f"parent asset {parent_asset_id!r} is not archived with a valid manifest")
         try:
             parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
+            parent_errors = validate_artifact("media_archive_manifest", parent_manifest)
+            if parent_errors:
+                raise ValueError("parent manifest does not conform to media archive contract")
             parent_name = parent_manifest["file_name"]
             if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
                 raise ValueError("unsafe parent file name")
