@@ -14,11 +14,16 @@ This document distinguishes:
 
 | Platform | Verified route | Status in this repository | Important boundary |
 |---|---|---|---|
-| Muse (user-confirmed video-generation platform; exact product URL/operator not yet verified) | The user confirmed this is the Muse video-generation platform they use, but its exact product URL, operator, and official developer interface have not yet been identified. | **Manual handoff only; platform-specific API not yet verified** | Do not infer that this is Meta's Muse product. Do not invent an endpoint or request account passwords. Confirm the exact official product URL and supported integration route before implementing an adapter. |
+| Meta Muse (`https://muse.ai/`; user-confirmed) | Meta's personal AI agent, backed by Muse Secure VM and its own browser. Official product materials describe web/app actions and image generation; a separate Muse Video model was previewed, but the public announcement located for this snapshot described it as coming soon. The consumer agent and Meta Model API are distinct integration surfaces. | **Agent handoff only; no verified public API for controlling the user's Muse Secure VM or submitting video-generation jobs from this repository** | Do not treat Muse as a conventional video-render API. Do not assume the Meta Model API exposes the consumer agent's browser/VM or a generally available Muse Video endpoint. Never request passwords, cookies, or session tokens. Use an agent handoff package and let the user authorize actions inside Muse. |
 | 即梦 | Official Volcengine Visual API uses `CVSync2AsyncSubmitTask` / `CVSync2AsyncGetResult` and the official Python SDK with AK/SK signing. The separate Ark Seedance task API uses Bearer API-key auth. | **Direct Visual SDK adapter and separate Ark adapter implemented with local tests; live account/model call NOT RUN** | Product/model access and account enablement must be confirmed. The direct adapter delegates AK/SK signing to the official SDK and implements the asynchronous task query/poll flow; model-specific parameters still require validation against the enabled product. |
 | LibTV | LibTV publishes an official Agent Plugin installation flow through its marketplace: add `https://github.com/liblib-ai/marketplace.git`, install `libtv@libtv`, then authorize a LibTV account in a new task. | **Official plugin route documented; not installed or authenticated by this repository** | Plugin installation is an agent-environment action, not a generic REST endpoint. The user must authorize the account. Do not claim it is connected until a real plugin call succeeds. |
 
 ## Platform references
+
+- Meta Muse personal agent and capabilities: https://ai.meta.com/muse/
+- Meta announcement introducing Muse personal agent (September 8, 2026): https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/
+- Meta Model API overview (separate developer surface): https://dev.meta.ai/docs/overview
+- Meta Muse Video preview announcement (July 7, 2026; stated availability as coming soon at publication): https://ai.meta.com/blog/introducing-muse-image-muse-video-msl
 
 - 即梦 / Volcengine product overview: https://docs.volcengine.com/docs/jimeng-ai/product-overview?lang=zh
 - 即梦 Video 3.0 Pro interface documentation: https://docs.volcengine.com/docs/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation-sp?lang=zh
@@ -70,7 +75,7 @@ Minimum normalized response fields:
 1. Keep the current OpenAI-compatible text adapter for structured planning tasks only; it is not a video renderer.
 2. Use `adapters/jimeng_visual.py` for the direct 即梦 Visual API route (official SDK AK/SK signing; text-to-video and first-frame image input) and `adapters/volcengine_video.py` for the separate Ark Seedance route (Bearer API key). Both have local fixtures; neither has been live-authenticated. Confirm the enabled `req_key` / model entitlement before a paid smoke test.
 3. Provide LibTV setup documentation and a plugin capability check for a compatible Codex/agent runtime. Do not emulate its private API.
-4. For Muse, generate a clean manual handoff package (prompt, references, shot metadata, continuity constraints) until its exact product identity and official integration route are confirmed.
+4. For Meta Muse, generate a structured agent-handoff package (canonical prompt, references, shot metadata, continuity constraints, expected output location, and verification checklist). The user can ask their Muse agent to carry out the task through its authorized browser/app workflow. Keep this distinct from an API submission: do not claim a task was submitted or completed until the user supplies an actual result or an authorized tool reports it. Reassess the official Meta Model API and Muse Video availability separately before implementing any direct adapter.
 5. Normalize downloaded outputs into the existing media evidence, synchronization, QC and release-gate pipeline.
 
 ## Acceptance gates
