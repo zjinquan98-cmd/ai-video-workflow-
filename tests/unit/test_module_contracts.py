@@ -47,6 +47,7 @@ class ModuleContractTests(unittest.TestCase):
             "cross_shot_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
             "media_sync_report": ("media-sync-report.schema.json", {"project_id", "video_asset_id", "measurement_method", "results"}),
             "media_frame_evidence": ("media-frame-evidence.schema.json", {"project_id", "video_asset_id", "samples", "sample_count"}),
+            "media_technical_qc_report": ("media-technical-qc-report.schema.json", {"video_file_name", "findings", "finding_count", "status"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
@@ -56,6 +57,12 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertFalse(payload_schema["additionalProperties"])
                 self.assertTrue(required_fields.issubset(set(payload_schema["required"])))
                 self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
+    def test_media_technical_qc_report_schema_is_valid_and_registered(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / "contracts" / "media-technical-qc-report.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        self.assertEqual(self.catalog["artifact_schemas"]["media_technical_qc_report"], "contracts/media-technical-qc-report.schema.json")
 
     def test_frame_sample_plan_and_media_evidence_schemas_are_valid(self):
         from jsonschema import Draft202012Validator
