@@ -69,6 +69,7 @@ The merger requires exact project ID and shot-order agreement, one shot spec and
 ```text
 ai-video-workflow/
 ├── adapters/                         # External provider adapters
+│   └── openai_compatible_chat.py
 ├── .agents/skills/                 # Project-level Codex skill copies
 ├── skills/                         # Canonical skill specifications
 ├── contracts/
@@ -202,7 +203,7 @@ python -m tools.module_executor \
   --output-dir path/to/module-output
 ```
 
-No real AI provider adapter is bundled or configured; repository tests use a synthetic local adapter. See [Module Executor](docs/module-executor.md).
+The repository includes `adapters/openai_compatible_chat.py`. Configure `AI_VIDEO_API_KEY`, `AI_VIDEO_MODEL`, and `AI_VIDEO_API_BASE_URL` in the local environment; for OpenRouter use `https://openrouter.ai/api/v1` and the provider/model slug. The key is never stored in the repository. CI uses a local HTTP mock, so no live provider request has been made. See [Module Executor](docs/module-executor.md).
 
 ## Evidence-aggregated release gate
 
