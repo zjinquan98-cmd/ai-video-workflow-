@@ -92,6 +92,65 @@ class ReleaseGateUnitTests(unittest.TestCase):
             result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
             self.assertEqual(result["status"], "FAIL")
 
+    def test_shot_acceptance_gate_blocks_unsafe_or_duplicate_shot_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unsafe = _shot_acceptance_check(
+                {"project_id": "p1", "shot_order": ["../outside"]}, root
+            )
+            self.assertEqual(unsafe["status"], "BLOCKED")
+            duplicate = _shot_acceptance_check(
+                {"project_id": "p1", "shot_order": ["s1", "s1"]}, root
+            )
+            self.assertEqual(duplicate["status"], "BLOCKED")
+
+    def test_shot_acceptance_gate_blocks_malformed_media_path_and_hash(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shot_dir = root / "s1"
+            shot_dir.mkdir()
+            video = shot_dir / "source.mp4"
+            video.write_bytes(b"shot-1")
+            report = {
+                "report_version": "1.0.0", "project_id": "p1",
+                "shot_id": "s1", "platform": "muse",
+                "archive_sha256": None,
+                "archive_video_path": None,
+                "status": "PASS", "scope": "metadata-only", "checks": []
+            }
+            (shot_dir / "shot-acceptance.json").write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "BLOCKED")
+
+    def test_shot_acceptance_gate_blocks_media_outside_archive_and_symlink(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "archive"
+            root.mkdir()
+            shot_dir = root / "s1"
+            shot_dir.mkdir()
+            outside = base / "outside.mp4"
+            outside.write_bytes(b"outside")
+            report = {
+                "report_version": "1.0.0", "project_id": "p1",
+                "shot_id": "s1", "platform": "muse",
+                "archive_sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+                "archive_video_path": str(outside),
+                "status": "PASS", "scope": "metadata-only", "checks": []
+            }
+            path = shot_dir / "shot-acceptance.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "BLOCKED")
+            linked = shot_dir / "linked.mp4"
+            linked.symlink_to(outside)
+            report["archive_video_path"] = str(linked)
+            path.write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "BLOCKED")
+
     def test_fail_takes_precedence(self):
         self.assertEqual(aggregate_status([
             {"status":"PASS"}, {"status":"REVIEW_REQUIRED"}, {"status":"FAIL"}
