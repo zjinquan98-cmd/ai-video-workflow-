@@ -138,6 +138,34 @@ def poll_queued_task(
     return {"task": updated, "provider_status": provider_status, "media_archived": True,
             "archive": archived}
 
+
+def complete_manual_task(
+    queue_path: Path,
+    task_id: str,
+    video_path: Path,
+    archive_root: Path,
+) -> dict[str, Any]:
+    """Archive a user-supplied Muse/LibTV result and close its manual queue item."""
+    data = _read(queue_path)
+    task = next((item for item in data["tasks"] if item["task_id"] == task_id), None)
+    if task is None:
+        raise WorkerError(f"unknown task_id: {task_id}")
+    if task["status"] != "MANUAL_HANDOFF":
+        raise WorkerError(f"task must be MANUAL_HANDOFF, not {task['status']}")
+    if task["platform"] not in {"muse", "libtv"}:
+        raise WorkerError("manual completion is only for Muse and LibTV handoff tasks")
+    archived = archive_video(
+        video_path, archive_root, task["project_id"], task["shot_id"], task["platform"], None
+    )
+    updated = transition_task(
+        queue_path, task_id, "SUCCEEDED",
+        note="User-supplied manual-handoff media was probed, hashed, and archived; no provider API task ID was asserted.",
+        result_path=archived["video_path"],
+    )
+    return {"task": updated, "media_archived": True, "archive": archived,
+            "provider_task_id": None, "provider_api_call_performed": False}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -151,6 +179,11 @@ def main() -> int:
     poll.add_argument("--task-id", required=True)
     poll.add_argument("--download-dir", required=True, type=Path)
     poll.add_argument("--archive-root", required=True, type=Path)
+    complete = sub.add_parser("complete-manual", help="Archive an actual Muse/LibTV result file and mark the handoff complete")
+    complete.add_argument("--queue", required=True, type=Path)
+    complete.add_argument("--task-id", required=True)
+    complete.add_argument("--video", required=True, type=Path)
+    complete.add_argument("--archive-root", required=True, type=Path)
     args = parser.parse_args()
     try:
         if args.command == "dispatch":
@@ -158,8 +191,10 @@ def main() -> int:
                 args.queue, args.task_id, args.output_dir,
                 allow_live_submit=args.allow_live_submit,
             )
-        else:
+        elif args.command == "poll":
             result = poll_queued_task(args.queue, args.task_id, args.download_dir, args.archive_root)
+        else:
+            result = complete_manual_task(args.queue, args.task_id, args.video, args.archive_root)
     except Exception as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
