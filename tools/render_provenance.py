@@ -46,7 +46,7 @@ def _expected_timeline_duration(timeline: dict[str, Any]) -> float:
     scale = _time_scale(timeline)
     ends = [
         float(clip["timeline_end"]) * scale
-        for track in timeline["tracks"] if track["track_type"] == "video"
+        for track in timeline["tracks"]
         for clip in track["clips"]
     ]
     if not ends:
