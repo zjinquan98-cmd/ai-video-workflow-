@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -141,6 +142,28 @@ def query_video(task_id: str, environ: dict[str, str] | None = None) -> dict[str
     }
 
 
+def wait_video(
+    task_id: str,
+    poll_interval_seconds: float = 10.0,
+    max_wait_seconds: float = 900.0,
+    environ: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Poll an asynchronous task until terminal status or local wait deadline."""
+    if poll_interval_seconds <= 0 or max_wait_seconds <= 0:
+        raise VideoAdapterError("poll interval and max wait must be positive")
+    deadline = time.monotonic() + max_wait_seconds
+    while True:
+        result = query_video(task_id, environ)
+        if result["status"] in {"SUCCEEDED", "FAILED"}:
+            return result
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            result["wait_timed_out"] = True
+            result["warning"] = "Local polling deadline reached; provider task may still be running."
+            return result
+        time.sleep(min(poll_interval_seconds, remaining))
+
+
 def download_video(video_url: str, destination: Path, environ: dict[str, str] | None = None) -> dict[str, Any]:
     cfg = load_config(environ)
     parsed = urlparse(video_url)
@@ -192,6 +215,10 @@ def main() -> int:
     submit.add_argument("--options-json", type=Path)
     status = sub.add_parser("status")
     status.add_argument("--task-id", required=True)
+    wait = sub.add_parser("wait")
+    wait.add_argument("--task-id", required=True)
+    wait.add_argument("--poll-interval", type=float, default=10.0)
+    wait.add_argument("--max-wait", type=float, default=900.0)
     download = sub.add_parser("download")
     download.add_argument("--video-url", required=True)
     download.add_argument("--output", required=True, type=Path)
@@ -204,6 +231,8 @@ def main() -> int:
             result = submit_video(args.prompt_file.read_text(encoding="utf-8"), options)
         elif args.command == "status":
             result = query_video(args.task_id)
+        elif args.command == "wait":
+            result = wait_video(args.task_id, args.poll_interval, args.max_wait)
         else:
             result = download_video(args.video_url, args.output)
     except (OSError, json.JSONDecodeError, VideoAdapterError, ValueError) as exc:
