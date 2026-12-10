@@ -95,6 +95,7 @@
               "source_media_identity",
               "structured_continuity",
               "frame_evidence_integrity",
+              "visual_review_provenance",
               "frame_shot_coverage",
               "visual_review",
               "audio_video_sync",
