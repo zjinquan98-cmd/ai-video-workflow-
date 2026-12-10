@@ -2,14 +2,16 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `main`  
-**Latest verified CI run:** [Run #277](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701)  
-**Verified commit:** `377eb396a899d318771839d0ab8cbe029a5ead3f`
+**Latest verified CI run:** [Run #283](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229)  
+**Verified commit:** `89c4c6819a39fe714b9d1bf73aa28ba5de7e8a66`
 
 ## Implemented
 
 ### Workflow foundation
 - Provider-neutral external module executor: `tools/module_executor.py`.
 - Catalog-driven multi-module orchestrator: `tools/workflow_runner.py`.
+  - Includes a no-network `--dry-run` preflight that checks all required producer modules appear earlier in the plan.
+  - The complete seven-module plan example passes dependency-order preflight.
   - Runs ordered task plans and resolves required upstream producer tasks from the module catalog.
   - Calls `WorkflowEngine.check_handoff` for each required producer-consumer edge.
   - Passes persisted upstream artifact files into downstream module requests.
@@ -54,20 +56,20 @@
 - Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
 - Release aggregation: `contracts/release-gate-report.schema.json`.
-- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, `examples/module-execution-request.example.json`, `examples/workflow-run-plan.example.json`, and M02/M03 continuity examples.
+- Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, `examples/module-execution-request.example.json`, `examples/workflow-run-plan.example.json`, `examples/full-production-workflow-plan.example.json`, and M02/M03 continuity examples.
 
 ## Executed verification
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #277 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #277 |
-| Continuity engine, merger, and routing tests | PASS | Run #277 |
-| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #277 |
-| Complete unit suite | PASS — 160 tests | [Run #48461637701](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701) |
-| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461637701](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461637701) |
-| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #277 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.953 seconds | Run #277 |
+| Seven skill copies synchronized | PASS | Run #283 |
+| Module catalog, schemas, and typed handoffs | PASS | Run #283 |
+| Continuity engine, merger, and routing tests | PASS | Run #283 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and external module adapter tests | PASS | Run #283 |
+| Complete unit suite | PASS — 164 tests | [Run #48461956229](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229) |
+| ffmpeg/ffprobe integration suite | PASS — 4 tests | [Run #48461956229](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48461956229) |
+| Integration coverage | PASS — audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #283 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events in 1.159 seconds | Run #283 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
 
