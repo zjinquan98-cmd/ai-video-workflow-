@@ -125,3 +125,15 @@ The release gate is authoritative; READY_FOR_HUMAN_REVIEW from this preparation 
 A missing sync report, missing per-shot acceptance report, incomplete human assessment, unresolved technical finding, stale hash, or any non-PASS mandatory check prevents an overall release PASS. A FAIL, BLOCKED, NOT RUN, or REVIEW_REQUIRED result must remain visible and be resolved with new evidence; never edit a report status by hand to force a pass. See docs/release-gate.md for the authoritative check definitions and status precedence.
 
 The generated pipeline workspace is a preparation package, not a complete production archive. It does not manufacture per-shot acceptance reports, sync markers, provider provenance, or human judgments. No live vision provider is required for this workflow.
+
+## Paired source-to-render frame comparison
+
+When `--asset-archive-root` is supplied, the pipeline also creates:
+
+- `source-render-comparison/source-render-frame-comparison.json`: a hash-bound manifest for each source/render frame pair.
+- `source-render-comparison/source-render-frame-comparison.html`: a self-contained offline side-by-side review page.
+
+For every video clip, three deterministic positions are sampled (5%, 50%, and 95% of the declared clip interval). The source timestamp is mapped through `source_in/source_out`; the final timestamp is mapped through `timeline_start/timeline_end`. Both extracted JPEGs are probed for decodability and dimensions and receive independent SHA-256 hashes. The manifest also binds the timeline hash, final-video hash, and archived source asset hash.
+
+Open the HTML file locally and compare the source frame with the corresponding final-render frame. This is evidence preparation only: no image similarity threshold or automatic edit-correctness decision is asserted. Transitions, speed changes, overlays, audio, and motion between the sampled instants still require dedicated review. If the archive root is omitted, this comparison stage is explicitly `NOT RUN`.
+
