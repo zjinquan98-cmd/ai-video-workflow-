@@ -19,6 +19,18 @@ class KlingHandoffTests(unittest.TestCase):
         self.assertIn("refs/actor.png",result)
         self.assertIn("consumer-app handoff",result)
 
+    def test_prompt_and_continuity_data_cannot_close_markdown_fences(self):
+        request=self.request()
+        prompt="第一段\n~~~json\n这是提示词正文，必须原样保留。\n~~~~"
+        context={"note":"连续性数据包含围栏：~~~json\nnot a real block"}
+        request["prompt"]=prompt
+        request["continuity_context"]=context
+        result=build_handoff([request])
+        self.assertIn(prompt,result)
+        self.assertIn('"note": "连续性数据包含围栏：~~~json\\nnot a real block"',result)
+        self.assertIn("~~~~~text\n" + prompt + "\n~~~~~",result)
+        self.assertIn("~~~~json\n",result)
+
     def test_rejects_non_kling_request_and_duplicate_shots(self):
         request=self.request(); request["platform"]="muse"
         with self.assertRaisesRegex(KlingHandoffError,"not kling"): build_handoff([request])

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import re
 from typing import Any
 from tools.video_generation_router import validate_request, VideoRoutingError
 
@@ -11,7 +12,19 @@ class KlingHandoffError(RuntimeError):
 
 
 def _json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=2).replace("```", "\\u0060\\u0060\\u0060")
+    return json.dumps(value, ensure_ascii=False, indent=2)
+
+
+def _fenced_block(content: str, language: str = "") -> str:
+    """Choose a Markdown fence that cannot be closed by content; preserve content verbatim."""
+    candidates = []
+    for marker in ("`", "~"):
+        runs = re.findall(re.escape(marker) + r"+", content)
+        longest = max((len(run) for run in runs), default=0)
+        candidates.append((max(3, longest + 1), marker))
+    width, marker = min(candidates)
+    fence = marker * width
+    return f"{fence}{language}\n{content}\n{fence}"
 
 
 def build_handoff(requests: list[dict[str, Any]]) -> str:
@@ -61,8 +74,8 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
             f"- Requested aspect ratio: {request.get('aspect_ratio', 'not specified')}",
             f"- Requested resolution: {request.get('resolution', 'use available default; report it')}",
             f"- Native audio requested: {request.get('generate_audio', 'not specified')}", "",
-            "### Canonical prompt — preserve verbatim", "", "~~~text",
-            request["prompt"].replace("~~~", "~ ~ ~"), "~~~", "",
+            "### Canonical prompt — preserve verbatim", "",
+            _fenced_block(request["prompt"], "text"), "",
             "### Reference assets", ""
         ])
         assets = []
@@ -71,8 +84,8 @@ def build_handoff(requests: list[dict[str, Any]]) -> str:
         assets.extend(request.get("reference_assets", []))
         lines.extend([_json(assets) if assets else "No reference assets declared.", ""])
         if request.get("continuity_context"):
-            lines.extend(["### Continuity and audio context", "", "~~~json",
-                          _json(request["continuity_context"]), "~~~", ""])
+            lines.extend(["### Continuity and audio context", "",
+                          _fenced_block(_json(request["continuity_context"]), "json"), ""])
         if request.get("audio_cue_ids"):
             lines.extend(["Audio cue IDs: " + ", ".join(request["audio_cue_ids"]), ""])
         lines.extend(["### Completion evidence", "",
