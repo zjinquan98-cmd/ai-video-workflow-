@@ -153,6 +153,29 @@ class ReleaseGateUnitTests(unittest.TestCase):
             result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
             self.assertEqual(result["status"], "BLOCKED")
 
+    def test_shot_acceptance_blocks_symlink_to_media_inside_archive(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "archive"
+            shot_dir = root / "s1"
+            real_dir = shot_dir / "real"
+            real_dir.mkdir(parents=True)
+            actual = real_dir / "source.mp4"
+            actual.write_bytes(b"archived-media")
+            linked_dir = shot_dir / "linked"
+            linked_dir.symlink_to(real_dir, target_is_directory=True)
+            report = {
+                "report_version": "1.0.0", "project_id": "p1",
+                "shot_id": "s1", "platform": "muse",
+                "archive_sha256": hashlib.sha256(actual.read_bytes()).hexdigest(),
+                "archive_video_path": str(linked_dir / "source.mp4"),
+                "status": "PASS", "scope": "metadata-only", "checks": []
+            }
+            (shot_dir / "shot-acceptance.json").write_text(json.dumps(report), encoding="utf-8")
+            result = _shot_acceptance_check({"project_id": "p1", "shot_order": ["s1"]}, root)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("symlink", result["details"])
+
     def test_visual_review_provenance_revalidates_original_assessment_input(self):
         import json
         from tools.visual_review_validator import CATEGORIES, validate_visual_review
