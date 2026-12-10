@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.video_task_queue import create_queue, _read, transition_task
-from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task
+from tools.video_task_worker import WorkerError, dispatch_queued_task, poll_queued_task, complete_manual_task
 
 
 class VideoTaskWorkerTests(unittest.TestCase):
@@ -89,6 +89,50 @@ class VideoTaskWorkerTests(unittest.TestCase):
             self.assertTrue(result["media_archived"])
             self.assertEqual(result["task"]["status"], "SUCCEEDED")
             self.assertTrue(archived_file.is_file())
+
+
+    def test_manual_completion_archives_actual_file_and_marks_muse_succeeded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF", note="handoff ready")
+            source = root / "muse-result.mp4"
+            source.write_bytes(b"actual-media-placeholder")
+            archived = root / "archive" / "p1" / "s1" / "source.mp4"
+
+            def fake_archive(video, archive_root, project_id, shot_id, platform, provider_task_id):
+                self.assertEqual(video, source)
+                self.assertEqual(platform, "muse")
+                self.assertIsNone(provider_task_id)
+                archived.parent.mkdir(parents=True, exist_ok=True)
+                archived.write_bytes(source.read_bytes())
+                return {"video_path": str(archived), "sha256": "b" * 64}
+
+            with patch("tools.video_task_worker.archive_video", side_effect=fake_archive):
+                result = complete_manual_task(queue, "p1::s1", source, root / "archive")
+            self.assertEqual(result["task"]["status"], "SUCCEEDED")
+            self.assertTrue(result["media_archived"])
+            self.assertFalse(result["provider_api_call_performed"])
+            self.assertIsNone(_read(queue)["tasks"][0]["provider_task_id"])
+            self.assertTrue(archived.is_file())
+
+    def test_manual_completion_rejects_non_handoff_or_direct_provider_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("muse")])
+            with self.assertRaisesRegex(WorkerError, "MANUAL_HANDOFF"):
+                complete_manual_task(queue, "p1::s1", root / "missing.mp4", root / "archive")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = root / "queue.json"
+            create_queue(queue, [self.request("jimeng_visual")])
+            transition_task(queue, "p1::s1", "SUBMITTING")
+            transition_task(queue, "p1::s1", "MANUAL_HANDOFF", note="invalid fixture state")
+            with self.assertRaisesRegex(WorkerError, "only for Muse and LibTV"):
+                complete_manual_task(queue, "p1::s1", root / "missing.mp4", root / "archive")
 
     def test_dispatch_exception_is_not_automatically_retryable(self):
         with tempfile.TemporaryDirectory() as tmp:
