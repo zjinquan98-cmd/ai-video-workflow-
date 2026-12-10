@@ -306,6 +306,9 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--asset-archive-dir", str(archive_root),
             "--render-receipt", str(render_receipt_path),
             "--source-render-comparison", str(comparison_manifest_path),
+            "--temporal-review-manifest", str(temporal_manifest_path),
+            "--temporal-review-input", str(temporal_input_path),
+            "--temporal-review-report", str(temporal_report_path),
             "--output", str(review_release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(review_release.returncode, 1, review_release.stdout + review_release.stderr)
