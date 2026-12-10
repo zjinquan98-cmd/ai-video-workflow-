@@ -144,6 +144,17 @@ def audio_envelope(artifact_types=None):
     return envelope
 
 
+def module_envelope(module_id, artifact_types):
+    envelope = producer_envelope(artifact_types=artifact_types)
+    envelope["module_id"] = module_id
+    envelope["task_id"] = f"{module_id.lower()}-task-001"
+    for index, artifact in enumerate(envelope["artifacts"]):
+        artifact["artifact_id"] = f"{module_id.lower()}-artifact-{index}"
+        artifact["source_module_id"] = module_id
+        artifact["source_task_id"] = envelope["task_id"]
+    return envelope
+
+
 class WorkflowEngineTests(unittest.TestCase):
     def setUp(self):
         self.engine = WorkflowEngine()
@@ -332,6 +343,41 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertEqual(native["required_producers"], ["M02", "M03", "M05"])
         self.assertEqual(
             native["conditions_satisfied"], {"native_audio_generation": True}
+        )
+
+    def test_module_readiness_covers_audio_dependencies_for_m05(self):
+        story = producer_envelope(
+            artifact_types=["dialogue_script", "narrative_constraints"]
+        )
+        result = self.engine.check_module_readiness(
+            [story, character_envelope(), video_prompt_envelope()], "M05"
+        )
+        self.assertEqual(result["required_producers"], ["M01", "M02", "M04"])
+
+    def test_module_readiness_covers_video_and_audio_dependencies_for_m06(self):
+        result = self.engine.check_module_readiness(
+            [video_prompt_envelope(), audio_envelope()], "M06"
+        )
+        self.assertEqual(result["required_producers"], ["M04", "M05"])
+
+    def test_module_readiness_covers_all_six_producers_for_m07(self):
+        producers = [
+            producer_envelope(["narrative_outline", "scene_breakdown", "causal_chain"]),
+            character_envelope(),
+            module_envelope("M03", [
+                "shot_list", "camera_plan", "spatial_continuity_map",
+                "shot_spatial_sequence",
+            ]),
+            video_prompt_envelope(),
+            audio_envelope(),
+            module_envelope("M06", [
+                "edit_timeline", "edited_video", "sync_report", "export_manifest",
+            ]),
+        ]
+        result = self.engine.check_module_readiness(producers, "M07")
+        self.assertEqual(
+            result["required_producers"],
+            ["M01", "M02", "M03", "M04", "M05", "M06"],
         )
 
     def test_module_readiness_rejects_missing_artifact_from_present_producer(self):
