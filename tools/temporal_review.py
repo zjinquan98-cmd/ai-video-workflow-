@@ -279,6 +279,12 @@ def verify_temporal_evidence(
     if submitted["video_sha256"] != sha256_file(video_path) or submitted["timeline_sha256"] != sha256_file(timeline_path):
         raise TemporalReviewError("temporal evidence is bound to a different video or timeline")
     root = manifest_path.parent.resolve()
+    html_evidence = submitted["review_html"]
+    html_path = root / html_evidence["file_name"]
+    if (html_path.is_symlink() or not html_path.is_file()
+            or html_path.stat().st_size != html_evidence["file_size_bytes"]
+            or sha256_file(html_path) != html_evidence["sha256"]):
+        raise TemporalReviewError("temporal HTML review artifact is missing or has changed")
     for sequence in submitted["sequences"]:
         for frame in sequence["frames"]:
             image = root / frame["image_file"]
