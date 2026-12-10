@@ -365,9 +365,9 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = producer_envelope(artifact_types=["story_concept"])
+            envelope = producer_envelope(artifact_types=["narrative_constraints"])
             payload = {"project_id": "test-project", "motivation": "protect family"}
-            (artifacts_dir / "story_concept.json").write_text(
+            (artifacts_dir / "narrative_constraints.json").write_text(
                 json.dumps(payload), encoding="utf-8"
             )
             result = engine._validate_artifact_contents(envelope)
@@ -490,14 +490,51 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = producer_envelope(artifact_types=["story_concept", "dialogue_script", "narrative_constraints"])
+            envelope = producer_envelope()
+            payloads = {
+                "character_motivation_map": {
+                    "project_id": "test-project", "map_id": "map-1",
+                    "characters": [{
+                        "character_id": "character-1", "dramatic_role": "protagonist",
+                        "external_objective": "Protect the family",
+                        "internal_need": "Learn to trust others",
+                        "conscious_motivation": "Keep a sibling safe", "fear": "Failure",
+                        "beliefs": ["Preparation matters"], "stakes": ["Family safety"],
+                        "constraints": ["The exit is blocked"],
+                        "knowledge_state": [{"fact": "The storm is near", "source_ref": "scene-1", "known_from_sequence": 1}],
+                        "decision_logic": [{
+                            "trigger": "The exit is blocked", "perceived_options": ["Wait", "Find another exit"],
+                            "chosen_action": "Find another exit", "rationale": "Waiting is unsafe",
+                            "expected_consequence": "Reach a safer room",
+                        }],
+                        "conflicts": [{
+                            "conflict_type": "internal", "opposing_force": "Fear",
+                            "description": "The character must act despite fear",
+                        }],
+                        "arc_start_state": "Acts alone", "arc_target_state": "Accepts help",
+                        "evidence_ref": "story/motivations.md",
+                    }],
+                },
+                "scene_breakdown": {
+                    "project_id": "test-project", "breakdown_id": "breakdown-1",
+                    "scenes": [{
+                        "scene_id": "scene-1", "sequence": 1, "location": "Kitchen",
+                        "time_context": "Night", "character_ids": ["character-1"],
+                        "objectives": ["Prepare for the storm"], "conflict": "The power fails",
+                        "key_actions": ["The character reaches for a flashlight"],
+                        "emotional_progression": "Calm turns to concern",
+                        "beginning_state": "The room is lit", "ending_state": "The room is dark",
+                        "causal_predecessor_scene_ids": [], "narrative_function": "inciting_incident",
+                        "evidence_ref": "story/scenes.md#scene-1",
+                    }],
+                },
+                "narrative_constraints": {
+                    "project_id": "test-project", "artifact_type": "narrative_constraints",
+                },
+            }
             for artifact in envelope["artifacts"]:
                 (root / artifact["content_ref"]).write_text(
-                    json.dumps({
-                        "project_id": "test-project",
-                        "artifact_type": artifact["artifact_type"],
-                    }),
-                    encoding="utf-8",
+                    json.dumps(payloads[artifact["artifact_type"]]), encoding="utf-8"
                 )
             envelope_path = root / "producer.json"
             envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
@@ -507,7 +544,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 "--producer-envelope", str(envelope_path),
                 "--consumer", "M02", "--verify-content",
             ]
-            with patch("tools.workflow_engine.WorkflowEngine", return_value=engine), \
+            with patch("tools.workflow_engine.WorkflowEngine", return_value=engine), \\
                     patch("sys.argv", argv), redirect_stdout(output):
                 exit_code = main()
             self.assertEqual(exit_code, 0)
@@ -515,7 +552,11 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["status"], "PASS")
             self.assertEqual(
                 result["content_validation"]["M01"]["structure_only_artifact_ids"],
-                ["artifact-0", "artifact-1", "artifact-2"],
+                ["artifact-2"],
+            )
+            self.assertEqual(
+                result["content_validation"]["M01"]["schema_validated_artifact_ids"],
+                ["artifact-0", "artifact-1"],
             )
 
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
