@@ -158,3 +158,30 @@ The aggregate candidate file preserves the exact candidate-response schema, so t
 Only exact normalized duplicates (same sample, category, observation, and evidence detail) are removed. Distinct findings are retained. The index flags multiple distinct findings for one frame/category, a finding and an unobservable declaration for the same frame/category, and a narrow set of opposing state words across frames in the same shot/category. These are **review flags, not semantic contradiction verdicts**. Text heuristics can miss conflicts or raise false positives; inspect the original frames and approved action/state transitions. No finding is automatically confirmed, rejected, or translated into PASS/FAIL.
 
 Use the deduplicated candidate file as the `--candidates` input to the human confirmation compiler. Keep the index beside the worksheet so the reviewer can navigate directly to the supporting frame/time. The existing compiler still requires a human disposition for every retained finding and every unobservable item, plus all eight category assessments for every frame. AI candidate text and aggregation flags never become reviewer decisions.
+
+## Offline browser-based human review workspace
+
+The JSON decision template remains the canonical interchange format. For a more usable review experience, generate a self-contained HTML worksheet that embeds the verified JPEG evidence and runs locally in a browser:
+
+```bash
+python -m tools.visual_review_html \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/deduplicated-candidate-findings.json \\
+  --manifest runs/archive/PROJECT/video/frame-evidence-manifest.json \\
+  --output runs/archive/PROJECT/video/human-review-workspace.html
+```
+
+Open the generated HTML file in a browser. It displays each candidate finding and unobservable item with its exact frame, shot, timestamp, category, evidence text, and confidence. It also displays every frame with the eight required human continuity assessments. The reviewer must supply a reviewer reference, a disposition and notes for every candidate/unobservable item, and a status for every frame/category. Non-PASS assessments require notes. The page exports `human-decisions.json` matching the existing human-decision contract; the existing CLI remains the authority for cross-field rules and evidence lineage:
+
+```bash
+python -m tools.visual_review_human_confirm \\
+  --packet runs/archive/PROJECT/video/visual-review-assistant-packet.json \\
+  --candidates runs/archive/PROJECT/video/deduplicated-candidate-findings.json \\
+  --decisions runs/archive/PROJECT/video/human-decisions.json \\
+  --manifest runs/archive/PROJECT/video/frame-evidence-manifest.json \\
+  --output runs/archive/PROJECT/video/visual-review-input.json
+```
+
+The HTML is self-contained and offline: it has no external scripts, fonts, stylesheets, analytics, or network requests. JPEGs are embedded only after manifest identity, SHA-256, byte size, actual JPEG decoding, and dimensions are checked. Limits are 200 frames, 10 MiB per image, and 100 MiB total embedded image bytes. Existing output files are never overwritten. The browser page does not persist drafts automatically; export the JSON and keep it with the source evidence. A page reload loses unexported decisions.
+
+The browser worksheet is a convenience interface, not a validator or release gate. It cannot infer correctness, approve AI suggestions, or produce the final visual-review report by itself. The exported JSON must pass `visual_review_human_confirm`, then the reviewer-authored input must pass the existing visual-review validator and M07 provenance checks.
