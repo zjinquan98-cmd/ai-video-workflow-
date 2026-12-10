@@ -192,6 +192,46 @@ class PlatformHandoffBundleTests(unittest.TestCase):
         self.assertEqual(manifest["provider_capability_contract"]["schema_version"], "1.0.0")
         self.assertEqual(len(manifest["provider_capability_contract"]["sha256"]), 64)
 
+    def test_all_manual_handoffs_preserve_continuity_audio_and_reference_locators(self):
+        continuity = {
+            "character_identity_and_state": "same actor, same pose state",
+            "wardrobe_and_accessories": "blue coat, brass watch",
+            "props_and_ownership": "same red suitcase in actor's right hand",
+            "spatial_blocking": "actor moves left to right across doorway",
+            "camera_and_lens": "handheld 35mm equivalent, continuous follow",
+            "lighting_and_exposure": "warm practical key, exposure remains stable",
+            "audio_and_sync": "continuous room tone, footsteps synchronized",
+            "continuity_constraints": "no jump cut, no prop teleportation"
+        }
+        requests = []
+        for platform, shot in (("muse", "muse-rich"), ("libtv", "libtv-rich"), ("kling", "kling-rich")):
+            request = self.request(platform, shot)
+            request["continuity_context"] = continuity
+            request["audio_cue_ids"] = ["room-tone-01", "footsteps-02"]
+            request["reference_assets"] = [
+                {"kind": "reference_image", "path": "refs/actor.png"},
+                {"kind": "reference_video", "path": "refs/movement.mp4"}
+            ]
+            requests.append(request)
+
+        outputs = build_bundle(requests)
+        for platform, filename in (
+            ("muse", "muse-handoff.md"),
+            ("libtv", "libtv-handoff.md"),
+            ("kling", "kling-handoff.md")
+        ):
+            artifact = outputs[filename]
+            self.assertIn("same actor, same pose state", artifact)
+            self.assertIn("room-tone-01, footsteps-02", artifact)
+            self.assertIn("refs/actor.png", artifact)
+            self.assertIn("refs/movement.mp4", artifact)
+            self.assertIn("no jump cut, no prop teleportation", artifact)
+
+        manifest = json.loads(outputs["handoff-manifest.json"])
+        for platform in ("muse", "libtv", "kling"):
+            self.assertIn("seed", manifest["adaptation_notes"][platform]["unknown_or_ui_dependent_capabilities"])
+            self.assertIn("dynamic_range", manifest["adaptation_notes"][platform]["unknown_or_ui_dependent_capabilities"])
+
     def test_capability_contract_fails_closed_for_unsupported_controls(self):
         request = self.request("jimeng_visual", "shot-jimeng")
         request.pop("duration_seconds")
