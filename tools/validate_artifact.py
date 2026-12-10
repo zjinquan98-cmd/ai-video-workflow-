@@ -28,6 +28,7 @@ SCHEMAS = {
     "media_frame_evidence": ROOT / "contracts/media-frame-evidence.schema.json",
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
+    "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
 }
 
 
@@ -83,6 +84,35 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         "measured_offset exceeds tolerance from expected_offset "
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
+
+    elif schema_name == "release_gate_report":
+        checks = data.get("checks", [])
+        statuses = [item.get("status") for item in checks if isinstance(item, dict)]
+        if data.get("check_count") != len(checks):
+            errors.append("check_count must equal the number of release checks")
+        expected_counts = {
+            "pass_count": statuses.count("PASS"),
+            "fail_count": statuses.count("FAIL"),
+            "blocked_count": statuses.count("BLOCKED"),
+            "review_required_count": statuses.count("REVIEW_REQUIRED"),
+            "not_run_count": statuses.count("NOT RUN"),
+        }
+        for key, expected in expected_counts.items():
+            if data.get(key) != expected:
+                errors.append(f"{key} must match the release check statuses")
+        if statuses:
+            if "FAIL" in statuses:
+                expected_status = "FAIL"
+            elif "BLOCKED" in statuses:
+                expected_status = "BLOCKED"
+            elif "NOT RUN" in statuses:
+                expected_status = "NOT RUN"
+            elif "REVIEW_REQUIRED" in statuses:
+                expected_status = "REVIEW_REQUIRED"
+            else:
+                expected_status = "PASS"
+            if data.get("status") != expected_status:
+                errors.append(f"overall release status must be {expected_status}")
 
     elif schema_name == "visual_review_report":
         if data.get("assessment_count") != data.get("sample_count"):
