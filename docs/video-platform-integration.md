@@ -317,3 +317,8 @@ This command accepts only a queue item already in `MANUAL_HANDOFF` for Muse or L
 ## Jimeng model lifecycle and paid-submit safety
 
 No default request key is assumed. The official 3.0 Pro product-introduction page is marked 下线中 as checked on 2026-12-10. Set the exact currently enabled request key from the user's Volcengine console; local configuration checks do not verify entitlement. Paid submission requires explicit opt-in at both the adapter and router/worker boundaries.
+
+
+## Direct provider submission guard
+
+Both direct 即梦 Visual and Ark adapter `submit` commands require `--allow-live-submit`. The normalized router also defaults to refusing direct provider submission, and the queue worker requires its own `--allow-live-submit` option before it passes authorization to the router. Adapter-level guards remain in place as defense in depth. These flags authorize a potentially billable submission; they do not verify account entitlement, model lifecycle, or price. Verify those in the provider console first. Status polling and media downloads do not require the paid-submit flag.
