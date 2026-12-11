@@ -744,6 +744,40 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertGreater(shifted_edit_sync["results"][0]["measured_offset"], 0.1)
         self.assertEqual(validate("sync_report", shifted_edit_sync), [])
 
+        leading_edit_sync_path = self.directory / "external-audio-leading.edit-sync.json"
+        leading, leading_media_report = self.run_analyzer(
+            1.0, "external-audio-leading",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=-0.2,
+            sync_reference_set_path=reference_path,
+            edit_sync_output_path=leading_edit_sync_path,
+        )
+        self.assertEqual(leading.returncode, 1, leading.stdout + leading.stderr)
+        self.assertLess(leading_media_report["results"][0]["measured_offset_seconds"], -0.1)
+        leading_edit_sync = json.loads(leading_edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(leading_edit_sync["overall_status"], "FAIL")
+        self.assertEqual(leading_edit_sync["results"][0]["verification_status"], "FAIL")
+        self.assertGreater(leading_edit_sync["results"][0]["audio_event_time"], 0)
+        self.assertLess(leading_edit_sync["results"][0]["measured_offset"], -0.1)
+        self.assertEqual(validate("sync_report", leading_edit_sync), [])
+
+        prezero_edit_sync_path = self.directory / "external-audio-before-video-zero.edit-sync.json"
+        prezero, prezero_media_report = self.run_analyzer(
+            1.0, "external-audio-before-video-zero",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=-1.2,
+            sync_reference_set_path=reference_path,
+            edit_sync_output_path=prezero_edit_sync_path,
+        )
+        self.assertEqual(prezero.returncode, 1, prezero.stdout + prezero.stderr)
+        self.assertLess(prezero_media_report["results"][0]["detection"]["audio_onset_seconds"], 0)
+        prezero_edit_sync = json.loads(prezero_edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(prezero_edit_sync["overall_status"], "BLOCKED")
+        self.assertEqual(prezero_edit_sync["results"][0]["verification_status"], "BLOCKED")
+        self.assertNotIn("audio_event_time", prezero_edit_sync["results"][0])
+        self.assertNotIn("measured_offset", prezero_edit_sync["results"][0])
+        self.assertEqual(validate("sync_report", prezero_edit_sync), [])
+
         blocked_edit_sync_path = self.directory / "external-audio-undetected.edit-sync.json"
         blocked, blocked_media_report = self.run_analyzer(
             0.2, "external-audio-undetected",
