@@ -52,7 +52,7 @@ def valid_report():
             {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z", "scanned_paths": [".agents/skills"], "discovered_skills": SKILLS[:], "event": "skill_discovery", "raw_output": "Codex discovered seven project skills."},
             {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z", "event": "condition_decision", "condition_id": "native_audio_generation", "raw_output": "Native audio generation not selected."}
         ] + [
-            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z", "skill": skill, "invocation_ref": f"trace:{skill}", "event": "skill_invocation", "raw_output": f"Codex invoked {skill} and returned the bounded output."} for skill in SKILLS
+            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z", "skill": skill, "invocation_ref": f"trace:{skill}", "event": "skill_invocation", "status": "PASS", "raw_output": f"Codex invoked {skill} and returned the bounded output."} for skill in SKILLS
         ] + artifact_records + [
             {"evidence_id": f"read:{producer}:{consumer}:{kind}",
              "evidence_type": "handoff_trace",
@@ -148,6 +148,13 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         self.assertTrue(any("runtime_trace must bind to its exact skill" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
+    def test_invocation_trace_status_must_match_report(self):
+        report = valid_report()
+        trace = next(item for item in report["evidence_records"] if item["evidence_id"] == "trace:story")
+        trace["status"] = "FAIL"
+        self.assertTrue(any("runtime_trace status must match skill_invocations status" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
     def test_artifact_evidence_must_bind_to_producer_invocation(self):
         report = valid_report()
         artifact = next(item for item in report["evidence_records"] if item["evidence_id"] == "artifact:story:character_motivation_map")
@@ -178,7 +185,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             payload = {"event": "skill_invocation", "skill": "story",
-                       "invocation_ref": "trace:story", "raw_output": "Captured Codex output"}
+                       "invocation_ref": "trace:story", "status": "PASS", "raw_output": "Captured Codex output"}
             raw = json.dumps(payload, sort_keys=True).encode("utf-8")
             (root / "runtime.json").write_bytes(raw)
             record = {"evidence_type": "runtime_trace", "uri": "runtime.json",
