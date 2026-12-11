@@ -26,7 +26,14 @@ def valid_report():
                       "discovered_skills": SKILLS[:],
                       "evidence_refs": ["trace:discovery"]},
         "skill_invocations": invocations,
-        "evidence_records": ([\n            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"}\n        ] + [\n            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS\n        ] + [\n            {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS\n        ]),\n        "handoffs": [{
+        "evidence_records": ([
+            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"}
+        ] + [
+            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
+        ] + [
+            {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
+        ]),
+        "handoffs": [{
             "producer_skill": "story", "consumer_skill": "character",
             "artifact_ref": "artifact:story",
             "consumer_invocation_ref": "trace:character", "status": "PASS"
