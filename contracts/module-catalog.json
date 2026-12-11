@@ -300,5 +300,70 @@
     "defect_record": "contracts/defect-record.schema.json",
     "evidence_bundle": "contracts/evidence-bundle.schema.json",
     "release_decision": "contracts/release-decision.schema.json"
-  }
+  },
+  "release_required_inputs": [
+    {
+      "source_module_id": "M01",
+      "artifact_types": [
+        "story_concept",
+        "narrative_outline",
+        "scene_breakdown",
+        "character_motivation_map",
+        "dialogue_script",
+        "causal_chain",
+        "narrative_constraints"
+      ]
+    },
+    {
+      "source_module_id": "M02",
+      "artifact_types": [
+        "character_bible",
+        "character_continuity_sheet",
+        "prop_state_ledger",
+        "voice_identity_spec",
+        "character_continuity_sequence"
+      ]
+    },
+    {
+      "source_module_id": "M03",
+      "artifact_types": [
+        "shot_list",
+        "camera_plan",
+        "lighting_plan",
+        "spatial_continuity_map",
+        "shot_spatial_sequence"
+      ]
+    },
+    {
+      "source_module_id": "M04",
+      "artifact_types": [
+        "video_prompt_package",
+        "timed_shot_instruction",
+        "generation_constraints",
+        "model_compatibility_report",
+        "cross_shot_continuity_sequence"
+      ]
+    },
+    {
+      "source_module_id": "M05",
+      "artifact_types": [
+        "dialogue_track_plan",
+        "audio_cue_sheet",
+        "audio_asset",
+        "sync_reference_set",
+        "audio_mix_spec"
+      ]
+    },
+    {
+      "source_module_id": "M06",
+      "artifact_types": [
+        "edit_decision_list",
+        "edit_timeline",
+        "edited_video",
+        "audio_mix",
+        "sync_report",
+        "export_manifest"
+      ]
+    }
+  ]
 }
