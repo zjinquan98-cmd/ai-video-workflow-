@@ -15,8 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe not installed")
 class ReleaseGateIntegrationTests(unittest.TestCase):
     def setUp(self):
-        from tools.media_frame_sampler import sample_frames
-        from tools.media_qc_analyzer import analyze as analyze_qc
+        from tools.m04_video_acceptance import prepare_acceptance_bundle
         from tools.media_sync_analyzer import analyze as analyze_sync
         from tools.release_gate import build_release_report
         from tools.visual_review_validator import validate_visual_review
@@ -45,7 +44,6 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         )
         self.continuity_path.write_text(json.dumps(continuity), encoding="utf-8")
 
-        self.frame_dir = self.root / "frames"
         plan = {
             "project_id": "continuity-demo",
             "video_asset_id": "video-release-v1",
@@ -54,8 +52,52 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 {"sample_id": "SH02-MID", "shot_id": "SH02", "timestamp_seconds": 4.5, "purpose": "shot_midpoint"},
             ],
         }
-        manifest = sample_frames(self.video, plan, self.frame_dir)
-        self.manifest_path = self.frame_dir / "frame-evidence-manifest.json"
+        self.frame_plan_path = self.root / "frame-sample-plan.json"
+        self.frame_plan_path.write_text(json.dumps(plan), encoding="utf-8")
+        video_hash = hashlib.sha256(self.video.read_bytes()).hexdigest()
+        task_result = {
+            "result_version": "1.0.0", "provider": "Kling",
+            "task_id": "synthetic-task-001", "task_status": "succeeded",
+            "task_message": "Synthetic integration fixture; no live provider task was submitted.",
+            "video_outputs": [{
+                "provider_video_id": "synthetic-video-001",
+                "url": "https://cdn.example.test/synthetic-video-001.mp4",
+                "duration_seconds": "6.0",
+            }],
+            "billing_status": "NOT_RETURNED", "billing": [],
+            "usage_status": "NOT_RETURNED", "usage": None,
+            "generation_status": "GENERATED",
+            "media_technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic provider evidence for integration testing only.",
+        }
+        self.task_result_path = self.root / "kling-task-result.json"
+        self.task_result_path.write_text(json.dumps(task_result), encoding="utf-8")
+        download_report = {
+            "download_version": "1.0.0", "provider": "Kling",
+            "task_id": "synthetic-task-001", "provider_video_id": "synthetic-video-001",
+            "source_url": "https://cdn.example.test/synthetic-video-001.mp4",
+            "local_file_name": self.video.name, "local_path": str(self.video.resolve()),
+            "sha256": video_hash, "size_bytes": self.video.stat().st_size,
+            "content_type": "video/mp4", "container_format": "mp4",
+            "duration_seconds": 6.0, "video_stream_count": 1,
+            "downloaded_at_utc": "2026-12-11T00:00:00Z",
+            "download_status": "DOWNLOADED_AND_PROBED",
+            "technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic provider download receipt for integration testing only.",
+        }
+        self.download_report_path = self.root / "kling-download-report.json"
+        self.download_report_path.write_text(json.dumps(download_report), encoding="utf-8")
+        self.acceptance_dir = self.root / "kling-acceptance"
+        self.acceptance_bundle = prepare_acceptance_bundle(
+            self.task_result_path, self.download_report_path, self.video,
+            self.frame_plan_path, self.acceptance_dir,
+            project_id="continuity-demo", video_asset_id="video-release-v1",
+        )
+        self.manifest_path = self.acceptance_dir / "frame-evidence" / "frame-evidence-manifest.json"
+        self.qc_path = self.acceptance_dir / "technical-qc-report.json"
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
 
         categories = (
             "character_identity", "wardrobe", "prop_continuity", "screen_direction",
@@ -100,13 +142,6 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         self.sync_path = self.root / "media-sync-report.json"
         self.sync_path.write_text(json.dumps(sync_report), encoding="utf-8")
 
-        technical_report = analyze_qc(
-            self.video, "continuity-demo", "video-release-v1",
-            black_min_seconds=0.5, freeze_min_seconds=1.0,
-            silence_min_seconds=0.5, silence_threshold_db=-50.0,
-        )
-        self.qc_path = self.root / "technical-qc-report.json"
-        self.qc_path.write_text(json.dumps(technical_report), encoding="utf-8")
         self.build_release_report = build_release_report
 
     def tearDown(self):
@@ -117,11 +152,13 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             self.video, self.continuity_path, self.manifest_path,
             self.visual_report_path, self.review_input_path,
             self.sync_path, self.qc_path,
+            self.acceptance_dir / "acceptance-bundle.json",
+            self.task_result_path, self.download_report_path,
         )
         from tools.validate_artifact import validate
         self.assertEqual(validate("release_gate_report", report), [])
         self.assertEqual(report["status"], "PASS", report["checks"])
-        self.assertEqual(report["pass_count"], 5)
+        self.assertEqual(report["pass_count"], 6)
         self.assertEqual(report["fail_count"], 0)
         self.assertEqual(report["video_sha256"], hashlib.sha256(self.video.read_bytes()).hexdigest())
         self.assertEqual(
@@ -132,6 +169,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 "visual_review": "PASS",
                 "audio_video_sync": "PASS",
                 "technical_media_qc": "PASS",
+                "provider_output_acceptance": "PASS",
             },
         )
 
@@ -143,6 +181,8 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             self.video, self.continuity_path, self.manifest_path,
             self.visual_report_path, self.review_input_path,
             tampered_path, self.qc_path,
+            self.acceptance_dir / "acceptance-bundle.json",
+            self.task_result_path, self.download_report_path,
         )
         self.assertEqual(tampered_release["status"], "FAIL")
         self.assertEqual(tampered_release["checks"][0]["status"], "FAIL")
