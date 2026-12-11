@@ -102,6 +102,18 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             report = {"evidence_records": [{"uri": "missing.log", "sha256": "0" * 64}]}
             self.assertTrue(any("evidence file not found" in e for e in verify_evidence_files(report, Path(directory))))
 
+    def test_unreferenced_evidence_record_is_rejected(self):
+        report = valid_report()
+        report["evidence_records"].append({
+            "evidence_id": "trace:orphan",
+            "evidence_type": "runtime_trace",
+            "uri": "evidence/orphan.trace",
+            "sha256": "e" * 64,
+            "captured_at": "2026-12-11T10:00:00Z"
+        })
+        self.assertTrue(any("unreferenced evidence_id 'trace:orphan'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
     def test_overall_pass_requires_all_seven_discoveries(self):
         report = valid_report()
         report["discovery"]["discovered_skills"].remove("editing")

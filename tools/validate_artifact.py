@@ -134,6 +134,17 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for index, handoff in enumerate(data.get("handoffs", [])):
             require_evidence(handoff.get("artifact_ref", ""), "artifact", f"handoffs[{index}].artifact_ref")
             require_evidence(handoff.get("consumer_invocation_ref", ""), "runtime_trace", f"handoffs[{index}].consumer_invocation_ref")
+        referenced_evidence_ids = set(discovery.get("evidence_refs", []))
+        for invocation in invocations:
+            referenced_evidence_ids.add(invocation.get("invocation_ref"))
+            referenced_evidence_ids.update(invocation.get("artifact_refs", []))
+        for handoff in data.get("handoffs", []):
+            referenced_evidence_ids.add(handoff.get("artifact_ref"))
+            referenced_evidence_ids.add(handoff.get("consumer_invocation_ref"))
+        referenced_evidence_ids.discard(None)
+        for evidence_id in evidence_by_id:
+            if evidence_id not in referenced_evidence_ids:
+                errors.append(f"evidence_records contains unreferenced evidence_id {evidence_id!r}")
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")
