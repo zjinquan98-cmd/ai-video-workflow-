@@ -159,6 +159,14 @@
         "kling_acceptance_bundle": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "kling_task_result": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kling_download_report": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     }
@@ -189,7 +197,9 @@
         "properties": {
           "evidence_hashes": {
             "required": [
-              "kling_acceptance_bundle"
+              "kling_acceptance_bundle",
+              "kling_task_result",
+              "kling_download_report"
             ]
           }
         }
