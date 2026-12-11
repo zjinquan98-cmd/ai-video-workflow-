@@ -248,7 +248,7 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 
 ### M06 edit and export bundle acceptance
 
-`tools.m06_bundle_validator` joins the EDL, edit timeline, approved cross-shot continuity sequence, measured sync report, export manifest, and actual edited video/audio-mix assets. The workflow gate verifies the EDL continuity reference resolves to the exact upstream artifact, timeline clips match EDL decisions, video shot order matches approved continuity, sync PASS claims are supported by measured offsets within tolerance, export metadata matches the requested profile and duration, source asset hashes are preserved, and actual video/audio bytes match their declared SHA-256 values. Hash verification is not a substitute for visual or listening review.
+`tools.m06_bundle_validator` joins the EDL, edit timeline, approved cross-shot continuity sequence, measured sync report, export manifest, and actual edited video/audio-mix assets. The workflow gate verifies the EDL continuity reference resolves to the exact upstream artifact, timeline clips match EDL decisions, video shot order matches approved continuity, M05 source-audio assets and mix-stem routing resolve, every M05 cue has a corresponding M06 measured sync result with matching visual event/relationship/offset/tolerance, sync PASS claims are within tolerance, export metadata matches the requested profile and duration, source asset hashes are preserved, and actual video/audio bytes match their declared SHA-256 values. Hash verification is not a substitute for visual or listening review.
 
 
 ### M07 governance and release acceptance
