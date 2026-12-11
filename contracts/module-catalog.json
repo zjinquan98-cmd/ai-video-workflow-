@@ -286,6 +286,8 @@
     "video_prompt_package": "contracts/video-prompt-package.schema.json",
     "timed_shot_instruction": "contracts/timed-shot-instruction.schema.json",
     "generation_constraints": "contracts/generation-constraints.schema.json",
-    "model_compatibility_report": "contracts/model-compatibility-report.schema.json"
+    "model_compatibility_report": "contracts/model-compatibility-report.schema.json",
+    "dialogue_track_plan": "contracts/dialogue-track-plan.schema.json",
+    "audio_mix_spec": "contracts/audio-mix-spec.schema.json"
   }
 }
