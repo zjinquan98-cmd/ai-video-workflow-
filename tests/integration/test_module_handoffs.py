@@ -575,12 +575,8 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             m06_payloads = {
                 "edit_decision_list": edit.edl,
                 "edit_timeline": edit.edit_timeline,
-                "cross_shot_continuity_sequence": edit.continuity,
                 "sync_report": edit.sync_report,
                 "export_manifest": edit.export_manifest,
-                "audio_cue_sheet": cue_sheet,
-                "sync_reference_set": sync_set,
-                "audio_mix_spec": audio.mix_spec,
             }
             m06_task = "integration-int006-m06"
             output_records = []
