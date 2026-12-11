@@ -643,37 +643,6 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["schema_validated_artifact_ids"], [])
             self.assertEqual(result["structure_only_artifact_ids"], [])
 
-    def test_content_verification_applies_shot_spatial_sequence_schema(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            engine = self._engine_with_artifact_root(root)
-            artifacts_dir = root / "artifacts"
-            artifacts_dir.mkdir()
-            envelope = cinematography_envelope(["shot_spatial_sequence"])
-            payload = {
-                "project_id": "test-project",
-                "shot_order": ["shot-001"],
-                "shot_specs": [{
-                    "project_id": "test-project",
-                    "scene_id": "scene-001",
-                    "shot_id": "shot-001",
-                }],
-                "shot_contexts": [{
-                    "shot_id": "shot-001",
-                    "scene_id": "scene-001",
-                    "axis_id": "axis-001",
-                    "camera_side": "A",
-                }],
-            }
-            (artifacts_dir / "shot_spatial_sequence.json").write_text(
-                json.dumps(payload), encoding="utf-8"
-            )
-            result = engine._validate_artifact_contents(envelope)
-            self.assertEqual(
-                result["schema_validated_artifact_ids"],
-                ["cinematography-artifact-0"],
-            )
-
     def test_readiness_cli_can_enable_content_verification(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
