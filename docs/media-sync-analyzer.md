@@ -22,6 +22,7 @@ Create a marker JSON conforming to `contracts/sync-marker-set.schema.json`. Each
 - pre-event and post-event search windows.
 
 The visual timestamp is a human review annotation. The tool does not infer visual event timing from frames.
+The detector also checks a short pre-window guard interval and refuses to localize an onset when the configured threshold was already sustained before the search window. This prevents continuous background audio from being mistaken for a new event exactly at the window boundary.
 
 ## Run
 
