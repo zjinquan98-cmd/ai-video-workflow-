@@ -112,7 +112,7 @@ def submit_kling_task(
         try:
             with marker.open("x", encoding="utf-8") as handle:
                 json.dump(marker_payload, handle, ensure_ascii=False, indent=2)
-                handle.write("\\n")
+                handle.write("\n")
         except FileExistsError as exc:
             raise KlingSubmissionError("a submission attempt marker already exists for this exact manifest; reconcile the prior attempt before any retry") from exc
 
