@@ -43,6 +43,25 @@ def write_payload(root: Path, record: dict, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def readiness_consumer_envelope(envelope: dict) -> dict:
+    """Create a schema-valid NOT RUN consumer shell carrying only its declared inputs."""
+    return {
+        "schema_version": "1.0.0",
+        "project_id": envelope["project_id"],
+        "task_id": envelope["task_id"],
+        "module_id": envelope["module_id"],
+        "status": "NOT RUN",
+        "contract_version": "1.0.0",
+        "module_version": "1.0.0",
+        "input_artifacts": envelope.get("input_artifacts", []),
+        "artifacts": [],
+        "decisions": [],
+        "warnings": [],
+        "errors": [],
+        "validation_results": [],
+    }
+
+
 class ModuleHandoffIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.story = M01BundleValidatorTests()
