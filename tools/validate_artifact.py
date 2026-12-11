@@ -1360,7 +1360,11 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
     errors: list[str] = []
     for index, record in enumerate(data.get("evidence_records", [])):
         uri = record.get("uri", "")
-        candidate = (root / uri).resolve()
+        try:
+            candidate = (root / uri).resolve()
+        except (OSError, RuntimeError, ValueError) as exc:
+            errors.append(f"evidence_records[{index}].uri cannot be resolved safely: {exc}")
+            continue
         if not candidate.is_relative_to(root):
             errors.append(f"evidence_records[{index}].uri escapes evidence root")
             continue
