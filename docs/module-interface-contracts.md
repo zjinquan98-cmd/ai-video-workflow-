@@ -190,3 +190,6 @@ A PASS with `--verify-content` means all referenced payloads passed the checks a
 ### M04 capability and prompt acceptance
 
 M04 emits four typed payloads: `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, and `model_compatibility_report`. The compatibility report is scoped to the exact provider/model/interface/version. `SUPPORTED` requires verified evidence references; `UNKNOWN` is never promoted to support by inference. A READY route requires every required capability to be verified SUPPORTED. Timecoded instructions declare seconds or frames; frame timebases require frame rate. Shot/action/camera intervals are checked for ordering and containment. Hard constraints cannot be warning-only. These are contract and lint checks, not proof that a provider obeys a prompt or that rendered media passes review.
+
+
+M04 structured handoff must also pass `python -m tools.m04_bundle_validator` with the four payload files. This cross-artifact gate compares project identity, ordered shot IDs, declared constraint scope, exact provider route identity, compatibility-report linkage, required M02/M03 source references, generation-mode support evidence, and verified prompt-length limits. It does not submit provider tasks or validate generated media.
