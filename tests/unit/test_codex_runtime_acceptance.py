@@ -49,10 +49,10 @@ def valid_report():
                       "evidence_refs": ["trace:discovery"]},
         "skill_invocations": invocations,
         "evidence_records": ([
-            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z", "scanned_paths": [".agents/skills"], "discovered_skills": SKILLS[:]},
-            {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z"}
+            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z", "scanned_paths": [".agents/skills"], "discovered_skills": SKILLS[:], "event": "skill_discovery", "raw_output": "Codex discovered seven project skills."},
+            {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z", "event": "condition_decision", "condition_id": "native_audio_generation", "raw_output": "Native audio generation not selected."}
         ] + [
-            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z", "skill": skill, "invocation_ref": f"trace:{skill}"} for skill in SKILLS
+            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z", "skill": skill, "invocation_ref": f"trace:{skill}", "event": "skill_invocation", "raw_output": f"Codex invoked {skill} and returned the bounded output."} for skill in SKILLS
         ] + artifact_records + [
             {"evidence_id": f"read:{producer}:{consumer}:{kind}",
              "evidence_type": "handoff_trace",
@@ -150,6 +150,46 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report["evidence_records"][0]["discovered_skills"] = ["story"]
         self.assertTrue(any("discovery evidence discovered_skills must match" in e
                             for e in validate("codex_runtime_acceptance", report)))
+
+    def test_runtime_trace_file_payload_is_bound_to_invocation(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = {"event": "skill_invocation", "skill": "story",
+                       "invocation_ref": "trace:story", "raw_output": "Captured Codex output"}
+            raw = json.dumps(payload, sort_keys=True).encode("utf-8")
+            (root / "runtime.json").write_bytes(raw)
+            record = {"evidence_type": "runtime_trace", "uri": "runtime.json",
+                      "sha256": hashlib.sha256(raw).hexdigest(), **payload}
+            self.assertEqual(verify_evidence_files({"evidence_records": [record]}, root), [])
+            record["skill"] = "editing"
+            self.assertTrue(any("payload skill does not match" in e
+                                for e in verify_evidence_files({"evidence_records": [record]}, root)))
+
+    def test_discovery_log_file_payload_is_bound_to_scan_results(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = {"event": "skill_discovery", "scanned_paths": [".agents/skills"],
+                       "discovered_skills": ["story"], "raw_output": "Scanned project skills."}
+            raw = json.dumps(payload, sort_keys=True).encode("utf-8")
+            (root / "discovery.json").write_bytes(raw)
+            record = {"evidence_type": "discovery_log", "uri": "discovery.json",
+                      "sha256": hashlib.sha256(raw).hexdigest(), **payload}
+            self.assertEqual(verify_evidence_files({"evidence_records": [record]}, root), [])
+            record["discovered_skills"] = ["editing"]
+            self.assertTrue(any("payload discovered_skills does not match" in e
+                                for e in verify_evidence_files({"evidence_records": [record]}, root)))
 
     def test_handoff_trace_file_payload_must_be_object(self):
         import hashlib
