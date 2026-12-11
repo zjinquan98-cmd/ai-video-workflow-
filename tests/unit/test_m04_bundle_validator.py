@@ -448,6 +448,75 @@ class M04BundleValidatorTests(unittest.TestCase):
                 }
             )
 
+    def test_kling_omni_manifest_binds_local_preflight_hash_to_provider_url(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"].append({
+            "requirement_id": "omni", "capability": "reference_to_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        })
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        from datetime import datetime, timezone
+        metadata = {"width": 1024, "height": 1024, "size_bytes": 1200, "container_format": "jpeg_pipe", "codec": "mjpeg"}
+        preflight = {
+            "preflight_version": "1.0.0", "asset_id": "character-ref-01", "asset_kind": "image",
+            "file_name": "character.jpg", "file_extension": ".jpg", "mime_type": "image/jpeg",
+            "sha256": "a" * 64, "metadata": metadata,
+            "inspected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "provider_upload_status": "NOT_RUN", "provider_accessibility_status": "NOT_VERIFIED",
+            "review_boundary": "Local file inspection only."
+        }
+        manifest = build_kling_omni_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 8, "resolution": "1080p"},
+            asset_map={"character-ref-01": {
+                "type": "refer_image", "provider_reference_id": "character_1",
+                "url": "https://assets.example/character.jpg", "role": "identity",
+                "purpose": "Preserve identity.", "metadata": metadata,
+                "sha256": "a" * 64, "preflight_report": preflight
+            }}
+        )
+        self.assertEqual(manifest["asset_evidence"][0]["sha256"], "a" * 64)
+        self.assertEqual(manifest["asset_evidence"][0]["provider_accessibility_status"], "NOT_VERIFIED")
+
+    def test_kling_omni_manifest_blocks_metadata_drift_from_preflight(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"].append({
+            "requirement_id": "omni", "capability": "reference_to_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        })
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        from datetime import datetime, timezone
+        measured = {"width": 1024, "height": 1024, "size_bytes": 1200, "container_format": "jpeg_pipe", "codec": "mjpeg"}
+        preflight = {
+            "preflight_version": "1.0.0", "asset_id": "character-ref-01", "asset_kind": "image",
+            "file_name": "character.jpg", "file_extension": ".jpg", "mime_type": "image/jpeg",
+            "sha256": "a" * 64, "metadata": measured,
+            "inspected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "provider_upload_status": "NOT_RUN", "provider_accessibility_status": "NOT_VERIFIED",
+            "review_boundary": "Local file inspection only."
+        }
+        with self.assertRaisesRegex(ValueError, "metadata must exactly match"):
+            build_kling_omni_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 8, "resolution": "1080p"},
+                asset_map={"character-ref-01": {
+                    "type": "refer_image", "provider_reference_id": "character_1",
+                    "url": "https://assets.example/character.jpg", "role": "identity",
+                    "purpose": "Preserve identity.", "metadata": dict(measured, width=900),
+                    "sha256": "a" * 64, "preflight_report": preflight
+                }}
+            )
+
     def test_kling_omni_manifest_blocks_missing_asset_role_purpose(self):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):

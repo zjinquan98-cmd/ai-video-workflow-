@@ -18,7 +18,8 @@
     "asset_upload_status",
     "media_acceptance_status",
     "evidence_refs",
-    "notes"
+    "notes",
+    "asset_evidence"
   ],
   "properties": {
     "manifest_version": {
@@ -237,6 +238,56 @@
       "items": {
         "type": "string",
         "minLength": 1
+      }
+    },
+    "asset_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_ref",
+          "asset_kind",
+          "sha256",
+          "file_name",
+          "provider_url",
+          "preflight_version",
+          "local_preflight_status",
+          "provider_accessibility_status"
+        ],
+        "properties": {
+          "asset_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_kind": {
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "file_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "preflight_version": {
+            "const": "1.0.0"
+          },
+          "local_preflight_status": {
+            "const": "VERIFIED"
+          },
+          "provider_accessibility_status": {
+            "const": "NOT_VERIFIED"
+          }
+        }
       }
     }
   }

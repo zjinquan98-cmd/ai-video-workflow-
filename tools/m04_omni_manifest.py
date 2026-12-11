@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 from urllib.parse import urlparse
+import re
+
+from tools.validate_artifact import validate as validate_artifact
 
 API_BASE = "https://api-singapore.klingai.com"
 IMAGE_TYPES = {"refer_image", "first_frame", "middle_frame", "last_frame"}
@@ -88,6 +91,7 @@ def build_kling_omni_manifest(
     first_frame_positions: list[int] = []
     last_frame_positions: list[int] = []
     image_positions: list[tuple[str, int]] = []
+    asset_evidence: list[dict[str, Any]] = []
 
     for asset_ref, item in asset_map.items():
         if not isinstance(asset_ref, str) or not asset_ref.strip() or not isinstance(item, Mapping):
@@ -104,6 +108,32 @@ def build_kling_omni_manifest(
         if not isinstance(role, str) or not role.strip() or not isinstance(purpose, str) or not purpose.strip():
             raise ValueError(f"asset {asset_ref!r} requires explicit role and purpose")
         obj: dict[str, Any] = {"type": kind, "id": provider_id}
+        if kind in IMAGE_TYPES or kind in VIDEO_TYPES:
+            preflight = item.get("preflight_report")
+            if preflight is not None:
+                errors = validate_artifact("kling_asset_preflight", preflight)
+                if errors:
+                    raise ValueError(f"asset {asset_ref!r} preflight report is invalid: " + "; ".join(errors))
+                expected_kind = "image" if kind in IMAGE_TYPES else "video"
+                if preflight.get("asset_id") != asset_ref or preflight.get("asset_kind") != expected_kind:
+                    raise ValueError(f"asset {asset_ref!r} preflight identity/type does not match this mapping")
+                if preflight.get("provider_upload_status") != "NOT_RUN" or preflight.get("provider_accessibility_status") != "NOT_VERIFIED":
+                    raise ValueError(f"asset {asset_ref!r} preflight must remain a local-only, non-uploaded report")
+                measured = preflight.get("metadata", {})
+                if item.get("metadata") != measured:
+                    raise ValueError(f"asset {asset_ref!r} metadata must exactly match its local preflight report")
+                if item.get("sha256") != preflight.get("sha256"):
+                    raise ValueError(f"asset {asset_ref!r} sha256 must match its local preflight report")
+                asset_evidence.append({
+                    "asset_ref": asset_ref,
+                    "asset_kind": expected_kind,
+                    "sha256": preflight["sha256"],
+                    "file_name": preflight["file_name"],
+                    "provider_url": item.get("url"),
+                    "preflight_version": preflight["preflight_version"],
+                    "local_preflight_status": "VERIFIED",
+                    "provider_accessibility_status": "NOT_VERIFIED",
+                })
         if kind in IMAGE_TYPES:
             image_count += 1
             url = _https_url(item.get("url"), f"image asset {asset_ref}")
@@ -209,6 +239,7 @@ def build_kling_omni_manifest(
         "method": "POST",
         "endpoint_url": API_BASE + "/omni-video/kling-4.0",
         "request_body": {"contents": contents, "settings": provider_settings},
+        "asset_evidence": asset_evidence,
         "submission_status": "NOT_SUBMITTED",
         "authentication_status": "NOT_CONFIGURED",
         "asset_upload_status": "NOT_RUN",
