@@ -30,6 +30,15 @@ SHA-256 values were computed from the exact materialized file bytes. Media prope
 - IN-007: technical/blockout visualization of a room/lighting layout, not ordinary narrative footage.
 - IN-008: 60-second domestic interior/family scene. Narrative identity and intended role are unknown.
 
+## Preliminary automated interval scan
+
+A separate local FFmpeg filter pass was run on each of the ten distinct byte sequences using:
+- `blackdetect=d=0.5:pix_th=0.10`
+- `freezedetect=n=-50dB:d=1.0`
+- `silencedetect=noise=-50dB:d=0.5`
+
+All ten FFmpeg invocations exited successfully. No black or silence intervals were reported at those thresholds. Nine assets reported no freeze intervals. IN-007 (the blockout visualization) reported a freeze interval beginning at 0.0 s and another freeze start at 9.083 s; this is consistent with a static/blockout visualization but still requires intentionality review if that file is ever treated as a deliverable. Filter thresholds are screening parameters, not universal quality criteria. This scan is not a schema-validated M04 QC report and does not establish creative, visual-continuity, or A/V-sync acceptance.
+
 ## Duplicate upload reconciliation
 
 - The three Library entries for IN-002 have identical byte length and SHA-256.
