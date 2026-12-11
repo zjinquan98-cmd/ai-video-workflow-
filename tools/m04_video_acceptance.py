@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from tools.media_frame_sampler import sample_frames
+from tools.media_frame_sampler import FrameSamplerError, sample_frames
 from tools.media_hash import sha256_file
-from tools.media_qc_analyzer import analyze
+from tools.media_qc_analyzer import MediaQCError, analyze
 from tools.validate_artifact import validate
 
 
@@ -77,7 +77,7 @@ def prepare_acceptance_bundle(
         raise VideoAcceptanceError("frame sample plan project/video asset IDs do not match requested acceptance bundle")
 
     destination = output_dir.expanduser().resolve()
-    if destination == resolved_video or resolved_video in destination.parents:
+    if destination == resolved_video or destination in resolved_video.parents:
         raise VideoAcceptanceError("acceptance output directory must not contain or overwrite the source video")
     if destination.exists() and any(destination.iterdir()):
         raise VideoAcceptanceError(f"output directory is not empty: {destination}")
@@ -155,7 +155,7 @@ def main() -> int:
             args.task_result, args.download_report, args.video, args.frame_plan,
             args.output_dir, project_id=args.project_id, video_asset_id=args.video_asset_id,
         )
-    except (OSError, ValueError, KeyError, TypeError, VideoAcceptanceError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, VideoAcceptanceError, FrameSamplerError, MediaQCError) as exc:
         print(json.dumps({"status": "BLOCKED", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
     print(json.dumps({
