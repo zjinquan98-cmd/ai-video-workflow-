@@ -83,7 +83,29 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         discovered = set(discovery.get("discovered_skills", []))
         invocations = data.get("skill_invocations", [])
         by_skill: dict[str, dict[str, Any]] = {}
+        invocation_refs: dict[str, str] = {}
+        artifact_owners: dict[str, str] = {}
         for index, invocation in enumerate(invocations):
+            invocation_ref = invocation.get("invocation_ref")
+            skill = invocation.get("skill")
+            if invocation_ref:
+                previous_skill = invocation_refs.get(invocation_ref)
+                if previous_skill is not None:
+                    errors.append(
+                        f"skill_invocations reuses invocation_ref {invocation_ref!r} "
+                        f"for {previous_skill!r} and {skill!r}"
+                    )
+                else:
+                    invocation_refs[invocation_ref] = skill
+            for artifact_ref in invocation.get("artifact_refs", []):
+                previous_owner = artifact_owners.get(artifact_ref)
+                if previous_owner is not None and previous_owner != skill:
+                    errors.append(
+                        f"artifact_ref {artifact_ref!r} is claimed by multiple producer skills "
+                        f"{previous_owner!r} and {skill!r}"
+                    )
+                else:
+                    artifact_owners[artifact_ref] = skill
             skill = invocation.get("skill")
             if skill in by_skill:
                 errors.append(f"skill_invocations contains duplicate entry for {skill!r}")
