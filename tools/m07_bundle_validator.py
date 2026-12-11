@@ -226,8 +226,12 @@ def validate_m07_bundle(
             )
 
     if evidence_root is not None:
-        root = evidence_root.resolve()
-        for item in evidence_bundle["items"]:
+        if evidence_root.is_symlink():
+            errors.append("evidence root must not be a symbolic link")
+            root = None
+        else:
+            root = evidence_root.resolve()
+        for item in evidence_bundle["items"] if root is not None else []:
             relative = Path(item["content_ref"])
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
                 errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
