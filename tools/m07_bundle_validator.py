@@ -181,12 +181,25 @@ def validate_m07_bundle(
             )
 
     for item in evidence_bundle["items"]:
+        evidence_refs = {item["evidence_id"], item["content_ref"]}
         related_tests = set(item.get("related_test_ids", [])) - test_ids
         if related_tests:
             errors.append(f"evidence {item['evidence_id']} references unknown test IDs: {', '.join(sorted(related_tests))}")
+        for test_id in set(item.get("related_test_ids", [])) & test_ids:
+            if not evidence_refs.intersection(test_by_id[test_id]["evidence_refs"]):
+                errors.append(
+                    f"evidence {item['evidence_id']} related_test_ids entry {test_id!r} "
+                    "must be reciprocated by that test's evidence_refs"
+                )
         related_defects = set(item.get("related_defect_ids", [])) - set(defect_by_id)
         if related_defects:
             errors.append(f"evidence {item['evidence_id']} references unknown defect IDs: {', '.join(sorted(related_defects))}")
+        for defect_id in set(item.get("related_defect_ids", [])) & set(defect_by_id):
+            if not evidence_refs.intersection(defect_by_id[defect_id]["evidence_refs"]):
+                errors.append(
+                    f"evidence {item['evidence_id']} related_defect_ids entry {defect_id!r} "
+                    "must be reciprocated by that defect's evidence_refs"
+                )
 
     if release_decision["decision"] == "APPROVE":
         non_pass = [item["test_id"] for item in test_report["tests"] if item["status"] != "PASS"]
