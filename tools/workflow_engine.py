@@ -648,11 +648,30 @@ class WorkflowEngine:
             # A schema-valid production envelope always declares input_artifacts.
             # Only isolated evidence-gate unit tests may omit the key entirely.
             if "input_artifacts" in envelope:
-                required_by_type = {
-                    artifact_type: group["source_module_id"]
-                    for group in self.catalog.get("release_required_inputs", [])
-                    for artifact_type in group["artifact_types"]
-                }
+                release_groups = self.catalog.get("release_required_inputs", [])
+                required_by_type: dict[str, str] = {}
+                for group_index, group in enumerate(release_groups):
+                    source_id = group.get("source_module_id")
+                    if source_id not in self.modules:
+                        raise WorkflowError(
+                            f"release_required_inputs[{group_index}] has unknown source_module_id {source_id!r}"
+                        )
+                    artifact_types = group.get("artifact_types", [])
+                    if not artifact_types or len(artifact_types) != len(set(artifact_types)):
+                        raise WorkflowError(
+                            f"release_required_inputs[{group_index}] must contain unique, nonempty artifact_types"
+                        )
+                    for artifact_type in artifact_types:
+                        if artifact_type in required_by_type:
+                            raise WorkflowError(
+                                f"release_required_inputs duplicates artifact_type {artifact_type!r}"
+                            )
+                        if artifact_type not in self.modules[source_id]["produces"]:
+                            raise WorkflowError(
+                                f"release_required_inputs maps {artifact_type!r} to {source_id}, "
+                                "which does not produce that artifact"
+                            )
+                        required_by_type[artifact_type] = source_id
                 if not required_by_type:
                     required_by_type = {
                         artifact_type: edge["from"]

@@ -173,6 +173,28 @@ class ModuleContractTests(unittest.TestCase):
             self.assertTrue(module["produces"])
             self.assertEqual(len(module["produces"]), len(set(module["produces"])))
 
+    def test_m07_release_required_inputs_have_unique_real_producers(self):
+        modules = {item["module_id"]: set(item["produces"]) for item in self.catalog["modules"]}
+        groups = self.catalog["release_required_inputs"]
+        self.assertEqual(
+            {group["source_module_id"] for group in groups},
+            {"M01", "M02", "M03", "M04", "M05", "M06"},
+        )
+        seen = set()
+        for group in groups:
+            source = group["source_module_id"]
+            artifact_types = group["artifact_types"]
+            self.assertTrue(artifact_types)
+            self.assertEqual(len(artifact_types), len(set(artifact_types)))
+            for artifact_type in artifact_types:
+                with self.subTest(source=source, artifact_type=artifact_type):
+                    self.assertNotIn(artifact_type, seen)
+                    self.assertIn(artifact_type, modules[source])
+                    seen.add(artifact_type)
+        self.assertEqual(len(seen), 33)
+        self.assertIn("audio_asset", next(g["artifact_types"] for g in groups if g["source_module_id"] == "M05"))
+        self.assertIn("audio_mix", next(g["artifact_types"] for g in groups if g["source_module_id"] == "M06"))
+
     def test_handoffs_reference_known_modules_and_declared_outputs(self):
         producers = {m["module_id"]: set(m["produces"]) for m in self.catalog["modules"]}
         seen = set()
