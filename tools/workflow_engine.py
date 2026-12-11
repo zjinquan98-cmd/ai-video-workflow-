@@ -287,6 +287,7 @@ class WorkflowEngine:
                 if envelope.get("module_id") == "M06" and artifact["artifact_type"] in {
                     "edit_decision_list", "edit_timeline", "cross_shot_continuity_sequence",
                     "continuity_sequence", "sync_report", "export_manifest",
+                    "audio_cue_sheet", "sync_reference_set", "audio_mix_spec",
                 }:
                     m06_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M07":
@@ -439,15 +440,19 @@ class WorkflowEngine:
         if envelope.get("module_id") == "M06":
             required_m06 = {
                 "edit_decision_list", "edit_timeline", "cross_shot_continuity_sequence",
-                "sync_report", "export_manifest",
+                "sync_report", "export_manifest", "audio_cue_sheet",
+                "sync_reference_set", "audio_mix_spec",
             }
             missing_m06 = sorted(required_m06 - set(m06_payloads))
             video_record = m06_artifact_records.get("edited_video")
             audio_record = m06_artifact_records.get("audio_mix")
+            source_audio_record = m06_artifact_records.get("audio_asset")
             if not video_record:
                 missing_m06.append("edited_video")
             if not audio_record:
                 missing_m06.append("audio_mix")
+            if not source_audio_record:
+                missing_m06.append("audio_asset")
             if missing_m06:
                 raise WorkflowError(
                     "M06 content verification requires EDL, timeline, continuity, sync, export and actual media assets: "
@@ -473,6 +478,10 @@ class WorkflowEngine:
                 media_asset(audio_record),
                 asset_root=root,
                 continuity_sequence_artifact_id=m06_artifact_records["cross_shot_continuity_sequence"]["artifact_id"],
+                audio_cue_sheet=m06_payloads["audio_cue_sheet"],
+                sync_reference_set=m06_payloads["sync_reference_set"],
+                audio_mix_spec=m06_payloads["audio_mix_spec"],
+                source_audio_asset=media_asset(source_audio_record),
             )
             if bundle_errors:
                 raise WorkflowError("M06 cross-artifact edit/export acceptance failed: " + "; ".join(bundle_errors))
