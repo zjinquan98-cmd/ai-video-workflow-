@@ -10,7 +10,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, publish_staged_outputs, verify_package
+from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, EXPECTED_IMPORTED_MANIFEST_SHA256, _render_ci_test_source, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -81,6 +81,32 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
 
     def test_generated_ci_test_module_compiles(self):
         compile(CI_TEST_SOURCE, "<generated-production-intake-ci-test>", "exec")
+
+    def test_generated_ci_pins_staged_manifest_digest_before_json_parse(self):
+        raw = b'{"trusted":true}\\n'
+        rendered = _render_ci_test_source(raw)
+        expected = hashlib.sha256(raw).hexdigest()
+        self.assertIn(f'EXPECTED_IMPORTED_MANIFEST_SHA256 = "{expected}"', rendered)
+        digest_check = "actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()"
+        manifest_parse = "cls.manifest = json.loads(manifest_raw)"
+        self.assertIn(digest_check, rendered)
+        self.assertIn("Imported manifest SHA-256 mismatch", rendered)
+        self.assertLess(rendered.index(digest_check), rendered.index(manifest_parse))
+
+    def test_generated_ci_rejects_manifest_tampering_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "tests/integration").mkdir(parents=True)
+            (root / "tests/fixtures/production-intake/full-inventory").mkdir(parents=True)
+            manifest = root / "tests/fixtures/production-intake/full-inventory-manifest.json"
+            original = b'{"records":{"files":[]}}'
+            manifest.write_bytes(original)
+            rendered = _render_ci_test_source(original)
+            namespace = {"__file__": str(root / "tests/integration/generated.py")}
+            exec(compile(rendered, "<generated-intake-ci>", "exec"), namespace)
+            manifest.write_text('{"records":{"files":[],"tampered":true}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Imported manifest SHA-256 mismatch"):
+                namespace["FullProductionIntakeInventoryTests"].setUpClass()
 
     def test_generated_ci_rejects_manifest_paths_before_file_access(self):
         type_guard = 'if not isinstance(rel, str) or not rel:'
