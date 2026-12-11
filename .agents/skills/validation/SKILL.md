@@ -307,3 +307,61 @@ python -m tools.validate_artifact --schema release_decision --input path/to/rele
 ```
 
 Schema and semantic validation establish internal consistency and evidence references, not that referenced media was actually inspected. M07 must independently resolve each content reference, verify hashes against actual bytes, confirm tested-commit lineage, and inspect the referenced test logs/media reports before making a release recommendation.
+
+
+## Typed M07 governance contracts: test report, defect record, evidence bundle, and release decision
+
+M07 now has four dedicated governance artifacts in addition to the existing media-specific reports. Validate them with `tools.validate_artifact`. These artifacts describe actual execution and evidence; they do not replace the underlying logs, frames, audio, video, or measurements.
+
+### A. `test_report`
+
+Validate against `contracts/test-report.schema.json`.
+
+- Bind the report to the exact tested commit, scope, platform, Python version, and relevant tool versions.
+- Give every test a unique ID, category, objective, method, expected result, actual result, status, evidence references, and defect references.
+- PASS and FAIL require an execution timestamp and evidence. BLOCKED requires a documented blocker. NOT RUN must not claim an execution timestamp.
+- Summary counts are calculated from the test records and must reconcile exactly; never hand-enter totals that do not match the test inventory.
+- A method of `simulated` or `static_analysis` must remain visible. Do not describe it as a live provider integration, actual generation, or media inspection.
+
+### B. `defect_record`
+
+Validate against `contracts/defect-record.schema.json`.
+
+- Identify the defect, severity, category, affected artifact/media IDs and versions, expected behavior, actual behavior, reproduction steps, and evidence.
+- Use CRITICAL, HIGH, MEDIUM, or LOW severity. Every defect must be reproducible or clearly explain why reproduction is currently blocked.
+- VERIFIED requires a documented resolution and a passing retest with evidence. FIXED_PENDING_RETEST is not verified.
+- ACCEPTED_RISK requires a named approver, approval ID, rationale, and approval timestamp. An informal note is not an accepted-risk authorization.
+- Critical and High defects remain release blockers unless resolved or formally accepted under the release policy.
+
+### C. `evidence_bundle`
+
+Validate against `contracts/evidence-bundle.schema.json`.
+
+- Treat the bundle as an index of evidence files, not as a substitute for the files themselves.
+- Every evidence item has a unique ID, type, resolvable content reference, media type, actual SHA-256, description, and source commit.
+- Keep test logs and workflow-run evidence tied to the exact tested commit. Media evidence may legitimately originate from an earlier render; preserve its own source commit and asset ID rather than relabeling it as newly generated.
+- Include tool name/version and related test/defect IDs when applicable. Verify hashes against actual bytes before accepting the evidence.
+- Preserve source media and raw logs. Do not replace evidence with a prose claim that an operation occurred.
+
+### D. `release_decision`
+
+Validate against `contracts/release-decision.schema.json`.
+
+- Identify candidate asset IDs, versions, and hashes; the evidence bundle; test reports; mandatory gate checks; and defect dispositions.
+- APPROVE requires at least one mandatory gate, every mandatory gate PASS with evidence, a named decision-maker, timestamp, and rationale.
+- Any unresolved CRITICAL or HIGH defect blocks approval. ACCEPTED_RISK requires an explicit approval reference in the release disposition.
+- REJECT requires at least one executed failed gate. BLOCKED requires a mandatory blocked, unrun, or review-required gate. NOT RUN must not be presented as an approval.
+- A media-specific `release_gate_report` remains the evidence-aggregated media gate. The broader `release_decision` incorporates that result together with upstream contracts, integration tests, defects, exceptions, and the final candidate assets.
+
+### Cross-artifact M07 acceptance
+
+Before issuing a release decision, verify that:
+1. Every test report refers to the exact commit and environment that actually ran.
+2. Every PASS/FAIL test has traceable evidence; every BLOCKED test has a real blocker.
+3. Every defect references affected artifact/media versions and supporting evidence.
+4. VERIFIED defects have passing retest evidence; accepted risks have formal approvals.
+5. Every evidence-bundle content reference resolves to actual bytes and its SHA-256 matches.
+6. The release decision references the same candidate assets, evidence bundle, and test reports that were reviewed.
+7. Every mandatory gate passes and no unresolved CRITICAL/HIGH defect remains before APPROVE.
+
+JSON Schema and semantic validation check the governance records. They do not execute tests, inspect video/audio, validate a hash against unavailable bytes, or authorize a release on behalf of the responsible owner. Those actions must be performed and evidenced separately.
