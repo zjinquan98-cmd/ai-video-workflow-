@@ -412,7 +412,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             }
             result = engine._validate_artifact_contents(m05_envelope)
             self.assertEqual(result["m05_bundle_status"], "PASS")
-            self.assertEqual(len(result["schema_validated_artifact_ids"]), 9)
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 10)
 
             tampered = json.loads(json.dumps(m05_envelope))
             voice_input = next(
