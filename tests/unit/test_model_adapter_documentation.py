@@ -39,10 +39,10 @@ class ModelAdapterDocumentationTests(unittest.TestCase):
 
     def test_seedance_regression_pack_does_not_claim_generation(self):
         text = (DOCS / "seedance-prompt-regression-tests.md").read_text(encoding="utf-8")
-        for case_id in ("S01", "S02", "S03"):
+        for case_id in ("S01", "S02", "S03", "S04", "S05"):
             self.assertIn(f"## Case {case_id}", text)
         self.assertIn("no Seedance generation or rendered-media inspection has been performed", text)
-        self.assertIn("Current status for S01, S02, and S03: **NOT RUN**", text)
+        self.assertIn("Current status for S01–S05: **NOT RUN**", text)
 
 
 if __name__ == "__main__":
