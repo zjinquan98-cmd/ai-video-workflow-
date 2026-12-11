@@ -21,27 +21,43 @@
     "blocked_screening_assets": 2,
     "blocked_source_files_available": 1,
     "qc_audio_reports": 9,
-    "low_mean_volume_review_candidates": ["IN-005", "IN-008"]
+    "low_mean_volume_review_candidates": [
+      "IN-005",
+      "IN-008"
+    ]
   },
   "blocked_screening": [
     {
       "asset_id": "IN-007",
       "status": "BLOCKED",
-      "reasons": ["dimensions below minimum", "frame rate below minimum"],
+      "reasons": [
+        "dimensions below minimum",
+        "frame rate below minimum"
+      ],
       "source_file_available_for_rehash": false,
       "source_hash_reverification": "NOT_POSSIBLE"
     },
     {
       "asset_id": "IN-008",
       "status": "BLOCKED",
-      "reasons": ["duration exceeds 30 seconds"],
+      "reasons": [
+        "duration exceeds 30 seconds"
+      ],
       "source_file_available_for_rehash": true,
       "source_hash_reverification": "MATCH"
     }
   ],
   "audio_review_candidates": [
-    {"asset_id": "IN-005", "mean_volume_db": -32.6, "sample_peak_db": -1.1},
-    {"asset_id": "IN-008", "mean_volume_db": -30.6, "sample_peak_db": -5.7}
+    {
+      "asset_id": "IN-005",
+      "mean_volume_db": -32.6,
+      "sample_peak_db": -1.1
+    },
+    {
+      "asset_id": "IN-008",
+      "mean_volume_db": -30.6,
+      "sample_peak_db": -5.7
+    }
   ],
   "limitations": [
     "Local metadata screening only; no provider upload or account accessibility check.",
@@ -51,5 +67,70 @@
     "No speech intelligibility, dialogue balance, music balance, clipping audition, or creative audio acceptance was performed.",
     "IN-007 source MP4 was not present in the current local source_videos directory; its screening-record hash could not be independently reverified in this turn."
   ],
-  "status": "PASS_WITH_AUDIO_REVIEW_CANDIDATES"
+  "status": "PASS_WITH_AUDIO_REVIEW_CANDIDATES",
+  "loudness_measurements": {
+    "method": "FFmpeg loudnorm first-pass measurement only; target parameters I=-16 LUFS, TP=-1.5 dBTP, LRA=11 were supplied to the analyzer and no normalized output was rendered.",
+    "measurements": [
+      {
+        "asset_id": "IN-001",
+        "integrated_lufs": -18.98,
+        "true_peak_dbtp": -1.36,
+        "loudness_range_lu": 10.9
+      },
+      {
+        "asset_id": "IN-002",
+        "integrated_lufs": -16.51,
+        "true_peak_dbtp": -3.29,
+        "loudness_range_lu": 5.9
+      },
+      {
+        "asset_id": "IN-003",
+        "integrated_lufs": -18.49,
+        "true_peak_dbtp": -3.17,
+        "loudness_range_lu": 3.7
+      },
+      {
+        "asset_id": "IN-004",
+        "integrated_lufs": -17.51,
+        "true_peak_dbtp": -6.15,
+        "loudness_range_lu": 5.9
+      },
+      {
+        "asset_id": "IN-005",
+        "integrated_lufs": -27.34,
+        "true_peak_dbtp": -1.02,
+        "loudness_range_lu": 3.3
+      },
+      {
+        "asset_id": "IN-006",
+        "integrated_lufs": -19.26,
+        "true_peak_dbtp": -2.06,
+        "loudness_range_lu": 7.9
+      },
+      {
+        "asset_id": "IN-008",
+        "integrated_lufs": -24.54,
+        "true_peak_dbtp": -5.67,
+        "loudness_range_lu": 20.6
+      },
+      {
+        "asset_id": "IN-009",
+        "integrated_lufs": -18.52,
+        "true_peak_dbtp": -6.16,
+        "loudness_range_lu": 3.7
+      },
+      {
+        "asset_id": "IN-010",
+        "integrated_lufs": -16.54,
+        "true_peak_dbtp": -6.32,
+        "loudness_range_lu": 5.9
+      }
+    ],
+    "interpretation": "IN-005 is substantially quieter by integrated loudness than the other short clips and has a measured true peak of -1.02 dBTP. IN-008 is also quieter by integrated loudness and has a very wide measured LRA of 20.6 LU. These warrant content-aware listening and mix review. Short-clip integrated loudness can be unstable and these measurements alone do not determine acceptance.",
+    "limitations": [
+      "These are first-pass analysis values, not normalized deliverables.",
+      "The -16 LUFS and -1.5 dBTP values are analyzer parameters, not an approved delivery specification.",
+      "No dialogue/music balance, intelligibility, subjective listening, or platform-specific loudness compliance was tested."
+    ]
+  }
 }
