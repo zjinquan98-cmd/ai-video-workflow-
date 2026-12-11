@@ -143,6 +143,11 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
     marker_event_ids = {event_id for event_id, _ in marker_pairs}
     for event_id in sorted(timeline_sync_refs - marker_event_ids):
         errors.append(f"edit_timeline references unknown sync event {event_id!r}")
+    for event_id in sorted(marker_event_ids - timeline_sync_refs):
+        errors.append(f"edit_timeline is missing M05 sync event reference {event_id!r}")
+    for _, cue_id in sorted(marker_pairs):
+        if cue_id not in timeline_cue_refs:
+            errors.append(f"edit_timeline is missing M05 audio cue reference {cue_id!r}")
 
     # Verify project and temporal scope without pretending to measure media sync.
     if dialogue.get("duration") is not None:
