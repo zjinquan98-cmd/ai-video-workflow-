@@ -884,7 +884,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         summary = data.get("category_summary", {})
         category_totals = []
         for category, counts in summary.items():
-            total = sum(counts.get(status, 0) for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN"))
+            total = sum(counts.get(status, 0) for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN", "NOT APPLICABLE"))
             category_totals.append(total)
             if total != data.get("sample_count"):
                 errors.append(f"category_summary.{category} must account for every reviewed frame")
