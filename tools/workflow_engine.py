@@ -965,6 +965,11 @@ def main() -> int:
         help="Read every upstream content_ref as repository-relative JSON and validate registered schemas",
     )
 
+    readiness_parser.add_argument(
+        "--consumer-envelope", type=Path,
+        help="Optional consumer envelope whose input_artifacts must bind exactly to the supplied producer outputs",
+    )
+
     args = parser.parse_args()
     engine = WorkflowEngine()
     try:
@@ -988,9 +993,11 @@ def main() -> int:
         if args.command == "check-readiness":
             envelopes = [_read_json(path) for path in args.producer_envelope]
             context = _read_json(args.context) if args.context else None
+            consumer_envelope = _read_json(args.consumer_envelope) if args.consumer_envelope else None
             result = engine.check_module_readiness(
                 envelopes, args.consumer, context=context,
                 verify_content=args.verify_content,
+                consumer_envelope=consumer_envelope,
             )
             print(json.dumps(result, indent=2))
             return 0
