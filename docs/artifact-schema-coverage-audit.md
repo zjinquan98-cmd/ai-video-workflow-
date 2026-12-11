@@ -5,8 +5,8 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **32**
-- Types without a catalog schema mapping: **10**
+- Types with catalog schema mappings: **35**
+- Types without a catalog schema mapping: **7**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
@@ -18,7 +18,7 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 | M03 — Cinematography Design | — |
 | M04 — Video Prompt Engineering | — |
 | M05 — Audio Design | `audio_asset` (binary asset; provenance/hash validation rather than JSON schema) |
-| M06 — Editing and Assembly | `edit_decision_list`, `edited_video`, `audio_mix`, `sync_report`, `export_manifest` |
+| M06 — Editing and Assembly | `edited_video`, `audio_mix` (binary media; validate actual bytes and technical metadata) |
 | M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
 
 ## Newly registered story and character schemas
@@ -46,7 +46,10 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `generation_constraints` → `contracts/generation-constraints.schema.json`: shot-scoped hard/soft requirements, enforcement methods, explicit failure behavior, fallback instructions, and declared shot-ID set.
 - `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`
 - `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`: exact script-derived dialogue lines, source beat IDs, speaker/voice identity, performance direction, explicit timing, and overlap groups.
-- `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
+- `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
+- `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
+- `sync_report` → `contracts/edit-sync-report.schema.json`: actual audio/video hashes, reviewed visual event times, measured audio event times, offset sign convention, tolerance, evidence, and honest PASS/FAIL/BLOCKED/NOT RUN states.
+- `export_manifest` → `contracts/export-manifest.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
 
 ## Registered schema-backed types
 
@@ -79,7 +82,7 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 3. M03 now has dedicated camera, lighting, spatial, and shot-sequence contracts; next verify their cross-artifact invariants against rendered shot plans.
 4. M04 now has dedicated prompt-package, timed-shot, generation-constraint, and model-capability report schemas. Future M04 work should focus on cross-artifact semantic validation and live provider-route evidence, not adding generic fields.
 5. M05 now has dedicated dialogue-track and mix-spec contracts; next validate audio cue, dialogue, mix, and measured synchronization as one traceable chain. Keep actual audio files as binary assets with provenance and hashes, not JSON payloads.
-6. Define edit decision lists, audio/video assembly manifests, and measured synchronization reports for M06. Keep rendered media binary.
+6. M06 now has dedicated EDL, measured synchronization, and export-manifest schemas. Next validate their cross-artifact linkage to actual edited media and the approved continuity sequence; keep rendered media binary.
 7. Define evidence-bundle indexing, defect records, test reports, and release decisions for M07. Do not let a report schema turn an unperformed inspection into a PASS.
 
 Do not create placeholder schemas that merely require a generic `content` string and then call them semantic validation. Each schema should encode the actual domain fields, required evidence, units/timebase, provenance, and cross-field invariants used by its skill and validators.
