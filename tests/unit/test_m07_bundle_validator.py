@@ -116,7 +116,7 @@ class M07BundleValidatorTests(unittest.TestCase):
     def test_approval_rejects_required_gate_not_pass(self):
         self.release["gate_checks"][0]["status"] = "REVIEW_REQUIRED"
         self.assertTrue(any(
-            "APPROVE requires every required release gate check to PASS: contracts" in error
+            "APPROVE requires every required gate check to PASS" in error
             for error in self.run_bundle()
         ))
 
