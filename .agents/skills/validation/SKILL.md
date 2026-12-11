@@ -398,7 +398,7 @@ The input JSON object contains these seven named objects: `dialogue_track_plan`,
 The integration gate checks:
 - One project identity across all seven artifacts.
 - Every dialogue line has a cue; dialogue cues point back to known source line IDs; cue IDs are unique.
-- Every sync marker references an existing cue; the final sync report has exactly the event/cue pairs declared in the reviewer-authored sync reference set.
+- Every sync marker references an existing cue; the final sync report has exactly the event/cue pairs declared in the planned sync reference set.
 - Every timeline audio cue and sync event reference resolves.
 - Every audio-mix stem source asset is declared in the EDL, and every timeline clip source ID/version is declared by the EDL.
 - Dialogue line timing stays within the dialogue plan's declared duration.
