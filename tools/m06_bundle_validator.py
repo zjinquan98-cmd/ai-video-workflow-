@@ -248,6 +248,50 @@ def validate_m06_bundle(
     if abs(timeline_end_seconds - expected_duration_seconds) > 1e-6:
         errors.append("edit timeline maximum end time must match EDL total_duration")
 
+
+    # Every measured visual event must resolve to exactly one video clip in the
+    # final M04 timeline, and its reviewed timestamp must fall inside that clip.
+    sync_timebase = sync_report["timebase"]
+    sync_unit = sync_timebase["unit"]
+    sync_fps = sync_timebase.get("frame_rate_fps")
+    event_to_video_clips: dict[str, list[dict[str, Any]]] = {}
+    timeline_event_ids: set[str] = set()
+    for track in edit_timeline["tracks"]:
+        if track["track_type"] != "video":
+            continue
+        for clip in track["clips"]:
+            for event_id in set(clip.get("sync_event_refs", [])):
+                timeline_event_ids.add(event_id)
+                event_to_video_clips.setdefault(event_id, []).append(clip)
+
+    report_event_ids: set[str] = set()
+    for result in sync_report["results"]:
+        event_id = result["event_id"]
+        if event_id in report_event_ids:
+            errors.append(f"sync report contains duplicate event_id {event_id!r}")
+        report_event_ids.add(event_id)
+        matching_clips = event_to_video_clips.get(event_id, [])
+        if len(matching_clips) != 1:
+            errors.append(
+                f"sync event {event_id!r} must resolve to exactly one M04 video timeline clip; "
+                f"found {len(matching_clips)}"
+            )
+            continue
+        visual_time = result.get("visual_event_time")
+        if visual_time is None:
+            continue
+        visual_seconds = _seconds(visual_time, sync_unit, sync_fps)
+        clip = matching_clips[0]
+        clip_start = _seconds(clip["timeline_start"], timeline_unit, timeline_fps)
+        clip_end = _seconds(clip["timeline_end"], timeline_unit, timeline_fps)
+        if not (clip_start - 1e-9 <= visual_seconds < clip_end - 1e-9):
+            errors.append(
+                f"sync event {event_id!r} visual_event_time {visual_seconds:.6f}s "
+                f"falls outside its M04 video clip interval [{clip_start:.6f}s, {clip_end:.6f}s)"
+            )
+    for event_id in sorted(timeline_event_ids - report_event_ids):
+        errors.append(f"M04 timeline sync_event_ref {event_id!r} has no M06 sync report result")
+
     if sync_report["overall_status"] == "PASS":
         for result in sync_report["results"]:
             if result["verification_status"] != "PASS":
