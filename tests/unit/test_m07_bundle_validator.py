@@ -200,6 +200,26 @@ class M07BundleValidatorTests(unittest.TestCase):
         errors = validate("release_decision", self.release)
         self.assertTrue(any("gate_checks[0] PASS requires evidence_refs" in error for error in errors))
 
+    def test_evidence_root_rejects_internal_symlink_even_when_target_is_inside_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for index, item in enumerate(self.evidence_bundle["items"]):
+                path = root / item["content_ref"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                payload = b"same-bytes" if index in (0, 1) else f"evidence-{index}".encode()
+                path.write_bytes(payload)
+                item["sha256"] = hashlib.sha256(payload).hexdigest()
+            self.release["candidate_asset_refs"][0]["sha256"] = next(
+                item["sha256"] for item in self.evidence_bundle["items"] if item["evidence_type"] == "video"
+            )
+            link = root / "logs" / "ci.txt"
+            link.unlink()
+            link.symlink_to(root / "frames" / "shot-1-end.png")
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "content_ref traverses a symbolic link" in error for error in errors
+            ))
+
     def test_optional_evidence_root_rehashes_actual_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
