@@ -354,7 +354,7 @@ class WorkflowEngine:
             )
 
         readiness: dict[str, list[str]] = {}
-        content_validation: dict[str, dict[str, list[str]]] = {}
+        content_validation: dict[str, dict[str, Any]] = {}
         for producer_id, required_types in sorted(expected_by_producer.items()):
             supplied_types = {
                 item["artifact_type"]
@@ -385,7 +385,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, and required artifact-type readiness only; consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including the M04 cross-artifact gate); consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
