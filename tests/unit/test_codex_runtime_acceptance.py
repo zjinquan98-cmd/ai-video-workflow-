@@ -26,7 +26,7 @@ def valid_report():
                       "discovered_skills": SKILLS[:],
                       "evidence_refs": ["trace:discovery"]},
         "skill_invocations": invocations,
-        "handoffs": [{
+        "evidence_records": ([\n            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"}\n        ] + [\n            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS\n        ] + [\n            {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS\n        ]),\n        "handoffs": [{
             "producer_skill": "story", "consumer_skill": "character",
             "artifact_ref": "artifact:story",
             "consumer_invocation_ref": "trace:character", "status": "PASS"
@@ -39,6 +39,26 @@ def valid_report():
 class CodexRuntimeAcceptanceTests(unittest.TestCase):
     def test_complete_runtime_acceptance_passes(self):
         self.assertEqual(validate("codex_runtime_acceptance", valid_report()), [])
+
+    def test_evidence_references_must_resolve(self):
+        report = valid_report()
+        report["skill_invocations"][0]["invocation_ref"] = "trace:missing"
+        self.assertTrue(any("references missing evidence_id" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_evidence_type_must_match_reference_role(self):
+        report = valid_report()
+        report["discovery"]["evidence_refs"] = ["artifact:story"]
+        self.assertTrue(any("requires evidence_type 'discovery_log'" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_duplicate_evidence_ids_are_rejected(self):
+        report = valid_report()
+        report["evidence_records"].append(dict(report["evidence_records"][0]))
+        self.assertTrue(any("duplicate evidence_id" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_evidence_digest_must_be_sha256_format(self):
+        report = valid_report()
+        report["evidence_records"][0]["sha256"] = "not-a-digest"
+        self.assertTrue(any("sha256" in e for e in validate("codex_runtime_acceptance", report)))
 
     def test_overall_pass_requires_all_seven_discoveries(self):
         report = valid_report()

@@ -13,7 +13,8 @@
     "skill_invocations",
     "handoffs",
     "overall_status",
-    "created_at"
+    "created_at",
+    "evidence_records"
   ],
   "properties": {
     "schema_version": {
@@ -222,6 +223,47 @@
     },
     "notes": {
       "type": "string"
+    },
+    "evidence_records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_id",
+          "evidence_type",
+          "uri",
+          "sha256",
+          "captured_at"
+        ],
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_type": {
+            "enum": [
+              "discovery_log",
+              "runtime_trace",
+              "artifact",
+              "handoff_trace"
+            ]
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
     }
   }
 }

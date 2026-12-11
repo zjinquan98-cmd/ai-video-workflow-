@@ -110,6 +110,29 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append("overall PASS requires discovery evidence_refs")
             if not discovery.get("scanned_paths"):
                 errors.append("overall PASS requires scanned_paths")
+        evidence_records = data.get("evidence_records", [])
+        evidence_by_id: dict[str, dict[str, Any]] = {}
+        for evidence in evidence_records:
+            evidence_id = evidence.get("evidence_id")
+            if evidence_id in evidence_by_id:
+                errors.append(f"evidence_records contains duplicate evidence_id {evidence_id!r}")
+            else:
+                evidence_by_id[evidence_id] = evidence
+        def require_evidence(reference: str, expected_type: str, location: str) -> None:
+            evidence = evidence_by_id.get(reference)
+            if not evidence:
+                errors.append(f"{location} references missing evidence_id {reference!r}")
+            elif evidence.get("evidence_type") != expected_type:
+                errors.append(f"{location} requires evidence_type {expected_type!r}, got {evidence.get('evidence_type')!r}")
+        for index, reference in enumerate(discovery.get("evidence_refs", [])):
+            require_evidence(reference, "discovery_log", f"discovery.evidence_refs[{index}]")
+        for index, invocation in enumerate(invocations):
+            require_evidence(invocation.get("invocation_ref", ""), "runtime_trace", f"skill_invocations[{index}].invocation_ref")
+            for artifact_index, reference in enumerate(invocation.get("artifact_refs", [])):
+                require_evidence(reference, "artifact", f"skill_invocations[{index}].artifact_refs[{artifact_index}]")
+        for index, handoff in enumerate(data.get("handoffs", [])):
+            require_evidence(handoff.get("artifact_ref", ""), "artifact", f"handoffs[{index}].artifact_ref")
+            require_evidence(handoff.get("consumer_invocation_ref", ""), "runtime_trace", f"handoffs[{index}].consumer_invocation_ref")
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")
