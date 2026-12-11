@@ -66,7 +66,9 @@ class M02BundleValidatorTests(unittest.TestCase):
         self.assertEqual(self.run_bundle(), [])
 
     def test_character_bible_and_continuity_sheet_must_cover_same_characters(self):
-        self.sheet["characters"] = []
+        unknown = dict(self.sheet["characters"][0])
+        unknown["character_id"] = "character-unknown"
+        self.sheet["characters"] = [unknown]
         self.assertTrue(any("omits bible characters" in e for e in self.run_bundle()))
 
     def test_voice_identity_must_resolve_to_known_character(self):
