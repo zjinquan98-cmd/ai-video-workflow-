@@ -427,6 +427,74 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["structure_only_artifact_ids"], [])
             self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
 
+    def test_content_verification_runs_m07_evidence_graph_gate(self):
+        import hashlib
+        from test_m07_bundle_validator import M07BundleValidatorTests
+
+        fixture = M07BundleValidatorTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = module_envelope("M07", ["test_report", "defect_record", "evidence_bundle", "release_decision"])
+            envelope["project_id"] = "p"
+            payloads = {
+                "test_report": fixture.test_report,
+                "defect_record": fixture.defect,
+                "evidence_bundle": fixture.evidence_bundle,
+                "release_decision": fixture.release,
+            }
+            for index, item in enumerate(fixture.evidence_bundle["items"]):
+                evidence_path = root / item["content_ref"]
+                evidence_path.parent.mkdir(parents=True, exist_ok=True)
+                content = f"evidence-{index}".encode("utf-8")
+                evidence_path.write_bytes(content)
+                item["sha256"] = hashlib.sha256(content).hexdigest()
+            fixture.release["candidate_asset_refs"][0]["sha256"] = next(
+                item["sha256"] for item in fixture.evidence_bundle["items"] if item["evidence_type"] == "video"
+            )
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m07_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 4)
+
+    def test_content_verification_rejects_m07_missing_evidence_bytes(self):
+        import hashlib
+        from test_m07_bundle_validator import M07BundleValidatorTests
+
+        fixture = M07BundleValidatorTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = module_envelope("M07", ["test_report", "defect_record", "evidence_bundle", "release_decision"])
+            envelope["project_id"] = "p"
+            payloads = {
+                "test_report": fixture.test_report,
+                "defect_record": fixture.defect,
+                "evidence_bundle": fixture.evidence_bundle,
+                "release_decision": fixture.release,
+            }
+            for index, item in enumerate(fixture.evidence_bundle["items"]):
+                evidence_path = root / item["content_ref"]
+                evidence_path.parent.mkdir(parents=True, exist_ok=True)
+                content = f"evidence-{index}".encode("utf-8")
+                evidence_path.write_bytes(content)
+                item["sha256"] = hashlib.sha256(content).hexdigest()
+            fixture.release["candidate_asset_refs"][0]["sha256"] = next(
+                item["sha256"] for item in fixture.evidence_bundle["items"] if item["evidence_type"] == "video"
+            )
+            (root / "logs" / "ci.txt").write_bytes(b"tampered")
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(WorkflowError, "M07 cross-artifact governance acceptance failed"):
+                engine._validate_artifact_contents(envelope)
+
     def test_content_verification_runs_m01_story_bundle_gate(self):
         from test_m01_bundle_validator import M01BundleValidatorTests
 
