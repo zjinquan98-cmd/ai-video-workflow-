@@ -166,9 +166,38 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "producer_skill": "audio-engineering", "consumer_skill": "video-prompt",
             "artifact_ref": "artifact:audio-engineering",
             "consumer_invocation_ref": "trace:video-prompt",
-            "artifacts": [{"artifact_type": "dialogue_track_plan",
-                           "artifact_ref": "artifact:audio-engineering:dialogue_track_plan"}]
+            "artifacts": [{
+                "artifact_type": "dialogue_track_plan",
+                "artifact_ref": "artifact:audio-engineering:dialogue_track_plan",
+                "consumption_evidence_ref": "read:audio-engineering:video-prompt:dialogue_track_plan"
+            }]
         })
+        report["skill_invocations"][4]["artifact_refs"].append(
+            "artifact:audio-engineering:dialogue_track_plan"
+        )
+        report["skill_invocations"][3]["consumed_artifact_refs"].append(
+            "artifact:audio-engineering:dialogue_track_plan"
+        )
+        report["evidence_records"].extend([
+            {
+                "evidence_id": "artifact:audio-engineering:dialogue_track_plan",
+                "evidence_type": "artifact",
+                "uri": "artifacts/audio-dialogue-track-plan.json",
+                "sha256": "d" * 64,
+                "captured_at": "2026-12-11T10:00:00Z"
+            },
+            {
+                "evidence_id": "read:audio-engineering:video-prompt:dialogue_track_plan",
+                "evidence_type": "handoff_trace",
+                "uri": "evidence/handoffs/audio-engineering-video-prompt-dialogue-track-plan.trace",
+                "sha256": "a" * 64,
+                "captured_at": "2026-12-11T10:00:00Z",
+                "consumer_invocation_ref": "trace:video-prompt",
+                "producer_invocation_ref": "trace:audio-engineering",
+                "artifact_ref": "artifact:audio-engineering:dialogue_track_plan",
+                "event": "artifact_read"
+            }
+        ])
         report["handoffs"].append(conditional)
         self.assertTrue(any("requires selected=true and capability_verified=true" in e
                             for e in validate("codex_runtime_acceptance", report)))
