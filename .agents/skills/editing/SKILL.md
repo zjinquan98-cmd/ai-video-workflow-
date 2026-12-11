@@ -226,6 +226,15 @@ Validate against `contracts/edit-sync-report.schema.json`.
 - A BLOCKED or NOT RUN event must not invent a measured offset. Missing audio, missing visual review, or unavailable measurement tooling remains BLOCKED/NOT RUN.
 - Overall PASS requires every listed synchronization result to PASS. Do not average away an individual critical sync failure.
 
+### D. `clip_prefix_similarity_report`
+
+Validate against `contracts/clip-prefix-similarity-report.schema.json`.
+
+- Compare the aligned opening portions of two candidate clips before concatenating alternate generations or variants of the same shot.
+- A `REVIEW_REQUIRED` result means the clips have a highly similar prefix and must be visually reviewed before both are placed in the edit.
+- The analyzer compares frames at matching timestamps after normalization; it does not detect arbitrary time-offset overlaps, semantic duplicates, or all repeated scenes.
+- Never auto-delete or auto-trim a clip based only on similarity. Record the human edit decision in the EDL.
+
 ### C. `export_manifest`
 
 Validate against `contracts/export-manifest.schema.json`.

@@ -74,7 +74,8 @@
         "edited_video",
         "audio_mix",
         "sync_report",
-        "export_manifest"
+        "export_manifest",
+        "clip_prefix_similarity_report"
       ]
     },
     {
@@ -299,7 +300,8 @@
     "test_report": "contracts/test-report.schema.json",
     "defect_record": "contracts/defect-record.schema.json",
     "evidence_bundle": "contracts/evidence-bundle.schema.json",
-    "release_decision": "contracts/release-decision.schema.json"
+    "release_decision": "contracts/release-decision.schema.json",
+    "clip_prefix_similarity_report": "contracts/clip-prefix-similarity-report.schema.json"
   },
   "release_required_inputs": [
     {

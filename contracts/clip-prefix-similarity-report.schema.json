@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/clip-prefix-similarity-report.schema.json",
+  "title": "Aligned clip prefix similarity report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "generated_at_utc",
+    "clip_a",
+    "clip_b",
+    "comparison_window_seconds",
+    "sample_fps",
+    "normalized_width",
+    "normalized_height",
+    "frame_count",
+    "mean_ssim",
+    "min_ssim",
+    "max_ssim",
+    "threshold",
+    "status",
+    "recommendation",
+    "scope_boundary"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "1.0.0"
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "clip_a": {
+      "$ref": "#/$defs/clip"
+    },
+    "clip_b": {
+      "$ref": "#/$defs/clip"
+    },
+    "comparison_window_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "sample_fps": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 24
+    },
+    "normalized_width": {
+      "const": 320
+    },
+    "normalized_height": {
+      "const": 180
+    },
+    "frame_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "mean_ssim": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "min_ssim": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "max_ssim": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "REVIEW_REQUIRED"
+      ]
+    },
+    "recommendation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_name",
+        "sha256",
+        "duration_seconds",
+        "width",
+        "height",
+        "frame_rate"
+      ],
+      "properties": {
+        "file_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "duration_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame_rate": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

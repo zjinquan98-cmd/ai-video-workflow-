@@ -33,6 +33,7 @@ SCHEMAS = {
     "media_technical_qc_report": ROOT / "contracts/media-technical-qc-report.schema.json",
     "visual_review_report": ROOT / "contracts/visual-review-report.schema.json",
     "release_gate_report": ROOT / "contracts/release-gate-report.schema.json",
+    "clip_prefix_similarity_report": ROOT / "contracts/clip-prefix-similarity-report.schema.json",
     "causal_chain": ROOT / "contracts/causal-chain.schema.json",
     "narrative_outline": ROOT / "contracts/narrative-outline.schema.json",
     "scene_breakdown": ROOT / "contracts/scene-breakdown.schema.json",

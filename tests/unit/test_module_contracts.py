@@ -173,6 +173,18 @@ class ModuleContractTests(unittest.TestCase):
             self.assertTrue(module["produces"])
             self.assertEqual(len(module["produces"]), len(set(module["produces"])))
 
+    def test_m06_clip_prefix_similarity_report_is_a_declared_optional_output(self):
+        import json
+        catalog = json.loads(
+            (ROOT / "contracts" / "module-catalog.json").read_text(encoding="utf-8")
+        )
+        m06 = next(item for item in catalog["modules"] if item["module_id"] == "M06")
+        self.assertIn("clip_prefix_similarity_report", m06["produces"])
+        self.assertEqual(
+            catalog["artifact_schemas"]["clip_prefix_similarity_report"],
+            "contracts/clip-prefix-similarity-report.schema.json",
+        )
+
     def test_m07_release_required_inputs_have_unique_real_producers(self):
         modules = {item["module_id"]: set(item["produces"]) for item in self.catalog["modules"]}
         groups = self.catalog["release_required_inputs"]
