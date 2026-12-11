@@ -883,7 +883,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m02_bundle_status"], "PASS")
-            self.assertEqual(len(result["schema_validated_artifact_ids"]), 5)
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 8)
 
     def test_content_verification_uses_dedicated_m05_collection_schema(self):
         with tempfile.TemporaryDirectory() as directory:
