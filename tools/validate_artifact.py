@@ -398,7 +398,10 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("shot_id values must be unique")
         if len(sequences) != len(set(sequences)) or (sequences and sorted(sequences) != list(range(1, len(sequences) + 1))):
             errors.append("shot sequence values must be unique and contiguous from 1")
+        if sequences and sequences != list(range(1, len(sequences) + 1)):
+            errors.append("shot array order must match contiguous sequence values starting at 1")
         previous_end = 0.0
+        allow_gaps = data.get("allow_declared_gaps", False)
         for shot_index, shot in enumerate(shots):
             if not isinstance(shot, dict):
                 continue
@@ -411,27 +414,40 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"{prefix} exceeds total_duration")
                 if start < previous_end:
                     errors.append(f"{prefix} overlaps or precedes the previous shot")
+                elif shot_index > 0 and not allow_gaps and start != previous_end:
+                    errors.append(f"{prefix} leaves an undeclared gap after the previous shot")
+                if data.get("timebase") == "frames" and (not float(start).is_integer() or not float(end).is_integer()):
+                    errors.append(f"{prefix} frame-based boundaries must be integers")
+                if shot_index == 0 and not allow_gaps and start != 0:
+                    errors.append("first shot must start at zero unless allow_declared_gaps is true")
                 previous_end = max(previous_end, end)
             phase_ids = [p.get("phase_id") for p in shot.get("action_phases", []) if isinstance(p, dict)]
             if len(phase_ids) != len(set(phase_ids)):
                 errors.append(f"{prefix} phase_id values must be unique")
-            phase_end = start if isinstance(start, (int, float)) else 0.0
-            for phase_index, phase in enumerate(shot.get("action_phases", [])):
-                if not isinstance(phase, dict):
-                    continue
+            phases = [p for p in shot.get("action_phases", []) if isinstance(p, dict)]
+            for phase_index, phase in enumerate(phases):
                 pstart, pend = phase.get("start"), phase.get("end")
                 if isinstance(pstart, (int, float)) and isinstance(pend, (int, float)):
                     if pend <= pstart or pstart < start or pend > end:
                         errors.append(f"{prefix}.action_phases[{phase_index}] must have a positive interval inside its shot")
-                    if pstart < phase_end:
-                        errors.append(f"{prefix}.action_phases[{phase_index}] overlaps or precedes the previous phase")
-                    phase_end = max(phase_end, pend)
+                    if data.get("timebase") == "frames" and (not float(pstart).is_integer() or not float(pend).is_integer()):
+                        errors.append(f"{prefix}.action_phases[{phase_index}] frame boundaries must be integers")
+                    for prior_index, prior in enumerate(phases[:phase_index]):
+                        prior_start, prior_end = prior.get("start"), prior.get("end")
+                        overlaps = isinstance(prior_start, (int, float)) and isinstance(prior_end, (int, float)) and pstart < prior_end and prior_start < pend
+                        same_parallel_group = phase.get("simultaneous_group") and phase.get("simultaneous_group") == prior.get("simultaneous_group")
+                        if overlaps and not same_parallel_group:
+                            errors.append(f"{prefix}.action_phases[{phase_index}] overlaps another phase without a shared simultaneous_group")
             camera = shot.get("camera_timing", {})
             if isinstance(camera, dict):
                 cstart, cend = camera.get("start"), camera.get("end")
                 if isinstance(cstart, (int, float)) and isinstance(cend, (int, float)):
                     if cend <= cstart or cstart < start or cend > end:
                         errors.append(f"{prefix}.camera_timing must have a positive interval inside its shot")
+                    if data.get("timebase") == "frames" and (not float(cstart).is_integer() or not float(cend).is_integer()):
+                        errors.append(f"{prefix}.camera_timing frame boundaries must be integers")
+        if shots and not allow_gaps and previous_end != data.get("total_duration"):
+            errors.append("last shot must end at total_duration unless allow_declared_gaps is true")
 
     elif schema_name == "generation_constraints":
         constraints = data.get("constraints", [])
