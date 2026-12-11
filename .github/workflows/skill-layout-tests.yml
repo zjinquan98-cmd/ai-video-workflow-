@@ -23,6 +23,7 @@ on:
       - "docs/remaining-candidate-preliminary-review-2026-12-11.md"
       - "docs/railway-and-bus-dense-frame-review-2026-12-11.md"
       - "docs/provisional-production-media-intake-2026-12-11.md"
+      - "docs/provisional-intake-contract-crosscheck-2026-12-11.md"
       - "docs/skill-installation.md"
       - ".github/workflows/**"
   pull_request:
@@ -44,6 +45,7 @@ on:
       - "docs/remaining-candidate-preliminary-review-2026-12-11.md"
       - "docs/railway-and-bus-dense-frame-review-2026-12-11.md"
       - "docs/provisional-production-media-intake-2026-12-11.md"
+      - "docs/provisional-intake-contract-crosscheck-2026-12-11.md"
       - "docs/skill-installation.md"
       - ".github/workflows/**"
   workflow_dispatch:
