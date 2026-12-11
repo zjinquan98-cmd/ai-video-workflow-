@@ -150,6 +150,15 @@ class WorkflowEngine:
             "media-technical-qc-report.schema.json": "media_technical_qc_report",
             "visual-review-report.schema.json": "visual_review_report",
             "release-gate-report.schema.json": "release_gate_report",
+            "causal-chain.schema.json": "causal_chain",
+            "narrative-outline.schema.json": "narrative_outline",
+            "scene-breakdown.schema.json": "scene_breakdown",
+            "character-motivation-map.schema.json": "character_motivation_map",
+            "story-concept.schema.json": "story_concept",
+            "dialogue-script.schema.json": "dialogue_script",
+            "narrative-constraints.schema.json": "narrative_constraints",
+            "character-bible.schema.json": "character_bible",
+            "voice-identity-spec.schema.json": "voice_identity_spec",
         }
         for artifact in envelope.get("artifacts", []):
             artifact_id = artifact["artifact_id"]
