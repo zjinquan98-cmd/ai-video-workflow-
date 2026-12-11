@@ -101,7 +101,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
     def test_generation_constraints_bind_to_declared_shots_and_fail_closed(self):
         data = {
             "project_id": "p", "constraint_set_id": "cs1", "version": "1.0.0",
-            "target_route": "provider/model/app", "shot_ids": ["s1"],
+            "target_route": {"provider": "provider", "model_id": "model", "interface": "consumer_app", "model_version_status": "unknown"}, "shot_ids": ["s1"],
             "constraints": [{
                 "constraint_id": "c1", "category": "identity", "severity": "hard",
                 "requirement": "Keep the same face.", "applies_to_shot_ids": ["s2"],
