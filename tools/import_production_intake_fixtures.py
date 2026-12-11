@@ -207,6 +207,8 @@ def verify_package(archive: Path, manifest_path: Path):
         raise ValueError(f"Archive byte count mismatch: {actual_bytes} != {archive_bytes}")
     actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
     expected_hash = archive_metadata.get("sha256")
+    if not isinstance(expected_hash, str) or len(expected_hash) != 64 or any(ch not in "0123456789abcdef" for ch in expected_hash):
+        raise ValueError("Manifest archive.sha256 must be a lowercase SHA-256 digest")
     if actual_hash != expected_hash:
         raise ValueError(f"Archive SHA-256 mismatch: {actual_hash} != {expected_hash}")
     if len(records) != 37 or records_metadata.get("total") != 37:
@@ -215,8 +217,20 @@ def verify_package(archive: Path, manifest_path: Path):
         raise ValueError("Manifest archive.entry_count must be exactly 37")
     if records_metadata.get("by_schema") != EXPECTED_COUNTS:
         raise ValueError("Manifest schema distribution must be exactly 10/10/8/9")
+    if any(not isinstance(record.get("schema"), str) for record in records):
+        raise ValueError("Every record schema label must be a string")
     if dict(Counter(r.get("schema") for r in records)) != EXPECTED_COUNTS:
         raise ValueError("Record schema labels do not match the 10/10/8/9 distribution")
+    identity_fields = {
+        "media_frame_evidence": "video_asset_id",
+        "frame_sample_plan": "video_asset_id",
+        "kling_asset_preflight": "asset_id",
+        "media_technical_qc_report": "video_asset_id",
+    }
+    for record in records:
+        asset_id = record.get("asset_id")
+        if not isinstance(asset_id, str) or not asset_id.strip():
+            raise ValueError("Every record must declare a non-empty asset_id")
 
     verified, declared = [], set()
     with zipfile.ZipFile(archive) as zf:
@@ -252,8 +266,12 @@ def verify_package(archive: Path, manifest_path: Path):
                 raise ValueError(f"Byte count mismatch: {name}")
             if hashlib.sha256(raw).hexdigest() != digest:
                 raise ValueError(f"SHA-256 mismatch: {name}")
-            if not isinstance(json.loads(raw), dict):
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
                 raise ValueError(f"Fixture root is not an object: {name}")
+            identity_field = identity_fields[record["schema"]]
+            if payload.get(identity_field) != record["asset_id"]:
+                raise ValueError(f"Asset identity mismatch between manifest and payload: {name}")
             verified.append((rel, raw))
         if set(names) != declared:
             raise ValueError(f"ZIP inventory mismatch; missing={sorted(declared-set(names))}, extra={sorted(set(names)-declared)}")
