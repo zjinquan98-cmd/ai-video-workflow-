@@ -76,7 +76,7 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                     self.assertEqual(
                         result.returncode,
                         expected_returncode,
-                        msg=f"stdout:\\n{result.stdout}\\nstderr:\\n{result.stderr}",
+                        msg=f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
                     )
                     combined_output = result.stdout + result.stderr
                     self.assertIn(expected_output, combined_output)
