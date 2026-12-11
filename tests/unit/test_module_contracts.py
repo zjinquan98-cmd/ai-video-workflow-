@@ -173,6 +173,15 @@ class ModuleContractTests(unittest.TestCase):
             self.assertTrue(module["produces"])
             self.assertEqual(len(module["produces"]), len(set(module["produces"])))
 
+    def test_m06_standard_outputs_include_optional_clip_prefix_review(self):
+        source = (ROOT / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")
+        copy = (ROOT / ".agents" / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(source, copy)
+        self.assertIn("Optional clip-prefix similarity report", source)
+        self.assertIn("clip_prefix_similarity_report", source)
+        self.assertIn("four dedicated machine-readable outputs", source)
+        self.assertIn("do not auto-delete or auto-trim", source)
+
     def test_m06_clip_prefix_similarity_tool_is_documented_in_skill_and_module_map(self):
         skill = (ROOT / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")
         copy = (ROOT / ".agents" / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")

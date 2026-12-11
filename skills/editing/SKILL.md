@@ -155,6 +155,7 @@ E. Audio/video synchronization report.
 F. Export specification and actual export metadata, if rendered.
 G. Defect list and unresolved risks.
 H. Validation status with evidence.
+I. Optional clip-prefix similarity report for candidate variants; disposition every REVIEW_REQUIRED finding before assembly.
 
 11. Status Definitions
 
@@ -203,7 +204,7 @@ Creator-facing delivery: concise sequence, cut/transition rationale, pacing note
 
 ## Typed M06 payload contracts: EDL, synchronization report, and export manifest
 
-M06 now has three dedicated machine-readable outputs in addition to the existing `edit_timeline`. Validate each with `tools.validate_artifact`. Keep `edited_video` and rendered `audio_mix` as binary media assets with real hashes and resolvable content references.
+M06 now has four dedicated machine-readable outputs in addition to the existing `edit_timeline`; `clip_prefix_similarity_report` is optional and is used when candidate clips may repeat an opening. Validate each with `tools.validate_artifact`. Keep `edited_video` and rendered `audio_mix` as binary media assets with real hashes and resolvable content references.
 
 ### A. `edit_decision_list`
 
@@ -255,6 +256,7 @@ Before M06 reports ready for M07, verify that:
 4. The sync report references the actual final video/audio hashes and contains measured evidence for every PASS/FAIL result.
 5. The export manifest references the actual exported bytes and measured metadata, not merely the requested settings.
 6. Binary video and audio outputs remain separate traceable assets; never claim an edit or export was executed based only on a plan.
+7. If a clip-prefix similarity report is supplied, inspect every REVIEW_REQUIRED pair and record the keep/trim/reorder decision in the EDL; do not auto-delete or auto-trim.
 
 Schema and semantic checks validate traceability and internal consistency. They do not render the edit, inspect visual quality, or establish audiovisual synchronization unless the actual media-analysis steps have been run.
 
