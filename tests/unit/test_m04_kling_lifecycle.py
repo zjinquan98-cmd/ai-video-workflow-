@@ -116,6 +116,27 @@ class KlingLifecycleTests(unittest.TestCase):
         self.assertEqual(report["media_technical_qc_status"], "NOT_RUN")
         self.assertEqual(validate("kling_task_result", report), [])
 
+    def test_task_result_cli_writes_parseable_json(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response_path = root / "response.json"
+            output_path = root / "result.json"
+            response_path.write_text(json.dumps({
+                "code": 0, "data": [{"id": "task-123", "status": "succeeded", "message": "",
+                "outputs": [{"type": "video", "id": "video-123", "url": "https://cdn.example/video.mp4", "duration": "5"}]}]
+            }), encoding="utf-8")
+            result = subprocess.run([
+                sys.executable, "-m", "tools.m04_task_result",
+                "--response", str(response_path), "--task-id", "task-123", "--output", str(output_path)
+            ], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(output_path.read_text())["generation_status"], "GENERATED")
+
     def test_processing_task_is_pending_not_generated(self):
         response = {"code": 0, "data": [{"id": "task-123", "status": "processing", "message": ""}]}
         report = parse_task_query_response(response, expected_task_id="task-123")

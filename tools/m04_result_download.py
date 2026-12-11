@@ -166,7 +166,7 @@ def main() -> int:
         report = download_kling_video(result, args.output_video, args.output_index)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.report.with_name(args.report.name + ".tmp")
-        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(args.report)
     except (OSError, json.JSONDecodeError, ResultDownloadError, TaskResultError, ValueError) as exc:
         print(json.dumps({"status": "BLOCKED", "message": str(exc)}, ensure_ascii=False, indent=2))

@@ -45,6 +45,34 @@ class KlingResultDownloadTests(unittest.TestCase):
             self.assertEqual(report["technical_qc_status"], "NOT_RUN")
             self.assertEqual(validate("kling_video_download", report), [])
 
+    def test_download_cli_writes_parseable_json_report(self):
+        import json
+        import sys
+        import tempfile
+        from unittest.mock import patch
+        from tools.m04_result_download import main
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            task_path = root / "task.json"
+            video_path = root / "video.mp4"
+            report_path = root / "download.json"
+            task_path.write_text(json.dumps(self._task_result()), encoding="utf-8")
+            report = {
+                "download_version": "1.0.0", "provider": "Kling", "task_id": "task-1",
+                "provider_video_id": "video-1", "source_url": "https://cdn.example/video.mp4",
+                "local_file_name": "video.mp4", "local_path": str(video_path),
+                "sha256": "a" * 64, "size_bytes": 123, "content_type": "video/mp4",
+                "container_format": "mov,mp4", "duration_seconds": 5.0, "video_stream_count": 1,
+                "downloaded_at_utc": "2026-12-11T00:00:00+00:00", "download_status": "DOWNLOADED_AND_PROBED",
+                "technical_qc_status": "NOT_RUN", "visual_continuity_review_status": "NOT_RUN",
+                "review_boundary": "download only"
+            }
+            with patch("sys.argv", ["m04_result_download", "--task-result", str(task_path),
+                "--output-video", str(video_path), "--report", str(report_path)]), \
+                 patch("tools.m04_result_download.download_kling_video", return_value=report):
+                self.assertEqual(main(), 0)
+            self.assertEqual(json.loads(report_path.read_text())["download_status"], "DOWNLOADED_AND_PROBED")
+
     def test_download_blocks_non_success_task(self):
         result = self._task_result()
         result["task_status"] = "processing"

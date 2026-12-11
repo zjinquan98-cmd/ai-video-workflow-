@@ -100,7 +100,7 @@ def main() -> int:
             raise TaskResultError("task result report validation failed: " + "; ".join(errors))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.output.with_name(args.output.name + ".tmp")
-        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(args.output)
     except (OSError, json.JSONDecodeError, TaskResultError) as exc:
         print(json.dumps({"status": "BLOCKED", "message": str(exc)}, ensure_ascii=False, indent=2))
