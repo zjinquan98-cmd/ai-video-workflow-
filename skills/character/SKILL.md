@@ -767,3 +767,8 @@ python -m tools.m02_bundle_validator \
 ```
 
 The validator checks that every bible character has a continuity sheet, every voice maps to a known character, prop custodians and transfer recipients resolve, character state shot references exist in the ordered continuity sequence, and every continuity event references a valid character/prop entity and shot. This verifies identity and state-reference integrity; it does not inspect generated faces, clothing, voices, or prop appearances in rendered media.
+
+
+### M01 story input consistency
+
+Before M02 content acceptance, include the M01 `character_motivation_map`, `scene_breakdown`, and `narrative_constraints` in the task's `input_artifacts`. The character bible must use exactly the character IDs declared by the M01 motivation map; do not silently invent or omit story characters. Every character-continuity state must use a scene ID declared by the M01 scene breakdown. Preserve project identity across all inputs and outputs. The workflow content gate validates the referenced payloads and blocks mismatched character or scene IDs.
