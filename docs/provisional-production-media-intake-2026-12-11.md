@@ -307,3 +307,23 @@ GitHub Actions Run 1795 (48819138418) completed with SUCCESS on branch creator-f
 - continuity scale stress test: 200 shots, 20 characters, 12,000 prop snapshots, zero errors.
 
 This CI run validates repository code and test fixtures at commit 52a04f6. It does not execute the official artifact CLI against the locally assembled intake package, validate the real source videos as production assets, or replace human visual review. PR #1 remains Draft, Open and unmerged.
+
+
+## Dense continuity review — IN-002 and IN-005 (2026-12-12)
+
+The source files were decoded at 4 samples/second (20 evenly spaced frames per asset) to create focused contact sheets. Source identities were verified against the intake inventory before review:
+
+- IN-002 `12449.mp4`: SHA-256 `20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65`; 5.000 s.
+- IN-005 `12529.mp4`: SHA-256 `84b6e9646a2368c60de9eebbb012078cbb6ccf1a6b9cfe998a9e27d29e14b48a`; 5.062 s.
+
+### IN-002 — train approach
+
+Across the 20 samples, the train first appears small at the far left of the track, then approaches continuously and grows in frame while the camera viewpoint and surrounding landscape remain stable. The sampled progression does not show the train clearing the frame and re-entering; it is materially different from the repeated-entry concern in IN-004. No obvious discontinuity is established in this focused sample. This is not a full-frame audit and does not establish physical rail/contact realism, temporal smoothness at native frame rate, or editorial intent. Disposition: no specific continuity defect observed in the sampled sequence; retain ordinary reviewer assessment.
+
+### IN-005 — two-person counter interaction and bottles
+
+Across the 20 samples, the same two-person counter composition is maintained. The woman remains seated behind the counter and the man remains standing in the foreground. Initially one blue-capped bottle is visible on the counter; during the interaction the man handles another blue-capped bottle, and subsequent samples show two blue-capped bottles together on the counter. The sampled sequence does not show an obvious unexplained disappearance after both are present. The woman's gaze and hand gestures change over time, but sparse 0.25-second sampling cannot establish dialogue intent, exact hand-to-object contact, or whether every gesture is physically continuous at native frame rate. No obvious sampled prop-count discontinuity is established. Disposition: no confirmed continuity defect in this focused sample; reviewer to confirm bottle identity/placement and hand contact.
+
+### Scope and limitations
+
+These are AI-assisted, fixed-interval visual triage sheets, not frame-by-frame human review. The 4 fps sampling is suitable for broad continuity screening but can miss short events between samples. No dialogue transcription, phoneme alignment, lip-sync judgment, or creative approval was performed. The formal eight-category reviewer worksheet remains unfilled; both assets remain `REVIEW_REQUIRED` for production acceptance purposes.
