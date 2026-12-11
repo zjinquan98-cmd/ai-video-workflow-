@@ -722,16 +722,50 @@ def build_edit_sync_report(
 ) -> dict[str, Any]:
     """Adapt measured media evidence into the M06 edit-sync-report contract."""
     validate_marker_sync_reference_set(marker_payload, sync_reference_set_payload)
+    if media_report.get("project_id") != marker_payload.get("project_id"):
+        raise ValueError("media measurement project_id does not match the marker set")
+    if media_report.get("video_asset_id") != marker_payload.get("video_asset_id"):
+        raise ValueError("media measurement video_asset_id does not match the marker set")
     if not media_report.get("audio_asset_id") or not media_report.get("audio_sha256"):
         raise ValueError("M06 edit sync report requires a separately identified external audio asset")
+
     references = sync_reference_set_payload["references"]
     references_by_cue = {item["cue_id"]: (index, item) for index, item in enumerate(references)}
-    media_results = {
-        (item["event_id"], item["cue_id"]): item for item in media_report["results"]
-    }
-    marker_by_pair = {
-        (item["event_id"], item["cue_id"]): item for item in marker_payload["markers"]
-    }
+    marker_by_pair: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
+    marker_event_ids: set[str] = set()
+    for index, marker in enumerate(marker_payload["markers"]):
+        pair = (marker["event_id"], marker["cue_id"])
+        if pair in marker_by_pair:
+            raise ValueError(f"marker set repeats event/cue pair {pair!r}")
+        if marker["event_id"] in marker_event_ids:
+            raise ValueError(f"marker set repeats event_id {marker['event_id']!r}")
+        marker_event_ids.add(marker["event_id"])
+        marker_by_pair[pair] = (index, marker)
+
+    marker_cue_ids = {cue_id for _, cue_id in marker_by_pair}
+    reference_cue_ids = set(references_by_cue)
+    if marker_cue_ids != reference_cue_ids:
+        missing = sorted(reference_cue_ids - marker_cue_ids)
+        extra = sorted(marker_cue_ids - reference_cue_ids)
+        raise ValueError(
+            "marker set and M05 sync reference set must cover the same cue IDs "
+            f"(missing markers: {missing}; extra markers: {extra})"
+        )
+
+    media_results: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
+    for index, measured in enumerate(media_report.get("results", [])):
+        pair = (measured.get("event_id"), measured.get("cue_id"))
+        if pair in media_results:
+            raise ValueError(f"media measurement report repeats event/cue pair {pair!r}")
+        media_results[pair] = (index, measured)
+    if set(media_results) != set(marker_by_pair):
+        missing = sorted(set(marker_by_pair) - set(media_results))
+        extra = sorted(set(media_results) - set(marker_by_pair))
+        raise ValueError(
+            "media measurement report and marker set must cover the same event/cue pairs "
+            f"(missing measurements: {missing}; extra measurements: {extra})"
+        )
+
     frame_rates = {
         float(reference["timebase"]["frame_rate_fps"])
         for reference in references
@@ -744,18 +778,14 @@ def build_edit_sync_report(
     frame_rate = next(iter(frame_rates), None)
 
     results: list[dict[str, Any]] = []
-    for pair, marker in marker_by_pair.items():
+    for pair, (marker_index, marker) in marker_by_pair.items():
         event_id, cue_id = pair
-        if pair not in media_results:
-            raise ValueError(f"media sync report is missing measured event/cue pair {pair!r}")
-        if cue_id not in references_by_cue:
-            raise ValueError(f"M05 sync reference set is missing cue_id {cue_id!r}")
         reference_index, reference = references_by_cue[cue_id]
+        media_result_index, measured = media_results[pair]
         synchronization = reference["synchronization"]
         measurement_unit = synchronization.get(
             "measurement_unit", reference["timebase"]["unit"]
         )
-        measured = media_results[pair]
         detection = measured["detection"]
         detected = bool(detection.get("detected"))
         audio_event_time = detection.get("audio_onset_seconds")
@@ -779,8 +809,8 @@ def build_edit_sync_report(
             "measurement_unit": measurement_unit,
             "verification_status": verification_status,
             "evidence_refs": [
-                f"{media_report_ref}#results/{media_report['results'].index(measured)}",
-                f"{marker_set_ref}#markers/{list(marker_payload['markers']).index(marker)}",
+                f"{media_report_ref}#results/{media_result_index}",
+                f"{marker_set_ref}#markers/{marker_index}",
                 f"{sync_reference_set_ref}#references/{reference_index}",
             ],
             "visual_event_time": marker["visual_event_time_seconds"],
@@ -822,6 +852,8 @@ def build_edit_sync_report(
         "overall_status": overall_status,
         "known_limitations": media_report["analysis_parameters"]["limitations"],
     }
+
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
