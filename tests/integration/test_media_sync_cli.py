@@ -75,6 +75,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "url": "https://cdn.example/synthetic.mp4",
                 "duration_seconds": "2.0", "watermark_url": None
             }],
+            "usage": None, "usage_status": "NOT_RETURNED", "billing": [], "billing_status": "NOT_RETURNED",
             "generation_status": "GENERATED", "media_technical_qc_status": "NOT_RUN",
             "visual_continuity_review_status": "NOT_RUN",
             "review_boundary": "Synthetic provider-shaped fixture only; no live Kling task was created."

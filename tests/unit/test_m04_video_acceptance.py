@@ -21,6 +21,7 @@ class KlingVideoAcceptanceTests(unittest.TestCase):
             "task_status": "succeeded", "task_message": "", "request_id": "req-1",
             "create_time_ms": 1790000000000, "update_time_ms": 1790000005000,
             "video_outputs": [{"provider_video_id": "video-1", "url": "https://cdn.example/video.mp4", "duration_seconds": "5", "watermark_url": None}],
+            "usage": None, "usage_status": "NOT_RETURNED", "billing": [], "billing_status": "NOT_RETURNED",
             "generation_status": "GENERATED", "media_technical_qc_status": "NOT_RUN",
             "visual_continuity_review_status": "NOT_RUN", "review_boundary": "provider status only"
         }
