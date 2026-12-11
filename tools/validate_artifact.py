@@ -596,7 +596,11 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("clip_id values must be unique in the edit decision list")
         if len(sequences) != len(set(sequences)) or sequences != list(range(1, len(sequences) + 1)):
             errors.append("decision sequence values must be unique, ordered, and contiguous from 1")
-        source_refs = {item.get("asset_id"): item for item in data.get("source_asset_refs", []) if isinstance(item, dict)}
+        source_ref_items = [item for item in data.get("source_asset_refs", []) if isinstance(item, dict)]
+        source_ref_ids = [item.get("asset_id") for item in source_ref_items]
+        if len(source_ref_ids) != len(set(source_ref_ids)):
+            errors.append("source_asset_refs asset_id values must be unique")
+        source_refs = {item.get("asset_id"): item for item in source_ref_items}
         previous_by_track = {}
         for index, item in enumerate(decisions):
             if not isinstance(item, dict):
@@ -642,7 +646,9 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             statuses.append(status)
             if status in {"PASS", "FAIL"}:
                 visual, audio, measured = item.get("visual_event_time"), item.get("audio_event_time"), item.get("measured_offset")
-                if all(isinstance(value, (int, float)) for value in (visual, audio, measured)):
+                if not all(isinstance(value, (int, float)) for value in (visual, audio, measured)):
+                    errors.append(f"results[{index}] {status} requires visual_event_time, audio_event_time, and measured_offset")
+                else:
                     calculated = audio - visual
                     if abs(calculated - measured) > 1e-6:
                         errors.append(f"results[{index}].measured_offset must equal audio_event_time - visual_event_time")
@@ -651,6 +657,14 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         errors.append(f"results[{index}] cannot PASS outside its declared tolerance")
                     if status == "FAIL" and within:
                         errors.append(f"results[{index}] cannot FAIL when measured offset is within tolerance")
+                relationship = item.get("expected_relationship")
+                expected = item.get("expected_offset", 0)
+                if relationship == "simultaneous" and abs(expected) > item.get("tolerance", 0):
+                    errors.append(f"results[{index}] simultaneous relationship must target zero offset within tolerance")
+                if relationship == "audio_leads" and expected >= 0:
+                    errors.append(f"results[{index}] audio_leads requires a negative expected_offset")
+                if relationship == "audio_follows" and expected <= 0:
+                    errors.append(f"results[{index}] audio_follows requires a positive expected_offset")
             elif status in {"BLOCKED", "NOT RUN"}:
                 if "measured_offset" in item:
                     errors.append(f"results[{index}] BLOCKED/NOT RUN must not claim a measured_offset")
@@ -660,6 +674,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("overall_status FAIL requires at least one failed synchronization result")
         if data.get("overall_status") == "BLOCKED" and not any(status in {"BLOCKED", "NOT RUN"} for status in statuses):
             errors.append("overall_status BLOCKED requires a blocked or unrun result")
+        if data.get("overall_status") == "BLOCKED" and "FAIL" in statuses:
+            errors.append("overall_status BLOCKED cannot mask an executed failed synchronization result")
         if data.get("overall_status") == "NOT RUN" and any(status != "NOT RUN" for status in statuses):
             errors.append("overall_status NOT RUN requires every result to be NOT RUN")
 
