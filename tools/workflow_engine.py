@@ -719,8 +719,9 @@ class WorkflowEngine:
         consumer_module_id: str,
         context: dict[str, Any] | None = None,
         verify_content: bool = False,
+        consumer_envelope: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Validate all required upstream producers before a consumer module starts."""
+        """Validate upstream producers and optionally bind their outputs to consumer input refs."""
         if consumer_module_id not in self.modules:
             raise WorkflowError(f"unknown consumer module {consumer_module_id!r}")
         if context is not None and not isinstance(context, dict):
@@ -789,6 +790,87 @@ class WorkflowEngine:
                 + ", ".join(missing_producers)
             )
 
+        consumer_input_binding: dict[str, Any] | None = None
+        if consumer_envelope is not None:
+            consumer_errors = self.validate_envelope(consumer_envelope)
+            if consumer_errors:
+                raise WorkflowError(
+                    "consumer envelope invalid: " + "; ".join(consumer_errors)
+                )
+            if consumer_envelope["module_id"] != consumer_module_id:
+                raise WorkflowError(
+                    f"consumer envelope module_id must be {consumer_module_id}"
+                )
+            producer_project = next(iter(project_ids)) if project_ids else None
+            if producer_project is not None and consumer_envelope["project_id"] != producer_project:
+                raise WorkflowError("consumer envelope project_id does not match producer project_id")
+
+            produced_by_id: dict[str, tuple[str, dict[str, Any]]] = {}
+            for producer_id, producer_envelope in supplied_by_producer.items():
+                for artifact in producer_envelope.get("artifacts", []):
+                    artifact_id = artifact["artifact_id"]
+                    if artifact_id in produced_by_id:
+                        raise WorkflowError(
+                            f"producer envelopes contain duplicate artifact_id {artifact_id!r}"
+                        )
+                    produced_by_id[artifact_id] = (producer_id, artifact)
+
+            seen_input_ids: set[str] = set()
+            seen_input_types: dict[str, set[str]] = {}
+            bound_ids_by_producer: dict[str, list[str]] = {}
+            for index, input_ref in enumerate(consumer_envelope.get("input_artifacts", [])):
+                artifact_id = input_ref["artifact_id"]
+                if artifact_id in seen_input_ids:
+                    raise WorkflowError(
+                        f"consumer input_artifacts contains duplicate artifact_id {artifact_id!r}"
+                    )
+                seen_input_ids.add(artifact_id)
+                supplied = produced_by_id.get(artifact_id)
+                if supplied is None:
+                    raise WorkflowError(
+                        f"consumer input_artifacts[{index}] artifact_id {artifact_id!r} "
+                        "does not resolve to a supplied producer output"
+                    )
+                producer_id, output_ref = supplied
+                if producer_id not in expected_by_producer:
+                    raise WorkflowError(
+                        f"consumer input artifact {artifact_id} comes from unexpected producer {producer_id}"
+                    )
+                for field in (
+                    "artifact_type", "version", "source_module_id",
+                    "source_task_id", "content_ref",
+                ):
+                    if input_ref.get(field) != output_ref.get(field):
+                        raise WorkflowError(
+                            f"consumer input artifact {artifact_id} {field} does not match "
+                            "the supplied producer output"
+                        )
+                if input_ref.get("media_type") and output_ref.get("media_type") and (
+                    input_ref["media_type"] != output_ref["media_type"]
+                ):
+                    raise WorkflowError(
+                        f"consumer input artifact {artifact_id} media_type does not match "
+                        "the supplied producer output"
+                    )
+                seen_input_types.setdefault(producer_id, set()).add(input_ref["artifact_type"])
+                bound_ids_by_producer.setdefault(producer_id, []).append(artifact_id)
+
+            for producer_id, required_types in expected_by_producer.items():
+                missing_refs = sorted(required_types - seen_input_types.get(producer_id, set()))
+                if missing_refs:
+                    raise WorkflowError(
+                        f"consumer envelope is missing input_artifacts from {producer_id}: "
+                        + ", ".join(missing_refs)
+                    )
+            consumer_input_binding = {
+                "status": "PASS",
+                "bound_artifact_ids_by_producer": {
+                    producer_id: sorted(artifact_ids)
+                    for producer_id, artifact_ids in sorted(bound_ids_by_producer.items())
+                },
+                "scope": "Exact artifact ID, type, version, producer module/task, media type when supplied, and content_ref binding; payload execution is separate.",
+            }
+
         readiness: dict[str, list[str]] = {}
         content_validation: dict[str, dict[str, Any]] = {}
         for producer_id, required_types in sorted(expected_by_producer.items()):
@@ -814,6 +896,7 @@ class WorkflowEngine:
             "project_id": next(iter(project_ids)) if project_ids else None,
             "required_producers": sorted(expected_by_producer),
             "verified_artifacts_by_producer": readiness,
+            "consumer_input_binding": consumer_input_binding,
             "content_validation": content_validation if verify_content else None,
             "conditions_satisfied": {
                 condition_id: True
@@ -821,7 +904,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M01, M02, M03, M04 and M07 cross-artifact gates); consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, optional exact consumer-input binding, and optional payload/schema verification; consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
