@@ -157,6 +157,22 @@ class M04ArtifactValidationTests(unittest.TestCase):
         errors = validate("model_compatibility_report", data)
         self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
 
+    def test_verified_model_version_status_requires_exact_version_value(self):
+        data = {
+            "project_id": "p", "report_id": "r14",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "verified"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "text-video", "capability": "text_to_video",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"]
+            }],
+            "overall_status": "UNKNOWN"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("requires an exact model_version" in error for error in errors))
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+
     def test_unknown_interface_cannot_be_declared_ready(self):
         data = {
             "project_id": "p", "report_id": "r12",
