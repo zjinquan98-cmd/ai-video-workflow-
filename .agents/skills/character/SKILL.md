@@ -729,3 +729,14 @@ python -m tools.validate_artifact --schema voice_identity_spec --input path/to/v
 
 A voice identity is a stable production specification, not merely an emotion label. Record language/accent, perceived age, pitch range, timbre, resonance, articulation, speech rhythm, emotional baseline, pronunciation rules, consistency anchors, avoidance rules, reference basis, and optional sample asset references. Each character receives one canonical voice identity per project specification; IDs and anchors must be unique. The schema cannot determine whether a synthesized voice actually matches the reference; that requires listening review of generated audio.
 
+
+## Machine-Validated Prop State Ledger
+
+For a structured `prop_state_ledger`, validate with:
+
+```bash
+python -m tools.validate_artifact --schema prop_state_ledger --input path/to/prop-state-ledger.json
+```
+
+Assign every recurring prop a stable ID and canonical description. Record its initial physical state and location, custodians, continuity anchors, and each state transition with sequence, prior state, resulting state, cause, actors, resulting location, and evidence. Transition IDs and sequence numbers must be unique and contiguous; each transition's `from_state` must match the previous state, and a transition must actually change state. This catches broken state chains but does not prove the prop appears correctly in generated footage; inspect every transfer, handoff, placement, and shot boundary in media review.
+
