@@ -27,6 +27,7 @@ SCHEMAS = {
     "audio_cue_sheet": ROOT / "contracts/audio-cue-sheet.schema.json",
     "sync_reference_set": ROOT / "contracts/sync-reference-set.schema.json",
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
+    "render_asset_map": ROOT / "contracts/render-asset-map.schema.json",
     "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
     "media_sync_report": ROOT / "contracts/media-sync-report.schema.json",
     "frame_sample_plan": ROOT / "contracts/frame-sample-plan.schema.json",
