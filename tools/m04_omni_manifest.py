@@ -92,6 +92,8 @@ def build_kling_omni_manifest(
     last_frame_positions: list[int] = []
     image_positions: list[tuple[str, int]] = []
     asset_evidence: list[dict[str, Any]] = []
+    media_asset_count = 0
+    all_media_delivery_verified = True
 
     for asset_ref, item in asset_map.items():
         if not isinstance(asset_ref, str) or not asset_ref.strip() or not isinstance(item, Mapping):
@@ -109,7 +111,12 @@ def build_kling_omni_manifest(
             raise ValueError(f"asset {asset_ref!r} requires explicit role and purpose")
         obj: dict[str, Any] = {"type": kind, "id": provider_id}
         if kind in IMAGE_TYPES or kind in VIDEO_TYPES:
+            media_asset_count += 1
             preflight = item.get("preflight_report")
+            if preflight is None:
+                all_media_delivery_verified = False
+                if item.get("delivery_report") is not None:
+                    raise ValueError(f"asset {asset_ref!r} cannot attach delivery evidence without local preflight evidence")
             if preflight is not None:
                 errors = validate_artifact("kling_asset_preflight", preflight)
                 if errors:
@@ -135,6 +142,8 @@ def build_kling_omni_manifest(
                     "provider_accessibility_status": "NOT_VERIFIED",
                 }
                 delivery = item.get("delivery_report")
+                if delivery is None:
+                    all_media_delivery_verified = False
                 if delivery is not None:
                     delivery_errors = validate_artifact("kling_asset_delivery", delivery)
                     if delivery_errors:
@@ -266,6 +275,7 @@ def build_kling_omni_manifest(
         "endpoint_url": API_BASE + "/omni-video/kling-4.0",
         "request_body": {"contents": contents, "settings": provider_settings},
         "asset_evidence": asset_evidence,
+        "asset_delivery_status": ("NOT_APPLICABLE" if media_asset_count == 0 else "VERIFIED_CONTENT_MATCH" if all_media_delivery_verified else "NOT_VERIFIED"),
         "submission_status": "NOT_SUBMITTED",
         "authentication_status": "NOT_CONFIGURED",
         "asset_upload_status": "NOT_RUN",
@@ -277,6 +287,7 @@ def build_kling_omni_manifest(
         "notes": [
             "Draft only: no asset upload, authentication, API request, task creation, or credit spend occurred.",
             "All URLs and provider Element/voice IDs must already exist and be accessible to the provider.",
+            "asset_delivery_status is VERIFIED_CONTENT_MATCH only when every image/video URL has matching local preflight and full remote-byte verification evidence.",
             "Asset metadata is caller-supplied preflight evidence; this builder does not inspect or verify remote media bytes.",
             "Background music and sound effects are prompt instructions, not uploadable Omni audio assets.",
         ],

@@ -126,3 +126,6 @@ A successful report means only that the public URL served byte-for-byte identica
 
 
 Omni asset mappings may include the generated `delivery_report` alongside `preflight_report`. The manifest builder validates the delivery report and binds it to the exact internal asset ID, media kind, request URL, SHA-256, byte length, and MIME type. A URL or hash mismatch blocks manifest construction. If no delivery report is supplied, the asset remains marked `NOT_VERIFIED`; the builder never upgrades an untested URL to verified.
+
+
+Every Omni manifest now carries an explicit `asset_delivery_status`: `NOT_APPLICABLE` when there are no image/video URL inputs, `NOT_VERIFIED` when even one image/video lacks either local preflight or matching remote-byte evidence, and `VERIFIED_CONTENT_MATCH` only when every such URL is bound to a valid local preflight report and a full-GET SHA-256 delivery report. This status is deliberately separate from `asset_upload_status=NOT_RUN` and `provider_acceptance_status=NOT_VERIFIED`.

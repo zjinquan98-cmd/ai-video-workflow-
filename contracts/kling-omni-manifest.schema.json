@@ -19,7 +19,8 @@
     "media_acceptance_status",
     "evidence_refs",
     "notes",
-    "asset_evidence"
+    "asset_evidence",
+    "asset_delivery_status"
   ],
   "properties": {
     "manifest_version": {
@@ -333,6 +334,13 @@
           }
         }
       }
+    },
+    "asset_delivery_status": {
+      "enum": [
+        "NOT_APPLICABLE",
+        "NOT_VERIFIED",
+        "VERIFIED_CONTENT_MATCH"
+      ]
     }
   }
 }

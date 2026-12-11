@@ -576,6 +576,31 @@ class M04BundleValidatorTests(unittest.TestCase):
         from tools.validate_artifact import validate
         self.assertEqual(validate("kling_omni_manifest", manifest), [])
 
+    def test_kling_omni_manifest_reports_unverified_media_delivery_without_receipt(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"].append({
+            "requirement_id": "omni", "capability": "reference_to_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        })
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        manifest = build_kling_omni_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 8, "resolution": "1080p"},
+            asset_map={"character-ref-01": {
+                "type": "refer_image", "provider_reference_id": "character_1",
+                "url": "https://assets.example/character.jpg", "role": "identity",
+                "purpose": "Preserve identity.",
+                "metadata": {"width": 1024, "height": 1024, "size_bytes": 1200}
+            }}
+        )
+        self.assertEqual(manifest["asset_delivery_status"], "NOT_VERIFIED")
+        self.assertEqual(manifest["asset_upload_status"], "NOT_RUN")
+
     def test_kling_omni_manifest_blocks_metadata_drift_from_preflight(self):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
