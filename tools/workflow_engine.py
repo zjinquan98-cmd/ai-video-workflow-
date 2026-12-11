@@ -146,9 +146,11 @@ class WorkflowEngine:
         m01_payloads: dict[str, dict[str, Any]] = {}
         m02_payloads: dict[str, dict[str, Any]] = {}
         m02_input_payloads: dict[str, dict[str, Any]] = {}
+        m02_input_records: dict[str, dict[str, Any]] = {}
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m03_input_payloads: dict[str, dict[str, Any]] = {}
+        m03_input_records: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
         m04_input_records: dict[str, dict[str, Any]] = {}
         m05_payloads: dict[str, dict[str, Any]] = {}
@@ -278,10 +280,12 @@ class WorkflowEngine:
                     "character_motivation_map", "scene_breakdown", "narrative_constraints",
                 }:
                     m02_input_payloads[artifact["artifact_type"]] = payload
+                    m02_input_records[artifact["artifact_type"]] = artifact
                 if envelope.get("module_id") == "M03" and artifact["artifact_type"] in {
                     "scene_breakdown", "character_bible",
                 }:
                     m03_input_payloads[artifact["artifact_type"]] = payload
+                    m03_input_records[artifact["artifact_type"]] = artifact
                 if envelope.get("module_id") == "M03":
                     if artifact["artifact_type"] == "shot_list":
                         m03_shot_specs.append(payload)
@@ -353,6 +357,16 @@ class WorkflowEngine:
                     "M02 content verification requires all five structured payloads: "
                     + ", ".join(missing_m02)
                 )
+            for artifact_type, expected_source in (
+                ("character_motivation_map", "M01"),
+                ("scene_breakdown", "M01"),
+                ("narrative_constraints", "M01"),
+            ):
+                actual_source = m02_input_records[artifact_type].get("source_module_id")
+                if actual_source != expected_source:
+                    raise WorkflowError(
+                        f"M02 input {artifact_type} must originate from {expected_source}; got {actual_source!r}"
+                    )
             bundle_errors = validate_m02_bundle(
                 m02_payloads["character_bible"],
                 m02_payloads["character_continuity_sheet"],
@@ -377,6 +391,16 @@ class WorkflowEngine:
                     "M03 content verification requires shot specs and all four design payloads: "
                     + ", ".join(missing)
                 )
+            for artifact_type, expected_source in (
+                ("scene_breakdown", "M01"),
+                ("character_bible", "M02"),
+            ):
+                if artifact_type in m03_input_records:
+                    actual_source = m03_input_records[artifact_type].get("source_module_id")
+                    if actual_source != expected_source:
+                        raise WorkflowError(
+                            f"M03 input {artifact_type} must originate from {expected_source}; got {actual_source!r}"
+                        )
             bundle_errors = validate_m03_bundle(
                 m03_shot_specs,
                 m03_payloads["camera_plan"],
