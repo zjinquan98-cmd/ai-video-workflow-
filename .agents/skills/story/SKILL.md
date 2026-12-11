@@ -496,3 +496,21 @@ Use this skill as a creative director's story partner, not as a form-filling eng
 
 Creator-facing delivery: concept/logline, concise story outline, scene beats, essential dialogue, continuity risks, and the next production-ready step. Expand only when the project warrants it.
 
+
+
+## Cross-artifact M01 story validator
+
+After preparing the story concept, narrative outline, scene breakdown, character motivation map, dialogue script, causal chain, and narrative constraints, run:
+
+```bash
+python -m tools.m01_bundle_validator \
+  --story-concept path/to/story-concept.json \
+  --narrative-outline path/to/narrative-outline.json \
+  --scene-breakdown path/to/scene-breakdown.json \
+  --character-motivation-map path/to/character-motivation-map.json \
+  --dialogue-script path/to/dialogue-script.json \
+  --causal-chain path/to/causal-chain.json \
+  --narrative-constraints path/to/narrative-constraints.json
+```
+
+The validator checks shared project identity, dramatic-question consistency, ordered scene and outline references, character coverage, dialogue speaker/response references, causal predecessor direction, and scoped scene/character/sequence constraints. It is a structural and referential consistency check; it does not judge whether the story is emotionally compelling or whether the intended audience will respond as expected.
