@@ -47,7 +47,7 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
 
     dialogue = artifacts["dialogue_track_plan"]
     cues = artifacts["audio_cue_sheet"].get("cues", [])
-    markers = artifacts["sync_reference_set"].get("markers", [])
+    markers = artifacts["sync_reference_set"].get("references", artifacts["sync_reference_set"].get("markers", []))
     mix = artifacts["audio_mix_spec"]
     edl = artifacts["edit_decision_list"]
     timeline = artifacts["edit_timeline"]
@@ -124,10 +124,15 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
 
     # Sync markers are the reviewed visual/audio event contract. The final sync
     # report must report the same event and cue identities, not invented IDs.
+    def marker_event_id(item: dict[str, Any]) -> str | None:
+        return item.get("event_id") or item.get("visual_event_id")
+
     for index, marker in enumerate(markers):
         if marker.get("cue_id") not in cue_id_set:
-            errors.append(f"sync_reference_set.markers[{index}] references unknown audio cue {marker.get('cue_id')!r}")
-    marker_pairs = {(item.get("event_id"), item.get("cue_id")) for item in markers}
+            errors.append(f"sync_reference_set.references[{index}] references unknown audio cue {marker.get('cue_id')!r}")
+        if not marker_event_id(marker):
+            errors.append(f"sync_reference_set.references[{index}] requires event_id or visual_event_id")
+    marker_pairs = {(marker_event_id(item), item.get("cue_id")) for item in markers}
     if len(marker_pairs) != len(markers):
         errors.append("sync_reference_set contains duplicate event_id/cue_id pairs")
     report_pairs = {(item.get("event_id"), item.get("cue_id")) for item in sync.get("results", [])}
