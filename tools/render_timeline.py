@@ -137,8 +137,11 @@ def _required_delivery(timeline: dict[str, Any]) -> tuple[int, int, float, int, 
     fps = float(delivery["frame_rate_fps"])
     sample_rate = int(delivery["audio_sample_rate_hz"])
     channels = int(delivery["channel_count"])
-    if width < 16 or height < 16 or fps <= 0 or sample_rate < 8000 or channels not in {1, 2}:
-        raise RenderError("delivery profile is outside the supported dimensions, frame rate, sample rate, or channel count")
+    if width < 16 or height < 16 or width % 2 or height % 2 or fps <= 0 or sample_rate < 8000 or channels not in {1, 2}:
+        raise RenderError(
+            "delivery profile requires even dimensions of at least 16 pixels, a positive frame rate, "
+            "sample rate of at least 8000 Hz, and one or two channels"
+        )
     layout = "mono" if channels == 1 else "stereo"
     return width, height, fps, sample_rate, channels, layout
 
@@ -194,6 +197,11 @@ def render_timeline(
             raise RenderError(f"video clip {clip['clip_id']} has a non-positive source or timeline interval")
         if abs((source_out - source_in) - (end - start)) > 1e-6:
             raise RenderError(f"video clip {clip['clip_id']} source duration differs from timeline duration")
+        if clip.get("continuity_review_status") in {"FAIL", "BLOCKED", "NOT RUN"}:
+            raise RenderError(
+                f"video clip {clip['clip_id']} has continuity review status "
+                f"{clip['continuity_review_status']!r}; render acceptance requires PASS when a status is supplied"
+            )
         if index == 0 and abs(start) > 1e-6:
             raise RenderError("video timeline must start at zero; leading gaps are not supported")
         if abs(start - previous_end) > 1e-6:
@@ -220,6 +228,13 @@ def render_timeline(
                 raise RenderError(f"audio clip {clip['clip_id']} source duration differs from timeline duration")
             if start < -1e-6 or end > duration + 1e-6:
                 raise RenderError(f"audio clip {clip['clip_id']} extends outside the rendered video duration")
+            for transition_key in ("transition_in", "transition_out"):
+                transition = clip.get(transition_key)
+                if transition not in (None, "", "cut"):
+                    raise RenderError(
+                        f"audio clip {clip['clip_id']} uses unsupported {transition_key}={transition!r}; "
+                        "only cuts are supported"
+                    )
             audio_clips.append({**clip, "_timeline_start_seconds": start, "_source_in_seconds": source_in,
                                 "_source_out_seconds": source_out})
 
