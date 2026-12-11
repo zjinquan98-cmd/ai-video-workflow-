@@ -337,5 +337,73 @@
       "No listening or human judgement; no silence/voice activity detection was used.",
       "One-second EBU R128 integrated loudness values are diagnostic only and are not a delivery compliance metric."
     ]
+  },
+  "scene_aligned_audio_analysis": {
+    "source_file": "lv_0_20261208111553.mp4",
+    "source_sha256": "7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c",
+    "video_scene_detection": {
+      "method": "FFmpeg select='gt(scene,0.25)' with showinfo on original 1280x720, 30 fps source; candidate transitions detected at exact decoded timestamps below.",
+      "threshold": 0.25,
+      "candidate_cut_times_seconds": [
+        10,
+        20,
+        27.566667,
+        30,
+        40,
+        50
+      ],
+      "qualification": "Scene-detection candidates; 27.566667 s is an additional intra-span transition not represented in the earlier coarse 10-second cut list. The threshold is algorithmic and does not by itself prove editorial intent."
+    },
+    "aligned_audio_measurements": [
+      {
+        "start_seconds": 0,
+        "end_seconds": 10,
+        "integrated_lufs": -31.5,
+        "lra_lu": 10.4
+      },
+      {
+        "start_seconds": 10,
+        "end_seconds": 20,
+        "integrated_lufs": -35.5,
+        "lra_lu": 5.5
+      },
+      {
+        "start_seconds": 20,
+        "end_seconds": 27.566667,
+        "integrated_lufs": -43.4,
+        "lra_lu": 3.8
+      },
+      {
+        "start_seconds": 27.566667,
+        "end_seconds": 30,
+        "integrated_lufs": -27.3,
+        "lra_lu": 0
+      },
+      {
+        "start_seconds": 30,
+        "end_seconds": 40,
+        "integrated_lufs": -23.7,
+        "lra_lu": 9.7
+      },
+      {
+        "start_seconds": 40,
+        "end_seconds": 50,
+        "integrated_lufs": -23.6,
+        "lra_lu": 17.4
+      },
+      {
+        "start_seconds": 50,
+        "end_seconds": 60,
+        "integrated_lufs": -21.5,
+        "lra_lu": 9
+      }
+    ],
+    "interpretation": "The strongest low-level scene-aligned interval is 20–27.566667 s at -43.4 LUFS, matching the previously localized 20–25 s trough. The 10–20 s interval is also quiet (-35.5 LUFS). After 27.566667 s, scene-level integrated loudness rises sharply to -27.3 LUFS for 27.566667–30 s, then to approximately -23.7 LUFS for 30–50 s and -21.5 LUFS for 50–60 s. The 40–50 s interval has a high LRA of 17.4 LU, consistent with strong internal dynamic variation, even though its integrated loudness is not low. Thus the earlier 40–45 s low 5-second window does not imply the entire 40–50 s scene is quiet.",
+    "limitations": [
+      "Cut times are algorithmic scene-change candidates at threshold 0.25, not manually confirmed editorial cut decisions.",
+      "Scene-level EBU R128 results are per-segment measurements; short segments, especially 27.566667–30 s, may be statistically unstable.",
+      "No dialogue/music separation, listening, speech intelligibility, or subjective mix acceptance was performed.",
+      "No normalized media output or delivery loudness compliance was produced."
+    ]
   }
 }
