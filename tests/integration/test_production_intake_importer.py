@@ -1,11 +1,16 @@
 """Failure-injection tests for production-intake publication rollback."""
 from __future__ import annotations
 
+import hashlib
+import json
+import stat
 import tempfile
 import unittest
+import warnings
+import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import publish_staged_outputs
+from tools.import_production_intake_fixtures import EXPECTED_COUNTS, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -29,6 +34,89 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             repo / "tests/fixtures/production-intake/full-inventory-manifest.json",
             repo / "tests/integration/test_full_production_intake_inventory.py",
         )
+
+    def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False):
+        archive = root / "records.zip"
+        records = []
+        with zipfile.ZipFile(archive, "w") as zf:
+            for schema, count in EXPECTED_COUNTS.items():
+                for index in range(count):
+                    asset_id = f"{schema}-{index:02d}"
+                    name = f"{schema}/{asset_id}.json"
+                    raw = json.dumps({"asset_id": asset_id}).encode("utf-8")
+                    info = zipfile.ZipInfo(name)
+                    if symlink_first and not records:
+                        info.create_system = 3
+                        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    zf.writestr(info, raw)
+                    if duplicate_first and not records:
+                        zf.writestr(info, raw)
+                    records.append({
+                        "archive_path": name,
+                        "bytes": len(raw),
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                        "schema": schema,
+                        "asset_id": asset_id,
+                    })
+        manifest = {
+            "archive": {
+                "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+                "entry_count": 37,
+            },
+            "records": {
+                "total": 37,
+                "by_schema": EXPECTED_COUNTS,
+                "files": records,
+            },
+        }
+        manifest_path = root / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        return archive, manifest_path, manifest
+
+    def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, _ = self._synthetic_package(Path(temporary))
+            verified, manifest = verify_package(archive, manifest_path)
+            self.assertEqual(len(verified), 37)
+            self.assertEqual(manifest["records"]["total"], 37)
+
+    def test_verifier_rejects_archive_digest_and_record_digest_tampering(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["archive"]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Archive SHA-256 mismatch"):
+                verify_package(archive, manifest_path)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["records"]["files"][0]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                verify_package(archive, manifest_path)
+
+    def test_verifier_rejects_unsafe_paths_symlinks_and_duplicate_zip_members(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["records"]["files"][0]["archive_path"] = "../escape.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
+                verify_package(archive, manifest_path)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, _ = self._synthetic_package(Path(temporary), symlink_first=True)
+            with self.assertRaisesRegex(ValueError, "symlink entries"):
+                verify_package(archive, manifest_path)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)
+                archive, manifest_path, _ = self._synthetic_package(Path(temporary), duplicate_first=True)
+            with self.assertRaisesRegex(ValueError, "duplicate member names"):
+                verify_package(archive, manifest_path)
 
     def test_failure_after_each_publish_step_rolls_back_every_output(self):
         for fail_label in ("fixture_directory", "manifest", "ci_test"):
