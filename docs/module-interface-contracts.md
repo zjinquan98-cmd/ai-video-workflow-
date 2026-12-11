@@ -193,3 +193,6 @@ M04 emits four typed payloads: `video_prompt_package`, `timed_shot_instruction`,
 
 
 M04 structured handoff must also pass `python -m tools.m04_bundle_validator` with the four payload files. This cross-artifact gate compares project identity, ordered shot IDs, declared constraint scope, exact provider route identity, compatibility-report linkage, required M02/M03 source references, generation-mode support evidence, and verified prompt-length limits. It does not submit provider tasks or validate generated media.
+
+
+When `check-readiness --verify-content` receives an M04 producer envelope, it validates the four registered M04 JSON payloads and automatically runs the cross-artifact M04 bundle gate. Downstream readiness therefore fails closed on missing payloads, route or shot-set mismatches, unverified generation-mode capability, or prompt-limit violations. Without `--verify-content`, the generic router checks envelope and artifact-type readiness only; it does not claim payload-level M04 acceptance.
