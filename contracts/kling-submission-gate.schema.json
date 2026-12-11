@@ -6,6 +6,7 @@
   "required": [
     "gate_version",
     "manifest_type",
+    "manifest_sha256",
     "gate_status",
     "submission_performed",
     "credits_spent",
@@ -79,6 +80,10 @@
     "review_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "allOf": [

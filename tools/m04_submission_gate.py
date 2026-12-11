@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -61,9 +62,12 @@ def assess_submission_readiness(
         asset_delivery_status = "NOT_APPLICABLE"
         asset_upload_status = "NOT_APPLICABLE"
 
+    canonical_manifest = json.dumps(dict(manifest), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    manifest_sha256 = hashlib.sha256(canonical_manifest).hexdigest()
     return {
         "gate_version": "1.0.0",
         "manifest_type": manifest_type,
+        "manifest_sha256": manifest_sha256,
         "gate_status": "BLOCKED" if blockers else "READY_FOR_EXPLICIT_USER_AUTHORIZATION",
         "submission_performed": False,
         "credits_spent": False,
