@@ -581,3 +581,14 @@ The same source audio was re-run at all four WebRTC VAD aggressiveness modes (0 
 IN-005 is materially mode-sensitive: modes 2 and 3 agree closely, while less aggressive modes classify substantially more audio as speech-like. Its two mode-2 candidate spans are therefore triage locations, not confirmed dialogue.
 
 For IN-008, the 20–25 s passage remains relatively sparse across all modes. In the eight one-second bins from 20–27 s, the mode-2 ratios are 0.30, 0.24, 0.24, 0.27, 0.00, 0.26, 0.64 and 0.61; mode 3 is 0.27, 0.24, 0.24, 0.15, 0.00, 0.12, 0.55 and 0.18. The 24–25 s bin has zero positive frames in all four modes. The robust finding is *relative sparsity*, not a precise dialogue-coverage percentage. Full per-mode data is in the companion JSON.
+
+
+## IN-008 scene-detector candidate visual confirmation
+
+The six algorithmic candidates were checked against source frames immediately before, at, and after each candidate. Five are supported as hard visual cuts in the inspected samples: 10.000, 20.000, 30.000, 40.000 and 50.000 seconds.
+
+The 27.566667 s candidate is **not supported as a hard cut**: frames at 27.533, 27.567 and 27.600 s retain the same close-up composition of the woman looking down at the object in her hands. It is treated as a detector false positive for hard-cut counting, while remaining a possible within-shot visual-change event.
+
+This changes how the low-level audio interval should be interpreted: the previously reported 20.000–27.566667 s and 27.566667–30.000 s measurements were algorithmically segmented, not confirmed editorial scenes. For editorial scene-level interpretation, the supported visual span is 20–30 s, with the 27.566667 s split removed unless further evidence supports it. The audio VAD/loudness data remains descriptive and has not been remeasured or reinterpreted as dialogue absence.
+
+This is a frame-sampled manual triage, not a full frame-by-frame edit conform. Exact findings and limitations are in `scene_aligned_audio_analysis.visual_cut_review` in the companion JSON.
