@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/edit-sync-report.schema.json",
+  "title": "M06 Audio-Video Synchronization Report",
+  "description": "Evidence-backed measurements comparing actual audio events with reviewed visual event timestamps on the final edit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "report_id",
+    "video_asset_id",
+    "audio_asset_id",
+    "video_sha256",
+    "audio_sha256",
+    "timebase",
+    "measurement_method",
+    "results",
+    "overall_status"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "report_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audio_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "audio_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "timebase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit"
+      ],
+      "properties": {
+        "unit": {
+          "enum": [
+            "seconds",
+            "milliseconds",
+            "frames"
+          ]
+        },
+        "frame_rate_fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "measurement_method": {
+      "enum": [
+        "waveform_analysis",
+        "frame_by_frame_review",
+        "timecode_comparison",
+        "audiovisual_alignment_tool",
+        "manual_listening",
+        "other"
+      ]
+    },
+    "measured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "description",
+          "visual_event_time",
+          "audio_event_time",
+          "expected_relationship",
+          "expected_offset",
+          "measured_offset",
+          "tolerance",
+          "measurement_unit",
+          "verification_status",
+          "evidence_refs"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "visual_event_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "audio_event_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expected_relationship": {
+            "enum": [
+              "simultaneous",
+              "audio_leads",
+              "audio_follows",
+              "intentional_offset"
+            ]
+          },
+          "expected_offset": {
+            "type": "number"
+          },
+          "measured_offset": {
+            "type": "number"
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "measurement_unit": {
+            "enum": [
+              "seconds",
+              "milliseconds",
+              "frames"
+            ]
+          },
+          "measurement_method": {
+            "enum": [
+              "waveform_analysis",
+              "frame_by_frame_review",
+              "timecode_comparison",
+              "audiovisual_alignment_tool",
+              "manual_listening",
+              "other"
+            ]
+          },
+          "verification_status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overall_status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT RUN"
+      ]
+    },
+    "known_limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timebase": {
+            "properties": {
+              "unit": {
+                "const": "frames"
+              }
+            }
+          }
+        },
+        "required": [
+          "timebase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "timebase": {
+            "required": [
+              "frame_rate_fps"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
