@@ -104,6 +104,16 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_defect_retest_must_reference_a_supplied_test(self):
+        self.defect["retest"] = {
+            "test_id": "unprovided-retest", "status": "PASS",
+            "evidence_refs": ["logs/ci.txt"],
+        }
+        self.assertTrue(any(
+            "retest references unknown test ID 'unprovided-retest'" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_missing_evidence_reference(self):
         self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
         self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
