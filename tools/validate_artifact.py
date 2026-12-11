@@ -134,6 +134,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for index, handoff in enumerate(data.get("handoffs", [])):
             require_evidence(handoff.get("artifact_ref", ""), "artifact", f"handoffs[{index}].artifact_ref")
             require_evidence(handoff.get("consumer_invocation_ref", ""), "runtime_trace", f"handoffs[{index}].consumer_invocation_ref")
+        condition_decisions = data.get("condition_decisions", [])
         referenced_evidence_ids = set(discovery.get("evidence_refs", []))
         for invocation in invocations:
             referenced_evidence_ids.add(invocation.get("invocation_ref"))
