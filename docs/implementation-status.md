@@ -143,3 +143,12 @@ See `docs/release-gate.md` for the complete command and status interpretation.
 ## Final acceptance boundary
 
 Frame extraction proves which frame bytes were captured. The release gate independently validates the original reviewer input against those exact bytes and categories and reconciles it with the submitted report; it does not prove the reviewer's judgment is correct. Audio onset analysis measures the extracted waveform against reviewer timestamps, not visual timing automatically. Technical QC detects measurable intervals but does not decide whether they are editorially intentional. A release-gate PASS on synthetic fixtures validates the aggregator logic, not a production video's quality.
+
+
+## Production intake fixture import — pending real-package execution
+
+- Importer: `tools/import_production_intake_fixtures.py`; generated inventory verifier: `tests/integration/test_full_production_intake_inventory.py`.
+- Expected package: 37 records (10 `media_frame_evidence`, 10 `frame_sample_plan`, 8 `kling_asset_preflight`, 9 `media_technical_qc_report`), with SHA-256 and byte-count verification against the supplied import manifest.
+- Importer regression coverage exercises exact synthetic 37-entry inventory, payload identity binding, digest tampering, unsafe paths, ZIP symlinks and duplicate members, and rollback after each publication step.
+- Run #1863 passed on commit `196475a4c91aa6fb24bf161a346330aa8a1df793`: 62 targeted workflow/handoff tests, 579 unit/artifact tests, 71 FFmpeg/FFprobe integration tests, and the continuity scale stress-test step. [Run #1863](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48860790616)
+- **Acceptance boundary:** Run #1863 exercised importer regression tests and generated-verifier behavior against synthetic test data. The external 37-record production archive has not yet been identified and imported in this CI run; its 37 official CLI validations and real cross-record checks remain NOT RUN. Do not interpret the passing synthetic package tests as acceptance of the production package.
