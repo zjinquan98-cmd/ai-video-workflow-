@@ -35,6 +35,7 @@ from fractions import Fraction
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import unittest
@@ -86,7 +87,19 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
             self.assertEqual(len(raw), record["bytes"], rel)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), record["sha256"], rel)
             self.assertIsInstance(json.loads(raw), dict, rel)
-        actual = {p.relative_to(FIXTURE_ROOT).as_posix() for p in FIXTURE_ROOT.rglob("*.json")}
+        actual = set()
+        for directory, dirnames, filenames in os.walk(FIXTURE_ROOT, followlinks=False):
+            base = Path(directory)
+            for dirname in dirnames:
+                entry = base / dirname
+                self.assertFalse(entry.is_symlink(), f"Symlink directory is not permitted: {entry}")
+                self.assertTrue(entry.is_dir(), f"Non-directory entry in directory list: {entry}")
+            for filename in filenames:
+                entry = base / filename
+                self.assertFalse(entry.is_symlink(), f"Symlink file is not permitted: {entry}")
+                self.assertTrue(entry.is_file(), f"Non-regular file is not permitted: {entry}")
+                self.assertEqual(entry.suffix, ".json", f"Unexpected non-JSON file: {entry}")
+                actual.add(entry.relative_to(FIXTURE_ROOT).as_posix())
         self.assertEqual(actual, declared)
 
     def test_manifest_asset_ids_match_each_record_payload(self):
