@@ -29,6 +29,13 @@ class ModelAdapterDocumentationTests(unittest.TestCase):
         self.assertIn("actual account controls remain to be checked in the live UI", text)
         self.assertIn("model_version_status=unknown", text)
 
+    def test_kling_adapter_documents_executable_asset_preflight(self):
+        text = (DOCS / "kling-model-adapter.md").read_text(encoding="utf-8")
+        self.assertIn("tools.model_route_preflight.validate_reference_assets", text)
+        self.assertIn("reference_asset_count_limit", text)
+        self.assertIn("video_reference_duration_limit", text)
+        self.assertIn("does not upload files", text)
+
     def test_kling_adapter_documents_voice_profile_and_shared_asset_quotas(self):
         text = (DOCS / "kling-model-adapter.md").read_text(encoding="utf-8")
         self.assertIn("Up to 3 voice profiles", text)
