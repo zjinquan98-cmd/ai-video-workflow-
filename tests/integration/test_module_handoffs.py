@@ -739,7 +739,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 engine.check_module_readiness(incomplete, "M07")
 
 
-    def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
+    def test_int_001_fixture_backed_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             contracts = root / "contracts"
