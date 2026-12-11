@@ -50,7 +50,7 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `evidence_bundle` → `contracts/evidence-bundle.schema.json`
 - `release_decision` → `contracts/release-decision.schema.json`
 - `audio_cue_sheet` → `contracts/audio-cue-sheet.schema.json`: a typed collection of cue records with unique cue IDs, source-line lineage, track identity, explicit timebase, and cue timing.
-- `sync_reference_set` → `contracts/sync-reference-set.schema.json`: reviewer-authored event/cue markers with unique event IDs and declared measurement windows/tolerances.
+- `sync_reference_set` → `contracts/sync-reference-set.schema.json`: planned audio-to-visual cue references with visual event identity, expected offset/tolerance, and an explicit shared timebase; measured offsets are reserved for M06 QC.
 - `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`: exact script-derived dialogue lines, source beat IDs, speaker/voice identity, performance direction, explicit timing, and overlap groups.
 - `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
