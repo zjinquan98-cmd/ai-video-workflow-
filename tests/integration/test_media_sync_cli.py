@@ -213,6 +213,27 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--silence-min-seconds", "10",
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
+        # Bind the synthetic Kling-shaped acceptance bundle to this exact clean release run.
+        kling_bundle = json.loads(json.dumps(bundle))
+        kling_bundle.update({
+            "status": "AWAITING_VISUAL_REVIEW",
+            "technical_qc_status": "PASS",
+            "video_sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
+            "video_size_bytes": self.video.stat().st_size,
+            "provider_duration_seconds": 2.0,
+            "downloaded_duration_seconds": 2.0,
+            "ffprobe_duration_seconds": 2.0,
+            "duration_match_status": "MATCH",
+            "provider_duration_match_status": "MATCH",
+            "download_report_duration_status": "MATCH",
+        })
+        kling_bundle["evidence"]["technical_qc_report_sha256"] = hashlib.sha256(clean_qc_path.read_bytes()).hexdigest()
+        kling_bundle["evidence"]["frame_manifest_sha256"] = hashlib.sha256(
+            (output_dir / "frame-evidence-manifest.json").read_bytes()
+        ).hexdigest()
+        kling_bundle_path = self.directory / "kling-acceptance-bundle.json"
+        kling_bundle_path.write_text(json.dumps(kling_bundle), encoding="utf-8")
+
         release_path = self.directory / "release-gate-report.json"
         release = subprocess.run([
             sys.executable, "-m", "tools.release_gate",
@@ -223,12 +244,16 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--visual-review-input", str(review_path),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
+            "--kling-acceptance-bundle", str(kling_bundle_path),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
-        self.assertEqual(release_report["pass_count"], 5)
+        self.assertEqual(release_report["pass_count"], 6)
+        self.assertEqual(release_report["check_count"], 6)
+        self.assertEqual(release_report["checks"][-1]["check_id"], "provider_output_acceptance")
+        self.assertEqual(release_report["checks"][-1]["status"], "PASS")
         evidence_hashes = release_report["evidence_hashes"]
         for key, path in {
             "continuity_sequence": ROOT / "examples" / "continuity-sequence.example.json",
@@ -237,12 +262,36 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "visual_review_report": review_report,
             "media_sync_report": self.directory / "release-sync.report.json",
             "technical_qc_report": clean_qc_path,
+            "kling_acceptance_bundle": kling_bundle_path,
         }.items():
             self.assertEqual(
                 evidence_hashes[key],
                 hashlib.sha256(path.read_bytes()).hexdigest(),
                 f"release report must bind {key} to exact input bytes",
             )
+
+        # Tampering with provider task/output identity evidence must fail the optional Kling gate.
+        tampered_kling = json.loads(kling_bundle_path.read_text(encoding="utf-8"))
+        tampered_kling["video_sha256"] = "0" * 64
+        tampered_kling_path = self.directory / "kling-acceptance-tampered.json"
+        tampered_kling_path.write_text(json.dumps(tampered_kling), encoding="utf-8")
+        tampered_kling_release_path = self.directory / "release-tampered-kling.json"
+        tampered_kling_release = subprocess.run([
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+            "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
+            "--media-sync-report", str(self.directory / "release-sync.report.json"),
+            "--technical-qc-report", str(clean_qc_path),
+            "--kling-acceptance-bundle", str(tampered_kling_path),
+            "--output", str(tampered_kling_release_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(tampered_kling_release.returncode, 1, tampered_kling_release.stdout + tampered_kling_release.stderr)
+        tampered_kling_report = json.loads(tampered_kling_release_path.read_text(encoding="utf-8"))
+        self.assertEqual(tampered_kling_report["status"], "FAIL")
+        self.assertEqual(tampered_kling_report["checks"][-1]["status"], "FAIL")
 
         # The release gate must independently re-validate the original reviewer
         # input, not trust a report whose input hash or category summary was altered.
