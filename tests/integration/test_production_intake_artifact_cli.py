@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = (
     ("kling_asset_preflight", "tests/fixtures/production-intake/in-001-kling-asset-preflight.json"),
     ("media_technical_qc_report", "tests/fixtures/production-intake/in-001-media-technical-qc-report.json"),
+    ("media_frame_evidence", "tests/fixtures/production-intake/in-002-media-frame-evidence.json"),
+    ("frame_sample_plan", "tests/fixtures/production-intake/in-002-frame-sample-plan.json"),
 )
 
 
