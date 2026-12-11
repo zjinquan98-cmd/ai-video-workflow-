@@ -99,3 +99,15 @@ The media technical QC semantic rule was also checked: `finding_count` equals th
 A separate cross-reference/integrity pass checked all 10 original MP4 source hashes against their manifests, plan-to-manifest sample identity/timestamp/purpose alignment, sample timestamps within media duration, all 209 extracted frame hashes, and source-hash agreement in the QC and canonical preflight reports. Result: **zero cross-reference or hash errors**.
 
 The corrected ZIP contains 253 entries: 209 frame images, 10 frame plans, 10 frame manifests, 9 technical QC reports, 8 canonical preflight records, two blocked screening records, summaries and README. It contains no original source videos and does not contain reviewer-authored visual-review approval.
+
+
+## Corrected archive integrity follow-up
+
+A re-open of the Library ZIP found that the previously described correction had not been propagated into that archived copy: all ten preflight JSON files still carried the two non-contract convenience fields. This was a packaging/version mismatch, not a media measurement change. The archive has now been rebuilt from the extracted evidence tree:
+
+- Eight eligible assets (IN-001–006, IN-009–010) are in `preflight/` and contain only the fields permitted by the strict preflight artifact shape.
+- IN-007 and IN-008 are moved to `screening/` as blocked screening records, not canonical Kling preflight artifacts.
+- The package audit rechecked all 8 canonical preflight records, 10 frame manifests, 10 plan-to-manifest sample mappings and all 209 extracted frame hashes: **zero errors**.
+- The rebuilt archive contains 254 entries, including the audit report. It still excludes the original MP4 sources and reviewer-authored approval.
+
+This correction is verified against the materialized archive and local package audit. It does **not** upgrade the earlier 37-artifact schema check into an execution of the repository CLI. `tools.validate_artifact` remains **NOT RUN** against this package; the current runtime did not have a repository checkout, and outbound GitHub cloning was unavailable. No provider upload or accessibility check was run.
