@@ -240,5 +240,32 @@
       "type": "string",
       "minLength": 1
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timebase": {
+            "properties": {
+              "unit": {
+                "const": "frames"
+              }
+            }
+          }
+        },
+        "required": [
+          "timebase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "timebase": {
+            "required": [
+              "frame_rate_fps"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
