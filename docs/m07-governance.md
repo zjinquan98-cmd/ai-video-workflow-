@@ -30,7 +30,7 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - The test report and evidence bundle identify the same `tested_commit`.
 - The release decision references the exact supplied evidence bundle and test report.
 - Test IDs, evidence IDs, gate-check IDs, defect IDs, and defect-disposition IDs are unique where required.
-- Test and gate evidence references resolve to the supplied evidence bundle.
+- Test and gate evidence references resolve to the supplied evidence bundle. PASS/FAIL tests run by automated tests, CLI tools, or static analysis must reference at least one `test_log`, `workflow_run`, or `schema_validation` evidence item; code-execution evidence must identify the tested commit.
 - Test defect references and evidence related-test/defect references resolve to supplied records.
 - Code-execution evidence source commits match the tested commit.
 - Candidate edited-video/audio assets have matching content-addressed evidence.
