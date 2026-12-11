@@ -45,6 +45,10 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`: explicit seconds/frames timebase, frame-rate requirement for frame timelines, ordered shot boundaries, action phases with resulting states, and bounded camera timing.
 - `generation_constraints` → `contracts/generation-constraints.schema.json`: shot-scoped hard/soft requirements, enforcement methods, explicit failure behavior, fallback instructions, and declared shot-ID set.
 - `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
+- `test_report` → `contracts/test-report.schema.json`
+- `defect_record` → `contracts/defect-record.schema.json`
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`
+- `release_decision` → `contracts/release-decision.schema.json`
 - `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`: exact script-derived dialogue lines, source beat IDs, speaker/voice identity, performance direction, explicit timing, and overlap groups.
 - `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
