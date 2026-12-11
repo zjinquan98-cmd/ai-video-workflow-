@@ -134,15 +134,24 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             ]
             for record, payload in zip(m03_records, m03_payloads.values()):
                 write_payload(root, record, payload)
-            scene_record = next(
-                record for record in story_records
-                if record["artifact_type"] == "scene_breakdown"
-            )
+            required_story_inputs = {
+                "narrative_outline", "scene_breakdown", "narrative_constraints"
+            }
+            m03_inputs = [
+                {key: value for key, value in record.items() if key != "title"}
+                for record in story_records
+                if record["artifact_type"] in required_story_inputs
+            ]
             m03_envelope = {
                 "project_id": "p", "task_id": m03_task, "module_id": "M03",
-                "input_artifacts": [dict(scene_record)],
+                "input_artifacts": m03_inputs,
                 "artifacts": m03_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                [story_envelope], "M03",
+                consumer_envelope=readiness_consumer_envelope(m03_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m03_envelope)
             self.assertEqual(result["m03_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 6)
@@ -288,6 +297,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "project_id": "project-1", "task_id": m04_task, "module_id": "M04",
                 "input_artifacts": m04_inputs, "artifacts": m04_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                producer_envelopes, "M04",
+                consumer_envelope=readiness_consumer_envelope(m04_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m04_envelope)
             self.assertEqual(result["m04_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 13)
@@ -429,6 +443,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "project_id": "p", "task_id": m05_task, "module_id": "M05",
                 "input_artifacts": input_records, "artifacts": output_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                producer_envelopes, "M05",
+                consumer_envelope=readiness_consumer_envelope(m05_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m05_envelope)
             self.assertEqual(result["m05_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 10)
@@ -652,6 +671,15 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "project_id": "p", "task_id": m06_task, "module_id": "M06",
                 "input_artifacts": input_records, "artifacts": output_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                [
+                    producer_envelope("M04", "integration-int006-m04", m04_records),
+                    producer_envelope("M05", "integration-int006-m05", m05_records),
+                ],
+                "M06",
+                consumer_envelope=readiness_consumer_envelope(m06_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m06_envelope)
             self.assertEqual(result["m06_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 12)
@@ -858,6 +886,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "project_id": "p", "task_id": m07_task, "module_id": "M07",
                 "input_artifacts": m07_inputs, "artifacts": output_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                producer_envelopes, "M07",
+                consumer_envelope=readiness_consumer_envelope(m07_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m07_envelope)
             self.assertEqual(result["m07_bundle_status"], "PASS")
             expected_schema_count = 4 + sum(
@@ -1000,6 +1033,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "input_artifacts": m02_inputs,
                 "artifacts": m02_records,
             }
+            bound_readiness = engine.check_module_readiness(
+                [m01_envelope], "M02",
+                consumer_envelope=readiness_consumer_envelope(m02_envelope),
+            )
+            self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             m02_result = engine._validate_artifact_contents(m02_envelope)
             self.assertEqual(m02_result["m02_bundle_status"], "PASS")
             self.assertEqual(len(m02_result["schema_validated_artifact_ids"]), 8)
