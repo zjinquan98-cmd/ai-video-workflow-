@@ -109,9 +109,15 @@ def prepare_acceptance_bundle(
 
     technical_status = qc["status"]
     downloaded_duration = download_report.get("duration_seconds")
-    duration_match_status = "NOT_AVAILABLE"
-    if provider_duration is not None and isinstance(downloaded_duration, (int, float)) and not isinstance(downloaded_duration, bool):
-        duration_match_status = "MATCH" if abs(provider_duration - float(downloaded_duration)) <= 0.25 else "MISMATCH"
+    ffprobe_duration = qc["media"].get("duration_seconds")
+    provider_duration_match_status = "NOT_AVAILABLE"
+    download_report_duration_status = "NOT_AVAILABLE"
+    if provider_duration is not None and isinstance(ffprobe_duration, (int, float)) and not isinstance(ffprobe_duration, bool):
+        provider_duration_match_status = "MATCH" if abs(provider_duration - float(ffprobe_duration)) <= 0.25 else "MISMATCH"
+    if isinstance(downloaded_duration, (int, float)) and not isinstance(downloaded_duration, bool) and isinstance(ffprobe_duration, (int, float)) and not isinstance(ffprobe_duration, bool):
+        download_report_duration_status = "MATCH" if abs(float(downloaded_duration) - float(ffprobe_duration)) <= 0.25 else "MISMATCH"
+    duration_states = (provider_duration_match_status, download_report_duration_status)
+    duration_match_status = "MISMATCH" if "MISMATCH" in duration_states else "MATCH" if all(value == "MATCH" for value in duration_states) else "NOT_AVAILABLE"
     bundle = {
         "bundle_version": "1.0.0",
         "provider": "Kling",
@@ -127,7 +133,10 @@ def prepare_acceptance_bundle(
         "technical_qc_status": technical_status,
         "provider_duration_seconds": provider_duration,
         "downloaded_duration_seconds": downloaded_duration,
+        "ffprobe_duration_seconds": ffprobe_duration,
         "duration_match_status": duration_match_status,
+        "provider_duration_match_status": provider_duration_match_status,
+        "download_report_duration_status": download_report_duration_status,
         "visual_review_status": "NOT_RUN",
         "release_gate_status": "NOT_RUN",
         "frame_sample_count": frame_manifest["sample_count"],

@@ -18,6 +18,9 @@
     "technical_qc_status",
     "provider_duration_seconds",
     "downloaded_duration_seconds",
+    "ffprobe_duration_seconds",
+    "provider_duration_match_status",
+    "download_report_duration_status",
     "duration_match_status",
     "visual_review_status",
     "release_gate_status",
@@ -162,6 +165,27 @@
         "MISMATCH",
         "NOT_AVAILABLE"
       ]
+    },
+    "ffprobe_duration_seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "provider_duration_match_status": {
+      "enum": [
+        "MATCH",
+        "MISMATCH",
+        "NOT_AVAILABLE"
+      ]
+    },
+    "download_report_duration_status": {
+      "enum": [
+        "MATCH",
+        "MISMATCH",
+        "NOT_AVAILABLE"
+      ]
     }
   },
   "allOf": [
@@ -237,6 +261,48 @@
         "properties": {
           "status": {
             "const": "TECHNICAL_REVIEW_REQUIRED"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "technical_qc_status": {
+            "const": "REVIEW_REQUIRED"
+          }
+        },
+        "required": [
+          "technical_qc_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "TECHNICAL_REVIEW_REQUIRED"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "technical_qc_status": {
+            "const": "PASS"
+          },
+          "duration_match_status": {
+            "const": "MATCH"
+          }
+        },
+        "required": [
+          "technical_qc_status",
+          "duration_match_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "AWAITING_VISUAL_REVIEW"
           }
         }
       }
