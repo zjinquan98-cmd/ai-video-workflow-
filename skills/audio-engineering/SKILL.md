@@ -859,9 +859,9 @@ Creator-facing delivery: concise audio direction with speaker ownership, cue tim
 
 ## Conditional handoff for native-audio prompt generation
 
-M05 normally consumes M04's timed shot instructions and generation constraints, then provides the approved `audio_cue_sheet` to M06 for post-production. When the selected video model is verified to generate the required native audio and the user intends to use that mode, M05 may also hand the same approved cue sheet back to M04 through the conditional M05 → M04 catalog edge.
+M05 normally consumes M04's timed shot instructions and generation constraints, then provides the approved `audio_cue_sheet` to M06 for post-production. When the selected video model is verified to generate the required native audio and the user intends to use that mode, M05 may also hand the approved dialogue_track_plan and audio_cue_sheet back to M04 through the conditional M05 → M04 catalog edge.
 
-The returned cue sheet must preserve M01's approved dialogue wording and narrative intent and M02's speaker/voice identity. M05 owns audio cue design, source attribution, timing, and synchronization intent; it does not rewrite story dialogue or character identity. Mark each cue's timing as intended, not measured, unless actual media analysis has occurred. M04 decides which cue details are compatible with the verified generator and creates a new version of the prompt package. Do not require this loop for external voice generation, Foley, music, mixing, or other post-produced audio.
+The returned dialogue track plan must preserve M01's exact approved dialogue wording and source beat IDs and M02's speaker/voice identity; the cue sheet carries the corresponding sound-event timing and synchronization intent. M05 owns performance direction, audio cue design, source attribution, timing, and synchronization intent; it does not rewrite story dialogue or character identity. Mark each cue's timing as intended, not measured, unless actual media analysis has occurred. M04 decides which cue details are compatible with the verified generator and creates a new version of the prompt package. Do not require this loop for external voice generation, Foley, music, mixing, or other post-produced audio.
 
 
 ## Typed M05 payload contracts: dialogue tracks and mix specification
