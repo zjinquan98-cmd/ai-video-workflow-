@@ -423,6 +423,15 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "voice_identity_spec must originate from M02"):
                 engine._validate_artifact_contents(tampered)
 
+            wrong_prompt_source = json.loads(json.dumps(m05_envelope))
+            constraints_input = next(
+                item for item in wrong_prompt_source["input_artifacts"]
+                if item["artifact_type"] == "generation_constraints"
+            )
+            constraints_input["source_module_id"] = "M03"
+            with self.assertRaisesRegex(ValueError, "generation_constraints must originate from M04"):
+                engine._validate_artifact_contents(wrong_prompt_source)
+
     def test_int_006_m04_m05_inputs_are_reconciled_by_m06_edit_export_gate(self):
         import hashlib
         from test_m04_bundle_validator import M04BundleValidatorTests
@@ -636,6 +645,15 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             continuity_input["source_module_id"] = "M03"
             with self.assertRaisesRegex(ValueError, "cross_shot_continuity_sequence must originate from M04"):
                 engine._validate_artifact_contents(tampered)
+
+            wrong_audio_source = json.loads(json.dumps(m06_envelope))
+            dialogue_input = next(
+                item for item in wrong_audio_source["input_artifacts"]
+                if item["artifact_type"] == "dialogue_track_plan"
+            )
+            dialogue_input["source_module_id"] = "M04"
+            with self.assertRaisesRegex(ValueError, "dialogue_track_plan must originate from M05"):
+                engine._validate_artifact_contents(wrong_audio_source)
 
     def test_int_007_all_six_producers_reach_m07_and_release_evidence_is_verified(self):
         import hashlib
