@@ -711,6 +711,118 @@ def analyze(
     }
 
 
+
+def build_edit_sync_report(
+    media_report: dict[str, Any],
+    marker_payload: dict[str, Any],
+    sync_reference_set_payload: dict[str, Any],
+    media_report_ref: str,
+    marker_set_ref: str,
+    sync_reference_set_ref: str,
+) -> dict[str, Any]:
+    """Adapt measured media evidence into the M06 edit-sync-report contract."""
+    validate_marker_sync_reference_set(marker_payload, sync_reference_set_payload)
+    if not media_report.get("audio_asset_id") or not media_report.get("audio_sha256"):
+        raise ValueError("M06 edit sync report requires a separately identified external audio asset")
+    references = sync_reference_set_payload["references"]
+    references_by_cue = {item["cue_id"]: (index, item) for index, item in enumerate(references)}
+    media_results = {
+        (item["event_id"], item["cue_id"]): item for item in media_report["results"]
+    }
+    marker_by_pair = {
+        (item["event_id"], item["cue_id"]): item for item in marker_payload["markers"]
+    }
+    frame_rates = {
+        float(reference["timebase"]["frame_rate_fps"])
+        for reference in references
+        if reference["synchronization"].get(
+            "measurement_unit", reference["timebase"]["unit"]
+        ) == "frames"
+    }
+    if len(frame_rates) > 1:
+        raise ValueError("one M06 edit sync report cannot combine different frame rates")
+    frame_rate = next(iter(frame_rates), None)
+
+    results: list[dict[str, Any]] = []
+    for pair, marker in marker_by_pair.items():
+        event_id, cue_id = pair
+        if pair not in media_results:
+            raise ValueError(f"media sync report is missing measured event/cue pair {pair!r}")
+        if cue_id not in references_by_cue:
+            raise ValueError(f"M05 sync reference set is missing cue_id {cue_id!r}")
+        reference_index, reference = references_by_cue[cue_id]
+        synchronization = reference["synchronization"]
+        measurement_unit = synchronization.get(
+            "measurement_unit", reference["timebase"]["unit"]
+        )
+        measured = media_results[pair]
+        detection = measured["detection"]
+        detected = bool(detection.get("detected"))
+        audio_event_time = detection.get("audio_onset_seconds")
+        blocked_reason = None
+        if not detected:
+            verification_status = "BLOCKED"
+            blocked_reason = detection.get("reason", "audio onset was not detected")
+        elif audio_event_time is None or audio_event_time < 0:
+            verification_status = "BLOCKED"
+            blocked_reason = "detected audio event falls before video timeline zero and cannot be represented in the final edit timeline"
+        else:
+            verification_status = measured["status"]
+
+        result: dict[str, Any] = {
+            "event_id": event_id,
+            "cue_id": cue_id,
+            "description": marker.get("review_note") or f"Measured audiovisual event {event_id} / cue {cue_id}",
+            "expected_relationship": synchronization["expected_relationship"],
+            "expected_offset": synchronization.get("expected_offset", 0.0),
+            "tolerance": synchronization["tolerance"],
+            "measurement_unit": measurement_unit,
+            "verification_status": verification_status,
+            "evidence_refs": [
+                f"{media_report_ref}#results/{media_report['results'].index(measured)}",
+                f"{marker_set_ref}#markers/{list(marker_payload['markers']).index(marker)}",
+                f"{sync_reference_set_ref}#references/{reference_index}",
+            ],
+            "visual_event_time": marker["visual_event_time_seconds"],
+            "measurement_method": "waveform_analysis",
+        }
+        if verification_status == "BLOCKED":
+            result["notes"] = blocked_reason or "Measurement was blocked."
+        else:
+            result["audio_event_time"] = float(audio_event_time)
+            result["measured_offset"] = float(measured["measured_offset_seconds"])
+        results.append(result)
+
+    statuses = [item["verification_status"] for item in results]
+    if any(status == "FAIL" for status in statuses):
+        overall_status = "FAIL"
+    elif any(status in {"BLOCKED", "NOT RUN"} for status in statuses):
+        overall_status = "BLOCKED"
+    else:
+        overall_status = "PASS"
+
+    report_id = (
+        f"sync-{media_report['video_sha256'][:12]}-"
+        f"{media_report['audio_sha256'][:12]}"
+    )
+    timebase: dict[str, Any] = {"unit": "seconds"}
+    if frame_rate is not None:
+        timebase["frame_rate_fps"] = frame_rate
+    return {
+        "project_id": media_report["project_id"],
+        "report_id": report_id,
+        "video_asset_id": media_report["video_asset_id"],
+        "audio_asset_id": media_report["audio_asset_id"],
+        "video_sha256": media_report["video_sha256"],
+        "audio_sha256": media_report["audio_sha256"],
+        "timebase": timebase,
+        "measurement_method": "waveform_analysis",
+        "measured_at": media_report["measured_at_utc"],
+        "results": results,
+        "overall_status": overall_status,
+        "known_limitations": media_report["analysis_parameters"]["limitations"],
+    }
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path, help="Video file containing the visual stream")
@@ -720,7 +832,8 @@ def main() -> int:
     parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
     parser.add_argument("--audio-cue-sheet", type=Path, help="Optional M05 audio cue sheet JSON for cross-module handoff validation")
     parser.add_argument("--sync-reference-set", type=Path, help="Optional authoritative M05 audiovisual sync reference set JSON")
-    parser.add_argument("--output", required=True, type=Path, help="Destination measurement report JSON")
+    parser.add_argument("--output", required=True, type=Path, help="Destination detailed media measurement report JSON")
+    parser.add_argument("--edit-sync-output", type=Path, help="Optional M06 edit-sync-report JSON output; requires --audio and --sync-reference-set")
     parser.add_argument("--overwrite", action="store_true", help="Allow replacing an existing report")
     args = parser.parse_args()
     try:
@@ -734,6 +847,7 @@ def main() -> int:
             if args.sync_reference_set else None
         )
         output_path = args.output.resolve()
+        edit_sync_output_path = args.edit_sync_output.resolve() if args.edit_sync_output else None
         input_paths = {args.video.resolve(), args.markers.resolve()}
         if args.audio:
             input_paths.add(args.audio.resolve())
@@ -741,10 +855,19 @@ def main() -> int:
             input_paths.add(args.audio_cue_sheet.resolve())
         if args.sync_reference_set:
             input_paths.add(args.sync_reference_set.resolve())
+        if edit_sync_output_path is not None:
+            if edit_sync_output_path in input_paths:
+                raise ValueError("edit sync output path must differ from all input paths")
+            if edit_sync_output_path == output_path:
+                raise ValueError("media sync and edit sync output paths must be different")
+            if args.audio is None or args.sync_reference_set is None:
+                raise ValueError("--edit-sync-output requires --audio and --sync-reference-set")
         if output_path in input_paths:
-            raise ValueError("output path must differ from both media and marker inputs")
+            raise ValueError("output path must differ from all input paths")
         if output_path.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
+        if edit_sync_output_path is not None and edit_sync_output_path.exists() and not args.overwrite:
+            raise ValueError(f"edit sync output already exists (use --overwrite to replace): {edit_sync_output_path}")
         report = analyze(
             args.video, payload, cue_sheet_payload, sync_reference_payload,
             args.audio, args.audio_offset_seconds, args.audio_asset_id,
@@ -752,10 +875,26 @@ def main() -> int:
         report_errors = validate_artifact("media_sync_report", report)
         if report_errors:
             raise ValueError("measurement report validation failed: " + "; ".join(report_errors))
+        edit_sync_report = None
+        if edit_sync_output_path is not None:
+            edit_sync_report = build_edit_sync_report(
+                report, payload, sync_reference_payload,
+                args.output.name, args.markers.name, args.sync_reference_set.name,
+            )
+            edit_sync_errors = validate_artifact("sync_report", edit_sync_report)
+            if edit_sync_errors:
+                raise ValueError("M06 edit sync report validation failed: " + "; ".join(edit_sync_errors))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.output.with_name(args.output.name + ".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(args.output)
+        if edit_sync_output_path is not None and edit_sync_report is not None:
+            edit_sync_output_path.parent.mkdir(parents=True, exist_ok=True)
+            edit_temporary = edit_sync_output_path.with_name(edit_sync_output_path.name + ".tmp")
+            edit_temporary.write_text(
+                json.dumps(edit_sync_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            edit_temporary.replace(edit_sync_output_path)
     except (OSError, json.JSONDecodeError, ValueError, MediaToolError, KeyError, TypeError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
