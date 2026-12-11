@@ -63,6 +63,16 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         self.assertTrue(result["detected"])
         self.assertAlmostEqual(result["audio_onset_seconds"], 1.12, delta=0.011)
 
+
+    def test_audio_origin_before_video_is_mapped_back_to_video_clock(self):
+        marker = dict(BASE_MARKER)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.wav"
+            write_test_wav(path, 1.25)
+            detection = detect_audio_onset(path, marker, timeline_offset_seconds=-0.25)
+        self.assertTrue(detection["detected"])
+        self.assertAlmostEqual(detection["audio_onset_seconds"], 1.0, delta=0.011)
+
     def test_audio_lead_produces_negative_offset(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.wav"
@@ -138,7 +148,15 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
                               "audio_duration_seconds": 2.0}
             }]
         }
+
         self.assertEqual(validate("media_sync_report", report), [])
+        negative_timeline_report = json.loads(json.dumps(report))
+        negative_timeline_report["results"][0]["visual_event_time_seconds"] = 0.0
+        negative_timeline_report["results"][0]["expected_offset_seconds"] = -0.1
+        negative_timeline_report["results"][0]["measured_offset_seconds"] = -0.1
+        negative_timeline_report["results"][0]["detection"]["audio_onset_seconds"] = -0.1
+        self.assertEqual(validate("media_sync_report", negative_timeline_report), [])
+
 
     def test_report_cannot_claim_pass_when_event_counts_disagree(self):
         report = {
