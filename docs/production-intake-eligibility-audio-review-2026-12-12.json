@@ -132,5 +132,137 @@
       "The -16 LUFS and -1.5 dBTP values are analyzer parameters, not an approved delivery specification.",
       "No dialogue/music balance, intelligibility, subjective listening, or platform-specific loudness compliance was tested."
     ]
+  },
+  "segmented_audio_analysis": {
+    "method": "Local FFmpeg ebur128=peak=true windowed analysis of source audio stream 0:a:0. IN-005 uses 2.5-second windows; IN-008 uses 5-second windows. Each window is independently measured after seeking to its start. Values are descriptive window measurements, not an approved delivery target; very short windows can be statistically unstable.",
+    "window_measurements": [
+      {
+        "asset_id": "IN-005",
+        "start_seconds": 0,
+        "end_seconds": 2.5,
+        "integrated_lufs": -26,
+        "lra_lu": 0,
+        "peak_dbfs": -1
+      },
+      {
+        "asset_id": "IN-005",
+        "start_seconds": 2.5,
+        "end_seconds": 5,
+        "integrated_lufs": -26.3,
+        "lra_lu": 0,
+        "peak_dbfs": -1.9
+      },
+      {
+        "asset_id": "IN-005",
+        "start_seconds": 5,
+        "end_seconds": 5.06195,
+        "integrated_lufs": -70,
+        "lra_lu": 0,
+        "peak_dbfs": -29.1,
+        "qualification": "Very short terminal fragment; not representative of a programme segment."
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 0,
+        "end_seconds": 5,
+        "integrated_lufs": -29.5,
+        "lra_lu": 1.6,
+        "peak_dbfs": -14.9
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 5,
+        "end_seconds": 10,
+        "integrated_lufs": -37.3,
+        "lra_lu": 2.6,
+        "peak_dbfs": -17.2
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 10,
+        "end_seconds": 15,
+        "integrated_lufs": -36.1,
+        "lra_lu": 1.5,
+        "peak_dbfs": -12.8
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 15,
+        "end_seconds": 20,
+        "integrated_lufs": -34.8,
+        "lra_lu": 3.8,
+        "peak_dbfs": -16.4
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 20,
+        "end_seconds": 25,
+        "integrated_lufs": -44.3,
+        "lra_lu": 2.3,
+        "peak_dbfs": -24.1
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 25,
+        "end_seconds": 30,
+        "integrated_lufs": -30.4,
+        "lra_lu": 10.3,
+        "peak_dbfs": -14.7
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 30,
+        "end_seconds": 35,
+        "integrated_lufs": -26.1,
+        "lra_lu": 6.6,
+        "peak_dbfs": -13.1
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 35,
+        "end_seconds": 40,
+        "integrated_lufs": -22.4,
+        "lra_lu": 1.8,
+        "peak_dbfs": -11.6
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 40,
+        "end_seconds": 45,
+        "integrated_lufs": -40.6,
+        "lra_lu": 1,
+        "peak_dbfs": -21.6
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 45,
+        "end_seconds": 50,
+        "integrated_lufs": -21.6,
+        "lra_lu": 1.4,
+        "peak_dbfs": -8.2
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 50,
+        "end_seconds": 55,
+        "integrated_lufs": -25,
+        "lra_lu": 2.6,
+        "peak_dbfs": -6.5
+      },
+      {
+        "asset_id": "IN-008",
+        "start_seconds": 55,
+        "end_seconds": 60,
+        "integrated_lufs": -19.9,
+        "lra_lu": 3.2,
+        "peak_dbfs": -5.7
+      }
+    ],
+    "interpretation": "IN-005 is consistently low in both representative 2.5-second windows (-26.0 and -26.3 LUFS); the final ~0.062-second fragment is too short to interpret. IN-008 is not uniformly quiet: its 20–25 s and 40–45 s windows are markedly quieter (-44.3 and -40.6 LUFS), while 45–60 s is substantially louder (-21.6 to -19.9 LUFS). The largest within-window LRA values occur at 25–30 s (10.3 LU) and 30–35 s (6.6 LU), indicating that this region contributes to dynamic variation. The 5-second windows are aligned to clock time, not confirmed narrative boundaries; use the already identified scene/cut map for listening review.",
+    "limitations": [
+      "Windowed EBU R128 measurements do not identify dialogue, music, ambience, or intended silence.",
+      "No listening, speech intelligibility, dialogue/music balance, clipping audition, or normalization was performed.",
+      "The reported peak field is the ebur128 filter's window peak in dBFS, not a separately certified delivery true-peak compliance result."
+    ]
   }
 }
