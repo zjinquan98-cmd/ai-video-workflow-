@@ -69,7 +69,7 @@ def validate_visual_review_semantics(
     for category in VISUAL_REVIEW_CATEGORIES:
         counts = summary.get(category, {})
         category_total = 0
-        for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN"):
+        for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN", "NOT APPLICABLE"):
             count = counts.get(status)
             if not isinstance(count, int) or count < 0:
                 errors.append(f"visual review category {category} has invalid {status} count")

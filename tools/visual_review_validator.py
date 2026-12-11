@@ -96,7 +96,7 @@ def validate_visual_review(
             raise ValueError(f"on-disk frame hash mismatch for sample_id {sample_id}")
 
     counts = {
-        category: {status: 0 for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN")}
+        category: {status: 0 for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN", "NOT APPLICABLE")}
         for category in CATEGORIES
     }
     failed_assessments = []

@@ -74,13 +74,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "wardrobe": {
                 "type": "object",
@@ -94,13 +120,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "prop_continuity": {
                 "type": "object",
@@ -114,13 +166,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "screen_direction": {
                 "type": "object",
@@ -134,13 +212,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "eyeline": {
                 "type": "object",
@@ -154,13 +258,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "spatial_continuity": {
                 "type": "object",
@@ -174,13 +304,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "lighting_continuity": {
                 "type": "object",
@@ -194,13 +350,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "camera_continuity": {
                 "type": "object",
@@ -214,13 +396,39 @@
                       "PASS",
                       "FAIL",
                       "BLOCKED",
-                      "NOT RUN"
+                      "NOT RUN",
+                      "NOT APPLICABLE"
                     ]
                   },
                   "notes": {
                     "type": "string"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "NOT APPLICABLE"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "notes"
+                      ],
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           }

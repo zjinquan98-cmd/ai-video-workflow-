@@ -64,6 +64,26 @@ class VisualReviewValidatorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hash mismatch"):
                 validate_visual_review(manifest_path, review_path)
 
+    def test_not_applicable_category_requires_reason_and_does_not_block_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, review_path, _, review = self.make_fixture(Path(directory))
+            review["assessments"][0]["categories"]["character_identity"] = {
+                "status": "NOT APPLICABLE", "notes": "No human characters appear in this frame."
+            }
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            report = validate_visual_review(manifest_path, review_path)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["category_summary"]["character_identity"]["NOT APPLICABLE"], 1)
+        self.assertEqual(report["category_summary"]["character_identity"]["PASS"], 0)
+
+    def test_not_applicable_category_without_reason_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, review_path, _, review = self.make_fixture(Path(directory))
+            review["assessments"][0]["categories"]["eyeline"] = {"status": "NOT APPLICABLE"}
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "schema validation failed"):
+                validate_visual_review(manifest_path, review_path)
+
     def test_failed_visual_category_produces_fail_status(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest_path, review_path, _, review = self.make_fixture(Path(directory))

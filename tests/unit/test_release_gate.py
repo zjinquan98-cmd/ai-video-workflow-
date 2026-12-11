@@ -28,7 +28,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         report = {
             "sample_count": 1, "assessment_count": 8, "status": "PASS",
             "category_summary": {
-                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0, "NOT APPLICABLE": 0}
                 for category in (
                     "character_identity", "wardrobe", "prop_continuity", "screen_direction",
                     "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
@@ -38,7 +38,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         }
         manifest = {"sample_count": 1, "samples": [{"sample_id": "s1"}]}
         report["category_summary"]["wardrobe"] = {
-            "PASS": 0, "FAIL": 1, "BLOCKED": 0, "NOT RUN": 0
+            "PASS": 0, "FAIL": 1, "BLOCKED": 0, "NOT RUN": 0, "NOT APPLICABLE": 0
         }
         errors = validate_visual_review_semantics(report, manifest)
         self.assertTrue(any("contradicts category counts" in error for error in errors))
@@ -53,7 +53,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         report = {
             "sample_count": 2, "assessment_count": 2, "status": "PASS",
             "category_summary": {
-                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0, "NOT APPLICABLE": 0}
                 for category in categories
             },
             "failed_assessments": [],

@@ -81,7 +81,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -97,6 +98,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -109,7 +114,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -125,6 +131,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -137,7 +147,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -153,6 +164,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -165,7 +180,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -181,6 +197,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -193,7 +213,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -209,6 +230,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -221,7 +246,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -237,6 +263,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -249,7 +279,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -265,6 +296,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
@@ -277,7 +312,8 @@
             "PASS",
             "FAIL",
             "BLOCKED",
-            "NOT RUN"
+            "NOT RUN",
+            "NOT APPLICABLE"
           ],
           "properties": {
             "PASS": {
@@ -293,6 +329,10 @@
               "minimum": 0
             },
             "NOT RUN": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT APPLICABLE": {
               "type": "integer",
               "minimum": 0
             }
