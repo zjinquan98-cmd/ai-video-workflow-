@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name, video_path=None):
+    def run_analyzer(self, visual_time, name, video_path=None, audio_cue_sheet_path=None):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -55,13 +55,17 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "review_note": "Synthetic fixture transition at 1.0s; used only for integration testing."
             }]
         }), encoding="utf-8")
-        result = subprocess.run([
+        command = [
             sys.executable, "-m", "tools.media_sync_analyzer",
             "--video", str(video_path or self.video),
             "--markers", str(marker_path),
-            "--output", str(output_path),
-        ], cwd=ROOT, capture_output=True, text=True, check=False)
-        return result, json.loads(output_path.read_text(encoding="utf-8"))
+        ]
+        if audio_cue_sheet_path:
+            command.extend(["--audio-cue-sheet", str(audio_cue_sheet_path)])
+        command.extend(["--output", str(output_path)])
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+        report = json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else None
+        return result, report
 
     def test_kling_acceptance_bundle_binds_download_to_real_qc_and_frame_evidence(self):
         import hashlib
@@ -523,6 +527,42 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertGreater(report["finding_count"], 0)
         self.assertTrue(report["findings"]["black_segments"])
         self.assertTrue(report["findings"]["silence_segments"])
+
+
+    def test_cli_validates_m05_audio_cue_sheet_handoff_before_media_measurement(self):
+        cue_sheet_path = self.directory / "m05-audio-cue-sheet.json"
+        cue_sheet = {
+            "project_id": "continuity-demo",
+            "cue_sheet_id": "cue-sheet-v1",
+            "version": "1.0.0",
+            "cues": [{
+                "project_id": "continuity-demo", "scene_id": "scene-01", "shot_id": "shot-01",
+                "cue_id": "AUDIO-CUE-1", "cue_type": "sound_effect", "source_ref": "sfx-asset-01",
+                "timebase": {"unit": "seconds"}, "start_time": 1.0, "end_time": 1.5,
+                "visual_event_id": "VISUAL-EVENT-1",
+                "synchronization": {
+                    "offset_convention": "audio_event_time - visual_event_time",
+                    "expected_relationship": "simultaneous", "expected_offset": 0.0,
+                    "tolerance": 0.1, "measurement_unit": "seconds"
+                }
+            }]
+        }
+        cue_sheet_path.write_text(json.dumps(cue_sheet), encoding="utf-8")
+        result, report = self.run_analyzer(1.0, "m05-handoff-valid", audio_cue_sheet_path=cue_sheet_path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        handoff = report["analysis_parameters"]["audio_cue_sheet_handoff"]
+        self.assertEqual(handoff["status"], "PASS")
+        self.assertEqual(handoff["cue_sheet_id"], "cue-sheet-v1")
+        self.assertEqual(handoff["matched_marker_count"], 1)
+
+        cue_sheet["cues"][0]["synchronization"]["tolerance"] = 0.05
+        cue_sheet_path.write_text(json.dumps(cue_sheet), encoding="utf-8")
+        rejected, rejected_report = self.run_analyzer(
+            1.0, "m05-handoff-invalid", audio_cue_sheet_path=cue_sheet_path
+        )
+        self.assertEqual(rejected.returncode, 2, rejected.stdout + rejected.stderr)
+        self.assertIsNone(rejected_report)
+        self.assertIn("tolerance_ms does not match", rejected.stdout)
 
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
