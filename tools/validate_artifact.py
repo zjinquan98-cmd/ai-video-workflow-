@@ -504,6 +504,9 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         adaptation_ids = [item.get("requirement_id") for item in adaptations if isinstance(item, dict)]
         if len(adaptation_ids) != len(set(adaptation_ids)):
             errors.append("adaptation requirement_id values must be unique")
+        for index, adaptation in enumerate(adaptations):
+            if adaptation.get("requirement_id") not in by_id:
+                errors.append(f"adaptations[{index}] references an undeclared requirement_id")
         if not required:
             errors.append("model compatibility report requires at least one required capability")
         for item in required:

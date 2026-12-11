@@ -194,6 +194,25 @@ class M04ArtifactValidationTests(unittest.TestCase):
         errors = validate("model_compatibility_report", data)
         self.assertTrue(any("overall_status must be BLOCKED" in error for error in errors))
 
+    def test_adaptation_must_reference_a_declared_requirement(self):
+        data = {
+            "project_id": "p", "report_id": "r7",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "camera-control", "capability": "camera_control",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"]
+            }],
+            "adaptations": [{
+                "requirement_id": "missing-requirement", "decision": "post_produce",
+                "preserves_intent": True
+            }],
+            "overall_status": "READY_WITH_ADAPTATIONS"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("undeclared requirement_id" in error for error in errors))
+
     def test_unknown_required_capability_is_not_ready(self):
         data = {
             "project_id": "p", "report_id": "r2",
