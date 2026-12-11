@@ -159,3 +159,18 @@ python -m tools.m04_task_result \
 ```
 
 Keep the raw response as immutable evidence. The parser matches the exact provider task ID and never creates or retries a task.
+
+
+## Downloading a completed Kling video result
+
+After the exact task result report says `task_status=succeeded`, download a selected output and verify the returned file:
+
+```bash
+python -m tools.m04_result_download \
+  --task-result ./build/kling-task-result.json \
+  --output-index 0 \
+  --output-video ./build/final-shot.mp4 \
+  --report ./build/final-shot.download.json
+```
+
+The downloader rejects pending/failed tasks, non-HTTPS or non-public destinations, redirects, non-200 responses, non-MP4 content types, empty downloads, and files without a video stream. It refuses to overwrite an existing output. The resulting report binds the local file name, byte count, SHA-256, provider video ID, task ID, and FFprobe container/duration evidence. The file is then ready to be passed to `tools.media_qc_analyzer`, `tools.media_frame_sampler`, and the existing release gate. Download success is not technical QC or visual acceptance.

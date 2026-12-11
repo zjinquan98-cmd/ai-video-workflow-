@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Downloaded Kling video output evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "download_version",
+    "provider",
+    "task_id",
+    "provider_video_id",
+    "source_url",
+    "local_file_name",
+    "local_path",
+    "sha256",
+    "size_bytes",
+    "content_type",
+    "container_format",
+    "duration_seconds",
+    "video_stream_count",
+    "downloaded_at_utc",
+    "download_status",
+    "technical_qc_status",
+    "visual_continuity_review_status",
+    "review_boundary"
+  ],
+  "properties": {
+    "download_version": {
+      "const": "1.0.0"
+    },
+    "provider": {
+      "const": "Kling"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider_video_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "local_file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "local_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "content_type": {
+      "const": "video/mp4"
+    },
+    "container_format": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duration_seconds": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "video_stream_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "downloaded_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "download_status": {
+      "const": "DOWNLOADED_AND_PROBED"
+    },
+    "technical_qc_status": {
+      "const": "NOT_RUN"
+    },
+    "visual_continuity_review_status": {
+      "const": "NOT_RUN"
+    },
+    "review_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
