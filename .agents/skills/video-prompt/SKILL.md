@@ -944,3 +944,64 @@ M05 consumes M04's `timed_shot_instruction` and `generation_constraints`, togeth
 If the target video generator is explicitly selected to generate native audio from the prompt, M05 may return its approved `audio_cue_sheet` to M04 through the conditional catalog handoff. M04 then performs a controlled final prompt revision: incorporate only the cues that the exact model/interface supports, preserve approved dialogue wording, speaker identity, visual actions, shot timing, and story decisions, increment the `video_prompt_package` version, and list the M05 cue-sheet artifact in `input_artifacts`. Do not paste post-production mix instructions into a native-generation prompt. If the model's native-audio capability is unknown or unsupported, do not run this revision; mark the native-audio requirement UNKNOWN/BLOCKED as appropriate and use the post-production route.
 
 This is a deliberate M04 → M05 → M04 revision loop for native-audio projects, not permission for M05 to overwrite M04 or for M04 to rewrite M01/M02 decisions. If the approved cue sheet changes after final compilation, issue another versioned M04 revision and retain the prior artifacts for traceability.
+
+
+## Typed M04 payload contracts: prompt, timing, constraints and compatibility
+
+M04 must emit four independently typed artifacts. A prose-only prompt may still be delivered to a creator, but it does not satisfy a structured M04 handoff.
+
+### A. `video_prompt_package`
+
+Validate against `contracts/video-prompt-package.schema.json`.
+
+- Keep the universal creative intent separate from provider-specific wording. The universal intent records narrative purpose, visual style, scene intent, what must remain unchanged, and what is intentionally transformed.
+- Identify the exact provider, model ID, interface route (consumer app, developer API, web app, or unknown), model version, and whether that version is verified, user-declared, or unknown.
+- Identify the generation mode explicitly: text-to-video, image-to-video, reference-to-video, video editing, extension, first/last-frame, or mixed.
+- Give every shot a stable ID and contiguous sequence number. Preserve a canonical prompt before adapter-specific rewriting; record adapter notes rather than silently replacing the approved intent.
+- When character counts are recorded, calculate them from the exact canonical/provider prompt string being submitted. Never estimate a provider limit from a different interface or model version.
+- Reference every consumed upstream artifact with its artifact ID, type, version, and actual SHA-256. Do not invent hashes or source references.
+- A revision must retain the previous package, increment its version, identify the superseded package, and state the reason. A downstream audio revision must cite the approved M05 cue-sheet artifact.
+
+### B. `timed_shot_instruction`
+
+Validate against `contracts/timed-shot-instruction.schema.json`.
+
+- Declare one timebase for the entire sequence: seconds or frames. Frame-based timelines must declare a positive frame rate.
+- Shot sequence numbers start at 1 and are contiguous. Shot intervals must be positive, ordered, non-overlapping, and remain within total duration.
+- Break complex actions into observable phases. Each phase identifies its actor(s), start/end, action, and resulting state. Record a physical contact or trigger where relevant.
+- Phase intervals must be positive, ordered, and contained within their parent shot. Intentional simultaneous actions must be described as such in the prompt; do not encode accidental overlap as concurrency.
+- Camera movement has its own start/end interval and start/end framing, contained within the shot. If the camera is static, say so explicitly and keep its interval aligned to the shot.
+- The final shot boundary must agree with the requested clip duration. Do not force artificial cuts into a continuous single-shot prompt; a one-shot task is one shot with multiple action phases.
+
+### C. `generation_constraints`
+
+Validate against `contracts/generation-constraints.schema.json`.
+
+- Declare the complete shot ID set. Each constraint identifies its category, hard/soft severity, affected shot IDs, exact requirement, enforcement method, and failure behavior.
+- Hard constraints cannot be downgraded to warning-only behavior. If a required capability or continuity condition cannot be preserved, block submission or choose an explicitly approved fallback route.
+- Use retry only for recoverable stochastic failures; use fallback_route only when a concrete fallback instruction exists. Do not describe a prompt-level prohibition as proof that the generated result will obey it.
+- Separate generation-time constraints from post-generation inspection criteria. Actual identity, frame continuity, lip-sync, and audio sync require inspection of rendered media.
+
+### D. `model_compatibility_report`
+
+Validate against `contracts/model-compatibility-report.schema.json`.
+
+- Assess the exact provider + model + interface + version route. A consumer-app capability does not establish API capability, and one model version does not establish another version's capability.
+- Evaluate each required capability separately, including generation mode, reference asset roles, duration, aspect ratio, resolution, camera controls, prompt limits, native audio, speech, multiple speakers, and lip-sync when relevant.
+- Use only SUPPORTED, UNSUPPORTED, CONDITIONAL, or UNKNOWN. SUPPORTED requires verified evidence references. CONDITIONAL requires explicit conditions. User reports and static repository notes are not provider verification.
+- Unknown capability remains UNKNOWN; never infer support from marketing language, a different route, or an undocumented UI control.
+- READY requires every required capability to be evidence-backed SUPPORTED. A required unsupported capability blocks the route. If a requirement is unknown, the report cannot be READY.
+- Record adaptations explicitly: simplify, split into video/audio stages, post-produce, omit only with approval, or block. State whether the adaptation preserves the user's intent.
+- Record the verification scope and timestamp. A static compatibility audit is not a live account test or a generation test.
+
+### Cross-artifact consistency gate
+
+Before M04 reports PASS, verify that:
+1. Every shot ID and sequence is identical across the prompt package and timed-shot instructions.
+2. Every generation constraint references only declared shot IDs.
+3. The compatibility report targets the same provider/model/interface/version as the prompt package.
+4. Every required feature used by the prompt is supported by verified evidence or has an explicit, intent-preserving adaptation.
+5. Timeline boundaries, action phases, camera intervals, and requested total duration agree.
+6. Upstream M02 identity/prop states and M03 camera/lighting/spatial decisions are preserved; any approved change is recorded with its source and rationale.
+
+JSON Schema validation and semantic linting establish artifact consistency only. They do not prove that a provider accepts the prompt, follows the instructions, or produces acceptable media.
