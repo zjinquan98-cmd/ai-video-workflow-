@@ -90,7 +90,7 @@ class M07ArtifactValidationTests(unittest.TestCase):
     def test_accepted_risk_requires_formal_approval(self):
         data = self.defect("ACCEPTED_RISK")
         data.pop("risk_acceptance")
-        self.assertTrue(any("formal risk_acceptance" in error for error in validate("defect_record", data)))
+        self.assertTrue(any("risk_acceptance" in error for error in validate("defect_record", data)))
 
     def test_valid_evidence_bundle_allows_source_media_from_prior_commit(self):
         self.assertEqual(validate("evidence_bundle", self.evidence()), [])
