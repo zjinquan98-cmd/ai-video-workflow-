@@ -100,11 +100,11 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Next schema-engineering priorities
 
-1. M05: add cross-artifact validation tying approved dialogue beats, M02 voice identity, M04 timed shots, cue events, binary audio assets, and mix stems together.
-2. M06: add cross-artifact validation linking EDL decisions, edit timeline, approved continuity lineage, actual rendered media hashes, synchronization measurements, and export metadata.
-3. M07: connect test reports, defects, evidence bundles, media-specific reports, and release decisions with hash-verified content references and end-to-end release tests.
-4. M04: continue exact provider/model/interface/version compatibility evidence and real generation-route testing; unknown capabilities must remain UNKNOWN.
-5. M03: validate camera, lighting, spatial, and shot-sequence invariants together against actual shot plans while preserving the distinction between a plan and rendered-media review.
+1. M04: verify exact provider/model/interface/version capability claims against official evidence and real account routes; unknown capabilities must remain UNKNOWN until tested.
+2. M05: run actual voice/audio generation and rendered-audio listening/measurement tests; the bundle validator currently verifies script, voice, shot, cue, and mix references only.
+3. M06: run real export jobs and inspect actual rendered video/audio, including frame continuity, technical metadata, and measured synchronization; the bundle validator verifies references and hashes only.
+4. M07: connect real media-review outputs and measured reports to the evidence bundle and release decision; never approve on structural records alone.
+5. M03: compare generated frames with the approved camera, lighting, blocking, and spatial plans; the current bundle validator checks authored plans, not rendered-media adherence.
 6. Keep rendered video and audio as binary assets with provenance and hashes; do not create placeholder JSON schemas for media bytes.
 Do not create placeholder schemas that merely require a generic `content` string and then call them semantic validation. Each schema should encode the actual domain fields, required evidence, units/timebase, provenance, and cross-field invariants used by its skill and validators.
 
