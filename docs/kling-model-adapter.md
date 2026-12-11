@@ -37,7 +37,7 @@ The official Kling 4.0 user guide and API manual describe the following capabili
 | Resolution | 720p / 1080p / 4K | Treat the actual account selector as authoritative |
 | HDR | Documented for 1080p and 4K | Verify the live setting and output metadata; do not infer HDR from a prompt |
 | Aspect ratio | User guide: 21:9, 16:9, 1:1, 9:16, Auto | API update dated 2026-11-14 additionally lists 4:3 and 3:4 for text-to-video and Omni endpoints; do not assume app availability |
-| Audio | Native audio, stereo two-channel output, voice-profile reference | Specify dialogue, language, voice role, ambience, effects, and music separately; inspect the rendered audio |
+| Audio | Native audio, stereo two-channel output; voice-profile reference only | Specify dialogue, language, voice role, ambience, effects, and music in the prompt. The guide says background-music and sound-effect files cannot be uploaded as audio inputs; inspect the rendered audio |
 | Languages | Chinese, English, Japanese, Korean, Spanish, Portuguese, German, French, Hindi, and additional dialect/accent support | Write dialogue in the intended language; verify pronunciation, speaker assignment, and lip sync in the output |
 | Text rendering | Multilingual text, emojis, and logos documented | Treat exact text and layout as a visual acceptance item, not a guarantee |
 
@@ -91,7 +91,7 @@ The Kling 4.0 User Guide labels repeated video extension (up to two minutes) **C
 4. **Write observable actions.** Prefer visible movement, contact, state change, and result over abstract emotional labels.
 5. **Use explicit temporal structure.** For multi-shot work, number the shots, define each shot's duration and transition, and ensure the total equals the target duration. For a continuous take, explicitly state one continuous shot and no cuts; check the actual Multi-Shot control.
 6. **Anchor critical states.** Use keyframes only when the selected route supports them. For each node, describe what changes between the previous and next state.
-7. **Separate audio layers.** Identify speaker, exact dialogue, language/accent, voice profile, ambience, Foley, sound effects, and music. Do not claim lip sync is correct until the output is inspected.
+7. **Separate audio layers.** Identify speaker, exact dialogue, language/accent, voice profile, ambience, Foley, sound effects, and music. Kling 4.0's consumer guide allows voice-profile references but does not allow uploading background-music or sound-effect files as audio inputs; describe those sounds in the prompt. Do not claim lip sync is correct until the output is inspected.
 8. **Use positive constraints first.** The official guide recommends concrete descriptive instructions and warns that excessive negative instructions can increase errors. Use exclusions only for important failure risks (for example, unwanted subtitles or background music).
 9. **Keep settings outside the prompt.** Duration, resolution, aspect ratio, and reference assets should be recorded as task settings when the UI/API exposes them. Do not bury a required output setting in prose and assume it was applied.
 10. **Record adaptation decisions.** If a requested capability is unsupported or unknown, simplify, split the workflow, post-produce, or block; never silently change the creative intent.
