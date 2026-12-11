@@ -82,14 +82,12 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Next schema-engineering priorities
 
-1. Continue M01/M05/M06/M07 domain schemas, prioritizing dialogue-track and mix specifications while keeping binary media as provenance-tracked assets.
-2. Define a versioned character bible and voice-identity model for M02; retain the existing state/sequence schemas for continuity.
-3. M03 now has dedicated camera, lighting, spatial, and shot-sequence contracts; next verify their cross-artifact invariants against rendered shot plans.
-4. M04 now has dedicated prompt-package, timed-shot, generation-constraint, and model-capability report schemas. Future M04 work should focus on cross-artifact semantic validation and live provider-route evidence, not adding generic fields.
-5. M05 now has dedicated dialogue-track and mix-spec contracts; next validate audio cue, dialogue, mix, and measured synchronization as one traceable chain. Keep actual audio files as binary assets with provenance and hashes, not JSON payloads.
-6. M06 now has dedicated EDL, measured synchronization, and export-manifest schemas. Next validate their cross-artifact linkage to actual edited media and the approved continuity sequence; keep rendered media binary.
-7. Define evidence-bundle indexing, defect records, test reports, and release decisions for M07. Do not let a report schema turn an unperformed inspection into a PASS.
-
+1. M07: define typed test reports, defect records, evidence-bundle indexes, and release decisions. A report schema must never turn an unperformed inspection into PASS.
+2. M05: add cross-artifact validation tying approved dialogue beats, M02 voice identity, M04 timed shots, cue events, binary audio assets, and mix stems together.
+3. M06: add cross-artifact validation linking EDL decisions, edit timeline, approved continuity lineage, actual rendered media hashes, synchronization measurements, and export metadata.
+4. M04: continue exact provider/model/interface/version compatibility evidence and real generation-route testing; unknown capabilities must remain UNKNOWN.
+5. M03: validate camera, lighting, spatial, and shot-sequence invariants together against actual shot plans while preserving the distinction between a plan and rendered-media review.
+6. Keep rendered video and audio as binary assets with provenance and hashes; do not create placeholder JSON schemas for media bytes.
 Do not create placeholder schemas that merely require a generic `content` string and then call them semantic validation. Each schema should encode the actual domain fields, required evidence, units/timebase, provenance, and cross-field invariants used by its skill and validators.
 
 ## M04 semantic validation boundary
