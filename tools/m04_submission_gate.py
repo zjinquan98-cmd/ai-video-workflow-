@@ -1,6 +1,9 @@
 """Fail-closed pre-submission readiness audit; never submits or spends credits."""
 from __future__ import annotations
 
+import argparse
+import json
+from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlparse
 
@@ -72,3 +75,45 @@ def assess_submission_readiness(
         "blockers": blockers,
         "review_boundary": "Readiness audit only. Authentication evidence and asset delivery evidence are user/runtime supplied. No API submission, provider media acceptance, task creation, or generation was performed. Provider acceptance can only be assessed after a real submission response.",
     }
+
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--manifest-type", required=True, choices=("kling_task_manifest", "kling_omni_manifest"))
+    parser.add_argument("--runtime-evidence", type=Path, help="Optional JSON containing runtime auth and asset-availability evidence")
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            raise ValueError("manifest root must be an object")
+        runtime_evidence = None
+        if args.runtime_evidence is not None:
+            runtime_evidence = json.loads(args.runtime_evidence.read_text(encoding="utf-8"))
+            if not isinstance(runtime_evidence, dict):
+                raise ValueError("runtime evidence root must be an object")
+        report = assess_submission_readiness(manifest, args.manifest_type, runtime_evidence)
+        errors = validate("kling_submission_gate", report)
+        if errors:
+            raise ValueError("submission gate report schema invalid: " + "; ".join(errors))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.output.with_name(args.output.name + ".tmp")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.replace(args.output)
+    except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({
+        "gate_status": report["gate_status"],
+        "blocker_count": len(report["blockers"]),
+        "submission_performed": report["submission_performed"],
+        "credits_spent": report["credits_spent"],
+        "output": str(args.output),
+    }, ensure_ascii=False, indent=2))
+    return 0 if report["gate_status"] == "READY_FOR_EXPLICIT_USER_AUTHORIZATION" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

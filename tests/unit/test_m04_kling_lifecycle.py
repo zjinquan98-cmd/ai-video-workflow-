@@ -78,6 +78,29 @@ class KlingLifecycleTests(unittest.TestCase):
         self.assertEqual(report["authentication_status"], "NOT_CONFIGURED")
         self.assertEqual(validate("kling_submission_gate", report), [])
 
+    def test_submission_gate_cli_writes_blocked_report_without_runtime_evidence(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            output_path = root / "gate.json"
+            manifest_path.write_text(json.dumps(self._task_manifest()), encoding="utf-8")
+            result = subprocess.run([
+                sys.executable, "-m", "tools.m04_submission_gate",
+                "--manifest", str(manifest_path),
+                "--manifest-type", "kling_task_manifest",
+                "--output", str(output_path),
+            ], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            report = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["gate_status"], "BLOCKED")
+            self.assertFalse(report["submission_performed"])
+            self.assertEqual(validate("kling_submission_gate", report), [])
+
     def test_successful_task_response_requires_video_output_and_preserves_qc_boundary(self):
         response = {
             "code": 0, "message": "SUCCEED", "request_id": "req-1",

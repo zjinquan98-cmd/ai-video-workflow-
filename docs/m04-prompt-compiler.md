@@ -195,3 +195,15 @@ The runner verifies the exact Kling task/video output identity, local download p
 
 
 The pre-submission gate deliberately keeps the draft manifest immutable (`authentication_status=NOT_CONFIGURED`, `media_acceptance_status=NOT_RUN`, and `submission_status=NOT_SUBMITTED`). Runtime authentication proof is supplied separately to `assess_submission_readiness(..., runtime_evidence=...)`; it must include an auditable HTTPS evidence reference. For Omni, remote-byte integrity must be verified and asset availability must be explicitly `NOT_REQUIRED` or `VERIFIED`. The gate's `READY_FOR_EXPLICIT_USER_AUTHORIZATION` means only that the local preflight conditions are met. `provider_acceptance_status` remains `NOT_RUN` because provider acceptance can only be known after an actual API submission response.
+
+
+The submission readiness audit also has a local CLI. With no runtime proof it exits with a blocked status and writes a report; it never reads API keys or contacts Kling:
+
+```bash
+python -m tools.m04_submission_gate \
+  --manifest ./build/kling-task-manifest.json \
+  --manifest-type kling_task_manifest \
+  --output ./build/kling-submission-gate.json
+```
+
+When a verified runtime evidence JSON is available, pass it with `--runtime-evidence`. The evidence file should contain `authentication_status: VERIFIED` and at least one HTTPS `evidence_refs` entry. For Omni, it must additionally state `asset_upload_status: NOT_REQUIRED` or `VERIFIED`; the manifest itself must already have `asset_delivery_status=VERIFIED_CONTENT_MATCH` or `NOT_APPLICABLE`. A READY result is still only permission to request explicit user authorization, not permission for this tool to submit.
