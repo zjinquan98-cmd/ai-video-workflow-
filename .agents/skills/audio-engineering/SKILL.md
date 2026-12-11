@@ -902,3 +902,23 @@ Before M05 reports its structured plan complete, check that:
 6. Every mix stem is routed once, delivery constraints match the project, and any loudness/peak claims are supported by a measurement report.
 
 Schema and semantic validation check the plan's structure and routing. They do not render audio, verify a voice model, listen to a mix, or prove lip synchronization. Actual media checks must run against the rendered audio and final video.
+
+
+## Cross-artifact M05 bundle validator
+
+After preparing the dialogue plan, approved script, voice identity, timed shots, cue events, synchronization references, mix specification, and audio asset manifest, run:
+
+```bash
+python -m tools.m05_bundle_validator \
+  --dialogue-plan path/to/dialogue-track-plan.json \
+  --dialogue-script path/to/dialogue-script.json \
+  --dialogue-script-ref path/to/dialogue-script-artifact-ref.json \
+  --voice-identity path/to/voice-identity-spec.json \
+  --timed-shots path/to/timed-shot-instruction.json \
+  --audio-cues path/to/audio-cues.json \
+  --sync-references path/to/sync-references.json \
+  --mix-spec path/to/audio-mix-spec.json \
+  --audio-assets path/to/audio-asset-manifest.json
+```
+
+The validator checks shared project identity, exact approved script text and speaker attribution, voice ID/character ownership, shot references, dialogue cue-to-line coverage and timing, sync-reference cue/visual-event references, and mix-stem audio asset references. It also prevents a design-stage M05 bundle from claiming measured synchronization. A PASS establishes structured cross-artifact consistency only; it does not generate audio, listen to a track, or measure synchronization against rendered media.
