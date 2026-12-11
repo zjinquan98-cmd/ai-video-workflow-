@@ -265,6 +265,15 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertIn("cross_shot_continuity_sequence", result["required_artifact_types"])
 
+    def test_editing_to_validation_handoff_requires_decision_record(self):
+        envelope = module_envelope("M06", ["edit_timeline", "edited_video", "sync_report", "export_manifest"])
+        with self.assertRaisesRegex(WorkflowError, "edit_decision_list"):
+            self.engine.check_handoff(envelope, "M07")
+        complete = module_envelope("M06", ["edit_decision_list", "edit_timeline", "edited_video", "sync_report", "export_manifest"])
+        result = self.engine.check_handoff(complete, "M07")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("edit_decision_list", result["required_artifact_types"])
+
     def test_character_to_video_prompt_handoff_requires_continuity_sequence(self):
         envelope = character_envelope([
             "character_bible", "character_continuity_sheet", "prop_state_ledger"
@@ -697,7 +706,7 @@ class WorkflowEngineTests(unittest.TestCase):
             video_prompt_envelope(),
             audio_envelope(),
             module_envelope("M06", [
-                "edit_timeline", "edited_video", "sync_report", "export_manifest",
+                "edit_decision_list", "edit_timeline", "edited_video", "sync_report", "export_manifest",
             ]),
         ]
         result = self.engine.check_module_readiness(producers, "M07")
