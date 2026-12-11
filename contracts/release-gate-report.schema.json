@@ -162,5 +162,38 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "checks": {
+            "contains": {
+              "type": "object",
+              "properties": {
+                "check_id": {
+                  "const": "provider_output_acceptance"
+                }
+              },
+              "required": [
+                "check_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "checks"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence_hashes": {
+            "required": [
+              "kling_acceptance_bundle"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

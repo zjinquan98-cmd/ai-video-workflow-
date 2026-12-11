@@ -23,6 +23,26 @@ class ReleaseGateUnitTests(unittest.TestCase):
         errors = validate("release_gate_report", report)
         self.assertTrue(any("pass_count" in error for error in errors))
 
+    def test_kling_provider_check_requires_bundle_evidence_hash(self):
+        report = {
+            "report_version": "1.0.0", "project_id": "p1", "video_asset_id": "v1",
+            "video_file_name": "render.mp4", "video_sha256": "a" * 64,
+            "evidence_hashes": {
+                "continuity_sequence": "b" * 64, "frame_manifest": "c" * 64,
+                "visual_review_input": "d" * 64, "visual_review_report": "e" * 64,
+                "media_sync_report": "f" * 64, "technical_qc_report": "1" * 64,
+            },
+            "generated_at_utc": "2026-12-10T00:00:00+00:00",
+            "status": "PASS", "check_count": 1, "pass_count": 1, "fail_count": 0,
+            "blocked_count": 0, "review_required_count": 0, "not_run_count": 0,
+            "checks": [
+                {"check_id": "provider_output_acceptance", "status": "PASS", "details": "synthetic"}
+            ],
+            "scope_boundary": "test",
+        }
+        errors = validate("release_gate_report", report)
+        self.assertTrue(any("kling_acceptance_bundle" in error for error in errors), errors)
+
     def test_visual_review_semantics_rejects_inconsistent_pass_status(self):
         from tools.release_gate import validate_visual_review_semantics
         report = {
