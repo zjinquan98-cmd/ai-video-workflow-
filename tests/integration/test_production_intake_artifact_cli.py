@@ -80,6 +80,12 @@ def assert_frame_plan_matches_manifest(test_case, plan, manifest):
     )
 
 
+def assert_preflight_matches_qc_source(test_case, preflight, qc_report):
+    test_case.assertEqual(preflight["asset_id"], qc_report["video_asset_id"])
+    test_case.assertEqual(preflight["file_name"], qc_report["video_file_name"])
+    test_case.assertEqual(preflight["sha256"], qc_report["video_sha256"])
+
+
 class ProductionIntakeArtifactCliTests(unittest.TestCase):
     def test_fixture_inventory_preserves_declared_core_coverage(self):
         core_fixtures = [
@@ -242,6 +248,25 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
         changed_identity["video_asset_id"] = "IN-999"
         with self.assertRaises(AssertionError):
             assert_frame_plan_matches_manifest(self, plan, changed_identity)
+
+    def test_preflight_and_qc_report_reference_the_same_source_video(self):
+        preflight_path = ROOT / "tests/fixtures/production-intake/in-001-kling-asset-preflight.json"
+        qc_path = ROOT / "tests/fixtures/production-intake/in-001-media-technical-qc-report.json"
+        preflight = json.loads(preflight_path.read_text(encoding="utf-8"))
+        qc_report = json.loads(qc_path.read_text(encoding="utf-8"))
+
+        assert_preflight_matches_qc_source(self, preflight, qc_report)
+
+        for field, value in (
+            ("asset_id", "IN-999"),
+            ("file_name", "different.mp4"),
+            ("sha256", "0" * 64),
+        ):
+            with self.subTest(field=field):
+                changed = json.loads(json.dumps(preflight))
+                changed[field] = value
+                with self.assertRaises(AssertionError):
+                    assert_preflight_matches_qc_source(self, changed, qc_report)
 
     def test_real_intake_records_pass_official_validate_artifact_cli(self):
         for schema, relative_path in FIXTURES:
