@@ -154,7 +154,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             self.assertEqual(bound_readiness["consumer_input_binding"]["status"], "PASS")
             result = engine._validate_artifact_contents(m03_envelope)
             self.assertEqual(result["m03_bundle_status"], "PASS")
-            self.assertEqual(len(result["schema_validated_artifact_ids"]), 6)
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 8)
 
             tampered = json.loads(json.dumps(m03_envelope))
             tampered["input_artifacts"][0]["source_module_id"] = "M02"
@@ -776,10 +776,14 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                     "version": "1.0.0", "references": audio.sync_references,
                 },
                 "audio_mix_spec": audio.mix_spec,
+                "audio_asset": {
+                    "project_id": "p", "assets": audio.audio_assets,
+                },
             }
             m06_payloads = {
                 "edit_decision_list": edit.edl,
                 "edit_timeline": edit.edit_timeline,
+                "audio_mix": edit.audio_asset,
                 "sync_report": edit.sync_report,
                 "export_manifest": edit.export_manifest,
             }
