@@ -16,6 +16,9 @@ class ModelRoutePreflightTests(unittest.TestCase):
                 "interface": "consumer_app", "model_version_status": "verified",
                 "model_version": "Kling-4.0"
             },
+            "checked_at": "2026-12-11T08:00:00Z",
+            "verification_scope": "official_documentation",
+            "adaptations": [],
             "overall_status": "READY",
             "requirements": [
                 {"capability": "reference_asset_count_limit", "status": "SUPPORTED",
@@ -36,6 +39,57 @@ class ModelRoutePreflightTests(unittest.TestCase):
                  "evidence_status": "verified", "evidence_refs": ["official-guide"]}
             ]
         }
+
+    def test_cli_accepts_valid_manifest_and_schema_valid_report(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = dict(self.report)
+            report["target_route"] = dict(
+                self.report["target_route"], model_version="Kling 4.0"
+            )
+            report_path = root / "report.json"
+            manifest_path = root / "manifest.json"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            manifest_path.write_text(json.dumps({
+                "assets": [{"asset_id": "img-1", "asset_type": "image"}]
+            }), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "tools.model_route_preflight",
+                 "--compatibility-report", str(report_path),
+                 "--asset-manifest", str(manifest_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('"status": "PASS"', result.stdout)
+
+    def test_cli_blocks_invalid_compatibility_schema(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report_path = root / "report.json"
+            manifest_path = root / "manifest.json"
+            report_path.write_text(json.dumps({"overall_status": "READY"}), encoding="utf-8")
+            manifest_path.write_text(json.dumps({"assets": []}), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "tools.model_route_preflight",
+                 "--compatibility-report", str(report_path),
+                 "--asset-manifest", str(manifest_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('"status": "BLOCKED"', result.stdout)
+            self.assertIn("compatibility report", result.stdout)
 
     def test_valid_reference_pack_passes(self):
         assets = [
