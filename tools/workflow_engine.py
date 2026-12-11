@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import SCHEMAS, validate
+from tools.m02_bundle_validator import validate_m02_bundle
 from tools.m03_bundle_validator import validate_m03_bundle
 from tools.m04_bundle_validator import validate_m04_bundle
 
@@ -138,6 +139,7 @@ class WorkflowEngine:
         structure_only: list[str] = []
         binary_integrity_only: list[str] = []
         text_content_only: list[str] = []
+        m02_payloads: dict[str, dict[str, Any]] = {}
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
@@ -231,6 +233,11 @@ class WorkflowEngine:
                         + "; ".join(errors)
                     )
                 schema_results.append(artifact_id)
+                if envelope.get("module_id") == "M02" and artifact["artifact_type"] in {
+                    "character_bible", "character_continuity_sheet", "prop_state_ledger",
+                    "voice_identity_spec", "character_continuity_sequence",
+                }:
+                    m02_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M03":
                     if artifact["artifact_type"] == "shot_list":
                         m03_shot_specs.append(payload)
@@ -245,6 +252,28 @@ class WorkflowEngine:
                     m04_payloads[artifact["artifact_type"]] = payload
             else:
                 structure_only.append(artifact_id)
+        m02_bundle_status = None
+        if envelope.get("module_id") == "M02":
+            required_m02 = {
+                "character_bible", "character_continuity_sheet", "prop_state_ledger",
+                "voice_identity_spec", "character_continuity_sequence",
+            }
+            missing_m02 = sorted(required_m02 - set(m02_payloads))
+            if missing_m02:
+                raise WorkflowError(
+                    "M02 content verification requires all five structured payloads: "
+                    + ", ".join(missing_m02)
+                )
+            bundle_errors = validate_m02_bundle(
+                m02_payloads["character_bible"],
+                m02_payloads["character_continuity_sheet"],
+                m02_payloads["prop_state_ledger"],
+                m02_payloads["voice_identity_spec"],
+                m02_payloads["character_continuity_sequence"],
+            )
+            if bundle_errors:
+                raise WorkflowError("M02 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
+            m02_bundle_status = "PASS"
         m03_bundle_status = None
         if envelope.get("module_id") == "M03":
             required_m03 = {
@@ -290,6 +319,7 @@ class WorkflowEngine:
             m04_bundle_status = "PASS"
         return {
             "schema_validated_artifact_ids": schema_results,
+            "m02_bundle_status": m02_bundle_status,
             "m03_bundle_status": m03_bundle_status,
             "m04_bundle_status": m04_bundle_status,
             "structure_only_artifact_ids": structure_only,
@@ -405,7 +435,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M03 and M04 cross-artifact gates); consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M02, M03 and M04 cross-artifact gates); consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
