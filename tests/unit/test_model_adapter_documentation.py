@@ -11,7 +11,7 @@ DOCS = ROOT / "docs"
 class ModelAdapterDocumentationTests(unittest.TestCase):
     def test_kling_regression_cases_remain_explicitly_not_run(self):
         text = (DOCS / "kling-prompt-regression-tests.md").read_text(encoding="utf-8")
-        for case_id in (f"K{i:02d}" for i in range(1, 10)):
+        for case_id in (f"K{i:02d}" for i in range(1, 11)):
             self.assertRegex(text, rf"## {case_id} —")
             match = re.search(
                 rf"## {case_id} —.*?(?=\n## K\d{{2}} —|\Z)",
@@ -28,6 +28,12 @@ class ModelAdapterDocumentationTests(unittest.TestCase):
         self.assertIn("Developer API", text)
         self.assertIn("actual account controls remain to be checked in the live UI", text)
         self.assertIn("model_version_status=unknown", text)
+
+    def test_kling_adapter_documents_voice_profile_and_shared_asset_quotas(self):
+        text = (DOCS / "kling-model-adapter.md").read_text(encoding="utf-8")
+        self.assertIn("Up to 3 voice profiles", text)
+        self.assertIn("Up to 15 reference assets total", text)
+        self.assertIn("combined video duration no greater than 30 seconds", text)
 
     def test_kling_adapter_documents_voice_profile_only_audio_reference(self):
         text = (DOCS / "kling-model-adapter.md").read_text(encoding="utf-8")
