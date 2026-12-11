@@ -56,6 +56,7 @@ def submit_kling_task(
     confirm_submit: bool = False,
     acknowledge_billing: bool = False,
     timeout_seconds: int = 60,
+    attempt_marker: Path | None = None,
 ) -> tuple[dict[str, Any], bytes | None]:
     """Perform exactly one POST; never retry ambiguous outcomes."""
     if not confirm_submit or not acknowledge_billing:
@@ -99,6 +100,22 @@ def submit_kling_task(
     if not isinstance(request_body, Mapping):
         raise KlingSubmissionError("manifest request_body must be an object")
     body_bytes = json.dumps(dict(request_body), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if attempt_marker is not None:
+        marker = attempt_marker.expanduser().resolve()
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker_payload = {
+            "manifest_sha256": _canonical_sha256(manifest),
+            "endpoint_url": endpoint,
+            "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
+            "warning": "One-shot submission attempt marker. Do not delete or retry until the prior attempt is reconciled with Kling."
+        }
+        try:
+            with marker.open("x", encoding="utf-8") as handle:
+                json.dump(marker_payload, handle, ensure_ascii=False, indent=2)
+                handle.write("\\n")
+        except FileExistsError as exc:
+            raise KlingSubmissionError("a submission attempt marker already exists for this exact manifest; reconcile the prior attempt before any retry") from exc
+
     request = urllib.request.Request(
         endpoint,
         data=body_bytes,
@@ -192,7 +209,6 @@ def main() -> int:
     parser.add_argument("--readiness-report", required=True, type=Path)
     parser.add_argument("--output-report", required=True, type=Path)
     parser.add_argument("--raw-response", required=True, type=Path)
-    parser.add_argument("--overwrite", action="store_true", help="Allow replacing existing report/response files")
     parser.add_argument("--confirm-submit", action="store_true", help="Explicitly authorize one potentially billable task-creation POST")
     parser.add_argument("--acknowledge-billing", action="store_true", help="Acknowledge that task creation may incur charges")
     args = parser.parse_args()
@@ -205,17 +221,20 @@ def main() -> int:
             raise KlingSubmissionError("output report must differ from manifest and readiness evidence")
         if args.raw_response.resolve() in {args.manifest.resolve(), args.readiness_report.resolve(), args.output_report.resolve()}:
             raise KlingSubmissionError("raw response path must differ from all input and report paths")
-        if not args.overwrite and (args.output_report.exists() or args.raw_response.exists()):
-            raise KlingSubmissionError("output report or raw response already exists; use --overwrite to replace")
+        if args.output_report.exists() or args.raw_response.exists():
+            raise KlingSubmissionError("output report or raw response already exists; choose new paths and reconcile prior submission evidence")
         args.output_report.parent.mkdir(parents=True, exist_ok=True)
         args.raw_response.parent.mkdir(parents=True, exist_ok=True)
         if not args.confirm_submit or not args.acknowledge_billing:
             raise KlingSubmissionError("pass both --confirm-submit and --acknowledge-billing to authorize one POST")
         api_key = os.environ.get("KLING_API_KEY", "")
+        manifest_digest = _canonical_sha256(manifest)
+        attempt_marker = args.manifest.parent / f".kling-submit-{manifest_digest[:24]}.attempted.json"
         report, raw_body = submit_kling_task(
             manifest, args.manifest_type, readiness, api_key,
             confirm_submit=args.confirm_submit,
             acknowledge_billing=args.acknowledge_billing,
+            attempt_marker=attempt_marker,
         )
         args.output_report.parent.mkdir(parents=True, exist_ok=True)
         report_tmp = args.output_report.with_name(args.output_report.name + ".tmp")

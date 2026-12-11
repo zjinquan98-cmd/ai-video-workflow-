@@ -71,6 +71,39 @@ class KlingSubmitTests(unittest.TestCase):
         self.assertEqual(validate("kling_task_submission", report), [])
         self.assertTrue(raw)
 
+    def test_existing_attempt_marker_blocks_duplicate_post(self):
+        manifest, gate = self._manifest_and_gate()
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "already-attempted.json"
+            marker.write_text("prior attempt")
+            opener = FakeOpener(FakeResponse({"code": 0, "data": {"id": "task-123"}}))
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                with self.assertRaisesRegex(KlingSubmissionError, "marker already exists"):
+                    submit_kling_task(
+                        manifest, "kling_task_manifest", gate, "secret",
+                        confirm_submit=True, acknowledge_billing=True, attempt_marker=marker
+                    )
+            self.assertEqual(opener.calls, 0)
+
+    def test_attempt_marker_is_persisted_before_single_network_post(self):
+        manifest, gate = self._manifest_and_gate()
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "attempted.json"
+            opener = FakeOpener(error=TimeoutError("simulated timeout"))
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                report, _ = submit_kling_task(
+                    manifest, "kling_task_manifest", gate, "secret",
+                    confirm_submit=True, acknowledge_billing=True, attempt_marker=marker
+                )
+            self.assertTrue(marker.is_file())
+            self.assertEqual(json.loads(marker.read_text())["manifest_sha256"], report["manifest_sha256"])
+            self.assertEqual(report["submission_status"], "UNKNOWN")
+            self.assertEqual(opener.calls, 1)
+
     def test_gate_manifest_hash_mismatch_blocks_before_network(self):
         manifest, gate = self._manifest_and_gate()
         manifest["request_body"]["prompt"] = "Changed after readiness audit."
