@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/timed-shot-instruction.schema.json",
+  "title": "M04 timecoded shot and action-phase instructions",
+  "description": "Ordered shot/action timeline with explicit timebase, boundaries, state transitions and camera timing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "sequence_id",
+    "timebase",
+    "total_duration",
+    "shots"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timebase": {
+      "enum": [
+        "seconds",
+        "frames"
+      ]
+    },
+    "frame_rate_fps": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "total_duration": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "allow_declared_gaps": {
+      "type": "boolean"
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shot_id",
+          "sequence",
+          "start",
+          "end",
+          "narrative_purpose",
+          "starting_state",
+          "ending_state",
+          "action_phases",
+          "camera_timing"
+        ],
+        "properties": {
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "narrative_purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "starting_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ending_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action_phases": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "phase_id",
+                "start",
+                "end",
+                "action",
+                "actor_ids",
+                "resulting_state"
+              ],
+              "properties": {
+                "phase_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "action": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "actor_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "contact_or_trigger": {
+                  "type": "string"
+                },
+                "resulting_state": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "simultaneous_group": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "camera_timing": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "movement",
+              "start",
+              "end",
+              "start_framing",
+              "end_framing"
+            ],
+            "properties": {
+              "movement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "start_framing": {
+                "type": "string",
+                "minLength": 1
+              },
+              "end_framing": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "audio_event_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timebase": {
+            "const": "frames"
+          }
+        },
+        "required": [
+          "timebase"
+        ]
+      },
+      "then": {
+        "required": [
+          "frame_rate_fps"
+        ]
+      }
+    }
+  ]
+}
