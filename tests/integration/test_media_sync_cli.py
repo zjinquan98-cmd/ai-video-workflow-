@@ -534,6 +534,17 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertLessEqual(abs(report["results"][0]["deviation_from_expected_ms"]), 100)
         self.assertIn("ffmpeg", report["media"]["tool_versions"])
 
+    def test_actual_ffmpeg_extraction_flags_event_outside_declared_tolerance(self):
+        # The synthetic audio begins at 1.0s, while this marker places the visual
+        # event at 0.8s. The 200ms late audio onset must fail a 100ms tolerance.
+        result, report = self.run_analyzer(0.8, "late")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["fail_count"], 1)
+        measurement = report["results"][0]
+        self.assertTrue(measurement["detection"]["detected"])
+        self.assertGreater(measurement["deviation_from_expected_ms"], 100)
+
     def test_actual_ffmpeg_extraction_detects_missing_event_in_search_window(self):
         result, report = self.run_analyzer(0.2, "missing")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
