@@ -137,7 +137,6 @@
           },
           "evidence_refs": {
             "type": "array",
-            "minItems": 1,
             "items": {
               "type": "string",
               "minLength": 1
@@ -145,6 +144,27 @@
           },
           "notes": {
             "type": "string"
+          },
+          "visual_event_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "audio_event_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "measured_offset": {
+            "type": "number"
+          },
+          "measurement_method": {
+            "enum": [
+              "waveform_analysis",
+              "frame_by_frame_review",
+              "timecode_comparison",
+              "audiovisual_alignment_tool",
+              "manual_listening",
+              "other"
+            ]
           }
         }
       }
