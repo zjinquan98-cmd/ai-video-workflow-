@@ -133,6 +133,127 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must originate from M01"):
                 engine._validate_artifact_contents(tampered)
 
+    def test_int_003_int_004_m02_and_m03_sources_are_bound_into_m04_prompt_package(self):
+        import hashlib
+        from test_m03_bundle_validator import M03BundleValidatorTests
+        from test_m04_bundle_validator import M04BundleValidatorTests
+
+        cinematography = M03BundleValidatorTests()
+        cinematography.setUp()
+        prompt = M04BundleValidatorTests()
+        prompt.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contracts = root / "contracts"
+            contracts.mkdir()
+            (contracts / "module-catalog.json").write_text(
+                (ROOT / "contracts/module-catalog.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            engine = WorkflowEngine(root=root)
+
+            character_payloads = {
+                "character_bible": self.character.bible,
+                "character_continuity_sheet": self.character.sheet,
+                "prop_state_ledger": self.character.props,
+                "character_continuity_sequence": self.character.sequence,
+            }
+            cinematography_payloads = {
+                "shot_list": cinematography.shot_specs[0],
+                "camera_plan": cinematography.camera_plan,
+                "lighting_plan": cinematography.lighting_plan,
+                "spatial_continuity_map": cinematography.spatial_map,
+                "shot_spatial_sequence": cinematography.sequence,
+            }
+            for payload in [*character_payloads.values(), *cinematography_payloads.values()]:
+                payload["project_id"] = "project-1"
+
+            upstream_records = []
+            producer_envelopes = []
+            for module_id, task_id, payloads in (
+                ("M02", "integration-int003-m02", character_payloads),
+                ("M03", "integration-int004-m03", cinematography_payloads),
+            ):
+                records = []
+                for kind, payload in payloads.items():
+                    matching_ref = next(
+                        item for item in prompt.package["source_artifact_refs"]
+                        if item["artifact_type"] == kind
+                    )
+                    record = artifact_record(
+                        module_id, task_id, kind, matching_ref["artifact_id"]
+                    )
+                    write_payload(root, record, payload)
+                    records.append(record)
+                    upstream_records.append(record)
+                producer_envelopes.append({
+                    "schema_version": "1.0.0", "project_id": "project-1",
+                    "task_id": task_id, "module_id": module_id, "status": "PASS",
+                    "contract_version": "1.0.0", "module_version": "1.0.0",
+                    "input_artifacts": [], "artifacts": records,
+                    "decisions": [], "warnings": [], "errors": [],
+                    "validation_results": [{
+                        "check_id": f"{module_id}-fixture-bundle",
+                        "status": "PASS", "method": "TOOL_EXECUTION",
+                        "summary": "Fixture producer payloads are schema-valid and bundle-validated in their dedicated integration/unit gates.",
+                        "evidence_refs": [f"test-output://{module_id}/fixture"],
+                    }],
+                })
+
+            readiness = engine.check_module_readiness(producer_envelopes, "M04")
+            self.assertEqual(readiness["status"], "PASS")
+            self.assertEqual(readiness["required_producers"], ["M02", "M03"])
+
+            prompt.package["project_id"] = "project-1"
+            prompt.timed["project_id"] = "project-1"
+            prompt.constraints["project_id"] = "project-1"
+            prompt.compatibility["project_id"] = "project-1"
+            for source_ref in prompt.package["source_artifact_refs"]:
+                record = next(
+                    item for item in upstream_records
+                    if item["artifact_id"] == source_ref["artifact_id"]
+                )
+                digest = hashlib.sha256((root / record["content_ref"]).read_bytes()).hexdigest()
+                source_ref["artifact_type"] = record["artifact_type"]
+                source_ref["version"] = record["version"]
+                source_ref["sha256"] = digest
+
+            m04_payloads = {
+                "video_prompt_package": prompt.package,
+                "timed_shot_instruction": prompt.timed,
+                "generation_constraints": prompt.constraints,
+                "model_compatibility_report": prompt.compatibility,
+            }
+            m04_task = "integration-int003-int004-m04"
+            m04_records = [
+                artifact_record("M04", m04_task, kind, f"int003-int004-m04-{kind}")
+                for kind in m04_payloads
+            ]
+            for record, payload in zip(m04_records, m04_payloads.values()):
+                write_payload(root, record, payload)
+
+            m04_inputs = []
+            for record in upstream_records:
+                input_record = dict(record)
+                input_record.pop("title", None)
+                m04_inputs.append(input_record)
+            m04_envelope = {
+                "project_id": "project-1", "task_id": m04_task, "module_id": "M04",
+                "input_artifacts": m04_inputs, "artifacts": m04_records,
+            }
+            result = engine._validate_artifact_contents(m04_envelope)
+            self.assertEqual(result["m04_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 13)
+
+            tampered = json.loads(json.dumps(m04_envelope))
+            tampered_record = next(
+                item for item in tampered["input_artifacts"]
+                if item["artifact_type"] == "character_bible"
+            )
+            tampered_record["source_module_id"] = "M01"
+            with self.assertRaisesRegex(ValueError, "must originate from M02"):
+                engine._validate_artifact_contents(tampered)
+
     def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
