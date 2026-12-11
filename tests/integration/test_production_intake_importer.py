@@ -10,7 +10,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import EXPECTED_COUNTS, publish_staged_outputs, verify_package
+from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -73,6 +73,9 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         manifest_path = root / "manifest.json"
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return archive, manifest_path, manifest
+
+    def test_generated_ci_test_module_compiles(self):
+        compile(CI_TEST_SOURCE, "<generated-production-intake-ci-test>", "exec")
 
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
