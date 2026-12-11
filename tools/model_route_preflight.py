@@ -1,0 +1,154 @@
+"""Fail-closed preflight for model reference assets before a generation request.
+
+This validates a supplied compatibility report and an asset manifest. It does not
+upload assets, call a provider, or guarantee that a live account UI accepts them.
+"""
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from typing import Any, Mapping, Sequence
+
+
+VIDEO_ASSET_TYPES = {"video", "video_element", "video_edit_clip"}
+REFERENCE_ASSET_TYPES = {
+    "image", "video", "element", "video_element", "video_edit_clip",
+    "voice_profile", "background_music", "sound_effect",
+}
+KNOWN_ASSET_TYPES = REFERENCE_ASSET_TYPES
+
+
+def validate_reference_assets(
+    compatibility_report: Mapping[str, Any],
+    assets: Sequence[Mapping[str, Any]],
+) -> list[str]:
+    """Return deterministic errors when assets conflict with verified route limits."""
+    errors: list[str] = []
+    if not isinstance(compatibility_report, Mapping):
+        return ["compatibility_report must be an object"]
+    if isinstance(assets, (str, bytes)) or not isinstance(assets, Sequence):
+        return ["assets must be an array of asset objects"]
+
+    route = compatibility_report.get("target_route")
+    if not isinstance(route, Mapping):
+        errors.append("compatibility_report.target_route must be an object")
+        route = {}
+    if (
+        route.get("model_version_status") != "verified"
+        or not route.get("model_version")
+        or route.get("interface") in (None, "", "unknown")
+        or not route.get("provider")
+        or not route.get("model_id")
+    ):
+        errors.append("target route identity must be verified before asset preflight")
+    if compatibility_report.get("overall_status") not in {"READY", "READY_WITH_ADAPTATIONS"}:
+        errors.append("compatibility report must be READY or READY_WITH_ADAPTATIONS before asset preflight")
+
+    requirements = compatibility_report.get("requirements", [])
+    by_capability: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    if not isinstance(requirements, list):
+        errors.append("compatibility_report.requirements must be an array")
+        requirements = []
+    for item in requirements:
+        if isinstance(item, Mapping) and isinstance(item.get("capability"), str):
+            by_capability[item["capability"]].append(item)
+
+    def verified_limit(capability: str, unit: str) -> float | None:
+        entries = by_capability.get(capability, [])
+        if len(entries) != 1:
+            errors.append(
+                f"required capability {capability!r} must appear exactly once in compatibility report"
+            )
+            return None
+        entry = entries[0]
+        if (
+            entry.get("status") != "SUPPORTED"
+            or entry.get("evidence_status") != "verified"
+            or not entry.get("evidence_refs")
+        ):
+            errors.append(f"capability {capability!r} must be verified SUPPORTED for asset preflight")
+            return None
+        if entry.get("limit_unit") != unit:
+            errors.append(f"capability {capability!r} must declare limit_unit {unit!r}")
+            return None
+        value = entry.get("limit_value")
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            errors.append(f"capability {capability!r} must declare a positive finite limit_value")
+            return None
+        return float(value)
+
+    asset_ids: set[str] = set()
+    normalized: list[Mapping[str, Any]] = []
+    for index, asset in enumerate(assets):
+        if not isinstance(asset, Mapping):
+            errors.append(f"assets[{index}] must be an object")
+            continue
+        asset_id = asset.get("asset_id")
+        asset_type = asset.get("asset_type")
+        if not isinstance(asset_id, str) or not asset_id.strip():
+            errors.append(f"assets[{index}].asset_id must be a non-empty string")
+        elif asset_id in asset_ids:
+            errors.append(f"assets[{index}] duplicates asset_id {asset_id!r}")
+        else:
+            asset_ids.add(asset_id)
+        if asset_type not in KNOWN_ASSET_TYPES:
+            errors.append(f"assets[{index}].asset_type {asset_type!r} is unsupported or unknown")
+            continue
+        normalized.append(asset)
+        if asset_type in VIDEO_ASSET_TYPES:
+            duration = asset.get("duration_seconds")
+            if (
+                isinstance(duration, bool)
+                or not isinstance(duration, (int, float))
+                or not math.isfinite(duration)
+                or duration <= 0
+            ):
+                errors.append(f"assets[{index}] video asset requires positive finite duration_seconds")
+
+    if not normalized:
+        return errors
+
+    total_limit = verified_limit("reference_asset_count_limit", "assets per task")
+    if total_limit is not None and len(normalized) > total_limit:
+        errors.append(f"combined reference asset count {len(normalized)} exceeds route limit {total_limit:g}")
+
+    voice_count = sum(a.get("asset_type") == "voice_profile" for a in normalized)
+    if voice_count:
+        voice_limit = verified_limit("voice_profile_reference", "voice profiles per task")
+        if voice_limit is not None and voice_count > voice_limit:
+            errors.append(f"voice profile count {voice_count} exceeds route limit {voice_limit:g}")
+
+    music_count = sum(a.get("asset_type") == "background_music" for a in normalized)
+    if music_count:
+        verified_limit("background_music_upload", "music tracks per task")
+
+    effect_count = sum(a.get("asset_type") == "sound_effect" for a in normalized)
+    if effect_count:
+        verified_limit("sound_effect_upload", "sound-effect tracks per task")
+
+    video_assets = [a for a in normalized if a.get("asset_type") in VIDEO_ASSET_TYPES]
+    if video_assets:
+        video_count_limit = verified_limit("video_reference_count_limit", "video clips per task")
+        if video_count_limit is not None and len(video_assets) > video_count_limit:
+            errors.append(f"combined video asset count {len(video_assets)} exceeds route limit {video_count_limit:g}")
+        durations = [
+            a.get("duration_seconds") for a in video_assets
+            if isinstance(a.get("duration_seconds"), (int, float))
+            and not isinstance(a.get("duration_seconds"), bool)
+            and math.isfinite(a.get("duration_seconds"))
+            and a.get("duration_seconds") > 0
+        ]
+        duration_limit = verified_limit("video_reference_duration_limit", "seconds per task")
+        if duration_limit is not None and len(durations) == len(video_assets):
+            total_duration = sum(durations)
+            if total_duration > duration_limit:
+                errors.append(
+                    f"combined video duration {total_duration:g}s exceeds route limit {duration_limit:g}s"
+                )
+
+    return errors
