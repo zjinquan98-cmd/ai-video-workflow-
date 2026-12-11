@@ -81,9 +81,35 @@ def assert_frame_plan_matches_manifest(test_case, plan, manifest):
 
 
 def assert_preflight_matches_qc_source(test_case, preflight, qc_report):
+    from fractions import Fraction
+    import math
+
     test_case.assertEqual(preflight["asset_id"], qc_report["video_asset_id"])
     test_case.assertEqual(preflight["file_name"], qc_report["video_file_name"])
     test_case.assertEqual(preflight["sha256"], qc_report["video_sha256"])
+    test_case.assertEqual(preflight.get("project_id"), qc_report["project_id"])
+
+    metadata = preflight["metadata"]
+    qc_media = qc_report["media"]
+    qc_video = qc_media["video"]
+    test_case.assertEqual(metadata["width"], qc_video["width"])
+    test_case.assertEqual(metadata["height"], qc_video["height"])
+    test_case.assertEqual(metadata["codec"], qc_video["codec"])
+    test_case.assertEqual(metadata["container_format"], qc_media["container_format"])
+    test_case.assertTrue(
+        math.isclose(
+            metadata["duration_seconds"],
+            qc_media["duration_seconds"],
+            rel_tol=0.0,
+            abs_tol=0.000001,
+        ),
+        "Preflight and QC duration measurements must agree within 1 microsecond.",
+    )
+    test_case.assertEqual(
+        Fraction(str(metadata["frame_rate"])),
+        Fraction(qc_video["frame_rate"]),
+        "Preflight and QC frame rates must agree exactly.",
+    )
 
 
 class ProductionIntakeArtifactCliTests(unittest.TestCase):
