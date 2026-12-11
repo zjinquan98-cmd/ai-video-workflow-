@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493)  
-**Tested branch-head commit:** `88ce48f2a1da369605a2c30e2f6f61a8b91865b4`  
-**Runtime evidence validator:** trace-to-skill, artifact-to-producer, discovery-to-scan, and consumed-content digest bindings verified in Run #1520.
+**Latest verified CI run:** [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022)  
+**Tested branch-head commit:** `e220d8d9d3f16bc41c37eb7c4c3da6fc028237bc`  
+**Runtime evidence validator:** structured discovery and invocation JSON envelopes, trace-to-skill identity, artifact-to-producer identity, and consumed-content digest bindings verified in Run #1525.
 
 ## Implemented
 
@@ -59,22 +59,23 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content; K01–K10 layout coverage | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content; K01–K10 layout coverage | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
 | Runtime evidence identity: invocation IDs unique across skills; artifact IDs have one producer owner | PASS — 2 negative regression tests | [Run #1477](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48735079930) |
-| Runtime evidence provenance: trace-to-skill identity, artifact-to-producer binding, discovery scan binding, consumed content SHA-256, and handoff JSON payload matching | PASS — 5 additional regression tests; evidence files SHA-256 checked with `--evidence-root` | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Seedance ModelArk real-face reference and Draft mode constraints | PASS — adapter docs + model capability schema; S04/S05 static regression specs | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Kling audio input capability separation | PASS — voice-profile reference, background-music upload, and sound-effect upload are distinct M04 capabilities; K09/K10 static regression specs | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Kling reference asset preflight CLI | PASS — compatibility-report JSON Schema, verified per-asset capability support, duplicate IDs, video duration, and declared asset quotas; 17 dedicated unit tests including CLI PASS/BLOCKED paths | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Continuity engine, merger, and routing tests | PASS | Run #1520 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1520 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Complete unit/artifact suite | PASS — 452 tests | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1520](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48738699493) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1520 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; 1.192 seconds; synthetic structured data | Run #1520 |
+| Runtime evidence provenance: trace-to-skill identity, artifact-to-producer binding, discovery scan binding, consumed content SHA-256, and handoff JSON payload matching | PASS — 5 additional regression tests; evidence files SHA-256 checked with `--evidence-root` | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Structured runtime evidence payloads: discovery scan JSON, skill invocation JSON, condition-decision trace JSON, and handoff-read JSON are parsed and cross-checked against report metadata; raw runtime output must be retained | PASS — 2 additional file-payload regression tests; `--evidence-root` required for file verification | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Seedance ModelArk real-face reference and Draft mode constraints | PASS — adapter docs + model capability schema; S04/S05 static regression specs | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Kling audio input capability separation | PASS — voice-profile reference, background-music upload, and sound-effect upload are distinct M04 capabilities; K09/K10 static regression specs | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Kling reference asset preflight CLI | PASS — compatibility-report JSON Schema, verified per-asset capability support, duplicate IDs, video duration, and declared asset quotas; 17 dedicated unit tests including CLI PASS/BLOCKED paths | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Continuity engine, merger, and routing tests | PASS | Run #1525 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1525 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Complete unit/artifact suite | PASS — 454 tests | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1525](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48739260022) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1525 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; 1.192 seconds; synthetic structured data | Run #1525 |
 
-Detailed evidence: [Acceptance Record — Run 1520](acceptance-record-2026-12-11-run-1520.md).
+Detailed evidence: [Acceptance Record — Run 1525](acceptance-record-2026-12-11-run-1525.md).
 
 ## Partially implemented
 
