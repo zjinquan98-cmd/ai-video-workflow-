@@ -523,18 +523,19 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             and bool(route.get("model_version"))
             and route.get("interface") != "unknown"
         )
-        if any(
+        if (
+            data.get("verification_scope") == "not_checked"
+            or not route_identity_verified
+        ):
+            expected_overall = "UNKNOWN"
+        elif any(
             item.get("status") == "UNSUPPORTED" and item.get("evidence_status") == "verified"
             for item in required
         ):
             expected_overall = "BLOCKED"
-        elif (
-            data.get("verification_scope") == "not_checked"
-            or not route_identity_verified
-            or any(
-                item.get("status") == "UNKNOWN" or item.get("evidence_status") != "verified"
-                for item in required
-            )
+        elif any(
+            item.get("status") == "UNKNOWN" or item.get("evidence_status") != "verified"
+            for item in required
         ):
             expected_overall = "UNKNOWN"
         elif any(item.get("status") == "CONDITIONAL" for item in required) or adaptations:

@@ -127,6 +127,21 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         self.assertEqual(validate("model_compatibility_report", data), [])
 
+    def test_unknown_model_version_cannot_support_a_blocked_route_claim(self):
+        data = {
+            "project_id": "p", "report_id": "r13",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "keyframes", "capability": "first_last_frame",
+                "status": "UNSUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs/flash-limit"]
+            }],
+            "overall_status": "BLOCKED"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+
     def test_unknown_model_version_cannot_be_declared_ready(self):
         data = {
             "project_id": "p", "report_id": "r11",
@@ -210,7 +225,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
     def test_verified_unsupported_required_capability_is_a_valid_blocker(self):
         data = {
             "project_id": "p", "report_id": "r8",
-            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "verified", "model_version": "4.0"},
             "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
             "requirements": [{
                 "requirement_id": "keyframes", "capability": "first_last_frame",
