@@ -109,6 +109,10 @@ def validate_m07_bundle(
         retest = defect.get("retest")
         if retest:
             require_evidence(retest.get("evidence_refs", []), f"defect retest {defect['defect_id']}")
+            if retest["test_id"] not in test_ids:
+                errors.append(
+                    f"defect {defect['defect_id']} retest references unknown test ID {retest['test_id']!r}"
+                )
 
     dispositions = {item["defect_id"]: item for item in release_decision["defect_dispositions"]}
     if set(dispositions) != set(defect_by_id):
