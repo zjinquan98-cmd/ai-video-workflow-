@@ -194,10 +194,14 @@
         "properties": {
           "technical_qc_status": {
             "const": "PASS"
+          },
+          "duration_match_status": {
+            "const": "MATCH"
           }
         },
         "required": [
-          "technical_qc_status"
+          "technical_qc_status",
+          "duration_match_status"
         ]
       },
       "then": {
