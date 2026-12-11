@@ -348,6 +348,40 @@
               "minimum": 0
             }
           }
+        },
+        "sync_reference_set_handoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reference_set_id",
+            "version",
+            "matched_marker_count"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "PASS",
+                "NOT_PROVIDED"
+              ]
+            },
+            "reference_set_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "matched_marker_count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
