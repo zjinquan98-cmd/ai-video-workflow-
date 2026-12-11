@@ -142,6 +142,16 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(mismatch_bundle["download_report_duration_status"], "MISMATCH")
         self.assertEqual(mismatch_bundle["status"], "TECHNICAL_REVIEW_REQUIRED")
 
+        # A clean technical QC result must still be review-required when duration evidence mismatches.
+        from tools.validate_artifact import validate as validate_artifact
+        clean_qc_duration_mismatch = dict(mismatch_bundle)
+        clean_qc_duration_mismatch["technical_qc_status"] = "PASS"
+        clean_qc_duration_mismatch["status"] = "TECHNICAL_REVIEW_REQUIRED"
+        self.assertFalse(
+            validate_artifact("kling_video_acceptance_bundle", clean_qc_duration_mismatch),
+            "duration mismatch must not conflict with the schema's clean-QC conditional",
+        )
+
     def test_frame_sampler_extracts_hash_addressed_review_frame(self):
         plan_path = self.directory / "frame-plan.json"
         output_dir = self.directory / "frame-evidence"
