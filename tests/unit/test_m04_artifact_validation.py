@@ -160,6 +160,40 @@ class M04ArtifactValidationTests(unittest.TestCase):
         self.assertTrue(any("requires at least one explicit adaptation" in error for error in errors))
         self.assertTrue(any("needs an intent-preserving adaptation" in error for error in errors))
 
+    def test_unknown_required_capability_cannot_be_hidden_by_unrelated_adaptation(self):
+        data = {
+            "project_id": "p", "report_id": "r5",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "lip-sync", "capability": "lip_sync", "status": "UNKNOWN",
+                "criticality": "required", "evidence_status": "not_verified"
+            }],
+            "adaptations": [{
+                "requirement_id": "optional-camera", "decision": "post_produce",
+                "preserves_intent": True
+            }],
+            "overall_status": "READY_WITH_ADAPTATIONS"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+
+    def test_unsupported_required_capability_takes_precedence_over_unknown(self):
+        data = {
+            "project_id": "p", "report_id": "r6",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [
+                {"requirement_id": "keyframes", "capability": "first_last_frame", "status": "UNSUPPORTED",
+                 "criticality": "required", "evidence_status": "verified", "evidence_refs": ["guide#flash"]},
+                {"requirement_id": "lip-sync", "capability": "lip_sync", "status": "UNKNOWN",
+                 "criticality": "required", "evidence_status": "not_verified"}
+            ],
+            "overall_status": "UNKNOWN"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("overall_status must be BLOCKED" in error for error in errors))
+
     def test_unknown_required_capability_is_not_ready(self):
         data = {
             "project_id": "p", "report_id": "r2",
