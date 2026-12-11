@@ -264,5 +264,78 @@
       "No listening, speech intelligibility, dialogue/music balance, clipping audition, or normalization was performed.",
       "The reported peak field is the ebur128 filter's window peak in dBFS, not a separately certified delivery true-peak compliance result."
     ]
+  },
+  "one_second_audio_scan": {
+    "method": "Independent 1-second FFmpeg ebur128=peak=true windows, source audio stream 0:a:0, seek to integer second. 65 windows total: 5 for IN-005 and 60 for IN-008. Short-window integrated loudness is highly sensitive to sparse/transient content and must not be treated as programme loudness or silence detection.",
+    "in_005": {
+      "minimum": {
+        "start_seconds": 0,
+        "end_seconds": 1,
+        "integrated_lufs": -36.8
+      },
+      "maximum": {
+        "start_seconds": 1,
+        "end_seconds": 2,
+        "integrated_lufs": -23
+      },
+      "other_high_window": {
+        "start_seconds": 3,
+        "end_seconds": 4,
+        "integrated_lufs": -24.4
+      },
+      "interpretation": "The 5-second asset alternates between much quieter and louder 1-second windows. The two-window 2.5-second averages conceal this intra-clip variation. This is a localization clue only; no sound-source classification."
+    },
+    "in_008": {
+      "minimum": {
+        "start_seconds": 24,
+        "end_seconds": 25,
+        "integrated_lufs": -49
+      },
+      "maximum": {
+        "start_seconds": 56,
+        "end_seconds": 57,
+        "integrated_lufs": -18.5
+      },
+      "windows_at_or_below_minus_40_lufs": [
+        7,
+        11,
+        15,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        27,
+        30,
+        33,
+        38,
+        39,
+        40,
+        41,
+        44,
+        48,
+        52
+      ],
+      "windows_at_or_above_minus_25_lufs": [
+        34,
+        35,
+        37,
+        46,
+        47,
+        50,
+        53,
+        55,
+        56,
+        57,
+        58
+      ],
+      "interpretation": "The 1-second scan confirms several very low-level windows and brief louder windows, with the deepest low around 24–25 s and the loudest around 56–57 s. Low-level windows cluster near portions of the previously observed 20–30 s and 38–45 s regions, but there are also isolated dips elsewhere. A one-second window can contain intentional pauses, ambience, or transients; it cannot establish missing dialogue or a mix defect."
+    },
+    "limitations": [
+      "No speech/music/ambience source separation or audio event classification.",
+      "No listening or human judgement; no silence/voice activity detection was used.",
+      "One-second EBU R128 integrated loudness values are diagnostic only and are not a delivery compliance metric."
+    ]
   }
 }
