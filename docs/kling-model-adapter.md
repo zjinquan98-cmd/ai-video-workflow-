@@ -79,6 +79,18 @@ The official guide describes Flash as a faster, lower-cost route with:
 
 The guide explicitly lists first/last-frame and multi-keyframe input as unsupported for Flash. Do not route a keyframe-critical, 1080p/4K, or HDR delivery to Flash.
 
+### 2.5 Pre-upload reference asset preflight
+
+Before uploading a reference pack to a supported route, validate the exact route's compatibility report and asset manifest with `tools.model_route_preflight.validate_reference_assets(report, assets)`. The preflight fails closed when route identity or quota evidence is missing, unverified, or not supported.
+
+For Kling 4.0, the report should explicitly carry verified capabilities and units for:
+- `reference_asset_count_limit`: 15 `assets per task`.
+- `video_reference_count_limit`: 5 `video clips per task`, counting reference videos, video elements, and editing clips together.
+- `video_reference_duration_limit`: 30 `seconds per task`.
+- `voice_profile_reference`: 3 `voice profiles per task`.
+
+The manifest uses asset types `image`, `video`, `element`, `video_element`, `video_edit_clip`, `voice_profile`, `background_music`, and `sound_effect`. The preflight rejects unsupported music/effect uploads, duplicate asset IDs, missing video durations, and exceeded quotas. It validates supplied metadata only; it does not upload files or confirm live UI acceptance.
+
 ### 2.4 Video extension status
 
 The Kling 4.0 User Guide labels repeated video extension (up to two minutes) **Coming soon**. Until a live account UI or updated official documentation confirms release, mark video extension as **BLOCKED / not verified for this route**. Do not design a production workflow that depends on this capability.
