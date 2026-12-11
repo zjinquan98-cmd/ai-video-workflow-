@@ -289,7 +289,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "sha256": "e" * 64,
             "captured_at": "2026-12-11T10:00:00Z",
             "event": "skill_invocation", "skill": "story",
-            "invocation_ref": "trace:orphan", "raw_output": "Orphan trace fixture."
+            "invocation_ref": "trace:orphan", "status": "PASS", "raw_output": "Orphan trace fixture."
         })
         self.assertTrue(any("unreferenced evidence_id 'trace:orphan'" in e
                             for e in validate("codex_runtime_acceptance", report)))
