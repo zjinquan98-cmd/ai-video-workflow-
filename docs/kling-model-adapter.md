@@ -96,6 +96,17 @@ The Kling 4.0 User Guide labels repeated video extension (up to two minutes) **C
 9. **Keep settings outside the prompt.** Duration, resolution, aspect ratio, and reference assets should be recorded as task settings when the UI/API exposes them. Do not bury a required output setting in prose and assume it was applied.
 10. **Record adaptation decisions.** If a requested capability is unsupported or unknown, simplify, split the workflow, post-produce, or block; never silently change the creative intent.
 
+### Compatibility report status gate
+
+The M04 `model_compatibility_report` must assess the exact provider/model/interface/version route. Derive its overall status from required capability evidence:
+
+- `BLOCKED`: at least one required capability is verified UNSUPPORTED.
+- `UNKNOWN`: verification has not been performed, or any required capability is UNKNOWN or lacks verified evidence.
+- `READY_WITH_ADAPTATIONS`: no required capability is blocked or unknown, and at least one explicit adaptation is needed. Every required CONDITIONAL capability needs a declared adaptation that preserves intent.
+- `READY`: every required capability is verified SUPPORTED and no adaptation is required.
+
+Every adaptation must reference a declared requirement ID. Do not allow an unrelated adaptation to conceal an unknown required capability, and do not label an unverified unsupported claim as a verified blocker.
+
 ## 4. Interface-specific prompt limits
 
 Do not merge UI and API limits into one universal number.
