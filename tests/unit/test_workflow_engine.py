@@ -103,7 +103,7 @@ def cinematography_envelope(artifact_types=None):
 def video_prompt_envelope(artifact_types=None):
     artifact_types = artifact_types or [
         "video_prompt_package", "timed_shot_instruction",
-        "generation_constraints", "cross_shot_continuity_sequence",
+        "generation_constraints", "model_compatibility_report", "cross_shot_continuity_sequence",
     ]
     envelope = producer_envelope()
     envelope["module_id"] = "M04"
@@ -230,6 +230,16 @@ class WorkflowEngineTests(unittest.TestCase):
         result = self.engine.check_handoff(cinematography_envelope(), "M07")
         self.assertEqual(result["status"], "PASS")
         self.assertIn("shot_spatial_sequence", result["required_artifact_types"])
+
+    def test_video_prompt_to_audio_handoff_requires_capability_report(self):
+        envelope = video_prompt_envelope([
+            "timed_shot_instruction", "generation_constraints"
+        ])
+        with self.assertRaisesRegex(WorkflowError, "model_compatibility_report"):
+            self.engine.check_handoff(envelope, "M05")
+        result = self.engine.check_handoff(video_prompt_envelope(), "M05")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIn("model_compatibility_report", result["required_artifact_types"])
 
     def test_video_prompt_to_editing_handoff_requires_combined_sequence(self):
         envelope = video_prompt_envelope([
