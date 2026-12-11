@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.media_sync_analyzer import (
-    MediaToolError, _fraction_seconds, _stream_timeline, analyze, detect_audio_onset, evaluate_marker, validate_marker_cue_sheet, validate_marker_sync_reference_set, validate_markers,
+    MediaToolError, _fraction_seconds, _stream_timeline, analyze, detect_audio_onset, evaluate_marker, validate_m05_audio_artifact_pair, validate_marker_cue_sheet, validate_marker_sync_reference_set, validate_markers,
 )
 from tools.validate_artifact import semantic_errors, validate
 
@@ -326,6 +326,33 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         marker["expected_offset_seconds"] = 0.03
         with self.assertRaisesRegex(ValueError, "expected_offset_seconds"):
             validate_marker_sync_reference_set(marker_payload, refs)
+
+
+    def test_m05_cue_sheet_and_sync_reference_set_must_describe_same_cue_events(self):
+        cue_sheet = self._audio_cue_sheet()
+        reference = {
+            "project_id": "p1", "scene_id": "sc01", "shot_id": "sh01",
+            "cue_id": "SFX-001", "cue_type": "sound_effect", "source_ref": "asset-sfx-01",
+            "timebase": {"unit": "milliseconds"}, "start_time": 1000, "end_time": 1400,
+            "visual_event_id": "VIS-001",
+            "synchronization": {
+                "offset_convention": "audio_event_time - visual_event_time",
+                "expected_relationship": "audio_follows", "expected_offset": 20,
+                "tolerance": 40, "measurement_unit": "milliseconds"
+            }
+        }
+        reference_set = {
+            "project_id": "p1", "reference_set_id": "refs01",
+            "version": "1.0.0", "references": [reference]
+        }
+        validate_m05_audio_artifact_pair(cue_sheet, reference_set)
+        cue_sheet["cues"][0]["visual_event_id"] = "VIS-OTHER"
+        with self.assertRaisesRegex(ValueError, "visual_event_id differs"):
+            validate_m05_audio_artifact_pair(cue_sheet, reference_set)
+        cue_sheet["cues"][0]["visual_event_id"] = "VIS-001"
+        reference_set["references"][0]["cue_id"] = "OTHER-CUE"
+        with self.assertRaisesRegex(ValueError, "cue IDs differ"):
+            validate_m05_audio_artifact_pair(cue_sheet, reference_set)
 
     def test_marker_ids_must_be_unique(self):
         payload = {"project_id": "p1", "video_asset_id": "v1",
