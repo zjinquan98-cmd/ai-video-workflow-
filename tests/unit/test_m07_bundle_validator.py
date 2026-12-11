@@ -93,7 +93,7 @@ class M07BundleValidatorTests(unittest.TestCase):
     def test_automated_test_execution_evidence_must_match_tested_commit(self):
         self.evidence_bundle["items"][0]["source_commit"] = "f" * 40
         self.assertTrue(any(
-            "execution evidence ci-1 source_commit must match the test report tested_commit" in error
+            "items[0].source_commit must match bundle tested_commit for code-execution evidence" in error
             for error in self.run_bundle()
         ))
 
