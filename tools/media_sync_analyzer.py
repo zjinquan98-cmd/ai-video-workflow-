@@ -16,6 +16,7 @@ import tempfile
 import wave
 from array import array
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,68 @@ def _run(command: list[str], timeout: int = 300) -> subprocess.CompletedProcess[
         raise MediaToolError(f"command timed out after {timeout}s: {command[0]}") from exc
 
 
+def _fraction_seconds(value: Any, time_base: str | None) -> float | None:
+    if value in (None, "N/A", "") or not time_base:
+        return None
+    try:
+        return float(Fraction(str(value)) * Fraction(time_base))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _optional_float(value: Any) -> float | None:
+    if value in (None, "N/A", ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _first_packet_timestamps(video_path: Path, selector: str) -> dict[str, Any]:
+    result = _run([
+        "ffprobe", "-v", "error", "-select_streams", selector,
+        "-read_intervals", "%+#1", "-show_packets",
+        "-show_entries", "packet=pts,dts,pts_time,dts_time,duration,duration_time",
+        "-of", "json", str(video_path),
+    ])
+    if result.returncode != 0:
+        raise MediaToolError(f"ffprobe packet timestamp probe failed for {selector}: {result.stderr.strip()}")
+    try:
+        packets = json.loads(result.stdout).get("packets", [])
+    except json.JSONDecodeError as exc:
+        raise MediaToolError(f"ffprobe returned invalid packet JSON for {selector}") from exc
+    return packets[0] if packets else {}
+
+
+def _stream_timeline(stream: dict[str, Any], first_packet: dict[str, Any]) -> dict[str, Any]:
+    time_base = stream.get("time_base")
+    stream_start_pts = stream.get("start_pts")
+    stream_duration_ts = stream.get("duration_ts")
+    packet_pts = first_packet.get("pts")
+    packet_dts = first_packet.get("dts")
+    packet_duration = first_packet.get("duration")
+    start_seconds = _optional_float(stream.get("start_time"))
+    if start_seconds is None:
+        start_seconds = _fraction_seconds(stream_start_pts, time_base)
+    duration_seconds = _optional_float(stream.get("duration"))
+    if duration_seconds is None:
+        duration_seconds = _fraction_seconds(stream_duration_ts, time_base)
+    return {
+        "time_base": time_base,
+        "stream_start_pts": int(stream_start_pts) if stream_start_pts not in (None, "N/A", "") else None,
+        "stream_start_time_seconds": start_seconds,
+        "first_packet_pts": int(packet_pts) if packet_pts not in (None, "N/A", "") else None,
+        "first_packet_pts_seconds": _optional_float(first_packet.get("pts_time")),
+        "first_packet_dts": int(packet_dts) if packet_dts not in (None, "N/A", "") else None,
+        "first_packet_dts_seconds": _optional_float(first_packet.get("dts_time")),
+        "first_packet_duration_ts": int(packet_duration) if packet_duration not in (None, "N/A", "") else None,
+        "first_packet_duration_seconds": _optional_float(first_packet.get("duration_time")),
+        "stream_duration_ts": int(stream_duration_ts) if stream_duration_ts not in (None, "N/A", "") else None,
+        "stream_duration_seconds": duration_seconds,
+    }
+
+
 def probe_media(video_path: Path) -> dict[str, Any]:
     result = _run([
         "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json",
@@ -64,13 +127,17 @@ def probe_media(video_path: Path) -> dict[str, Any]:
         raise MediaToolError("input has no video stream")
     if not audio_streams:
         raise MediaToolError("input has no audio stream")
+    video_stream = video_streams[0]
+    audio_stream = audio_streams[0]
     fmt = payload.get("format", {})
-    video_duration = video_streams[0].get("duration") or fmt.get("duration")
-    duration_value = (
-        float(video_duration)
-        if video_duration not in (None, "N/A", "")
-        else None
-    )
+    video_timeline = _stream_timeline(video_stream, _first_packet_timestamps(video_path, "v:0"))
+    audio_timeline = _stream_timeline(audio_stream, _first_packet_timestamps(video_path, "a:0"))
+    video_duration = video_timeline["stream_duration_seconds"]
+    if video_duration is None:
+        video_duration = _optional_float(fmt.get("duration"))
+    audio_duration = audio_timeline["stream_duration_seconds"]
+    video_start = video_timeline["stream_start_time_seconds"]
+    audio_start = audio_timeline["stream_start_time_seconds"]
     ffmpeg_version = _run(["ffmpeg", "-version"])
     ffprobe_version = _run(["ffprobe", "-version"])
     return {
@@ -79,20 +146,32 @@ def probe_media(video_path: Path) -> dict[str, Any]:
             "ffprobe": ffprobe_version.stdout.splitlines()[0] if ffprobe_version.stdout else "unknown",
         },
         "container_format": fmt.get("format_name"),
-        "duration_seconds": duration_value,
+        "duration_seconds": video_duration,
         "video": {
-            "codec": video_streams[0].get("codec_name"),
-            "width": video_streams[0].get("width"),
-            "height": video_streams[0].get("height"),
-            "frame_rate": video_streams[0].get("avg_frame_rate"),
-            "time_base": video_streams[0].get("time_base"),
+            "codec": video_stream.get("codec_name"),
+            "width": video_stream.get("width"),
+            "height": video_stream.get("height"),
+            "frame_rate": video_stream.get("avg_frame_rate"),
+            "time_base": video_stream.get("time_base"),
         },
         "audio": {
-            "codec": audio_streams[0].get("codec_name"),
-            "sample_rate_hz": int(audio_streams[0]["sample_rate"])
-            if audio_streams[0].get("sample_rate") else None,
-            "channel_count": audio_streams[0].get("channels"),
-            "time_base": audio_streams[0].get("time_base"),
+            "codec": audio_stream.get("codec_name"),
+            "sample_rate_hz": int(audio_stream["sample_rate"])
+            if audio_stream.get("sample_rate") else None,
+            "channel_count": audio_stream.get("channels"),
+            "time_base": audio_stream.get("time_base"),
+        },
+        "timeline": {
+            "video": video_timeline,
+            "audio": audio_timeline,
+            "av_start_offset_seconds": (
+                round(audio_start - video_start, 9)
+                if audio_start is not None and video_start is not None else None
+            ),
+            "av_duration_delta_seconds": (
+                round(audio_duration - video_duration, 9)
+                if audio_duration is not None and video_duration is not None else None
+            ),
         },
     }
 
