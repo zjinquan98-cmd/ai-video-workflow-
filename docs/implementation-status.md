@@ -5,7 +5,7 @@
 **Latest fully verified CI run:** [Run #1532](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48741060174) — completed successfully on 2026-12-11.  
 **Commit tested by Run #1532:** `23a610593c9405eacab371c9716cb5acf01bbd8d`  
 **Post-verification updates:** documentation-only corrections to this status record have been committed after the tested commit; no CI run is recorded for those follow-up commits.  
-**Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1531; Run #1532 re-ran the complete workflow on the current branch head.
+**Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1531; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
 
