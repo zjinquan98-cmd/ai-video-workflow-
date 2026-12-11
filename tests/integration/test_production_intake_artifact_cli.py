@@ -293,6 +293,27 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     assert_preflight_matches_qc_source(self, changed, qc_report)
 
+    def test_preflight_and_qc_measurement_drift_is_rejected(self):
+        preflight_path = ROOT / "tests/fixtures/production-intake/in-001-kling-asset-preflight.json"
+        qc_path = ROOT / "tests/fixtures/production-intake/in-001-media-technical-qc-report.json"
+        preflight = json.loads(preflight_path.read_text(encoding="utf-8"))
+        qc_report = json.loads(qc_path.read_text(encoding="utf-8"))
+
+        mutations = (
+            ("width", 999),
+            ("height", 999),
+            ("codec", "tampered_codec"),
+            ("container_format", "tampered_container"),
+            ("duration_seconds", 99.0),
+            ("frame_rate", 30.0),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field):
+                changed = json.loads(json.dumps(preflight))
+                changed["metadata"][field] = value
+                with self.assertRaises(AssertionError):
+                    assert_preflight_matches_qc_source(self, changed, qc_report)
+
     def test_real_intake_records_pass_official_validate_artifact_cli(self):
         for schema, relative_path in FIXTURES:
             with self.subTest(schema=schema, artifact=relative_path):
