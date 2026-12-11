@@ -69,6 +69,9 @@ class ModuleContractTests(unittest.TestCase):
             "model_compatibility_report": ("model-compatibility-report.schema.json", {"project_id", "report_id", "target_route", "checked_at", "verification_scope", "requirements", "overall_status"}),
             "dialogue_track_plan": ("dialogue-track-plan.schema.json", {"project_id", "plan_id", "version", "language", "timebase", "source_dialogue_refs", "tracks"}),
             "audio_mix_spec": ("audio-mix-spec.schema.json", {"project_id", "mix_spec_id", "version", "timebase", "stems", "master_bus", "delivery"}),
+            "edit_decision_list": ("edit-decision-list.schema.json", {"project_id", "edl_id", "version", "timebase", "total_duration", "source_asset_refs", "continuity_sequence_ref", "decisions"}),
+            "sync_report": ("edit-sync-report.schema.json", {"project_id", "report_id", "video_asset_id", "audio_asset_id", "video_sha256", "audio_sha256", "timebase", "measurement_method", "results", "overall_status"}),
+            "export_manifest": ("export-manifest.schema.json", {"project_id", "manifest_id", "version", "export_status", "source_asset_refs", "requested_profile", "validation_evidence_refs"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
