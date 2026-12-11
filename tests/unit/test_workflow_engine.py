@@ -854,6 +854,31 @@ class WorkflowEngineTests(unittest.TestCase):
                     "states": [{"state_id": "state-1"}], "events": []
                 }
             }
+            from test_m01_bundle_validator import M01BundleValidatorTests
+            story = M01BundleValidatorTests()
+            story.setUp()
+            story.motivation["project_id"] = "test-project"
+            story.scenes["project_id"] = "test-project"
+            story.constraints["project_id"] = "test-project"
+            upstream_payloads = {
+                "character_motivation_map": story.motivation,
+                "scene_breakdown": story.scenes,
+                "narrative_constraints": story.constraints,
+            }
+            envelope["input_artifacts"] = [
+                {
+                    "artifact_id": payload["map_id"] if artifact_type == "character_motivation_map"
+                    else payload["breakdown_id"] if artifact_type == "scene_breakdown"
+                    else payload["register_id"],
+                    "artifact_type": artifact_type, "version": "1.0.0",
+                    "source_module_id": "M01", "source_task_id": "m01-task",
+                    "content_ref": f"artifacts/{artifact_type}.json",
+                    "media_type": "application/json",
+                }
+                for artifact_type, payload in upstream_payloads.items()
+            ]
+            for artifact_type, payload in upstream_payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             for artifact_type, payload in payloads.items():
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
