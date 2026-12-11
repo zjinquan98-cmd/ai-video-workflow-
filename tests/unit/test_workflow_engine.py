@@ -293,7 +293,7 @@ class WorkflowEngineTests(unittest.TestCase):
             audio_envelope(), "M04", context={"native_audio_generation": True}
         )
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(result["required_artifact_types"], ["dialogue_track_plan", "audio_cue_sheet"])
+        self.assertEqual(result["required_artifact_types"], ["audio_cue_sheet", "dialogue_track_plan"])
         self.assertEqual(result["conditions_satisfied"], {"native_audio_generation": True})
 
     def test_conditional_audio_handoff_rejects_non_object_context(self):
