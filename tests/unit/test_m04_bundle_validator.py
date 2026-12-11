@@ -2,6 +2,15 @@
 from __future__ import annotations
 
 import unittest
+import contextlib
+import io
+import json
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.render_prompt_package import main as render_prompt_package_main
 
 from tools.m04_bundle_validator import validate_m04_bundle
 
@@ -178,6 +187,54 @@ class M04BundleValidatorTests(unittest.TestCase):
             "limit_value": 4, "limit_unit": "characters"
         })
         self.assertTrue(any("exceeds verified provider prompt limit" in error for error in self.run_bundle()))
+
+    def _run_prompt_renderer(self, root, output_dir):
+        self.package["target"]["adapter_version"] = "1.0.0"
+        inputs = {
+            "prompt-package.json": self.package,
+            "timed-instructions.json": self.timed,
+            "generation-constraints.json": self.constraints,
+            "compatibility-report.json": self.compatibility,
+        }
+        paths = {}
+        for filename, payload in inputs.items():
+            path = root / filename
+            path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            paths[filename] = path
+        argv = [
+            "render_prompt_package",
+            "--prompt-package", str(paths["prompt-package.json"]),
+            "--timed-instructions", str(paths["timed-instructions.json"]),
+            "--generation-constraints", str(paths["generation-constraints.json"]),
+            "--compatibility-report", str(paths["compatibility-report.json"]),
+            "--output-dir", str(output_dir),
+        ]
+        output = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            exit_code = render_prompt_package_main()
+        return exit_code, json.loads(output.getvalue())
+
+    def test_prompt_renderer_cli_exports_only_after_full_m04_bundle_passes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output_dir = root / "export"
+            exit_code, report = self._run_prompt_renderer(root, output_dir)
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual((output_dir / "01-shot-1.txt").read_text(encoding="utf-8"), "Hello\\n")
+            manifest = json.loads((output_dir / "render-manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["shots"][0]["shot_id"], "shot-1")
+
+    def test_prompt_renderer_cli_blocks_unknown_route_without_writing_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output_dir = root / "export"
+            self.package["target"]["model_version_status"] = "unknown"
+            self.compatibility["target_route"]["model_version_status"] = "unknown"
+            exit_code, report = self._run_prompt_renderer(root, output_dir)
+            self.assertEqual(exit_code, 1)
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertFalse(output_dir.exists())
 
     def test_bundle_rejects_project_id_mismatch(self):
         self.timed["project_id"] = "different-project"
