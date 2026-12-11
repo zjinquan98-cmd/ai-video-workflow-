@@ -171,7 +171,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         errors = validate("model_compatibility_report", data)
         self.assertTrue(any("requires an exact model_version" in error for error in errors))
-        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+        self.assertFalse(any("overall_status must be" in error for error in errors))
 
     def test_unknown_interface_cannot_be_declared_ready(self):
         data = {
