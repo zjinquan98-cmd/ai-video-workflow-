@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/kling-task-manifest.schema.json",
+  "title": "Kling 4.0 non-submitting task manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "provider",
+    "model",
+    "interface",
+    "shot_id",
+    "generation_mode",
+    "method",
+    "endpoint_url",
+    "request_body",
+    "submission_status",
+    "authentication_status",
+    "media_acceptance_status",
+    "evidence_refs",
+    "notes"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "provider": {
+      "const": "Kling"
+    },
+    "model": {
+      "const": "Kling 4.0"
+    },
+    "interface": {
+      "const": "developer_api"
+    },
+    "shot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generation_mode": {
+      "enum": [
+        "text_to_video",
+        "image_to_video"
+      ]
+    },
+    "method": {
+      "const": "POST"
+    },
+    "endpoint_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "request_body": {
+      "type": "object"
+    },
+    "submission_status": {
+      "const": "NOT_SUBMITTED"
+    },
+    "authentication_status": {
+      "const": "NOT_CONFIGURED"
+    },
+    "media_acceptance_status": {
+      "const": "NOT_RUN"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "generation_mode": {
+            "const": "text_to_video"
+          }
+        },
+        "required": [
+          "generation_mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "endpoint_url": {
+            "const": "https://api-singapore.klingai.com/text-to-video/kling-4.0"
+          },
+          "request_body": {
+            "required": [
+              "prompt",
+              "settings"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings": {
+                "type": "object",
+                "required": [
+                  "duration",
+                  "resolution"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "generation_mode": {
+            "const": "image_to_video"
+          }
+        },
+        "required": [
+          "generation_mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "endpoint_url": {
+            "const": "https://api-singapore.klingai.com/image-to-video/kling-4.0"
+          },
+          "request_body": {
+            "required": [
+              "contents",
+              "settings"
+            ],
+            "properties": {
+              "contents": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "settings": {
+                "type": "object",
+                "required": [
+                  "duration",
+                  "resolution"
+                ],
+                "not": {
+                  "required": [
+                    "aspect_ratio"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

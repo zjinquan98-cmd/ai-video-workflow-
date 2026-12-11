@@ -77,3 +77,12 @@ The output retains the canonical prompt, adds a provider_prompt and exact Unicod
 ## What is not claimed
 
 A successful compile proves that M04 inputs passed the repository's cross-artifact checks and were formatted using the selected static profile. It does not prove the provider accepts every instruction, that the selected UI exposes all settings, or that the generated result preserves identity, action, camera, sound, or continuity.
+
+
+## Kling 4.0 API task manifest (draft only)
+
+`tools.m04_task_manifest.build_kling_task_manifest` converts one compiled shot into a reviewable Kling 4.0 developer-API request manifest. The first supported task modes are text-to-video and first-frame image-to-video. It requires a matching, verified `developer_api` route and a verified `SUPPORTED` capability record for that exact mode. Duration and resolution must be selected explicitly; optional dynamic range and text-to-video aspect ratio are validated against the current official API documentation. Image-to-video rejects `aspect_ratio` because that endpoint derives output aspect ratio from its first image.
+
+The manifest is not a submission client. It contains no credential, performs no upload or network request, spends no credits, and records `NOT_SUBMITTED`, `NOT_CONFIGURED`, and `NOT_RUN`. Image-to-video requires a provider-accessible HTTPS first-frame URL; the upload workflow is a separate, not-yet-implemented stage. Omni reference, editing, extension, Seedance API payloads, and consumer-app UI automation remain out of scope and fail closed.
+
+Official task references: https://kling.ai/document-api/api/video/4-0/text-to-video and https://kling.ai/document-api/api/usage-guide/kling-4-0.

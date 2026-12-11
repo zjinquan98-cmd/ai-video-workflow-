@@ -14,6 +14,7 @@ from tools.render_prompt_package import main as render_prompt_package_main
 
 from tools.m04_bundle_validator import validate_m04_bundle
 from tools.m04_prompt_compiler import compile_m04_prompts
+from tools.m04_task_manifest import build_kling_task_manifest
 
 
 class M04BundleValidatorTests(unittest.TestCase):
@@ -322,6 +323,70 @@ class M04BundleValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no explicit audio_event_map"):
             compile_m04_prompts(
                 self.package, self.timed, self.constraints, self.compatibility
+            )
+
+    def _build_kling_api_fixture(self, mode="text_to_video"):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.package["shots"][0]["generation_mode"] = mode
+        self.package["generation_mode"] = mode
+        self.compatibility["requirements"] = [{
+            "requirement_id": "mode", "capability": mode,
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/usage-guide/kling-4-0"]
+        }]
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        return compiled
+
+    def test_kling_text_task_manifest_uses_explicit_settings_and_never_submits(self):
+        compiled = self._build_kling_api_fixture()
+        manifest = build_kling_task_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 8, "resolution": "1080p", "aspect_ratio": "9:16", "dynamic_range": "sdr"},
+        )
+        self.assertEqual(manifest["endpoint_url"], "https://api-singapore.klingai.com/text-to-video/kling-4.0")
+        self.assertEqual(manifest["request_body"]["settings"]["duration"], 8)
+        self.assertEqual(manifest["request_body"]["settings"]["aspect_ratio"], "9:16")
+        self.assertEqual(manifest["submission_status"], "NOT_SUBMITTED")
+        self.assertEqual(manifest["authentication_status"], "NOT_CONFIGURED")
+
+    def test_kling_image_task_manifest_omits_unsupported_aspect_ratio(self):
+        compiled = self._build_kling_api_fixture("image_to_video")
+        manifest = build_kling_task_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 5, "resolution": "1080p"},
+            first_frame_url="https://assets.example/first-frame.png",
+        )
+        self.assertEqual(manifest["endpoint_url"], "https://api-singapore.klingai.com/image-to-video/kling-4.0")
+        self.assertNotIn("aspect_ratio", manifest["request_body"]["settings"])
+        self.assertEqual(manifest["request_body"]["contents"][1]["type"], "first_frame")
+
+    def test_kling_task_manifest_blocks_image_aspect_ratio_parameter(self):
+        compiled = self._build_kling_api_fixture("image_to_video")
+        with self.assertRaisesRegex(ValueError, "does not accept settings.aspect_ratio"):
+            build_kling_task_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 5, "resolution": "1080p", "aspect_ratio": "16:9"},
+                first_frame_url="https://assets.example/first-frame.png",
+            )
+
+    def test_kling_task_manifest_blocks_hdr_at_720p(self):
+        compiled = self._build_kling_api_fixture()
+        with self.assertRaisesRegex(ValueError, "HDR is supported only"):
+            build_kling_task_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 5, "resolution": "720p", "dynamic_range": "hdr"},
+            )
+
+    def test_kling_task_manifest_blocks_unverified_capability(self):
+        compiled = self._build_kling_api_fixture()
+        self.compatibility["requirements"][0]["evidence_status"] = "not_verified"
+        with self.assertRaisesRegex(ValueError, "verified SUPPORTED"):
+            build_kling_task_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 5, "resolution": "1080p"},
             )
 
     def test_compiler_blocks_unrecognized_provider_route(self):

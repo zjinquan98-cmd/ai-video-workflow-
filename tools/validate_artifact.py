@@ -53,6 +53,7 @@ SCHEMAS = {
     "timed_shot_instruction": ROOT / "contracts/timed-shot-instruction.schema.json",
     "generation_constraints": ROOT / "contracts/generation-constraints.schema.json",
     "model_compatibility_report": ROOT / "contracts/model-compatibility-report.schema.json",
+    "kling_task_manifest": ROOT / "contracts/kling-task-manifest.schema.json",
     "dialogue_track_plan": ROOT / "contracts/dialogue-track-plan.schema.json",
     "audio_mix_spec": ROOT / "contracts/audio-mix-spec.schema.json",
     "edit_decision_list": ROOT / "contracts/edit-decision-list.schema.json",
