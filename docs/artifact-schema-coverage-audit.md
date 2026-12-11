@@ -65,6 +65,11 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `visual_review_report` → `contracts/visual-review-report.schema.json`
 - `release_gate_report` → `contracts/release-gate-report.schema.json`
 
+- `video_prompt_package` → `contracts/video-prompt-package.schema.json`
+- `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`
+- `generation_constraints` → `contracts/generation-constraints.schema.json`
+- `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`
+
 ## Next schema-engineering priorities
 
 1. Define canonical payload schemas for story causality and dialogue artifacts before adding mappings for M01.
