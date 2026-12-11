@@ -977,13 +977,13 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"cues[{index}] frame boundaries must be integers")
 
     elif schema_name == "sync_reference_set":
-        markers = data.get("markers", [])
-        event_ids = [item.get("event_id") for item in markers if isinstance(item, dict)]
-        cue_ids = [item.get("cue_id") for item in markers if isinstance(item, dict)]
-        if len(event_ids) != len(set(event_ids)):
-            errors.append("event_id values must be unique within a sync reference set")
+        references = data.get("references", [])
+        visual_event_ids = [item.get("visual_event_id") for item in references if isinstance(item, dict)]
+        cue_ids = [item.get("cue_id") for item in references if isinstance(item, dict)]
+        if len(visual_event_ids) != len(set(visual_event_ids)):
+            errors.append("visual_event_id values must be unique within a sync reference set")
         if len(cue_ids) != len(set(cue_ids)):
-            errors.append("each cue_id may have only one primary sync marker")
+            errors.append("each cue_id may have only one primary sync reference")
 
     elif schema_name == "edit_timeline":
         tracks = data.get("tracks", [])
