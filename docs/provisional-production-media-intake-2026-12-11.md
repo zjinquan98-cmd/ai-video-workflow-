@@ -142,3 +142,12 @@ The broad emotional arc is legible in the sampled frames. However, this does not
 ### Review status
 
 These notes are AI-assisted triage only. They do not satisfy the repository's reviewer-authored eight-category visual-review requirement and must not be cited as human approval or a PASS release gate.
+
+
+### IN-001 — elderly man / tabletop device
+
+The 0.5-second contact sheet supports a single elderly male subject moving from standing to seated and then interacting with a small dark tabletop device. Later close samples show a light rectangular object near his hands. The sample set does not establish whether the dark device and light rectangular object are the same object, a second prop, or a cut-driven change in shot scale. No definite identity or prop-continuity failure is established from these samples alone. Mark the device identity/hand-to-prop interaction for reviewer attention.
+
+### IN-005 — counter conversation / bottles
+
+The 0.25-second samples show a stable two-person counter composition and a consistent arrangement of two visible blue-capped bottles across the sampled sequence. No definite bottle count/position discontinuity is apparent in the sampled frames. This does not validate dialogue, mouth articulation, lip-sync, hand-object contact at unsampled frames, or the full-resolution temporal transition between samples.
