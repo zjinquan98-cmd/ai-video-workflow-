@@ -118,5 +118,57 @@ class VoiceIdentitySpecValidationTests(unittest.TestCase):
         self.assertTrue(any("reference_basis" in e for e in validate("voice_identity_spec", self.valid)))
 
 
+
+class PropStateLedgerValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "ledger_id": "props-1", "version": "1.0.0",
+            "props": [{
+                "prop_id": "key-1", "canonical_name": "Brass house key",
+                "description": "A worn brass key with a blue thread tied through its bow",
+                "category": "handheld", "initial_state": "on kitchen counter",
+                "initial_location": "kitchen counter, frame left",
+                "custodian_character_ids": ["character-1"],
+                "state_transitions": [
+                    {
+                        "transition_id": "transfer-1", "sequence": 1,
+                        "from_state": "on kitchen counter", "to_state": "held in right hand",
+                        "cause": "Character picks up the key", "actor_character_ids": ["character-1"],
+                        "location_after": "character-1 right hand",
+                        "transfer_to_character_id": "character-1", "evidence_ref": "story/props.md#1",
+                    },
+                    {
+                        "transition_id": "drop-1", "sequence": 2,
+                        "from_state": "held in right hand", "to_state": "on floor beside doorway",
+                        "cause": "Character drops the key while opening the door",
+                        "actor_character_ids": ["character-1"], "location_after": "floor beside doorway",
+                        "evidence_ref": "story/props.md#2",
+                    },
+                ],
+                "continuity_anchors": ["blue thread", "worn brass finish"],
+                "evidence_ref": "story/props.md",
+            }],
+        }
+
+    def test_valid_prop_state_ledger_passes(self):
+        self.assertEqual(validate("prop_state_ledger", self.valid), [])
+
+    def test_prop_ids_must_be_unique(self):
+        self.valid["props"].append(dict(self.valid["props"][0]))
+        self.assertTrue(any("prop_id values must be unique" in e for e in validate("prop_state_ledger", self.valid)))
+
+    def test_transition_chain_must_match_previous_state(self):
+        self.valid["props"][0]["state_transitions"][1]["from_state"] = "inside coat pocket"
+        self.assertTrue(any("from_state must match the preceding state" in e for e in validate("prop_state_ledger", self.valid)))
+
+    def test_transition_sequence_must_be_contiguous(self):
+        self.valid["props"][0]["state_transitions"][1]["sequence"] = 3
+        self.assertTrue(any("contiguous from 1" in e for e in validate("prop_state_ledger", self.valid)))
+
+    def test_transition_must_change_state(self):
+        self.valid["props"][0]["state_transitions"][0]["to_state"] = "on kitchen counter"
+        self.assertTrue(any("must change the prop state" in e for e in validate("prop_state_ledger", self.valid)))
+
+
 if __name__ == "__main__":
     unittest.main()
