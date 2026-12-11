@@ -148,8 +148,15 @@ def validate_m07_bundle(
     }
     for asset in release_decision["candidate_asset_refs"]:
         expected_type = ASSET_EVIDENCE_TYPES.get(asset["asset_type"])
-        if expected_type and (asset["asset_id"], asset["sha256"], expected_type) not in candidate_evidence:
-            errors.append(f"candidate asset {asset['asset_id']} lacks matching content-addressed {expected_type} evidence")
+        if expected_type is None:
+            errors.append(
+                f"candidate asset {asset['asset_id']} has unsupported asset_type {asset['asset_type']!r}; "
+                f"supported types: {', '.join(sorted(ASSET_EVIDENCE_TYPES))}"
+            )
+        elif (asset["asset_id"], asset["sha256"], expected_type) not in candidate_evidence:
+            errors.append(
+                f"candidate asset {asset['asset_id']} lacks matching content-addressed {expected_type} evidence"
+            )
 
     for item in evidence_bundle["items"]:
         related_tests = set(item.get("related_test_ids", [])) - test_ids
