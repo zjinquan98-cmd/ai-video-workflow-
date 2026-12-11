@@ -124,7 +124,7 @@ def validate_m05_bundle(
                     errors.append(f"dialogue line {line_id} references unknown timed shot {shot_id!r}")
 
     cue_by_id: dict[str, dict[str, Any]] = {}
-    cue_unit = None
+    covered_dialogue_lines: set[str] = set()
     for index, cue in enumerate(audio_cues):
         cue_id = cue["cue_id"]
         if cue_id in cue_by_id:
@@ -146,6 +146,15 @@ def validate_m05_bundle(
                     errors.append(f"dialogue cue {cue_id} speaker_id differs from its dialogue track")
                 if cue.get("dialogue_text") != line["exact_text"]:
                     errors.append(f"dialogue cue {cue_id} text differs from its approved dialogue line")
+                else:
+                    covered_dialogue_lines.add(cue["source_ref"])
+                line_start = _seconds(line["start"], plan_unit, plan_fps)
+                line_end = _seconds(line["end"], plan_unit, plan_fps)
+                if abs(start - line_start) > 1e-3 or abs(end - line_end) > 1e-3:
+                    errors.append(f"dialogue cue {cue_id} timing does not match its dialogue track line")
+    missing_dialogue_cues = sorted(set(line_map) - covered_dialogue_lines)
+    if missing_dialogue_cues:
+        errors.append("dialogue lines missing corresponding dialogue cues: " + ", ".join(missing_dialogue_cues))
 
     sync_ids: set[str] = set()
     for index, cue in enumerate(sync_references):
