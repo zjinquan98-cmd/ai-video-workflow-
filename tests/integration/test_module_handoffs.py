@@ -957,6 +957,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             release_path.write_text(json.dumps(invalid_release), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "does not match supplied M06 edited_video bytes"):
                 engine._validate_artifact_contents(m07_envelope)
+            invalid_type_release = json.loads(json.dumps(valid_release))
+            invalid_type_release["candidate_asset_refs"][0]["asset_type"] = "audio_mix"
+            release_path.write_text(json.dumps(invalid_type_release), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "asset_type must be edited_video"):
+                engine._validate_artifact_contents(m07_envelope)
             release_path.write_text(json.dumps(valid_release), encoding="utf-8")
 
             tampered = json.loads(json.dumps(m07_envelope))
