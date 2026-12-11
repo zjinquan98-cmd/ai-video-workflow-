@@ -721,6 +721,8 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir.mkdir()
             envelope = module_envelope("M07", ["test_report", "defect_record", "evidence_bundle", "release_decision"])
             envelope["project_id"] = "p"
+            # Exercise the isolated M07 evidence graph; production envelopes must include all upstream inputs.
+            envelope.pop("input_artifacts", None)
             payloads = {
                 "test_report": fixture.test_report,
                 "defect_record": fixture.defect,
@@ -755,6 +757,8 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir.mkdir()
             envelope = module_envelope("M07", ["test_report", "defect_record", "evidence_bundle", "release_decision"])
             envelope["project_id"] = "p"
+            # Exercise the isolated M07 evidence graph; production envelopes must include all upstream inputs.
+            envelope.pop("input_artifacts", None)
             payloads = {
                 "test_report": fixture.test_report,
                 "defect_record": fixture.defect,
