@@ -63,6 +63,17 @@ class M05ArtifactValidationTests(unittest.TestCase):
         errors = validate("dialogue_track_plan", data)
         self.assertTrue(any("frame boundaries must be integers" in error for error in errors))
 
+    def test_overlapping_dialogue_lines_require_shared_overlap_group(self):
+        data = self.dialogue()
+        second = dict(data["tracks"][0]["lines"][0])
+        second.update({"line_id": "line-2", "start": 0.8, "end": 1.5})
+        data["tracks"][0]["lines"].append(second)
+        errors = validate("dialogue_track_plan", data)
+        self.assertTrue(any("without a shared overlap_group" in error for error in errors))
+        data["tracks"][0]["lines"][0]["overlap_group"] = "overlap-1"
+        data["tracks"][0]["lines"][1]["overlap_group"] = "overlap-1"
+        self.assertFalse(any("without a shared overlap_group" in error for error in validate("dialogue_track_plan", data)))
+
     def test_empty_dialogue_text_must_be_explicitly_nonverbal(self):
         data = self.dialogue()
         data["tracks"][0]["lines"][0]["exact_text"] = ""
