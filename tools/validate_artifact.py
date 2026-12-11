@@ -40,6 +40,7 @@ SCHEMAS = {
     "narrative_constraints": ROOT / "contracts/narrative-constraints.schema.json",
     "character_bible": ROOT / "contracts/character-bible.schema.json",
     "voice_identity_spec": ROOT / "contracts/voice-identity-spec.schema.json",
+    "prop_state_ledger": ROOT / "contracts/prop-state-ledger.schema.json",
 }
 
 
@@ -276,6 +277,42 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"voices[{index}] consistency_anchors must be unique")
             if not voice.get("reference_basis", "").strip():
                 errors.append(f"voices[{index}] must explain the basis for this voice identity")
+
+    elif schema_name == "prop_state_ledger":
+        props = data.get("props", [])
+        prop_ids = [item.get("prop_id") for item in props if isinstance(item, dict)]
+        if len(prop_ids) != len(set(prop_ids)):
+            errors.append("prop_id values must be unique")
+        for prop_index, prop in enumerate(props):
+            if not isinstance(prop, dict):
+                continue
+            transitions = prop.get("state_transitions", [])
+            transition_ids = [item.get("transition_id") for item in transitions if isinstance(item, dict)]
+            sequences = [item.get("sequence") for item in transitions if isinstance(item, dict)]
+            if len(transition_ids) != len(set(transition_ids)):
+                errors.append(f"props[{prop_index}] transition_id values must be unique")
+            if len(sequences) != len(set(sequences)):
+                errors.append(f"props[{prop_index}] transition sequence values must be unique")
+            if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+                errors.append(f"props[{prop_index}] transition sequence must be contiguous from 1")
+            previous_state = prop.get("initial_state")
+            for transition_index, transition in enumerate(transitions):
+                if not isinstance(transition, dict):
+                    continue
+                if transition.get("from_state") != previous_state:
+                    errors.append(
+                        f"props[{prop_index}].state_transitions[{transition_index}] "
+                        "from_state must match the preceding state"
+                    )
+                if transition.get("to_state") == transition.get("from_state"):
+                    errors.append(
+                        f"props[{prop_index}].state_transitions[{transition_index}] "
+                        "must change the prop state"
+                    )
+                previous_state = transition.get("to_state")
+            anchors = prop.get("continuity_anchors", [])
+            if len(anchors) != len(set(anchors)):
+                errors.append(f"props[{prop_index}] continuity_anchors must be unique")
 
     elif schema_name == "audio_cue":
         start, end = data.get("start_time"), data.get("end_time")
