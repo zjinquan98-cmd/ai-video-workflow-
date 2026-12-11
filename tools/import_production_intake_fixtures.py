@@ -121,6 +121,8 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         self.assertEqual(len(plans), 10)
         self.assertEqual(len(manifests), 10)
         self.assertEqual(set(plans), set(manifests))
+        self.assertEqual(sum(len(p["samples"]) for p in plans.values()), 209)
+        self.assertEqual(sum(len(p["samples"]) for p in manifests.values()), 209)
         for asset_id, plan in plans.items():
             manifest = manifests[asset_id]
             with self.subTest(asset_id=asset_id):
