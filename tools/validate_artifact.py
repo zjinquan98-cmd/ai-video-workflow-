@@ -56,6 +56,7 @@ SCHEMAS = {
     "kling_task_manifest": ROOT / "contracts/kling-task-manifest.schema.json",
     "kling_omni_manifest": ROOT / "contracts/kling-omni-manifest.schema.json",
     "kling_asset_preflight": ROOT / "contracts/kling-asset-preflight.schema.json",
+    "kling_asset_delivery": ROOT / "contracts/kling-asset-delivery.schema.json",
     "dialogue_track_plan": ROOT / "contracts/dialogue-track-plan.schema.json",
     "audio_mix_spec": ROOT / "contracts/audio-mix-spec.schema.json",
     "edit_decision_list": ROOT / "contracts/edit-decision-list.schema.json",

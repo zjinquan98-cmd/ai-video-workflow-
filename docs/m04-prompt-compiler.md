@@ -107,3 +107,19 @@ For Kling Omni, video character Elements require an existing Element ID, a decla
 
 
 When a local `kling_asset_preflight` report is supplied on an image/video asset mapping, the Omni builder validates that report, requires its internal asset ID and kind to match, requires metadata to match exactly, and checks the SHA-256 copied into the mapping. It carries the hash, filename, provider URL and explicit local-only verification boundary into the manifest's `asset_evidence` array. This binds the request draft to the inspected source file, but does not prove that the URL serves the same bytes; a provider upload receipt or independent remote-content verification is still required for that.
+
+
+## Remote asset byte verification (download only; no upload)
+
+After hosting a preflighted file at a public HTTPS URL, verify that the URL serves the exact same bytes:
+
+```bash
+python -m tools.m04_asset_delivery \
+  --preflight-report ./build/character-ref-01.preflight.json \
+  --url 'https://cdn.example.com/character-ref-01.jpg' \
+  --output ./build/character-ref-01.delivery.json
+```
+
+The verifier performs a full HTTPS GET, pins the resolved public IP for the request, rejects private/reserved DNS destinations, embedded URL credentials, non-443 ports, redirects and non-200 responses, enforces the preflighted byte length, checks the returned Content-Type, and recomputes SHA-256 over the downloaded bytes. It does not upload files. It does not use proxy environment settings. The CDN must serve the correct MIME type and the complete object without redirects.
+
+A successful report means only that the public URL served byte-for-byte identical content at verification time. It explicitly keeps `provider_acceptance_status=NOT_VERIFIED`; it does not prove Kling has ingested or accepted the asset. The URL can later change or expire, so rerun verification before task submission.
