@@ -199,8 +199,16 @@ class WorkflowEngine:
                     raise WorkflowError(f"artifact {artifact_id} sha256 does not match content_ref bytes")
             schema_path = schema_paths.get(artifact["artifact_type"])
             media_type = artifact.get("media_type", "").lower()
-            is_json = bool(schema_path) or media_type == "application/json" or media_type.endswith("+json") or candidate.suffix.lower() == ".json"
             is_text = media_type.startswith("text/") or candidate.suffix.lower() in {".txt", ".md", ".yaml", ".yml", ".csv"}
+            # An explicit text media type takes precedence over a catalog schema mapping:
+            # some deliverables (for example, creator-facing Markdown notes) are text artifacts,
+            # not JSON instances of the machine-readable contract.
+            is_json = (
+                media_type == "application/json"
+                or media_type.endswith("+json")
+                or candidate.suffix.lower() == ".json"
+                or (bool(schema_path) and not is_text)
+            )
             if not is_json and is_text:
                 try:
                     text_payload = candidate.read_text(encoding="utf-8")
