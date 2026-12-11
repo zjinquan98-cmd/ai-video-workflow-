@@ -54,8 +54,11 @@ def validate_m07_bundle(
         errors.append("test report tested_commit must match evidence bundle tested_commit")
     if release_decision["evidence_bundle_ref"] != evidence_bundle["bundle_id"]:
         errors.append("release decision evidence_bundle_ref must identify the supplied evidence bundle")
-    if test_report["report_id"] not in release_decision["test_report_refs"]:
-        errors.append("release decision must reference the supplied test report")
+    supplied_test_report_refs = set(release_decision["test_report_refs"])
+    if supplied_test_report_refs != {test_report["report_id"]}:
+        errors.append(
+            "release decision test_report_refs must identify exactly the supplied test report"
+        )
 
     defect_by_id: dict[str, dict[str, Any]] = {}
     for index, defect in enumerate(defects):
