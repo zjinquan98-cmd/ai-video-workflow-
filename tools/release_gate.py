@@ -188,6 +188,8 @@ def evaluate_kling_acceptance_bundle(
         and bundle.get("technical_qc_status") == technical_qc.get("status")
         and download_report.get("sha256") == actual_hash
         and download_report.get("local_file_name") == video_path.name
+        and Path(download_report.get("local_path", "")).expanduser().resolve() == video_path.resolve()
+        and download_report.get("container_format") == technical_qc.get("media", {}).get("container_format")
         and download_report.get("size_bytes") == video_path.stat().st_size
     )
     evidence = bundle.get("evidence", {})
@@ -220,7 +222,7 @@ def evaluate_kling_acceptance_bundle(
     duration_values_match = numeric_durations and max(durations) - min(durations) <= 0.25
     duration_ok = all(value == "MATCH" for value in duration_states) and duration_values_match
     if not identity_ok:
-        return "FAIL", "Kling acceptance bundle does not identify the exact release video, project, asset, frame count, or technical-QC status."
+        return "FAIL", "Kling acceptance bundle/download receipt does not identify the exact release video bytes, local path, container, project, asset, frame count, or technical-QC status."
     if not evidence_ok:
         return "FAIL", "Kling acceptance bundle technical-QC or frame-manifest hashes do not match the release inputs."
     if not duration_ok:
