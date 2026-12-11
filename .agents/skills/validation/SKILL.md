@@ -425,3 +425,19 @@ python -m tools.m06_bundle_validator \
 The bundle gate checks EDL/timeline clip and track parity, source versions and trims, timeline positions, approved shot order, exact video/audio asset IDs and hashes, and export output identity. With `--asset-root`, it safely resolves content references and re-hashes actual media bytes. Omit `--asset-root` only when byte access is genuinely unavailable; record that hash verification is then not performed.
 
 This validator does not render an edit or assess visual quality, intelligibility, lip sync, or creative intent. Those remain separate evidence-backed review tasks.
+
+
+## M03 cinematography bundle acceptance
+
+Before handing M03 outputs to M04, validate the shot-spec collection, camera plan, lighting plan, spatial map, and shot-spatial sequence together:
+
+```bash
+python -m tools.m03_bundle_validator \
+  --shot-specs path/to/shot-specs.json \
+  --camera-plan path/to/camera-plan.json \
+  --lighting-plan path/to/lighting-plan.json \
+  --spatial-map path/to/spatial-continuity-map.json \
+  --shot-spatial-sequence path/to/shot-spatial-sequence.json
+```
+
+The validator requires exact shot order across shot specs, camera plan, and spatial sequence; scene-level lighting and spatial coverage; valid spatial zone adjacency/positions/routes; camera axis and side agreement; and blocking subjects present in the spatial scene map. This validates design artifacts, not generated-video continuity. Rendered media still requires independent frame review.
