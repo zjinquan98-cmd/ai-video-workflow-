@@ -85,6 +85,29 @@ class M06BundleValidatorTests(unittest.TestCase):
             "validation_evidence_refs": ["export/ffprobe.json"]
         }
 
+
+    def add_m05_audio_timeline_clip(self):
+        self.edl["decisions"].append({
+            "decision_id": "decision-audio-1", "sequence": 2, "clip_id": "audio-clip-1",
+            "source_asset_id": "source-audio-1", "source_asset_version": "1.0.0",
+            "scene_id": "scene-1", "shot_id": "shot-1", "track_id": "dialogue-main",
+            "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+            "narrative_purpose": "Place the synchronized dialogue cue.",
+            "audio_behavior": "carry",
+            "transition_in": {"type": "cut", "duration": 0},
+            "transition_out": {"type": "cut", "duration": 0},
+            "continuity_review_status": "PASS",
+        })
+        self.edit_timeline["tracks"].append({
+            "track_id": "dialogue-main", "track_type": "dialogue",
+            "clips": [{
+                "clip_id": "audio-clip-1", "source_asset_id": "source-audio-1",
+                "source_asset_version": "1.0.0", "source_in": 0, "source_out": 5,
+                "timeline_start": 0, "timeline_end": 5,
+                "audio_cue_refs": ["cue-1"], "sync_event_refs": [],
+            }],
+        })
+
     def run_bundle(self, root=None, **kwargs):
         return validate_m06_bundle(
             self.edl, self.edit_timeline, self.continuity,
@@ -175,6 +198,7 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.edl["source_asset_refs"].append(source_ref)
         self.export_manifest["source_asset_refs"].append(dict(source_ref))
         audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        self.add_m05_audio_timeline_clip()
         self.sync_report["results"][0].update({
             "event_id": "phase-1", "cue_id": "cue-1",
             "expected_relationship": "simultaneous", "expected_offset": 0,
@@ -245,6 +269,7 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.edl["source_asset_refs"].append(source_ref)
         self.export_manifest["source_asset_refs"].append(dict(source_ref))
         audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        self.add_m05_audio_timeline_clip()
         self.sync_report["results"][0].update({
             "event_id": "phase-1", "cue_id": "cue-1",
             "expected_relationship": "simultaneous", "expected_offset": 0,
