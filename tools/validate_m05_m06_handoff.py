@@ -74,10 +74,17 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
     if len(cue_ids) != len(set(cue_ids)):
         errors.append("audio_cue_sheet contains duplicate cue_id values")
     cue_id_set = set(cue_ids)
+    cue_source_lines = set()
     for index, cue in enumerate(cues):
         source_line_id = cue.get("source_line_id")
-        if cue.get("cue_type") == "dialogue" and source_line_id and source_line_id not in line_ids:
-            errors.append(f"audio_cue_sheet.cues[{index}] references unknown source_line_id {source_line_id!r}")
+        if cue.get("cue_type") == "dialogue":
+            if not source_line_id:
+                errors.append(f"audio_cue_sheet.cues[{index}] dialogue cue requires source_line_id")
+            elif source_line_id not in line_ids:
+                errors.append(f"audio_cue_sheet.cues[{index}] references unknown source_line_id {source_line_id!r}")
+            cue_source_lines.add(source_line_id)
+    for line_id in sorted(line_ids - cue_source_lines):
+        errors.append(f"dialogue_track_plan line {line_id!r} has no dialogue cue in audio_cue_sheet")
 
     # All cues attached to the edit timeline must resolve to M05 cue IDs.
     timeline_cue_refs: set[str] = set()
@@ -117,6 +124,9 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
 
     # Sync markers are the reviewed visual/audio event contract. The final sync
     # report must report the same event and cue identities, not invented IDs.
+    for index, marker in enumerate(markers):
+        if marker.get("cue_id") not in cue_id_set:
+            errors.append(f"sync_reference_set.markers[{index}] references unknown audio cue {marker.get('cue_id')!r}")
     marker_pairs = {(item.get("event_id"), item.get("cue_id")) for item in markers}
     if len(marker_pairs) != len(markers):
         errors.append("sync_reference_set contains duplicate event_id/cue_id pairs")
