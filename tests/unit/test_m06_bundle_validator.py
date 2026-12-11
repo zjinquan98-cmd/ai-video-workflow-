@@ -210,11 +210,11 @@ class M06BundleValidatorTests(unittest.TestCase):
         }
         audio.audio_cues.append(dict(audio.audio_cues[0]))
         errors = self.run_bundle(**kwargs)
-        self.assertTrue(any("duplicate" in error.lower() and "cue_id" in error.lower() for error in errors), errors)
+        self.assertTrue(any("cue_id" in error.lower() and "unique" in error.lower() for error in errors), errors)
         audio.audio_cues.pop()
         audio.sync_references.append(dict(audio.sync_references[0]))
         errors = self.run_bundle(**kwargs)
-        self.assertTrue(any("duplicate" in error.lower() and "cue_id" in error.lower() for error in errors), errors)
+        self.assertTrue(any("cue_id" in error.lower() and "primary sync reference" in error.lower() for error in errors), errors)
 
     def test_edl_decisions_must_have_unique_contiguous_order(self):
         second = dict(self.edl["decisions"][0])
