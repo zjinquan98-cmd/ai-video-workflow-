@@ -225,3 +225,8 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 ### M07 cross-artifact governance validator
 
 `tools.m07_bundle_validator` joins the M07 test report, evidence bundle, release decision, and all supplied defect records. It checks shared project identity, exact tested commit linkage, report/bundle references, test/defect/evidence references, defect status-to-disposition consistency, candidate media hash representation, and that APPROVE contains only passing tests and mandatory gates. With `--evidence-root`, it resolves evidence content references and re-hashes actual bytes. This is a traceability/hash gate only; it does not execute tests or inspect media.
+
+
+### M05 cross-artifact audio validator
+
+`tools.m05_bundle_validator` validates the dialogue plan against the approved M01 script, M02 voice identity, M04 timed shots, dialogue/sound cues, synchronization references, audio asset manifest, and M05 mix specification. It checks exact dialogue text and speaker ownership, voice-to-character mapping, shot/time references, dialogue cue coverage/timing, sync-event references, and mix stem asset resolution. It is a structured plan-consistency check, not an audio generation, listening, or measured synchronization test.
