@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lighting Plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "plan_id",
+    "version",
+    "setups"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "setups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "setup_id",
+          "scene_id",
+          "key_source",
+          "direction",
+          "quality",
+          "color_temperature",
+          "exposure_intention",
+          "continuity_anchors",
+          "evidence_ref"
+        ],
+        "properties": {
+          "setup_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key_source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "direction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quality": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color_temperature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fill_behavior": {
+            "type": "string"
+          },
+          "practical_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exposure_intention": {
+            "type": "string",
+            "minLength": 1
+          },
+          "continuity_anchors": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "transition_trigger": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
