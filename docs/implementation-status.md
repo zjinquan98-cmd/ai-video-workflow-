@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest fully verified CI run:** [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) — completed successfully on 2026-12-11.  
-**Commit tested by Run #1711:** `c719de8f9cb3c8b4de2c5e89a668aaa74a4cff8f`  
-**Post-verification updates:** documentation-only updates after Run #1711; source and test files are unchanged from the tested commit.  
+**Latest fully verified CI run:** [Run #1715](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48784489562) — completed successfully on 2026-12-11.  
+**Commit tested by Run #1715:** `601df8887797a639da73340dfc59c63930dfe9be`  
+**Post-verification updates:** no source or test changes after the commit tested by Run #1715.  
 **Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1583; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
@@ -81,7 +81,7 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 | Targeted workflow/handoff suite | PASS — 62 tests | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
 | Complete unit/artifact suite | PASS — 559 tests | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
 | Integration suite | PASS — 42 tests, including FFmpeg/FFprobe media-tool tests, M06 external-audio sync, M07 release-gate/Kling acceptance, and M07 governance CLI/evidence-root checks | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, embedded and separate-audio onset alignment, signed offsets, BLOCKED missing/pre-zero events, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, complete M07 release-gate PASS and evidence-tamper FAIL paths, Kling task/download/container/duration checks, and M07 governance approval plus byte-rehash failure | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, embedded and separate-audio onset alignment, signed offsets, BLOCKED missing/pre-zero events, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, complete M07 release-gate PASS and evidence-tamper FAIL paths, Kling task/download/container/duration checks, and M07 governance approval plus byte-rehash failure, including content-addressed edited-video and audio-mix candidate assets | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
 | Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; synthetic structured data | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
 
 Detailed evidence: [Acceptance Record — Run 1531](acceptance-record-2026-12-11-run-1531.md).
