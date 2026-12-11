@@ -243,6 +243,50 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         self.assertEqual(validate("model_compatibility_report", data), [])
 
+    def test_kling_40_voice_profile_reference_is_a_distinct_supported_capability(self):
+        data = {
+            "project_id": "p", "report_id": "kling-40-voice-profile",
+            "target_route": {
+                "provider": "Kling AI", "model_id": "Kling 4.0",
+                "interface": "consumer_app", "model_version_status": "verified",
+                "model_version": "Kling-4.0"
+            },
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "speaker-voice", "capability": "voice_profile_reference",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://kling.ai/quickstart/kling-4-model-user-guide?lang=en"],
+                "limit_value": 3, "limit_unit": "voice profiles per task"
+            }],
+            "overall_status": "READY"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
+    def test_kling_40_music_and_sound_effect_uploads_are_separate_unsupported_capabilities(self):
+        data = {
+            "project_id": "p", "report_id": "kling-40-audio-upload-boundary",
+            "target_route": {
+                "provider": "Kling AI", "model_id": "Kling 4.0",
+                "interface": "consumer_app", "model_version_status": "verified",
+                "model_version": "Kling-4.0"
+            },
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [
+                {
+                    "requirement_id": "music-track-upload", "capability": "background_music_upload",
+                    "status": "UNSUPPORTED", "criticality": "required", "evidence_status": "verified",
+                    "evidence_refs": ["https://kling.ai/quickstart/kling-4-model-user-guide?lang=en"]
+                },
+                {
+                    "requirement_id": "sfx-track-upload", "capability": "sound_effect_upload",
+                    "status": "UNSUPPORTED", "criticality": "required", "evidence_status": "verified",
+                    "evidence_refs": ["https://kling.ai/quickstart/kling-4-model-user-guide?lang=en"]
+                }
+            ],
+            "overall_status": "BLOCKED"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
     def test_compatibility_report_never_calls_unverified_capability_supported(self):
         data = {
             "project_id": "p", "report_id": "r1",
