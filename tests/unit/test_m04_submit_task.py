@@ -64,7 +64,7 @@ class KlingSubmitTests(unittest.TestCase):
             )
         self.assertEqual(report["submission_status"], "ACCEPTED")
         self.assertEqual(report["task_id"], "task-123")
-        self.assertEqual(report["provider_acceptance_status"] if "provider_acceptance_status" in report else "NOT_RECORDED", "NOT_RECORDED")
+        self.assertEqual(report["credits_spent_status"], "UNKNOWN")
         self.assertEqual(opener.calls, 1)
         self.assertEqual(opener.request.get_header("Authorization"), "Bearer secret-not-to-log")
         self.assertNotIn("secret-not-to-log", json.dumps(report))

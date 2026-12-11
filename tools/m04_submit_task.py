@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import ssl
-import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -61,6 +60,8 @@ def submit_kling_task(
     """Perform exactly one POST; never retry ambiguous outcomes."""
     if not confirm_submit or not acknowledge_billing:
         raise KlingSubmissionError("submission requires both confirm_submit and acknowledge_billing")
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 300:
+        raise KlingSubmissionError("timeout_seconds must be an integer from 1 through 300")
     if not isinstance(api_key, str) or not api_key.strip():
         raise KlingSubmissionError("KLING_API_KEY is not configured")
     if manifest_type not in ALLOWED_PATHS:
@@ -81,7 +82,6 @@ def submit_kling_task(
         raise KlingSubmissionError("readiness report contains an unsafe submission state")
 
     endpoint = manifest.get("endpoint_url", "")
-    parsed = urllib.request.urlparse(endpoint) if hasattr(urllib.request, "urlparse") else None
     # Avoid accepting arbitrary hosts or paths even if a future manifest schema is loosened.
     from urllib.parse import urlsplit
     parsed_url = urlsplit(endpoint)
@@ -192,6 +192,7 @@ def main() -> int:
     parser.add_argument("--readiness-report", required=True, type=Path)
     parser.add_argument("--output-report", required=True, type=Path)
     parser.add_argument("--raw-response", required=True, type=Path)
+    parser.add_argument("--overwrite", action="store_true", help="Allow replacing existing report/response files")
     parser.add_argument("--confirm-submit", action="store_true", help="Explicitly authorize one potentially billable task-creation POST")
     parser.add_argument("--acknowledge-billing", action="store_true", help="Acknowledge that task creation may incur charges")
     args = parser.parse_args()
@@ -200,6 +201,14 @@ def main() -> int:
         readiness = json.loads(args.readiness_report.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or not isinstance(readiness, dict):
             raise ValueError("manifest and readiness report roots must be JSON objects")
+        if args.output_report.resolve() in {args.manifest.resolve(), args.readiness_report.resolve()}:
+            raise KlingSubmissionError("output report must differ from manifest and readiness evidence")
+        if args.raw_response.resolve() in {args.manifest.resolve(), args.readiness_report.resolve(), args.output_report.resolve()}:
+            raise KlingSubmissionError("raw response path must differ from all input and report paths")
+        if not args.overwrite and (args.output_report.exists() or args.raw_response.exists()):
+            raise KlingSubmissionError("output report or raw response already exists; use --overwrite to replace")
+        args.output_report.parent.mkdir(parents=True, exist_ok=True)
+        args.raw_response.parent.mkdir(parents=True, exist_ok=True)
         if not args.confirm_submit or not args.acknowledge_billing:
             raise KlingSubmissionError("pass both --confirm-submit and --acknowledge-billing to authorize one POST")
         api_key = os.environ.get("KLING_API_KEY", "")
