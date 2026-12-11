@@ -16,7 +16,9 @@
     "description",
     "affected_refs",
     "reproduction_steps",
-    "evidence_refs"
+    "evidence_refs",
+    "expected_behavior",
+    "actual_behavior"
   ],
   "properties": {
     "project_id": {
