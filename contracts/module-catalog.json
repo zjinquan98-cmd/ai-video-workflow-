@@ -291,6 +291,9 @@
     "generation_constraints": "contracts/generation-constraints.schema.json",
     "model_compatibility_report": "contracts/model-compatibility-report.schema.json",
     "dialogue_track_plan": "contracts/dialogue-track-plan.schema.json",
-    "audio_mix_spec": "contracts/audio-mix-spec.schema.json"
+    "audio_mix_spec": "contracts/audio-mix-spec.schema.json",
+    "edit_decision_list": "contracts/edit-decision-list.schema.json",
+    "sync_report": "contracts/edit-sync-report.schema.json",
+    "export_manifest": "contracts/export-manifest.schema.json"
   }
 }
