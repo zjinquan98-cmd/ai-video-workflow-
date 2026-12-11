@@ -282,6 +282,147 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must originate from M02"):
                 engine._validate_artifact_contents(tampered)
 
+    def test_int_005_m01_m02_m04_inputs_are_reconciled_by_m05_audio_gate(self):
+        import hashlib
+        from test_m04_bundle_validator import M04BundleValidatorTests
+        from test_m05_bundle_validator import M05BundleValidatorTests
+
+        prompt_fixture = M04BundleValidatorTests()
+        prompt_fixture.setUp()
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contracts = root / "contracts"
+            contracts.mkdir()
+            (contracts / "module-catalog.json").write_text(
+                (ROOT / "contracts/module-catalog.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            engine = WorkflowEngine(root=root)
+
+            audio.dialogue_script["project_id"] = "p"
+            audio.voice_identity["project_id"] = "p"
+            audio.timed_shots["project_id"] = "p"
+            audio.dialogue_plan["project_id"] = "p"
+            audio.mix_spec["project_id"] = "p"
+            prompt_fixture.constraints["project_id"] = "p"
+            prompt_fixture.compatibility["project_id"] = "p"
+            self.story.constraints["project_id"] = "p"
+
+            producer_specs = [
+                ("M01", "integration-int005-m01", {
+                    "dialogue_script": audio.dialogue_script,
+                    "narrative_constraints": self.story.constraints,
+                }),
+                ("M02", "integration-int005-m02", {
+                    "voice_identity_spec": audio.voice_identity,
+                }),
+                ("M04", "integration-int005-m04", {
+                    "timed_shot_instruction": audio.timed_shots,
+                    "generation_constraints": prompt_fixture.constraints,
+                    "model_compatibility_report": prompt_fixture.compatibility,
+                }),
+            ]
+            producer_envelopes = []
+            source_records = []
+            for module_id, task_id, payloads in producer_specs:
+                records = []
+                for kind, payload in payloads.items():
+                    artifact_id = {
+                        "dialogue_script": "script-1",
+                        "voice_identity_spec": "voice-spec-1",
+                        "timed_shot_instruction": "timed-shots-1",
+                        "generation_constraints": "generation-constraints-1",
+                        "model_compatibility_report": "compatibility-1",
+                        "narrative_constraints": "narrative-constraints-1",
+                    }[kind]
+                    record = artifact_record(module_id, task_id, kind, artifact_id)
+                    write_payload(root, record, payload)
+                    records.append(record)
+                    source_records.append(record)
+                producer_envelopes.append({
+                    "schema_version": "1.0.0", "project_id": "p",
+                    "task_id": task_id, "module_id": module_id, "status": "PASS",
+                    "contract_version": "1.0.0", "module_version": "1.0.0",
+                    "input_artifacts": [], "artifacts": records,
+                    "decisions": [], "warnings": [], "errors": [],
+                    "validation_results": [{
+                        "check_id": f"{module_id}-INT005",
+                        "status": "PASS", "method": "TOOL_EXECUTION",
+                        "summary": "Fixture producer payloads are schema-valid.",
+                        "evidence_refs": [f"test-output://INT-005/{module_id}"],
+                    }],
+                })
+
+            readiness = engine.check_module_readiness(producer_envelopes, "M05")
+            self.assertEqual(readiness["status"], "PASS")
+            self.assertEqual(readiness["required_producers"], ["M01", "M02", "M04"])
+
+            dialogue_record = next(
+                item for item in source_records if item["artifact_type"] == "dialogue_script"
+            )
+            dialogue_path = root / dialogue_record["content_ref"]
+            dialogue_hash = hashlib.sha256(dialogue_path.read_bytes()).hexdigest()
+            audio.dialogue_plan["source_dialogue_refs"][0].update({
+                "artifact_id": dialogue_record["artifact_id"],
+                "version": dialogue_record["version"],
+                "sha256": dialogue_hash,
+            })
+
+            cue_sheet = {
+                "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": audio.audio_cues,
+            }
+            sync_set = {
+                "project_id": "p", "reference_set_id": "sync-set-1",
+                "version": "1.0.0", "references": audio.sync_references,
+            }
+            m05_payloads = {
+                "dialogue_track_plan": audio.dialogue_plan,
+                "audio_cue_sheet": cue_sheet,
+                "sync_reference_set": sync_set,
+                "audio_mix_spec": audio.mix_spec,
+            }
+            m05_task = "integration-int005-m05"
+            output_records = [
+                artifact_record("M05", m05_task, kind, f"int005-m05-{kind}")
+                for kind in m05_payloads
+            ]
+            audio_bytes = b"fixture-backed audio asset bytes"
+            audio_record = artifact_record("M05", m05_task, "audio_asset", "audio-1")
+            audio_record["content_ref"] = "artifacts/audio-1.wav"
+            audio_record["media_type"] = "audio/wav"
+            audio_path = root / audio_record["content_ref"]
+            audio_path.parent.mkdir(parents=True, exist_ok=True)
+            audio_path.write_bytes(audio_bytes)
+            audio_record["sha256"] = hashlib.sha256(audio_bytes).hexdigest()
+            output_records.append(audio_record)
+            for record, payload in zip(output_records[:-1], m05_payloads.values()):
+                write_payload(root, record, payload)
+
+            input_records = []
+            for record in source_records:
+                item = dict(record)
+                item.pop("title", None)
+                input_records.append(item)
+            m05_envelope = {
+                "project_id": "p", "task_id": m05_task, "module_id": "M05",
+                "input_artifacts": input_records, "artifacts": output_records,
+            }
+            result = engine._validate_artifact_contents(m05_envelope)
+            self.assertEqual(result["m05_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 9)
+
+            tampered = json.loads(json.dumps(m05_envelope))
+            voice_input = next(
+                item for item in tampered["input_artifacts"]
+                if item["artifact_type"] == "voice_identity_spec"
+            )
+            voice_input["source_module_id"] = "M01"
+            with self.assertRaisesRegex(ValueError, "voice_identity_spec must originate from M02"):
+                engine._validate_artifact_contents(tampered)
+
     def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
