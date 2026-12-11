@@ -103,6 +103,73 @@ class M04BundleValidatorTests(unittest.TestCase):
         self.compatibility["overall_status"] = "UNKNOWN"
         self.assertTrue(any("requires verified SUPPORTED capability" in error for error in self.run_bundle()))
 
+    def _configure_mixed_bundle(self):
+        self.package["generation_mode"] = "mixed"
+        self.package["shots"][0]["generation_mode"] = "text_to_video"
+        second_prompt = dict(self.package["shots"][0])
+        second_prompt.update({
+            "shot_id": "shot-2", "sequence": 2,
+            "canonical_prompt": "A visual reference animates.",
+            "provider_prompt": "Animate the supplied image.",
+            "prompt_character_count": len("A visual reference animates."),
+            "provider_prompt_character_count": len("Animate the supplied image."),
+            "generation_mode": "image_to_video",
+        })
+        self.package["shots"].append(second_prompt)
+
+        second_timed = dict(self.timed["shots"][0])
+        second_timed.update({
+            "shot_id": "shot-2", "sequence": 2, "start": 5, "end": 10,
+            "starting_state": "The kitchen is dark.",
+            "ending_state": "The person reaches the table.",
+        })
+        second_timed["action_phases"] = [dict(
+            second_timed["action_phases"][0],
+            phase_id="phase-2", start=5, end=10,
+            action="The person reaches the table.",
+            resulting_state="The person stands by the table.",
+        )]
+        second_timed["camera_timing"] = dict(
+            second_timed["camera_timing"], start=5, end=10
+        )
+        self.timed["shots"].append(second_timed)
+        self.timed["total_duration"] = 10
+
+        self.constraints["shot_ids"].append("shot-2")
+        self.constraints["constraints"][0]["applies_to_shot_ids"].append("shot-2")
+        self.compatibility["requirements"].append({
+            "requirement_id": "mode-image", "capability": "image_to_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://provider.example/docs/image-to-video"],
+        })
+
+    def test_mixed_bundle_requires_and_accepts_each_per_shot_mode(self):
+        self._configure_mixed_bundle()
+        self.assertEqual(self.run_bundle(), [])
+
+    def test_mixed_bundle_blocks_when_one_shot_mode_is_not_verified_supported(self):
+        self._configure_mixed_bundle()
+        image_capability = next(
+            item for item in self.compatibility["requirements"]
+            if item["capability"] == "image_to_video"
+        )
+        image_capability["status"] = "UNKNOWN"
+        image_capability["evidence_status"] = "not_verified"
+        self.compatibility["overall_status"] = "UNKNOWN"
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "image_to_video" in error and "verified SUPPORTED" in error
+            for error in errors
+        ))
+
+    def test_non_mixed_bundle_rejects_conflicting_shot_mode(self):
+        self.package["shots"][0]["generation_mode"] = "image_to_video"
+        self.assertTrue(any(
+            "must match package generation_mode" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_provider_prompt_over_verified_character_limit(self):
         self.compatibility["requirements"].append({
             "requirement_id": "prompt-limit", "capability": "prompt_length_limit",

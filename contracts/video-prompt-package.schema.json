@@ -140,6 +140,9 @@
           "adapter_notes"
         ],
         "properties": {
+          "generation_mode": {
+            "enum": ["text_to_video", "image_to_video", "reference_to_video", "video_edit", "video_extension", "first_last_frame"]
+          },
           "shot_id": {
             "type": "string",
             "minLength": 1
@@ -222,5 +225,20 @@
       "type": "string",
       "minLength": 1
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "generation_mode": { "const": "mixed" } },
+        "required": ["generation_mode"]
+      },
+      "then": {
+        "properties": {
+          "shots": {
+            "items": { "required": ["generation_mode"] }
+          }
+        }
+      }
+    }
+  ]
 }

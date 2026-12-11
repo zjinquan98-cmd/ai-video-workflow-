@@ -103,6 +103,10 @@ The manifest uses asset types `image`, `video`, `element`, `video_element`, `vid
 
 The Kling 4.0 User Guide labels repeated video extension (up to two minutes) **Coming soon**. Until a live account UI or updated official documentation confirms release, mark video extension as **BLOCKED / not verified for this route**. Do not design a production workflow that depends on this capability.
 
+### Mixed-mode packages
+
+A package whose top-level `generation_mode` is `mixed` must declare a concrete task mode on every shot. It must contain at least two distinct per-shot modes, and the compatibility report must contain exactly one verified `SUPPORTED` capability record for each mode used. A single-mode package may optionally repeat its mode on individual shots, but a shot-level mode may not contradict the package-level mode. This prevents mixed packages from bypassing mode-specific route checks.
+
 ## 3. Prompt compilation rules
 
 1. **Lock route and mode.** Identify Kling 4.0 vs Flash, consumer app vs API, and Omni Reference vs Keyframes.

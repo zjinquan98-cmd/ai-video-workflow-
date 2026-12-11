@@ -88,8 +88,26 @@ def validate_m04_bundle(
         errors.append("prompt package source artifact IDs must be unique")
 
     mode = prompt_package["generation_mode"]
-    required_capability = MODE_CAPABILITY.get(mode)
-    if required_capability:
+    if mode == "mixed":
+        shot_modes = [shot.get("generation_mode") for shot in package_shots]
+        distinct_modes = set(shot_modes)
+        if len(distinct_modes) < 2:
+            errors.append("mixed generation mode requires at least two distinct per-shot generation_mode values")
+        required_capabilities = sorted({
+            MODE_CAPABILITY[shot_mode]
+            for shot_mode in shot_modes
+            if shot_mode in MODE_CAPABILITY
+        })
+    else:
+        required_capabilities = [MODE_CAPABILITY[mode]] if mode in MODE_CAPABILITY else []
+        for index, shot in enumerate(package_shots):
+            shot_mode = shot.get("generation_mode")
+            if shot_mode is not None and shot_mode != mode:
+                errors.append(
+                    f"prompt shot {shot['shot_id']} generation_mode must match package generation_mode {mode!r}"
+                )
+
+    for required_capability in required_capabilities:
         matching = [
             item for item in compatibility_report["requirements"]
             if item["capability"] == required_capability
@@ -97,7 +115,9 @@ def validate_m04_bundle(
         if len(matching) != 1:
             errors.append(f"compatibility report must contain exactly one {required_capability} capability record")
         elif matching[0]["status"] != "SUPPORTED" or matching[0]["evidence_status"] != "verified":
-            errors.append(f"generation mode {mode} requires verified SUPPORTED capability {required_capability}")
+            errors.append(
+                f"generation mode {mode} requires verified SUPPORTED capability {required_capability}"
+            )
 
     if compatibility_report["overall_status"] not in {"READY", "READY_WITH_ADAPTATIONS"}:
         errors.append("M04 generation is blocked until compatibility overall_status is READY or READY_WITH_ADAPTATIONS")
