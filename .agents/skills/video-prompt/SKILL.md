@@ -933,7 +933,7 @@ When the target is Kling, identify the exact version and interface before adapti
 
 For Kling 4.0, distinguish Omni Reference from standalone Keyframes: Omni Reference is for mixed image/video/element/voice assets, while Keyframes is image-only and supports up to ten timeline nodes. Do not mix the two entry points. Treat Kling 4.0 Flash as a constrained 720p SDR route; do not route keyframe-critical or 4K/HDR work to Flash. Video extension remains BLOCKED until the exact interface is verified to have released it.
 
-Keep consumer-app prompt syntax and developer-API request syntax separate. A documentation-backed capability is not proof of the user's account access or generated-media quality. All Kling generation regression cases remain NOT RUN until actual outputs are submitted and inspected. Before preparing a reference pack, run `tools.model_route_preflight.validate_reference_assets(report, assets)` against the exact verified compatibility report; it enforces declared asset-type support, voice-profile quota, combined reference quota, and shared video count/duration limits.
+Keep consumer-app prompt syntax and developer-API request syntax separate. A documentation-backed capability is not proof of the user's account access or generated-media quality. All Kling generation regression cases remain NOT RUN until actual outputs are submitted and inspected. Before preparing a reference pack, run `python -m tools.model_route_preflight --compatibility-report <report.json> --asset-manifest <manifest.json>`; the CLI validates the compatibility report schema and enforces declared asset-type support, voice-profile quota, combined reference quota, and shared video count/duration limits.
 
 ## Seedance model adapter
 
