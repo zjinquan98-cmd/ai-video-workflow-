@@ -18,6 +18,8 @@ from tools.m01_bundle_validator import validate_m01_bundle
 from tools.m02_bundle_validator import validate_m02_bundle
 from tools.m03_bundle_validator import validate_m03_bundle
 from tools.m04_bundle_validator import validate_m04_bundle
+from tools.m05_bundle_validator import validate_m05_bundle
+from tools.m06_bundle_validator import validate_m06_bundle
 from tools.m07_bundle_validator import validate_m07_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,6 +148,10 @@ class WorkflowEngine:
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
+        m05_payloads: dict[str, dict[str, Any]] = {}
+        m05_artifact_records: dict[str, dict[str, Any]] = {}
+        m06_payloads: dict[str, dict[str, Any]] = {}
+        m06_artifact_records: dict[str, dict[str, Any]] = {}
         m07_payloads: dict[str, dict[str, Any]] = {}
         m07_defects: list[dict[str, Any]] = []
         root = self.root.resolve()
@@ -154,7 +160,12 @@ class WorkflowEngine:
             Path(schema_path).name: schema_name
             for schema_name, schema_path in SCHEMAS.items()
         }
-        for artifact in envelope.get("artifacts", []):
+        artifact_records = list(envelope.get("artifacts", []))
+        if envelope.get("module_id") in {"M05", "M06"}:
+            # M05/M06 acceptance is cross-module: include immutable upstream
+            # input references as well as this module's outputs.
+            artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
+        for artifact in artifact_records:
             artifact_id = artifact["artifact_id"]
             raw_ref = artifact["content_ref"]
             relative = Path(raw_ref)
@@ -192,6 +203,14 @@ class WorkflowEngine:
                 or candidate.suffix.lower() == ".json"
                 or (bool(schema_path) and not is_text)
             )
+            if envelope.get("module_id") == "M05":
+                m05_artifact_records[artifact["artifact_type"]] = {
+                    **artifact, "_candidate_path": candidate, "_sha256": expected_hash
+                }
+            if envelope.get("module_id") == "M06":
+                m06_artifact_records[artifact["artifact_type"]] = {
+                    **artifact, "_candidate_path": candidate, "_sha256": expected_hash
+                }
             if not is_json and is_text:
                 try:
                     text_payload = candidate.read_text(encoding="utf-8")
@@ -260,6 +279,16 @@ class WorkflowEngine:
                     "generation_constraints", "model_compatibility_report",
                 }:
                     m04_payloads[artifact["artifact_type"]] = payload
+                if envelope.get("module_id") == "M05" and artifact["artifact_type"] in {
+                    "dialogue_script", "voice_identity_spec", "timed_shot_instruction",
+                    "dialogue_track_plan", "audio_cue_sheet", "sync_reference_set", "audio_mix_spec",
+                }:
+                    m05_payloads[artifact["artifact_type"]] = payload
+                if envelope.get("module_id") == "M06" and artifact["artifact_type"] in {
+                    "edit_decision_list", "edit_timeline", "cross_shot_continuity_sequence",
+                    "continuity_sequence", "sync_report", "export_manifest",
+                }:
+                    m06_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M07":
                     if artifact["artifact_type"] == "defect_record":
                         m07_defects.append(payload)
@@ -358,6 +387,95 @@ class WorkflowEngine:
             if bundle_errors:
                 raise WorkflowError("M04 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
             m04_bundle_status = "PASS"
+        m05_bundle_status = None
+        if envelope.get("module_id") == "M05":
+            required_m05 = {
+                "dialogue_script", "voice_identity_spec", "timed_shot_instruction",
+                "dialogue_track_plan", "audio_cue_sheet", "sync_reference_set", "audio_mix_spec",
+            }
+            missing_m05 = sorted(required_m05 - set(m05_payloads))
+            audio_asset_record = m05_artifact_records.get("audio_asset")
+            if not audio_asset_record:
+                missing_m05.append("audio_asset")
+            if missing_m05:
+                raise WorkflowError(
+                    "M05 content verification requires upstream dialogue/voice/timed-shot inputs and all audio outputs: "
+                    + ", ".join(sorted(set(missing_m05)))
+                )
+            dialogue_record = m05_artifact_records.get("dialogue_script")
+            if not dialogue_record:
+                raise WorkflowError("M05 content verification requires dialogue_script input artifact metadata")
+            def artifact_sha(record: dict[str, Any]) -> str:
+                supplied = record.get("_sha256")
+                if supplied:
+                    return supplied
+                return hashlib.sha256(record["_candidate_path"].read_bytes()).hexdigest()
+            dialogue_ref = {
+                "artifact_id": dialogue_record["artifact_id"],
+                "version": dialogue_record["version"],
+                "sha256": artifact_sha(dialogue_record),
+            }
+            audio_assets = [{
+                "asset_id": audio_asset_record["artifact_id"],
+                "version": audio_asset_record["version"],
+                "sha256": artifact_sha(audio_asset_record),
+                "content_ref": audio_asset_record["content_ref"],
+            }]
+            bundle_errors = validate_m05_bundle(
+                m05_payloads["dialogue_track_plan"],
+                m05_payloads["dialogue_script"],
+                dialogue_ref,
+                m05_payloads["voice_identity_spec"],
+                m05_payloads["timed_shot_instruction"],
+                m05_payloads["audio_cue_sheet"],
+                m05_payloads["sync_reference_set"],
+                m05_payloads["audio_mix_spec"],
+                audio_assets,
+            )
+            if bundle_errors:
+                raise WorkflowError("M05 cross-artifact audio acceptance failed: " + "; ".join(bundle_errors))
+            m05_bundle_status = "PASS"
+        m06_bundle_status = None
+        if envelope.get("module_id") == "M06":
+            required_m06 = {
+                "edit_decision_list", "edit_timeline", "cross_shot_continuity_sequence",
+                "sync_report", "export_manifest",
+            }
+            missing_m06 = sorted(required_m06 - set(m06_payloads))
+            video_record = m06_artifact_records.get("edited_video")
+            audio_record = m06_artifact_records.get("audio_mix")
+            if not video_record:
+                missing_m06.append("edited_video")
+            if not audio_record:
+                missing_m06.append("audio_mix")
+            if missing_m06:
+                raise WorkflowError(
+                    "M06 content verification requires EDL, timeline, continuity, sync, export and actual media assets: "
+                    + ", ".join(sorted(set(missing_m06)))
+                )
+            def media_asset(record: dict[str, Any]) -> dict[str, Any]:
+                digest = record.get("_sha256") or hashlib.sha256(record["_candidate_path"].read_bytes()).hexdigest()
+                return {
+                    "project_id": envelope["project_id"],
+                    "asset_id": record["artifact_id"],
+                    "version": record["version"],
+                    "sha256": digest,
+                    "content_ref": record["content_ref"],
+                }
+            continuity = m06_payloads["cross_shot_continuity_sequence"]
+            bundle_errors = validate_m06_bundle(
+                m06_payloads["edit_decision_list"],
+                m06_payloads["edit_timeline"],
+                continuity,
+                m06_payloads["sync_report"],
+                m06_payloads["export_manifest"],
+                media_asset(video_record),
+                media_asset(audio_record),
+                asset_root=root,
+            )
+            if bundle_errors:
+                raise WorkflowError("M06 cross-artifact edit/export acceptance failed: " + "; ".join(bundle_errors))
+            m06_bundle_status = "PASS"
         m07_bundle_status = None
         if envelope.get("module_id") == "M07":
             required_m07 = {"test_report", "evidence_bundle", "release_decision"}
@@ -383,6 +501,8 @@ class WorkflowEngine:
             "m02_bundle_status": m02_bundle_status,
             "m03_bundle_status": m03_bundle_status,
             "m04_bundle_status": m04_bundle_status,
+            "m05_bundle_status": m05_bundle_status,
+            "m06_bundle_status": m06_bundle_status,
             "m07_bundle_status": m07_bundle_status,
             "structure_only_artifact_ids": structure_only,
             "binary_integrity_only_artifact_ids": binary_integrity_only,
