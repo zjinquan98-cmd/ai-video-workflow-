@@ -159,6 +159,7 @@ class WorkflowEngine:
             "narrative-constraints.schema.json": "narrative_constraints",
             "character-bible.schema.json": "character_bible",
             "voice-identity-spec.schema.json": "voice_identity_spec",
+            "prop-state-ledger.schema.json": "prop_state_ledger",
         }
         for artifact in envelope.get("artifacts", []):
             artifact_id = artifact["artifact_id"]
