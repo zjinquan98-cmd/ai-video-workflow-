@@ -31,6 +31,7 @@ on:
       - "docs/module-interface-contracts.md"
       - "docs/module-map.md"
       - "docs/implementation-status.md"
+      - "docs/m07-governance.md"
       - "docs/skill-installation.md"
       - ".github/workflows/**"
   workflow_dispatch:
