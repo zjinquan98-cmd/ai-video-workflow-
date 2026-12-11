@@ -28,15 +28,16 @@ def assert_fixture_directory_inventory(test_case, fixture_directory, declared_pa
         fixture_directory.is_symlink(),
         "The production-intake fixture directory must not be a symlink.",
     )
-    actual_paths = {
-        path
-        for path in fixture_directory.glob("*.json")
-        if path.is_file() or path.is_symlink()
-    }
+    actual_paths = set(fixture_directory.glob("*.json"))
     for path in declared_paths | actual_paths:
         test_case.assertFalse(
             path.is_symlink(),
             f"Production-intake fixture paths must not be symlinks: {path}",
+        )
+    for path in actual_paths:
+        test_case.assertTrue(
+            path.is_file(),
+            f"Production-intake JSON entries must be regular files: {path}",
         )
     test_case.assertEqual(
         actual_paths,
@@ -89,6 +90,13 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
 
             extra.unlink()
             declared.unlink()
+            directory_entry = fixture_directory / "directory.json"
+            directory_entry.mkdir()
+            with self.assertRaisesRegex(AssertionError, "must be regular files"):
+                assert_fixture_directory_inventory(
+                    self, fixture_directory, set()
+                )
+            directory_entry.rmdir()
             missing = fixture_directory / "missing.json"
             with self.assertRaisesRegex(AssertionError, "Every JSON record"):
                 assert_fixture_directory_inventory(
