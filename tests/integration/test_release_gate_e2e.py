@@ -204,6 +204,12 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         from tools.m07_bundle_validator import validate_m07_bundle
 
         evidence_root = self.root / "m07-evidence-root"
+        audio_mix_path = self.root / "final-audio-mix.wav"
+        audio_extract = subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(self.video),
+            "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", str(audio_mix_path),
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(audio_extract.returncode, 0, audio_extract.stdout + audio_extract.stderr)
         tested_commit = os.environ.get("GITHUB_SHA", "a" * 40)
         evidence_items = []
 
@@ -240,6 +246,10 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         video_ref = add_evidence(
             "video-asset", "video", self.video,
             "exports/release-fixture.mp4", "video/mp4", "video-release-v1",
+        )
+        audio_mix_ref = add_evidence(
+            "audio-mix-asset", "audio", audio_mix_path,
+            "exports/final-audio-mix.wav", "audio/wav", "audio-mix-v1",
         )
         frame_ref = add_evidence(
             "frame-manifest", "media_frame", self.manifest_path,
@@ -302,11 +312,18 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         governance_release_decision = {
             "project_id": "continuity-demo", "release_id": "m07-release-001",
             "version": "1.0.0",
-            "candidate_asset_refs": [{
-                "asset_id": "video-release-v1", "asset_type": "edited_video",
-                "version": "1.0.0",
-                "sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
-            }],
+            "candidate_asset_refs": [
+                {
+                    "asset_id": "video-release-v1", "asset_type": "edited_video",
+                    "version": "1.0.0",
+                    "sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
+                },
+                {
+                    "asset_id": "audio-mix-v1", "asset_type": "audio_mix",
+                    "version": "1.0.0",
+                    "sha256": hashlib.sha256(audio_mix_path.read_bytes()).hexdigest(),
+                },
+            ],
             "evidence_bundle_ref": "m07-evidence-001",
             "test_report_refs": ["m07-tests-001"],
             "gate_checks": [
@@ -317,7 +334,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 {"check_id": "visual-review", "required": True, "status": "PASS",
                  "summary": "Human review covers all sampled frames.", "evidence_refs": [review_input_ref, review_report_ref, frame_ref]},
                 {"check_id": "audio-video-sync", "required": True, "status": "PASS",
-                 "summary": "Measured audio event is within tolerance.", "evidence_refs": [sync_ref]},
+                 "summary": "Measured audio event is within tolerance.", "evidence_refs": [sync_ref, audio_mix_ref]},
                 {"check_id": "technical-qc", "required": True, "status": "PASS",
                  "summary": "Technical media QC passed.", "evidence_refs": [qc_ref]},
                 {"check_id": "provider-acceptance", "required": True, "status": "PASS",
