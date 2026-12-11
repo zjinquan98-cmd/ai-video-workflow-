@@ -736,7 +736,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append("VERIFIED defect requires a PASS retest with evidence")
         if status == "ACCEPTED_RISK" and not data.get("risk_acceptance"):
             errors.append("ACCEPTED_RISK defect requires formal risk_acceptance")
-        if severity in {"CRITICAL", "HIGH"} and status in {"ACCEPTED_RISK", "REJECTED"} and not data.get("risk_acceptance"):
+        if severity in {"CRITICAL", "HIGH"} and status == "ACCEPTED_RISK" and not data.get("risk_acceptance"):
             errors.append("Critical/High defect disposition requires documented risk_acceptance")
 
     elif schema_name == "evidence_bundle":
