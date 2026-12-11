@@ -145,11 +145,15 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
 
     def test_native_audio_handoff_requires_explicit_selection(self):
         report = valid_report()
-        report["handoffs"].append({
+        conditional = dict(report["handoffs"][0])
+        conditional.update({
             "producer_skill": "audio-engineering", "consumer_skill": "video-prompt",
             "artifact_ref": "artifact:audio-engineering",
-            "consumer_invocation_ref": "trace:video-prompt", "status": "PASS"
+            "consumer_invocation_ref": "trace:video-prompt",
+            "artifacts": [{"artifact_type": "dialogue_track_plan",
+                           "artifact_ref": "artifact:audio-engineering:dialogue_track_plan"}]
         })
+        report["handoffs"].append(conditional)
         self.assertTrue(any("requires selected=true and capability_verified=true" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
@@ -196,11 +200,13 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
 
     def test_unknown_handoff_edge_is_rejected(self):
         report = valid_report()
-        report["handoffs"].append({
+        unknown = dict(report["handoffs"][0])
+        unknown.update({
             "producer_skill": "editing", "consumer_skill": "story",
             "artifact_ref": "artifact:editing",
-            "consumer_invocation_ref": "trace:story", "status": "PASS"
+            "consumer_invocation_ref": "trace:story"
         })
+        report["handoffs"].append(unknown)
         self.assertTrue(any("is not a catalog edge" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
