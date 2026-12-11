@@ -486,5 +486,31 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                             for e in validate("codex_runtime_acceptance", report)))
 
 
+    def test_evidence_files_cannot_escape_root_through_symlink(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = base / "evidence"
+            root.mkdir()
+            outside = base / "outside.log"
+            outside.write_bytes(b"outside evidence")
+            link = root / "linked.log"
+            try:
+                link.symlink_to(outside)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symlinks unavailable in this environment: {exc}")
+
+            report = {"evidence_records": [{
+                "uri": "linked.log",
+                "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+            }]}
+            errors = verify_evidence_files(report, root)
+            self.assertTrue(any("escapes evidence root" in error for error in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
