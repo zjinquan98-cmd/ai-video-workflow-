@@ -170,5 +170,54 @@ class PropStateLedgerValidationTests(unittest.TestCase):
         self.assertTrue(any("must change the prop state" in e for e in validate("prop_state_ledger", self.valid)))
 
 
+
+class CharacterContinuitySheetValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = {
+            "project_id": "project-1", "sheet_id": "continuity-1", "version": "1.0.0",
+            "characters": [{
+                "character_id": "character-1", "identity_ref": "characters/mina.md",
+                "canonical_appearance": "Dark shoulder-length hair, left eyebrow scar, average lean build",
+                "baseline_wardrobe": [{
+                    "garment_id": "coat-1", "description": "Dark navy wool coat",
+                    "color": "navy", "continuity_anchor": "Two visible horn buttons",
+                }],
+                "states": [
+                    {
+                        "state_id": "state-1", "sequence": 1, "scene_id": "scene-1",
+                        "shot_ids": ["shot-1"], "appearance_delta": "Baseline appearance",
+                        "wardrobe_state": ["navy coat buttoned"], "accessory_state": ["brass key in right pocket"],
+                        "physical_condition": "dry, uninjured", "action": "standing by kitchen counter",
+                        "evidence_ref": "story/states.md#1",
+                    },
+                    {
+                        "state_id": "state-2", "sequence": 2, "previous_state_id": "state-1",
+                        "scene_id": "scene-1", "shot_ids": ["shot-2"],
+                        "appearance_delta": "Coat sleeve becomes wet",
+                        "wardrobe_state": ["navy coat, right sleeve wet"],
+                        "accessory_state": ["brass key in right hand"],
+                        "physical_condition": "right sleeve wet, otherwise uninjured",
+                        "action": "reaching for the door", "evidence_ref": "story/states.md#2",
+                    },
+                ],
+            }],
+        }
+
+    def test_valid_character_continuity_sheet_passes(self):
+        self.assertEqual(validate("character_continuity_sheet", self.valid), [])
+
+    def test_state_lineage_must_be_contiguous(self):
+        self.valid["characters"][0]["states"][1]["previous_state_id"] = "missing"
+        self.assertTrue(any("previous_state_id must reference" in e for e in validate("character_continuity_sheet", self.valid)))
+
+    def test_state_sequence_must_be_contiguous(self):
+        self.valid["characters"][0]["states"][1]["sequence"] = 3
+        self.assertTrue(any("state sequence must be contiguous" in e for e in validate("character_continuity_sheet", self.valid)))
+
+    def test_character_ids_must_be_unique(self):
+        self.valid["characters"].append(dict(self.valid["characters"][0]))
+        self.assertTrue(any("character_id values must be unique" in e for e in validate("character_continuity_sheet", self.valid)))
+
+
 if __name__ == "__main__":
     unittest.main()
