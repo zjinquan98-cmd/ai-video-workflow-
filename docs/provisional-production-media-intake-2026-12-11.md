@@ -80,3 +80,22 @@ The source of `tools/m04_asset_preflight.py` was inspected and its local byte-le
 - **IN-008 BLOCKED:** 60 seconds exceeds the 30-second maximum. Its scene structure must be mapped before any split; do not arbitrarily divide the video.
 
 Every local preflight record retains `provider_upload_status=NOT_RUN` and `provider_accessibility_status=NOT_VERIFIED`. Local technical eligibility is not provider acceptance.
+
+
+## Contract-validation correction and result
+
+A package audit identified that the first local screening JSON had included two convenience fields (`local_preflight_status`, `local_preflight_reasons`) not permitted by the repository's strict `kling_asset_preflight` schema. These have been removed from the eight eligible canonical preflight artifacts. IN-007 and IN-008 remain in a separate `screening/` directory as blocked local screening records; they are deliberately not represented as schema-valid Kling preflight artifacts because they violate the contract's media limits.
+
+The corrected package was checked locally against the repository's retrieved Draft 2020-12 schema definitions for:
+- 8 canonical `kling_asset_preflight` artifacts;
+- 10 `frame_sample_plan` artifacts;
+- 10 `media_frame_evidence` manifests;
+- 9 `media_technical_qc_report` artifacts.
+
+The media technical QC semantic rule was also checked: `finding_count` equals the total black/freeze/silence segment count, and PASS/REVIEW_REQUIRED status is consistent with that count.
+
+**Result: 37 artifacts checked, zero schema/semantic errors.** This was a local JSON Schema and matching semantic-rule validation using the retrieved repository contract definitions; it was not an invocation of the repository's `tools.validate_artifact` CLI. The actual repository CLI remains to be run in a repository checkout.
+
+A separate cross-reference/integrity pass checked all 10 original MP4 source hashes against their manifests, plan-to-manifest sample identity/timestamp/purpose alignment, sample timestamps within media duration, all 209 extracted frame hashes, and source-hash agreement in the QC and canonical preflight reports. Result: **zero cross-reference or hash errors**.
+
+The corrected ZIP contains 253 entries: 209 frame images, 10 frame plans, 10 frame manifests, 9 technical QC reports, 8 canonical preflight records, two blocked screening records, summaries and README. It contains no original source videos and does not contain reviewer-authored visual-review approval.
