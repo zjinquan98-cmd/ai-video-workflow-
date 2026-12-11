@@ -238,7 +238,7 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196): **62 workflow/handoff tests, 559 unit/artifact tests, and 42 ffmpeg/ffprobe integration tests passed**, and the continuity scale stress test passed. Integration coverage includes M06 separate-audio synchronization and M07 release-gate plus governance-bundle end-to-end tests using synthetic media and provider evidence. The release-gate integration verifies actual FFmpeg/FFprobe measurements, frame-hash-bound human review, technical QC, Kling task/download identity, evidence hashes, duration/container checks, and the M07 governance validator's byte rehashing.
+The latest verified CI run is [Run #1715](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48784489562): **62 workflow/handoff tests, 559 unit/artifact tests, and 42 ffmpeg/ffprobe integration tests passed**, and the continuity scale stress test passed. Integration coverage includes M06 separate-audio synchronization and M07 release-gate plus governance-bundle end-to-end tests using synthetic media and provider evidence. The release-gate integration verifies actual FFmpeg/FFprobe measurements, frame-hash-bound human review, technical QC, Kling task/download identity, evidence hashes, duration/container checks, and the M07 governance validator's byte rehashing, including both edited-video and final-audio candidate asset evidence.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
