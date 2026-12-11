@@ -1,7 +1,7 @@
 # Integration Test Plan
 
 **Contract baseline:** 1.0.0  
-**Execution status:** PARTIAL — media-tool integration suite and INT-001/INT-002 (M01 → M02/M03) implemented and executed in CI; INT-003 through INT-007 remain NOT RUN
+**Execution status:** PARTIAL — media-tool integration suite and INT-001 through INT-004 implemented and executed with schema-valid fixture payloads; INT-005 through INT-007 remain NOT RUN
 
 Integration tests must execute actual module handoffs rather than merely describe them. The required artifact types and producer/consumer pairs are defined in `contracts/module-catalog.json`; the common exchange envelope is defined in `contracts/module-envelope.schema.json`.
 
@@ -17,8 +17,8 @@ This proves the local media inspection tools can execute on real encoded audiovi
 |---|---|---|---|---|
 | INT-001 | M01 Story → M02 Character | character_motivation_map, scene_breakdown, narrative_constraints | Actual schema-valid M01 payload files are read by M02; character IDs and scene references reconcile; incorrect producer provenance blocks acceptance | IMPLEMENTED — CI pending |
 | INT-002 | M01 Story → M03 Cinematography | narrative_outline, scene_breakdown, narrative_constraints | Actual M01 scene payload is consumed by M03; shot scene IDs reconcile and producer provenance is enforced | IMPLEMENTED — CI pending |
-| INT-003 | M02 Character → M04 Video Prompt | character_bible, character_continuity_sheet, prop_state_ledger | Identity, costume, prop ownership and state preserved | NOT RUN |
-| INT-004 | M03 Cinematography → M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map | Shot IDs, camera paths, lighting and spatial constraints preserved | NOT RUN |
+| INT-003 | M02 Character → M04 Video Prompt | character_bible, character_continuity_sheet, prop_state_ledger | M02 character/prop artifacts are schema- and bundle-validated, then bound by exact ID, version, and SHA-256 into M04 prompt source refs | IMPLEMENTED — CI pending |
+| INT-004 | M03 Cinematography → M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map | M03 shot/design artifacts are schema- and bundle-validated, then bound by exact ID, version, and SHA-256 into M04 prompt source refs | IMPLEMENTED — CI pending |
 | INT-005 | M01/M02/M04 → M05 Audio | dialogue_script, voice_identity_spec, timed_shot_instruction, generation_constraints | Speaker identity, dialogue, physical actions and timing reconcile | NOT RUN |
 | INT-006 | M04/M05 → M06 Editing | video_prompt_package, timed_shot_instruction, audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec | Shot and audio event IDs align on an explicit timebase | NOT RUN |
 | INT-007 | M01–M06 → M07 Validation | Each producer's declared validation evidence artifacts | Source versions, evidence refs, defects and status remain traceable | NOT RUN |
@@ -36,4 +36,4 @@ For every executed case, record:
 - Evidence references and status.
 - Defect IDs and retest result, if applicable.
 
-A catalog consistency unit test is not an integration test. INT-001 writes schema-valid M01 output payloads to disk, validates the producer bundle, routes the producer envelope through the readiness gate, and supplies the exact files as M02 input artifacts before executing the M02 cross-artifact acceptance gate. INT-002 independently passes an actual M01 scene-breakdown file into M03, validates the M03 shot/design bundle against that scene, and verifies that incorrect producer provenance is rejected. Both tests use repository payload schemas and on-disk artifact bytes. INT-003 through INT-007 remain NOT RUN until their corresponding producer outputs are passed between modules and their assertions are executed.
+A catalog consistency unit test is not an integration test. INT-001 writes schema-valid M01 output payloads to disk, validates the producer bundle, routes the producer envelope through the readiness gate, and supplies the exact files as M02 input artifacts before executing the M02 cross-artifact acceptance gate. INT-002 independently passes an actual M01 scene-breakdown file into M03, validates the M03 shot/design bundle against that scene, and verifies that incorrect producer provenance is rejected. INT-001 and INT-002 use complete fixture-backed M01 output bundles and actual on-disk JSON files; they do not invoke an AI creative module. INT-003 and INT-004 validate the M02/M03 fixture bundles, check M04 readiness, write all nine upstream payloads to disk, calculate their byte hashes, bind those exact hashes and producer identities into the M04 package, and run the M04 content gate. These are executable fixture-backed contract integrations, not proof of live model generation or a complete production project. INT-005 through INT-007 remain NOT RUN until their corresponding producer outputs are passed between modules and their assertions are executed.
