@@ -1,0 +1,46 @@
+# M07 Governance Bundle Validation
+
+The M07 governance validator is the final cross-artifact traceability gate. It validates an existing test report, evidence bundle, release decision, and any supplied defect records. It does **not** execute tests, inspect media, or create a release decision.
+
+## Inputs
+
+- **Test report** — tested commit, environment, test inventory, execution status, actual results, evidence references, defect references, and a reconciled summary.
+- **Evidence bundle** — unique evidence IDs, content references, media types, SHA-256 hashes, source commits, and optional asset/test/defect relationships.
+- **Release decision** — candidate asset references, evidence-bundle reference, test-report references, required gate checks, defect dispositions, and the decision.
+- **Defect records** — optional repeatable inputs. Every supplied defect must have exactly one release disposition.
+
+## Run
+
+Use evidence references that resolve to either an evidence ID or a content reference in the supplied bundle. When possible, supply an evidence root so the validator can re-hash the actual files rather than relying only on metadata.
+
+```bash
+python -m tools.m07_bundle_validator \
+  --test-report path/to/test-report.json \
+  --evidence-bundle path/to/evidence-bundle.json \
+  --release-decision path/to/release-decision.json \
+  --defect-record path/to/defects/defect-001.json \
+  --evidence-root path/to/evidence-root
+```
+
+Repeat `--defect-record` for each defect. Omit it when the release has no defect records. Each evidence bundle `content_ref` must be a safe relative path beneath `--evidence-root`; absolute paths, parent traversal, missing files, and SHA-256 mismatches fail validation.
+
+## Cross-artifact checks
+
+- All supplied governance artifacts share one `project_id`.
+- The test report and evidence bundle identify the same `tested_commit`.
+- The release decision references the exact supplied evidence bundle and test report.
+- Test IDs, evidence IDs, gate-check IDs, defect IDs, and defect-disposition IDs are unique where required.
+- Test and gate evidence references resolve to the supplied evidence bundle.
+- Test defect references and evidence related-test/defect references resolve to supplied records.
+- Code-execution evidence source commits match the tested commit.
+- Candidate edited-video/audio assets have matching content-addressed evidence.
+- Every supplied defect has exactly one disposition. VERIFIED defects must be RESOLVED; ACCEPTED_RISK defects must retain their approval reference; an unverified defect cannot be silently marked RESOLVED.
+- APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. Accepted risk requires a matching approval record.
+
+## Exit states
+
+- **PASS / exit 0** — all schemas, cross-artifact links, and requested byte hashes validate.
+- **FAIL / exit 1** — one or more supplied records or links contradict the release decision, or evidence bytes do not match their declared hashes.
+- **BLOCKED / exit 2** — an input cannot be read or parsed.
+
+A PASS means the submitted governance records are internally consistent and, when an evidence root is supplied, their referenced bytes match the declared hashes. It is not an independent re-execution of the tests or a judgment that the underlying creative work is good.
