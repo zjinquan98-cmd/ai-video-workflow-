@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Cross-artifact M07 governance gate for reports, defects, evidence and release decisions."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from tools.validate_artifact import validate
+
+SCHEMAS = {
+    "test_report": "test_report",
+    "evidence_bundle": "evidence_bundle",
+    "release_decision": "release_decision",
+    "defect_record": "defect_record",
+}
+ASSET_EVIDENCE_TYPES = {
+    "edited_video": "video",
+    "audio_mix": "audio",
+    "audio_asset": "audio",
+}
+
+
+def validate_m07_bundle(
+    test_report: dict[str, Any],
+    evidence_bundle: dict[str, Any],
+    release_decision: dict[str, Any],
+    defect_records: list[dict[str, Any]] | None = None,
+    evidence_root: Path | None = None,
+) -> list[str]:
+    """Validate individual schemas and the cross-artifact release evidence graph."""
+    defects = defect_records or []
+    errors: list[str] = []
+    payloads = [
+        ("test_report", test_report),
+        ("evidence_bundle", evidence_bundle),
+        ("release_decision", release_decision),
+        *[("defect_record", item) for item in defects],
+    ]
+    for schema_name, payload in payloads:
+        for error in validate(schema_name, payload):
+            errors.append(f"{schema_name}: {error}")
+    if errors:
+        return errors
+
+    project_ids = {payload["project_id"] for _, payload in payloads}
+    if len(project_ids) != 1:
+        errors.append("all M07 governance artifacts must share one project_id")
+
+    if test_report["tested_commit"] != evidence_bundle["tested_commit"]:
+        errors.append("test report tested_commit must match evidence bundle tested_commit")
+    if release_decision["evidence_bundle_ref"] != evidence_bundle["bundle_id"]:
+        errors.append("release decision evidence_bundle_ref must identify the supplied evidence bundle")
+    if test_report["report_id"] not in release_decision["test_report_refs"]:
+        errors.append("release decision must reference the supplied test report")
+
+    defect_by_id: dict[str, dict[str, Any]] = {}
+    for index, defect in enumerate(defects):
+        defect_id = defect["defect_id"]
+        if defect_id in defect_by_id:
+            errors.append(f"duplicate supplied defect_id {defect_id!r}")
+        defect_by_id[defect_id] = defect
+
+    evidence_by_id: dict[str, dict[str, Any]] = {}
+    evidence_lookup: set[str] = set()
+    for item in evidence_bundle["items"]:
+        evidence_by_id[item["evidence_id"]] = item
+        evidence_lookup.add(item["evidence_id"])
+        evidence_lookup.add(item["content_ref"])
+
+    def require_evidence(refs: list[str], owner: str) -> None:
+        for ref in refs:
+            if ref not in evidence_lookup:
+                errors.append(f"{owner} references evidence {ref!r} absent from the supplied evidence bundle")
+
+    test_ids = {item["test_id"] for item in test_report["tests"]}
+    for test in test_report["tests"]:
+        require_evidence(test["evidence_refs"], f"test {test['test_id']}")
+        unknown_defects = set(test["defect_refs"]) - set(defect_by_id)
+        if unknown_defects:
+            errors.append(f"test {test['test_id']} references unknown defects: {', '.join(sorted(unknown_defects))}")
+
+    for defect in defects:
+        require_evidence(defect["evidence_refs"], f"defect {defect['defect_id']}")
+        retest = defect.get("retest")
+        if retest:
+            require_evidence(retest.get("evidence_refs", []), f"defect retest {defect['defect_id']}")
+
+    dispositions = {item["defect_id"]: item for item in release_decision["defect_dispositions"]}
+    if set(dispositions) != set(defect_by_id):
+        missing = sorted(set(defect_by_id) - set(dispositions))
+        extra = sorted(set(dispositions) - set(defect_by_id))
+        if missing:
+            errors.append("release decision omits supplied defects: " + ", ".join(missing))
+        if extra:
+            errors.append("release decision references defects not supplied to the bundle: " + ", ".join(extra))
+    for defect_id, defect in defect_by_id.items():
+        disposition = dispositions.get(defect_id)
+        if not disposition:
+            continue
+        status = defect["status"]
+        selected = disposition["disposition"]
+        if status == "VERIFIED" and selected != "RESOLVED":
+            errors.append(f"verified defect {defect_id} must have RESOLVED release disposition")
+        if status == "ACCEPTED_RISK":
+            if selected != "ACCEPTED_RISK":
+                errors.append(f"accepted-risk defect {defect_id} must retain ACCEPTED_RISK disposition")
+            approval = defect.get("risk_acceptance", {}).get("approval_id")
+            if disposition.get("approval_ref") != approval:
+                errors.append(f"defect {defect_id} release approval_ref must match its risk_acceptance approval_id")
+        if status not in {"VERIFIED", "ACCEPTED_RISK"} and selected == "RESOLVED":
+            errors.append(f"defect {defect_id} cannot be marked RESOLVED without verified retest")
+
+    for check in release_decision["gate_checks"]:
+        require_evidence(check["evidence_refs"], f"release gate {check['check_id']}")
+
+    candidate_evidence = {
+        (item.get("source_asset_id"), item.get("sha256"), item.get("evidence_type"))
+        for item in evidence_bundle["items"]
+    }
+    for asset in release_decision["candidate_asset_refs"]:
+        expected_type = ASSET_EVIDENCE_TYPES.get(asset["asset_type"])
+        if expected_type and (asset["asset_id"], asset["sha256"], expected_type) not in candidate_evidence:
+            errors.append(f"candidate asset {asset['asset_id']} lacks matching content-addressed {expected_type} evidence")
+
+    for item in evidence_bundle["items"]:
+        related_tests = set(item.get("related_test_ids", [])) - test_ids
+        if related_tests:
+            errors.append(f"evidence {item['evidence_id']} references unknown test IDs: {', '.join(sorted(related_tests))}")
+        related_defects = set(item.get("related_defect_ids", [])) - set(defect_by_id)
+        if related_defects:
+            errors.append(f"evidence {item['evidence_id']} references unknown defect IDs: {', '.join(sorted(related_defects))}")
+
+    if release_decision["decision"] == "APPROVE":
+        non_pass = [item["test_id"] for item in test_report["tests"] if item["status"] != "PASS"]
+        if non_pass:
+            errors.append("APPROVE requires every test in the supplied test report to PASS: " + ", ".join(non_pass))
+
+    if evidence_root is not None:
+        root = evidence_root.resolve()
+        for item in evidence_bundle["items"]:
+            relative = Path(item["content_ref"])
+            if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+                errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
+                continue
+            path = (root / relative).resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                errors.append(f"evidence {item['evidence_id']} content_ref does not resolve inside evidence root")
+                continue
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest.lower() != item["sha256"].lower():
+                errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")
+
+    return errors
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot read JSON input {path}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"JSON input {path} must contain an object")
+    return payload
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test-report", required=True, type=Path)
+    parser.add_argument("--evidence-bundle", required=True, type=Path)
+    parser.add_argument("--release-decision", required=True, type=Path)
+    parser.add_argument("--defect-record", action="append", default=[], type=Path)
+    parser.add_argument("--evidence-root", type=Path)
+    args = parser.parse_args()
+    try:
+        errors = validate_m07_bundle(
+            _read_json(args.test_report),
+            _read_json(args.evidence_bundle),
+            _read_json(args.release_decision),
+            [_read_json(path) for path in args.defect_record],
+            args.evidence_root,
+        )
+    except ValueError as exc:
+        print(json.dumps({"status": "BLOCKED", "errors": [str(exc)]}, indent=2))
+        return 2
+    if errors:
+        print(json.dumps({"status": "FAIL", "errors": errors}, indent=2))
+        return 1
+    print(json.dumps({
+        "status": "PASS",
+        "project_id": _read_json(args.test_report)["project_id"],
+        "test_report_id": _read_json(args.test_report)["report_id"],
+        "evidence_bundle_id": _read_json(args.evidence_bundle)["bundle_id"],
+        "release_decision": _read_json(args.release_decision)["decision"],
+        "scope": "M07 cross-artifact traceability and optional evidence-byte hash verification; no tests or media inspections are executed by this validator."
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
