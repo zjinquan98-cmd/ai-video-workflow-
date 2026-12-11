@@ -195,17 +195,29 @@ def _dbfs(samples: array) -> float:
     return 20.0 * math.log10(math.sqrt(mean_square) / 32768.0)
 
 
-def detect_audio_onset(wav_path: Path, marker: dict[str, Any]) -> dict[str, Any]:
-    """Find first sustained threshold crossing inside the marker's search window."""
+def detect_audio_onset(
+    wav_path: Path, marker: dict[str, Any], timeline_offset_seconds: float = 0.0
+) -> dict[str, Any]:
+    """Detect onset in WAV time and report it on the video-relative timeline.
+
+    FFmpeg extraction rebases the selected audio stream to WAV time zero.
+    This offset maps that local WAV clock back to the video presentation clock.
+    """
     with wave.open(str(wav_path), "rb") as wav:
         if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
             raise MediaToolError("analysis WAV must be mono 16-bit PCM")
         sample_rate = wav.getframerate()
         total_frames = wav.getnframes()
         duration = total_frames / sample_rate
-        visual_time = float(marker["visual_event_time_seconds"])
+        visual_time = float(marker["visual_event_time_seconds"]) - timeline_offset_seconds
         start_time = max(0.0, visual_time - marker["search_before_ms"] / 1000.0)
         end_time = visual_time + marker["search_after_ms"] / 1000.0
+        if end_time <= start_time:
+            return {
+                "detected": False,
+                "reason": "search window ends before the selected audio stream timeline begins",
+                "audio_duration_seconds": round(duration, 6),
+            }
         if start_time >= duration:
             return {"detected": False, "reason": "search window starts after audio duration"}
         end_time = min(end_time, duration)
@@ -256,7 +268,7 @@ def detect_audio_onset(wav_path: Path, marker: dict[str, Any]) -> dict[str, Any]
                 onset_seconds = start_time + run_start * WINDOW_MS / 1000.0
                 return {
                     "detected": True,
-                    "audio_onset_seconds": round(onset_seconds, 6),
+                    "audio_onset_seconds": round(onset_seconds + timeline_offset_seconds, 6),
                     "peak_window_dbfs": round(max(levels[run_start:index + 1]), 2),
                     "threshold_dbfs": threshold,
                     "window_ms": WINDOW_MS,
@@ -345,11 +357,24 @@ def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
     if not video_path.is_file():
         raise MediaToolError(f"video file does not exist: {video_path}")
     media = probe_media(video_path)
+    timeline = media["timeline"]
+    video_start = timeline["video"]["stream_start_time_seconds"]
+    audio_start = timeline["audio"]["stream_start_time_seconds"]
+    if video_start is None or audio_start is None:
+        raise MediaToolError(
+            "cannot map extracted WAV samples to the video timeline: "
+            "FFprobe did not provide reliable video and audio stream start times"
+        )
+    audio_to_video_offset = audio_start - video_start
+    timeline["audio_to_video_timeline_offset_seconds"] = round(audio_to_video_offset, 9)
     with tempfile.TemporaryDirectory(prefix="ai-video-sync-") as directory:
         wav_path = Path(directory) / "extracted-audio.wav"
         extract_audio(video_path, wav_path)
         results = [
-            evaluate_marker(marker, detect_audio_onset(wav_path, marker))
+            evaluate_marker(
+                marker,
+                detect_audio_onset(wav_path, marker, audio_to_video_offset),
+            )
             for marker in marker_payload["markers"]
         ]
     statuses = [item["status"] for item in results]
