@@ -622,3 +622,16 @@ Translate the story into camera instructions that a creator can understand and p
 
 Creator-facing delivery: shot-by-shot camera plan in plain language, followed by a compact camera/lighting continuity lock for the final prompt.
 
+
+## Dedicated Cinematography Artifact Schemas
+
+Validate each typed M03 artifact against its own schema rather than reusing the generic shot specification:
+
+```bash
+python -m tools.validate_artifact --schema camera_plan --input path/to/camera-plan.json
+python -m tools.validate_artifact --schema lighting_plan --input path/to/lighting-plan.json
+python -m tools.validate_artifact --schema spatial_continuity_map --input path/to/spatial-continuity-map.json
+```
+
+The camera plan records story purpose, framing, camera height, lens intention, focus behavior, movement path/speed/start/end, and screen direction. The lighting plan records motivated sources, direction, quality, color temperature, exposure intention, and continuity anchors. The spatial map records scene orientation, spatial zones, character positions, and explicit movement paths. These schemas validate the authored plan structure; they do not prove that generated footage executed the plan correctly. That requires frame-by-frame visual review.
+
