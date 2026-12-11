@@ -223,24 +223,44 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--silence-min-seconds", "10",
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(clean_qc.returncode, 0, clean_qc.stdout + clean_qc.stderr)
-        # Bind the synthetic Kling-shaped acceptance bundle to this exact clean release run.
-        kling_bundle = json.loads(json.dumps(bundle))
-        kling_bundle.update({
-            "status": "AWAITING_VISUAL_REVIEW",
-            "technical_qc_status": "PASS",
+        # Bind a synthetic Kling-shaped acceptance bundle to this exact clean release run.
+        frame_manifest_path = output_dir / "frame-evidence-manifest.json"
+        frame_manifest_payload = json.loads(frame_manifest_path.read_text(encoding="utf-8"))
+        kling_bundle = {
+            "bundle_version": "1.0.0",
+            "provider": "Kling",
+            "task_id": "synthetic-task",
+            "provider_video_id": "synthetic-video",
+            "project_id": "continuity-demo",
+            "video_asset_id": "known-event-v1",
+            "video_file_name": self.video.name,
             "video_sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
             "video_size_bytes": self.video.stat().st_size,
+            "prepared_at_utc": "2026-12-11T00:00:00+00:00",
+            "status": "AWAITING_VISUAL_REVIEW",
+            "technical_qc_status": "PASS",
             "provider_duration_seconds": 2.0,
             "downloaded_duration_seconds": 2.0,
             "ffprobe_duration_seconds": 2.0,
-            "duration_match_status": "MATCH",
             "provider_duration_match_status": "MATCH",
             "download_report_duration_status": "MATCH",
-        })
-        kling_bundle["evidence"]["technical_qc_report_sha256"] = hashlib.sha256(clean_qc_path.read_bytes()).hexdigest()
-        kling_bundle["evidence"]["frame_manifest_sha256"] = hashlib.sha256(
-            (output_dir / "frame-evidence-manifest.json").read_bytes()
-        ).hexdigest()
+            "duration_match_status": "MATCH",
+            "visual_review_status": "NOT_RUN",
+            "release_gate_status": "NOT_RUN",
+            "frame_sample_count": frame_manifest_payload["sample_count"],
+            "evidence": {
+                "task_result_sha256": "a" * 64,
+                "download_report_sha256": "b" * 64,
+                "technical_qc_report_sha256": hashlib.sha256(clean_qc_path.read_bytes()).hexdigest(),
+                "frame_manifest_sha256": hashlib.sha256(frame_manifest_path.read_bytes()).hexdigest(),
+            },
+            "artifact_paths": {
+                "technical_qc_report": clean_qc_path.name,
+                "frame_manifest": str(Path("frame-evidence") / frame_manifest_path.name),
+            },
+            "next_action": "Synthetic integration fixture only.",
+            "acceptance_boundary": "Synthetic provider-shaped evidence; no live Kling task was created.",
+        }
         kling_bundle_path = self.directory / "kling-acceptance-bundle.json"
         kling_bundle_path.write_text(json.dumps(kling_bundle), encoding="utf-8")
 
