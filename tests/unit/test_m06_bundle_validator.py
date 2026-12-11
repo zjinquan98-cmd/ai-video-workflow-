@@ -120,6 +120,8 @@ class M06BundleValidatorTests(unittest.TestCase):
             audio_path.write_bytes(b"actual audio bytes")
             self.video_asset["sha256"] = hashlib.sha256(video_path.read_bytes()).hexdigest()
             self.audio_asset["sha256"] = hashlib.sha256(audio_path.read_bytes()).hexdigest()
+            self.sync_report["video_sha256"] = self.video_asset["sha256"]
+            self.sync_report["audio_sha256"] = self.audio_asset["sha256"]
             self.export_manifest["actual_output"]["sha256"] = self.video_asset["sha256"]
             self.assertEqual(self.run_bundle(root), [])
             video_path.write_bytes(b"tampered video")
