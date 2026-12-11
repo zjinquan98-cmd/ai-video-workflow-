@@ -64,6 +64,18 @@ class M05M06HandoffTests(unittest.TestCase):
     def test_valid_cross_module_handoff_passes(self):
         self.assertEqual(validate_handoff(self.bundle()), [])
 
+
+    def test_requires_m05_sync_events_and_cues_to_be_bound_into_edit_timeline(self):
+        data = self.bundle()
+        data["edit_timeline"]["tracks"][0]["clips"][0]["sync_event_refs"] = []
+        errors = validate_handoff(data)
+        self.assertTrue(any("missing M05 sync event reference" in error for error in errors), errors)
+
+        data = self.bundle()
+        data["edit_timeline"]["tracks"][1]["clips"][0]["audio_cue_refs"] = []
+        errors = validate_handoff(data)
+        self.assertTrue(any("missing M05 audio cue reference" in error for error in errors), errors)
+
     def test_rejects_unresolved_cue_and_sync_references(self):
         data = self.bundle()
         data["edit_timeline"]["tracks"][1]["clips"][0]["audio_cue_refs"] = ["missing-cue"]
