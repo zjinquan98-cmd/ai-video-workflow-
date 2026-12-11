@@ -391,3 +391,19 @@ The repository's official CLI integration test now exercises four intake-derived
 The two additional IN-002 records are committed under `tests/fixtures/production-intake/`; the test invokes `python -m tools.validate_artifact` separately for every fixture and requires both a zero exit code and the CLI's PASS output. GitHub Actions Run #1806 (run ID `48824286281`), commit `e25341f343d40642ce017851eec3e7adca10f80b`, completed SUCCESS: 62 workflow/handoff tests, 577 unit/artifact tests, 51 integration tests (including all four CLI cases), and the 200-shot continuity scale test with zero errors.
 
 **Remaining scope:** official CLI execution is now proven for four representative records, not yet every JSON record in the complete intake package. The 10 manifests, 10 plans, 8 preflight records and 9 QC reports have all passed the independent cross-file integrity audit, but the remaining records have not all been invoked through the official CLI. No CLI check hashes the external JPEG bytes or source MP4 unless a dedicated evidence-root/file verification path is explicitly provided; no such file-evidence mode was used in these four CLI invocations.
+
+
+## Quantified prefix similarity — IN-003 / IN-009 / IN-010 (2026-12-12)
+
+The earlier RGB mean-absolute-difference triage was supplemented with actual SSIM measurements using the repository's `clip_prefix_similarity_report` contract. Source MP4s were SHA-256 verified against the intake inventory before comparison. Frames were sampled at 2 fps over aligned prefixes, converted to grayscale, and resized to 320×180 before SSIM calculation.
+
+| Pair | Compared prefix | Samples | Mean SSIM | Min–max SSIM |
+|---|---:|---:|---:|---:|
+| IN-003 `12450.mp4` vs IN-009 `sample_10s.mp4` | 10 s | 20 | 0.989040 | 0.987714–0.990625 |
+| IN-003 `12450.mp4` vs IN-010 `sample_5s.mp4` | 5 s | 10 | 0.988874 | 0.988166–0.990406 |
+
+Both reports use the contract threshold 0.98 and correctly resolve to `REVIEW_REQUIRED`. They are committed as `tests/fixtures/production-intake/in-003-in-009-prefix-similarity.json` and `tests/fixtures/production-intake/in-003-in-010-prefix-similarity.json`. The integration test now invokes the official CLI for these two reports as well, so six intake-derived records across five schema invocations are covered (preflight, technical QC, frame evidence, sample plan, and two similarity reports).
+
+GitHub Actions Run #1810 (run ID `48824878670`), commit `11e93d50b33a9fb4cb77797fb61cc1ea8f83e80a`, completed SUCCESS: 62 workflow/handoff tests, 577 unit/artifact tests, 51 integration tests, and the synthetic continuity stress test (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; 0 errors).
+
+SSIM similarity is not proof of identical source, shared generation task, identical motion, or interchangeable assets. Codec, resizing, frame-rate conversion and temporal sampling can affect the score; short events between sample timestamps can be missed. Keep all three intake IDs separate until generation/export provenance is confirmed.
