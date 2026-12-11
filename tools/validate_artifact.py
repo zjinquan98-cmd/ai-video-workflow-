@@ -645,6 +645,10 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             status = item.get("verification_status")
             statuses.append(status)
             if status in {"PASS", "FAIL"}:
+                if not item.get("evidence_refs"):
+                    errors.append(f"results[{index}] {status} requires evidence_refs")
+                if not item.get("measurement_method"):
+                    errors.append(f"results[{index}] {status} requires a measurement_method")
                 visual, audio, measured = item.get("visual_event_time"), item.get("audio_event_time"), item.get("measured_offset")
                 if not all(isinstance(value, (int, float)) for value in (visual, audio, measured)):
                     errors.append(f"results[{index}] {status} requires visual_event_time, audio_event_time, and measured_offset")
