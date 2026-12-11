@@ -99,10 +99,16 @@ class SkillLayoutTests(unittest.TestCase):
                 source = read_skill(ROOT / "skills" / name / "SKILL.md")
                 copy = read_skill(ROOT / ".agents" / "skills" / name / "SKILL.md")
                 self.assertEqual(source, copy)
-                expected = [
-                    edge["from"] for edge in catalog["handoffs"]
-                    if edge["to"] == consumer
-                ]
+                # Feedback edges from later modules are iterative outputs,
+                # not prerequisites for the earlier consumer's first pass.
+                expected = sorted(
+                    {
+                        edge["from"] for edge in catalog["handoffs"]
+                        if edge["to"] == consumer
+                        and int(edge["from"][1:]) < int(consumer[1:])
+                    },
+                    key=lambda module: int(module[1:]),
+                )
                 actual = re.findall(
                     r"--producer-envelope\s+path/to/(M\d+)-envelope\.json",
                     source,
