@@ -41,6 +41,9 @@ SCHEMAS = {
     "character_bible": ROOT / "contracts/character-bible.schema.json",
     "character_continuity_sheet": ROOT / "contracts/character-continuity-sheet.schema.json",
     "voice_identity_spec": ROOT / "contracts/voice-identity-spec.schema.json",
+    "camera_plan": ROOT / "contracts/camera-plan.schema.json",
+    "lighting_plan": ROOT / "contracts/lighting-plan.schema.json",
+    "spatial_continuity_map": ROOT / "contracts/spatial-continuity-map.schema.json",
     "prop_state_ledger": ROOT / "contracts/prop-state-ledger.schema.json",
 }
 
