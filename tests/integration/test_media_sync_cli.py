@@ -533,6 +533,15 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertTrue(report["results"][0]["detection"]["detected"])
         self.assertLessEqual(abs(report["results"][0]["deviation_from_expected_ms"]), 100)
         self.assertIn("ffmpeg", report["media"]["tool_versions"])
+        timeline = report["media"]["timeline"]
+        self.assertEqual(timeline["video"]["time_base"], report["media"]["video"]["time_base"])
+        self.assertEqual(timeline["audio"]["time_base"], report["media"]["audio"]["time_base"])
+        self.assertIsNotNone(timeline["video"]["first_packet_pts"])
+        self.assertIsNotNone(timeline["video"]["first_packet_dts"])
+        self.assertIsNotNone(timeline["audio"]["first_packet_pts"])
+        self.assertIsNotNone(timeline["audio"]["first_packet_dts"])
+        self.assertAlmostEqual(timeline["av_start_offset_seconds"], 0.0, delta=0.05)
+        self.assertIsNotNone(timeline["av_duration_delta_seconds"])
 
     def test_actual_ffmpeg_extraction_flags_event_outside_declared_tolerance(self):
         # The synthetic audio begins at 1.0s, while this marker places the visual
