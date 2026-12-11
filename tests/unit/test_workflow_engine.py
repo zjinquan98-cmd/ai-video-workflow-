@@ -374,6 +374,19 @@ class WorkflowEngineTests(unittest.TestCase):
             target_schema.write_text(source_schema.read_text(encoding="utf-8"), encoding="utf-8")
         return WorkflowEngine(root=root)
 
+    def test_content_verification_blocks_m04_without_all_four_payloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            envelope = producer_envelope(artifact_types=[])
+            envelope["module_id"] = "M04"
+            envelope["task_id"] = "video-prompt-task-001"
+            envelope["artifacts"] = []
+            with self.assertRaisesRegex(
+                WorkflowError, "M04 content verification requires all four structured payloads"
+            ):
+                engine._validate_artifact_contents(envelope)
+
     def test_content_verification_reads_json_and_reports_schema_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
