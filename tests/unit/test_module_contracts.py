@@ -233,6 +233,20 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("shot_spatial_sequence", self.catalog["modules"][2]["produces"])
         self.assertIn("cross_shot_continuity_sequence", self.catalog["modules"][3]["produces"])
 
+    def test_m06_editing_schemas_are_registered_and_edl_is_handed_to_validation(self):
+        module = next(item for item in self.catalog["modules"] if item["module_id"] == "M06")
+        self.assertIn("edit_decision_list", module["produces"])
+        self.assertIn("sync_report", module["produces"])
+        self.assertIn("export_manifest", module["produces"])
+        for artifact_type, filename in (
+            ("edit_decision_list", "edit-decision-list.schema.json"),
+            ("sync_report", "edit-sync-report.schema.json"),
+            ("export_manifest", "export-manifest.schema.json"),
+        ):
+            self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+        handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
+        self.assertIn("edit_decision_list", handoffs[("M06", "M07")]["required_artifact_types"])
+
     def test_m05_dialogue_and_mix_schemas_are_registered_and_produced(self):
         module = next(item for item in self.catalog["modules"] if item["module_id"] == "M05")
         self.assertIn("dialogue_track_plan", module["produces"])
