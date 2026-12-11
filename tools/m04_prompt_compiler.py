@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -113,6 +112,7 @@ def _format_kling(
     universal: Mapping[str, Any],
     constraints: list[Mapping[str, Any]],
     asset_role_map: Mapping[str, Mapping[str, Any]] | None,
+    audio_event_map: Mapping[str, Mapping[str, Any]] | None,
 ) -> str:
     lines = []
     lines.extend(_asset_lines(shot, "kling_4_0", asset_role_map))
@@ -155,6 +155,7 @@ def _format_seedance(
     universal: Mapping[str, Any],
     constraints: list[Mapping[str, Any]],
     asset_role_map: Mapping[str, Mapping[str, Any]] | None,
+    audio_event_map: Mapping[str, Mapping[str, Any]] | None,
 ) -> str:
     lines = []
     lines.extend(_asset_lines(shot, "seedance_2_5", asset_role_map))
@@ -192,6 +193,7 @@ def compile_m04_prompts(
     generation_constraints: dict[str, Any],
     compatibility_report: dict[str, Any],
     asset_role_map: Mapping[str, Mapping[str, Any]] | None = None,
+    audio_event_map: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Validate all M04 artifacts and compile per-shot provider prompt text."""
     errors = validate_m04_bundle(
@@ -223,7 +225,7 @@ def compile_m04_prompts(
         timed = timed_by_id[shot["shot_id"]]
         formatter = _format_kling if profile == "kling_4_0" else _format_seedance
         prompt = formatter(
-            package, shot, timed, universal, constraint_by_id[shot["shot_id"]], asset_role_map
+            package, shot, timed, universal, constraint_by_id[shot["shot_id"]], asset_role_map, audio_event_map
         )
         compiled.append({
             **shot,
@@ -265,6 +267,7 @@ def main() -> int:
     parser.add_argument("--generation-constraints", required=True, type=Path)
     parser.add_argument("--compatibility-report", required=True, type=Path)
     parser.add_argument("--asset-role-map", type=Path)
+    parser.add_argument("--audio-event-map", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -273,7 +276,8 @@ def main() -> int:
         constraints = _read_json(args.generation_constraints)
         compatibility = _read_json(args.compatibility_report)
         role_map = _read_json(args.asset_role_map) if args.asset_role_map else None
-        result = compile_m04_prompts(package, timed, constraints, compatibility, role_map)
+        audio_map = _read_json(args.audio_event_map) if args.audio_event_map else None
+        result = compile_m04_prompts(package, timed, constraints, compatibility, role_map, audio_map)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except (ValueError, OSError) as exc:
