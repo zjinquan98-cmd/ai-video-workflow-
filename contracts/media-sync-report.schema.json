@@ -139,7 +139,8 @@
         "video",
         "audio",
         "timeline",
-        "tool_versions"
+        "tool_versions",
+        "audio_source_mode"
       ],
       "properties": {
         "container_format": {
