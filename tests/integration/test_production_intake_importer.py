@@ -93,6 +93,18 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         self.assertIn('if cursor.is_symlink():', CI_TEST_SOURCE)
         self.assertIn('if not path.is_file():', CI_TEST_SOURCE)
 
+    def test_generated_ci_rejects_symlinked_manifest_and_fixture_roots_before_read(self):
+        manifest_guard = '_assert_no_symlink_path(MANIFEST, ROOT)'
+        fixture_guard = '_assert_no_symlink_path(FIXTURE_ROOT, ROOT)'
+        manifest_read = 'cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))'
+        self.assertIn('def _assert_no_symlink_path(path, root):', CI_TEST_SOURCE)
+        self.assertIn(manifest_guard, CI_TEST_SOURCE)
+        self.assertIn(fixture_guard, CI_TEST_SOURCE)
+        self.assertIn('if not MANIFEST.is_file():', CI_TEST_SOURCE)
+        self.assertIn('if not FIXTURE_ROOT.is_dir():', CI_TEST_SOURCE)
+        self.assertLess(CI_TEST_SOURCE.index(manifest_guard), CI_TEST_SOURCE.index(manifest_read))
+        self.assertLess(CI_TEST_SOURCE.index(fixture_guard), CI_TEST_SOURCE.index(manifest_read))
+
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary))
