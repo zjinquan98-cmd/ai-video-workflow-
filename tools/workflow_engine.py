@@ -691,6 +691,10 @@ class WorkflowEngine:
                         "M07 release candidate must resolve to exactly one supplied M06 edited_video artifact"
                     )
                 candidate_ref = candidate_refs[0]
+                if candidate_ref["asset_type"] != "edited_video":
+                    raise WorkflowError(
+                        "M07 release candidate asset_type must be edited_video"
+                    )
                 if candidate_ref["version"] != video_record["version"] or candidate_ref["sha256"] != video_digest:
                     raise WorkflowError(
                         "M07 release candidate version/SHA-256 does not match supplied M06 edited_video bytes"
