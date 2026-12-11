@@ -517,14 +517,24 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
 
         # Derive the one valid overall status; do not let an unrelated adaptation
         # hide an unknown required capability or let UNKNOWN mask a hard blocker.
+        route = data.get("target_route", {})
+        route_identity_verified = (
+            route.get("model_version_status") == "verified"
+            and bool(route.get("model_version"))
+            and route.get("interface") != "unknown"
+        )
         if any(
             item.get("status") == "UNSUPPORTED" and item.get("evidence_status") == "verified"
             for item in required
         ):
             expected_overall = "BLOCKED"
-        elif data.get("verification_scope") == "not_checked" or any(
-            item.get("status") == "UNKNOWN" or item.get("evidence_status") != "verified"
-            for item in required
+        elif (
+            data.get("verification_scope") == "not_checked"
+            or not route_identity_verified
+            or any(
+                item.get("status") == "UNKNOWN" or item.get("evidence_status") != "verified"
+                for item in required
+            )
         ):
             expected_overall = "UNKNOWN"
         elif any(item.get("status") == "CONDITIONAL" for item in required) or adaptations:

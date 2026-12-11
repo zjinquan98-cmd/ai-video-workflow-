@@ -127,6 +127,36 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         self.assertEqual(validate("model_compatibility_report", data), [])
 
+    def test_unknown_model_version_cannot_be_declared_ready(self):
+        data = {
+            "project_id": "p", "report_id": "r11",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "text-video", "capability": "text_to_video",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"]
+            }],
+            "overall_status": "READY"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+
+    def test_unknown_interface_cannot_be_declared_ready(self):
+        data = {
+            "project_id": "p", "report_id": "r12",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "unknown", "model_version_status": "verified", "model_version": "4.0"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "text-video", "capability": "text_to_video",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"]
+            }],
+            "overall_status": "READY"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+
     def test_required_conditional_with_intent_preserving_adaptation_can_be_ready(self):
         data = {
             "project_id": "p", "report_id": "r10",
