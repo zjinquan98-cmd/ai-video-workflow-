@@ -201,6 +201,23 @@ def validate_m06_bundle(
             if cue_id in report_by_cue:
                 errors.append(f"duplicate sync report cue_id {cue_id!r}")
             report_by_cue[cue_id] = result
+
+        # A measured audio cue must resolve to exactly one non-video timeline
+        # clip, and its measured onset must lie inside that clip's final-edit range.
+        audio_cue_to_clips: dict[str, list[dict[str, Any]]] = {}
+        timeline_cue_refs: set[str] = set()
+        for track in edit_timeline["tracks"]:
+            if track["track_type"] == "video":
+                continue
+            for clip in track["clips"]:
+                for cue_ref in set(clip.get("audio_cue_refs", [])):
+                    timeline_cue_refs.add(cue_ref)
+                    audio_cue_to_clips.setdefault(cue_ref, []).append(clip)
+        for cue_id in sorted(set(reference_by_cue) - timeline_cue_refs):
+            errors.append(f"M06 edit timeline is missing audio_cue_ref for M05 cue {cue_id!r}")
+        for cue_id in sorted(timeline_cue_refs - set(reference_by_cue)):
+            errors.append(f"M06 edit timeline audio_cue_ref {cue_id!r} is absent from M05 synchronization references")
+
         if set(report_by_cue) != set(reference_by_cue):
             missing = sorted(set(reference_by_cue) - set(report_by_cue))
             extra = sorted(set(report_by_cue) - set(reference_by_cue))
@@ -210,6 +227,27 @@ def validate_m06_bundle(
                 errors.append("M06 sync report contains cues absent from M05 synchronization references: " + ", ".join(extra))
         for cue_id, reference in reference_by_cue.items():
             result = report_by_cue.get(cue_id)
+            if result is not None:
+                matching_audio_clips = audio_cue_to_clips.get(cue_id, [])
+                if len(matching_audio_clips) != 1:
+                    errors.append(
+                        f"M06 audio cue {cue_id!r} must resolve to exactly one non-video timeline clip; "
+                        f"found {len(matching_audio_clips)}"
+                    )
+                elif result.get("audio_event_time") is not None:
+                    audio_time_seconds = _seconds(
+                        result["audio_event_time"],
+                        sync_report["timebase"]["unit"],
+                        sync_report["timebase"].get("frame_rate_fps"),
+                    )
+                    audio_clip = matching_audio_clips[0]
+                    clip_start = _seconds(audio_clip["timeline_start"], timeline_unit, timeline_fps)
+                    clip_end = _seconds(audio_clip["timeline_end"], timeline_unit, timeline_fps)
+                    if not (clip_start - 1e-9 <= audio_time_seconds < clip_end - 1e-9):
+                        errors.append(
+                            f"M06 audio cue {cue_id!r} audio_event_time {audio_time_seconds:.6f}s "
+                            f"falls outside its timeline clip interval [{clip_start:.6f}s, {clip_end:.6f}s)"
+                        )
             if result is None:
                 continue
             expected = reference["synchronization"]
