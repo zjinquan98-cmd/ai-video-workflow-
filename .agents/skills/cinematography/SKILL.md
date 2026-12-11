@@ -635,3 +635,21 @@ python -m tools.validate_artifact --schema spatial_continuity_map --input path/t
 
 The camera plan records story purpose, framing, camera height, lens intention, focus behavior, movement path/speed/start/end, and screen direction. The lighting plan records motivated sources, direction, quality, color temperature, exposure intention, and continuity anchors. The spatial map records scene orientation, spatial zones, character positions, and explicit movement paths. These schemas validate the authored plan structure; they do not prove that generated footage executed the plan correctly. That requires frame-by-frame visual review.
 
+
+
+## Cross-artifact M03 cinematography validator
+
+After creating the shot list, camera plan, lighting plan, spatial continuity map, and ordered shot-spatial sequence, run:
+
+```bash
+python -m tools.m03_bundle_validator \
+  --shot-specs path/to/shot-specs.json \
+  --camera-plan path/to/camera-plan.json \
+  --lighting-plan path/to/lighting-plan.json \
+  --spatial-map path/to/spatial-continuity-map.json \
+  --shot-spatial-sequence path/to/shot-spatial-sequence.json
+```
+
+The validator checks shared project identity, exact shot IDs/order across shot specs, camera plan and spatial sequence, scene-to-lighting coverage, scene-to-space coverage, valid spatial zone adjacency/positions/routes, and camera axis/side agreement with the spatial context. It also checks that blocking subjects are represented in the scene spatial map when character positions are declared.
+
+A PASS establishes cross-artifact plan consistency only. It does not establish that a rendered video obeys the camera, lighting, blocking, or spatial plan; rendered footage still requires visual inspection.
