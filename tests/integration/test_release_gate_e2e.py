@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class ReleaseGateIntegrationTests(unittest.TestCase):
     def setUp(self):
         from tools.m04_video_acceptance import prepare_acceptance_bundle
+        from tools.media_qc_analyzer import probe as probe_media
         from tools.media_sync_analyzer import analyze as analyze_sync
         from tools.release_gate import build_release_report
         from tools.visual_review_validator import validate_visual_review
@@ -56,6 +57,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         self.frame_plan_path = self.root / "frame-sample-plan.json"
         self.frame_plan_path.write_text(json.dumps(plan), encoding="utf-8")
         video_hash = hashlib.sha256(self.video.read_bytes()).hexdigest()
+        probed_container_format = probe_media(self.video)["container_format"]
         task_result = {
             "result_version": "1.0.0", "provider": "Kling",
             "task_id": "synthetic-task-001", "task_status": "succeeded",
@@ -80,7 +82,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             "source_url": "https://cdn.example.test/synthetic-video-001.mp4",
             "local_file_name": self.video.name, "local_path": str(self.video.resolve()),
             "sha256": video_hash, "size_bytes": self.video.stat().st_size,
-            "content_type": "video/mp4", "container_format": "mp4",
+            "content_type": "video/mp4", "container_format": probed_container_format,
             "duration_seconds": 6.0, "video_stream_count": 1,
             "downloaded_at_utc": "2026-12-11T00:00:00Z",
             "download_status": "DOWNLOADED_AND_PROBED",
