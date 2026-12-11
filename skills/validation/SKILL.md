@@ -404,3 +404,24 @@ The integration gate checks:
 - Dialogue line timing stays within the dialogue plan's declared duration.
 
 This is a reference/contract integration check, not a media inspection. It does not prove that an audio asset exists, that an edit timeline was rendered, or that measured A/V synchronization is correct. Those claims require actual files, hash verification, waveform/frame inspection, and the M06 sync report evidence.
+
+
+## M06 cross-artifact edit acceptance
+
+After individually validating the EDL, edit timeline, continuity sequence, sync report, and export manifest, run the M06 bundle validator with the actual media asset records:
+
+```bash
+python -m tools.m06_bundle_validator \
+  --edl path/to/edit-decision-list.json \
+  --edit-timeline path/to/edit-timeline.json \
+  --continuity-sequence path/to/cross-shot-continuity-sequence.json \
+  --sync-report path/to/edit-sync-report.json \
+  --export-manifest path/to/export-manifest.json \
+  --video-asset path/to/video-asset-record.json \
+  --audio-asset path/to/audio-asset-record.json \
+  --asset-root path/to/media-root
+```
+
+The bundle gate checks EDL/timeline clip and track parity, source versions and trims, timeline positions, approved shot order, exact video/audio asset IDs and hashes, and export output identity. With `--asset-root`, it safely resolves content references and re-hashes actual media bytes. Omit `--asset-root` only when byte access is genuinely unavailable; record that hash verification is then not performed.
+
+This validator does not render an edit or assess visual quality, intelligibility, lip sync, or creative intent. Those remain separate evidence-backed review tasks.
