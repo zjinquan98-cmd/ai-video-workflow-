@@ -1,0 +1,115 @@
+"""Cross-artifact M07 release evidence graph tests."""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.m07_bundle_validator import validate_m07_bundle
+
+
+class M07BundleValidatorTests(unittest.TestCase):
+    def setUp(self):
+        self.test_report = {
+            "project_id": "p", "report_id": "tests-1", "version": "1.0.0",
+            "tested_commit": "a" * 40, "scope": "Release candidate acceptance",
+            "environment": {"platform": "linux", "python_version": "3.12", "tool_versions": {"ffmpeg": "7.0"}},
+            "tests": [{
+                "test_id": "schema-1", "category": "schema_validation", "objective": "Validate contracts.",
+                "method": "automated_test", "expected_result": "All schemas valid.", "actual_result": "All schemas valid.",
+                "status": "PASS", "executed_at": "2026-12-11T02:00:00Z",
+                "evidence_refs": ["logs/ci.txt"], "defect_refs": ["defect-1"]
+            }],
+            "summary": {"total": 1, "PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+        }
+        self.defect = {
+            "project_id": "p", "defect_id": "defect-1", "version": "1.0.0",
+            "status": "ACCEPTED_RISK", "severity": "HIGH", "category": "continuity",
+            "title": "Minor prop continuity deviation", "description": "A handoff is implied but not fully visible.",
+            "expected_behavior": "The transfer should be visible or formally accepted.",
+            "actual_behavior": "The transfer is partially occluded.",
+            "affected_refs": [{"artifact_id": "shot-2", "artifact_type": "edited_video", "version": "1.0.0"}],
+            "reproduction_steps": ["Review shot 2 around the handoff."],
+            "evidence_refs": ["frames/shot-1-end.png", "frames/shot-2-start.png"],
+            "risk_acceptance": {"approval_id": "approval-1", "approver": "producer", "rationale": "Accepted minor visual deviation.", "approved_at": "2026-12-11T02:00:00Z"}
+        }
+        self.evidence_bundle = {
+            "project_id": "p", "bundle_id": "bundle-1", "version": "1.0.0",
+            "tested_commit": "a" * 40, "created_at": "2026-12-11T02:00:00Z",
+            "items": [
+                {"evidence_id": "ci-1", "evidence_type": "workflow_run", "content_ref": "logs/ci.txt",
+                 "media_type": "text/plain", "sha256": "b" * 64, "description": "CI log.",
+                 "source_commit": "a" * 40, "related_test_ids": ["schema-1"], "related_defect_ids": ["defect-1"]},
+                {"evidence_id": "frame-a", "evidence_type": "media_frame", "content_ref": "frames/shot-1-end.png",
+                 "media_type": "image/png", "sha256": "c" * 64, "description": "Shot 1 end frame.",
+                 "source_commit": "d" * 40, "source_asset_id": "video-1", "related_defect_ids": ["defect-1"]},
+                {"evidence_id": "frame-b", "evidence_type": "media_frame", "content_ref": "frames/shot-2-start.png",
+                 "media_type": "image/png", "sha256": "d" * 64, "description": "Shot 2 start frame.",
+                 "source_commit": "d" * 40, "source_asset_id": "video-1", "related_defect_ids": ["defect-1"]},
+                {"evidence_id": "gate-ci", "evidence_type": "test_log", "content_ref": "ci/contracts.txt",
+                 "media_type": "text/plain", "sha256": "f" * 64, "description": "Contract test log.",
+                 "source_commit": "a" * 40},
+                {"evidence_id": "review", "evidence_type": "inspection_note", "content_ref": "review/media-review.json",
+                 "media_type": "application/json", "sha256": "1" * 64, "description": "Media review notes.",
+                 "source_commit": "d" * 40},
+                {"evidence_id": "video", "evidence_type": "video", "content_ref": "exports/video-1.mp4",
+                 "media_type": "video/mp4", "sha256": "e" * 64, "description": "Candidate video bytes.",
+                 "source_commit": "d" * 40, "source_asset_id": "video-1"}
+            ]
+        }
+        self.release = {
+            "project_id": "p", "release_id": "release-1", "version": "1.0.0",
+            "candidate_asset_refs": [{"asset_id": "video-1", "asset_type": "edited_video", "version": "1.0.0", "sha256": "e" * 64}],
+            "evidence_bundle_ref": "bundle-1", "test_report_refs": ["tests-1"],
+            "gate_checks": [
+                {"check_id": "contracts", "required": True, "status": "PASS", "summary": "All contracts passed.", "evidence_refs": ["ci/contracts.txt"]},
+                {"check_id": "visual-review", "required": True, "status": "PASS", "summary": "Visual review completed.", "evidence_refs": ["review/media-review.json"]}
+            ],
+            "defect_dispositions": [{"defect_id": "defect-1", "severity": "HIGH", "disposition": "ACCEPTED_RISK", "approval_ref": "approval-1"}],
+            "decision": "APPROVE", "decision_rationale": "All mandatory gates passed and the documented exception is approved.",
+            "decided_by": "release-owner", "decided_at": "2026-12-11T02:00:00Z"
+        }
+
+    def run_bundle(self, root=None):
+        return validate_m07_bundle(
+            self.test_report, self.evidence_bundle, self.release, [self.defect], root
+        )
+
+    def test_valid_cross_artifact_release_bundle_passes(self):
+        self.assertEqual(self.run_bundle(), [])
+
+    def test_bundle_rejects_project_mismatch(self):
+        self.defect["project_id"] = "other-project"
+        self.assertTrue(any("share one project_id" in error for error in self.run_bundle()))
+
+    def test_bundle_rejects_missing_evidence_reference(self):
+        self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
+        self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
+
+    def test_bundle_rejects_defect_disposition_that_hides_open_defect(self):
+        self.release["defect_dispositions"][0]["disposition"] = "RESOLVED"
+        self.assertTrue(any("must retain ACCEPTED_RISK" in error for error in self.run_bundle()))
+
+    def test_approval_rejects_blocked_test_report(self):
+        self.test_report["tests"][0]["status"] = "BLOCKED"
+        self.test_report["tests"][0]["actual_result"] = "Required media was unavailable."
+        self.test_report["tests"][0]["blocker"] = "No rendered media."
+        self.test_report["tests"][0].pop("executed_at")
+        self.test_report["summary"] = {"total": 1, "PASS": 0, "FAIL": 0, "BLOCKED": 1, "NOT RUN": 0}
+        self.assertTrue(any("every test in the supplied test report to PASS" in error for error in self.run_bundle()))
+
+    def test_optional_evidence_root_rehashes_actual_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "logs").mkdir()
+            payload = b"real CI evidence"
+            (root / "logs" / "ci.txt").write_bytes(payload)
+            self.evidence_bundle["items"][0]["sha256"] = hashlib.sha256(payload).hexdigest()
+            self.assertFalse(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
+            (root / "logs" / "ci.txt").write_bytes(b"tampered")
+            self.assertTrue(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
+
+
+if __name__ == "__main__":
+    unittest.main()
