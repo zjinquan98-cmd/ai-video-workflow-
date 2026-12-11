@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spatial Continuity Map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "map_id",
+    "version",
+    "spaces"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "map_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "spaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "space_id",
+          "scene_id",
+          "orientation_anchor",
+          "zones",
+          "character_positions",
+          "movement_paths",
+          "evidence_ref"
+        ],
+        "properties": {
+          "space_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "orientation_anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "zones": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "zone_id",
+                "description"
+              ],
+              "properties": {
+                "zone_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "adjacent_zone_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "character_positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "character_id",
+                "zone_id",
+                "screen_position",
+                "facing"
+              ],
+              "properties": {
+                "character_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "zone_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "screen_position": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "facing": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "movement_paths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path_id",
+                "actor_id",
+                "from_zone_id",
+                "to_zone_id",
+                "route_description",
+                "trigger"
+              ],
+              "properties": {
+                "path_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "actor_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from_zone_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to_zone_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "route_description": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "trigger": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
