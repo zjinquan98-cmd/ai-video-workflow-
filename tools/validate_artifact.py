@@ -477,20 +477,44 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             if not isinstance(item, dict):
                 continue
             status = item.get("status")
-            if status == "SUPPORTED" and (item.get("evidence_status") != "verified" or not item.get("evidence_refs")):
-                errors.append(f"requirements[{index}] SUPPORTED requires verified evidence_refs")
+            evidence_status = item.get("evidence_status")
+            evidence_refs = item.get("evidence_refs", [])
+            if status in {"SUPPORTED", "UNSUPPORTED", "CONDITIONAL"} and (evidence_status != "verified" or not evidence_refs):
+                errors.append(f"requirements[{index}] {status} requires verified evidence_refs")
+            if evidence_status in {"user_reported", "not_verified"} and status != "UNKNOWN":
+                errors.append(f"requirements[{index}] unverified/user-reported evidence must remain UNKNOWN")
             if status == "CONDITIONAL" and not item.get("conditions"):
                 errors.append(f"requirements[{index}] CONDITIONAL requires explicit conditions")
             if item.get("criticality") == "required" and status == "UNSUPPORTED":
                 errors.append(f"required capability {item.get('requirement_id')!r} is unsupported")
         required = [item for item in requirements if isinstance(item, dict) and item.get("criticality") == "required"]
+        adaptations = data.get("adaptations", [])
+        adaptation_ids = [item.get("requirement_id") for item in adaptations if isinstance(item, dict)]
+        if len(adaptation_ids) != len(set(adaptation_ids)):
+            errors.append("adaptation requirement_id values must be unique")
         if data.get("overall_status") == "READY":
             if any(item.get("status") != "SUPPORTED" or item.get("evidence_status") != "verified" for item in required):
                 errors.append("overall_status READY requires every required capability to be verified SUPPORTED")
             if any(item.get("status") == "CONDITIONAL" for item in requirements if isinstance(item, dict)):
                 errors.append("overall_status READY cannot contain unresolved CONDITIONAL capabilities")
-        if data.get("overall_status") == "UNKNOWN" and any(item.get("status") == "UNSUPPORTED" and item.get("criticality") == "required" for item in required):
-            errors.append("overall_status UNKNOWN cannot mask an explicitly unsupported required capability; use BLOCKED")
+        if data.get("overall_status") == "READY_WITH_ADAPTATIONS":
+            if not adaptations:
+                errors.append("READY_WITH_ADAPTATIONS requires at least one explicit adaptation")
+            for item in required:
+                if item.get("status") == "CONDITIONAL":
+                    adaptation = next((entry for entry in adaptations if entry.get("requirement_id") == item.get("requirement_id")), None)
+                    if not adaptation or not adaptation.get("preserves_intent"):
+                        errors.append(f"required conditional capability {item.get('requirement_id')!r} needs an intent-preserving adaptation")
+        if data.get("overall_status") == "BLOCKED" and not any(item.get("criticality") == "required" and item.get("status") == "UNSUPPORTED" for item in requirements if isinstance(item, dict)):
+            errors.append("overall_status BLOCKED requires at least one required unsupported capability")
+        if data.get("overall_status") == "UNKNOWN" and not (
+            data.get("verification_scope") == "not_checked"
+            or any(item.get("criticality") == "required" and item.get("status") == "UNKNOWN" for item in requirements if isinstance(item, dict))
+        ):
+            errors.append("overall_status UNKNOWN requires an unknown required capability or not_checked verification scope")
+        route = data.get("target_route", {})
+        if route.get("model_version_status") == "verified" and not route.get("model_version"):
+            errors.append("verified target model_version_status requires an exact model_version")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
