@@ -112,6 +112,12 @@ class M07ArtifactValidationTests(unittest.TestCase):
         data["gate_checks"][1]["status"] = "BLOCKED"
         self.assertTrue(any("every required gate check to PASS" in error for error in validate("release_decision", data)))
 
+    def test_approval_requires_at_least_one_mandatory_gate(self):
+        data = self.release()
+        for check in data["gate_checks"]:
+            check["required"] = False
+        self.assertTrue(any("at least one mandatory gate" in error for error in validate("release_decision", data)))
+
     def test_release_reject_requires_an_executed_failed_gate(self):
         data = self.release()
         data["decision"] = "REJECT"
