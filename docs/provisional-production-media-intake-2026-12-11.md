@@ -424,3 +424,18 @@ A second independent audit was run against the local production-intake evidence 
 Machine-readable result: [production-intake-deep-integrity-audit-2026-12-12.json](production-intake-deep-integrity-audit-2026-12-12.json).
 
 This is a local cross-file integrity audit, not official CLI validation of all 37 core records, visual/creative approval, provider upload verification, or proof of source-generation provenance. The report was committed as `ddcbe5598a9ce9392e0a4e48531ac1af11b64316`. GitHub Actions has not yet reported a workflow run for this docs-only commit; do not infer CI success from the preceding Run #1811.
+
+
+## Kling eligibility and audio-level follow-up — 2026-12-12
+
+A separate rules-based re-evaluation applied the documented local Kling limits to all eight canonical preflight records. All **8/8** records remain eligible under the checked byte-size, dimensions, pixel-count, aspect-ratio, duration, and frame-rate limits; all eight source MP4s were present and their SHA-256 values matched their preflight records.
+
+The two blocked screening records were also revisited:
+- **IN-008:** source MP4 is present and its SHA-256 matches the screening record; the 60-second duration remains outside the 3–30 second local limit.
+- **IN-007:** the screening record still documents the dimensions and frame-rate blockers, but its source MP4 is not present in the current `source_videos` directory. Its screening-record SHA-256 therefore could not be independently reverified in this follow-up.
+
+The nine audio QC reports expose descriptive FFmpeg mean-volume and sample-peak measurements. IN-005 records -32.6 dB mean volume / -1.1 dB sample peak; IN-008 records -30.6 dB / -5.7 dB. These are **listening/loudness review candidates**, not automatic failures: mean volume is not LUFS, sample peak is not true peak, and the current QC contract does not set a loudness target. No dialogue intelligibility, mix balance, true-peak ceiling, or subjective listening acceptance is established.
+
+Machine-readable details: `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
+
+This follow-up remains local eligibility evidence only. Provider upload and account accessibility are still NOT RUN / NOT VERIFIED. The eight locally eligible records must not be described as provider-accepted.
