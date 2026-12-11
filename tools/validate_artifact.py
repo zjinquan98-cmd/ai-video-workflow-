@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -1132,15 +1133,45 @@ def validate(schema_name: str, data: Any) -> list[str]:
     return errors
 
 
+def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str]:
+    """Verify declared evidence files beneath root and compare SHA-256 digests."""
+    root = evidence_root.resolve()
+    errors: list[str] = []
+    for index, record in enumerate(data.get("evidence_records", [])):
+        uri = record.get("uri", "")
+        candidate = (root / uri).resolve()
+        if not candidate.is_relative_to(root):
+            errors.append(f"evidence_records[{index}].uri escapes evidence root")
+            continue
+        if not candidate.is_file():
+            errors.append(f"evidence_records[{index}] evidence file not found: {uri}")
+            continue
+        digest = hashlib.sha256()
+        try:
+            with candidate.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except OSError as exc:
+            errors.append(f"evidence_records[{index}] cannot read {uri}: {exc}")
+            continue
+        actual = digest.hexdigest()
+        if actual != record.get("sha256"):
+            errors.append(f"evidence_records[{index}] SHA-256 mismatch for {uri}: expected {record.get('sha256')}, got {actual}")
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", required=True, choices=sorted(SCHEMAS))
     parser.add_argument("--input", required=True, type=Path, help="Path to a JSON artifact")
+    parser.add_argument("--evidence-root", type=Path, help="Root directory containing evidence files; enables existence and SHA-256 verification")
     args = parser.parse_args()
 
     try:
         data = json.loads(args.input.read_text(encoding="utf-8"))
         errors = validate(args.schema, data)
+        if args.evidence_root is not None and args.schema == "codex_runtime_acceptance":
+            errors.extend(verify_evidence_files(data, args.evidence_root))
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
@@ -1152,7 +1183,11 @@ def main() -> int:
         return 1
 
     print(f"PASS: {args.input} conforms to {args.schema} schema and semantic checks")
-    print("NOTE: This validates JSON data only; it does not verify media generation or A/V sync.")
+    if args.schema == "codex_runtime_acceptance" and args.evidence_root is None:
+        print("NOTE: Evidence references and digest formats were checked; file existence and SHA-256 were NOT verified. Pass --evidence-root to verify files.")
+    elif args.schema == "codex_runtime_acceptance":
+        print("PASS: Every declared evidence file exists beneath --evidence-root and matches its SHA-256 digest.")
+    print("NOTE: This does not verify media generation or A/V sync.")
     return 0
 
 

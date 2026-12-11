@@ -67,6 +67,41 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report["evidence_records"][0]["sha256"] = "not-a-digest"
         self.assertTrue(any("sha256" in e for e in validate("codex_runtime_acceptance", report)))
 
+    def test_evidence_files_are_hash_verified(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = b"actual runtime trace"
+            (root / "trace.log").write_bytes(payload)
+            report = {"evidence_records": [{"uri": "trace.log", "sha256": hashlib.sha256(payload).hexdigest()}]}
+            self.assertEqual(verify_evidence_files(report, root), [])
+            report["evidence_records"][0]["sha256"] = "0" * 64
+            self.assertTrue(any("SHA-256 mismatch" in e for e in verify_evidence_files(report, root)))
+
+    def test_evidence_files_cannot_escape_root(self):
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            root.mkdir()
+            report = {"evidence_records": [{"uri": "../outside.log", "sha256": "0" * 64}]}
+            self.assertTrue(any("escapes evidence root" in e for e in verify_evidence_files(report, root)))
+
+    def test_missing_evidence_file_fails_verification(self):
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            report = {"evidence_records": [{"uri": "missing.log", "sha256": "0" * 64}]}
+            self.assertTrue(any("evidence file not found" in e for e in verify_evidence_files(report, Path(directory))))
+
     def test_overall_pass_requires_all_seven_discoveries(self):
         report = valid_report()
         report["discovery"]["discovered_skills"].remove("editing")
