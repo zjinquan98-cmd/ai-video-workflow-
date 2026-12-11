@@ -168,6 +168,9 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             for payload in [*character_payloads.values(), *cinematography_payloads.values()]:
                 payload["project_id"] = "project-1"
 
+            for nested_shot in cinematography.sequence.get("shot_specs", []):
+                nested_shot["project_id"] = "project-1"
+
             upstream_records = []
             producer_envelopes = []
             for module_id, task_id, payloads in (
