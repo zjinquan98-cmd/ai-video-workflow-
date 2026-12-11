@@ -124,6 +124,10 @@ The following high-risk payloads now have dedicated JSON Schemas and are registe
 | M06 edit decision list | `contracts/edit-decision-list.schema.json` | Versioned source references, trims, ordered timeline decisions, transitions, audio behavior, and continuity lineage |
 | M06 synchronization report | `contracts/edit-sync-report.schema.json` | Actual media hashes, reviewed visual events, measured audio offsets, tolerance, and evidence-backed status |
 | M06 export manifest | `contracts/export-manifest.schema.json` | Requested-vs-actual delivery profile, file hash, export metadata, and evidence-gated completion |
+| M07 test report | `contracts/test-report.schema.json` | Tested commit/environment, execution method/status, evidence, defects, and reconciled counts |
+| M07 defect record | `contracts/defect-record.schema.json` | Severity, affected versions, reproducibility, evidence, verified retest, and accepted-risk approval |
+| M07 evidence bundle | `contracts/evidence-bundle.schema.json` | Content-addressed evidence files, source commits/assets, tool provenance, and test/defect links |
+| M07 release decision | `contracts/release-decision.schema.json` | Candidate assets, mandatory gates, defect dispositions, evidence bundle, and formal approval decision |
 
 Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
 
@@ -211,3 +215,8 @@ M05 emits `dialogue_track_plan` and `audio_mix_spec` in addition to its cue shee
 ### M06 editorial, sync, and export acceptance
 
 M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and `export_manifest`. The EDL resolves every source asset ID/version/hash and references M04 continuity lineage. Synchronization PASS/FAIL requires actual event timestamps and measured offsets under the declared sign convention and tolerance; BLOCKED/NOT RUN cannot claim measurements. Export PASS requires actual output bytes, hash, job/timestamp, technical metadata, and evidence; actual properties must match the requested delivery profile. Rendered video and audio remain binary assets and are never replaced by metadata-only claims.
+
+
+### M07 governance and release acceptance
+
+M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decision` alongside media-specific reports. Test counts must reconcile with individual records; executed PASS/FAIL tests require timestamps and evidence; BLOCKED tests require a blocker. Verified defects require passing retest evidence, and accepted risks require formal approval. Release APPROVE requires at least one mandatory gate, every mandatory gate PASS with evidence, and no unresolved CRITICAL/HIGH defect. Evidence items retain actual hashes and their own source commit/asset lineage.
