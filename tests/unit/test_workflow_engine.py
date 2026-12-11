@@ -582,6 +582,9 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(validate("module_envelope", envelope), [])
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m05_bundle_status"], "PASS")
+            envelope["input_artifacts"][1]["source_module_id"] = "M01"
+            with self.assertRaisesRegex(WorkflowError, "voice_identity_spec must originate from M02"):
+                engine._validate_artifact_contents(envelope)
 
     def test_content_verification_runs_m06_edit_export_gate(self):
         import hashlib
@@ -701,6 +704,9 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(validate("module_envelope", envelope), [])
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m06_bundle_status"], "PASS")
+            envelope["input_artifacts"][0]["source_module_id"] = "M03"
+            with self.assertRaisesRegex(WorkflowError, "cross_shot_continuity_sequence must originate from M04"):
+                engine._validate_artifact_contents(envelope)
 
     def test_content_verification_runs_m07_evidence_graph_gate(self):
         import hashlib
