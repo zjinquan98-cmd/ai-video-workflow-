@@ -85,3 +85,6 @@ Do not create placeholder schemas that merely require a generic `content` string
 ## M04 semantic validation boundary
 
 The M04 validator now checks unique and ordered shot identities, prompt character-count integrity when supplied, frame-timebase requirements, non-overlapping shot intervals, action-phase and camera interval containment, declared constraint shot IDs, hard-constraint fail-closed behavior, and evidence requirements for SUPPORTED model capabilities. It does not query providers, verify live account entitlements, submit generation jobs, or judge rendered media.
+
+
+The executable `tools.m04_bundle_validator` adds cross-artifact checks beyond individual schemas: shared project identity, exact ordered shot-set agreement, exact provider/model/interface/version agreement, compatibility-report linkage, required M02/M03 source references, verified support for the selected generation mode, and verified prompt-length enforcement when a character limit is declared. It remains an artifact/evidence-reference gate, not a live provider or media test.
