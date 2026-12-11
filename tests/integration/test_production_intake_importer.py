@@ -43,7 +43,8 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 for index in range(count):
                     asset_id = f"{schema}-{index:02d}"
                     name = f"{schema}/{asset_id}.json"
-                    raw = json.dumps({"asset_id": asset_id}).encode("utf-8")
+                    identity_field = "asset_id" if schema == "kling_asset_preflight" else "video_asset_id"
+                    raw = json.dumps({identity_field: asset_id}).encode("utf-8")
                     info = zipfile.ZipInfo(name)
                     if symlink_first and not records:
                         info.create_system = 3
@@ -83,6 +84,24 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             verified, manifest = verify_package(archive, manifest_path)
             self.assertEqual(len(verified), 37)
             self.assertEqual(manifest["records"]["total"], 37)
+
+    def test_verifier_rejects_manifest_payload_identity_mismatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["records"]["files"][0]["asset_id"] = "different-asset"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Asset identity mismatch"):
+                verify_package(archive, manifest_path)
+
+    def test_verifier_rejects_non_string_schema_labels(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["records"]["files"][0]["schema"] = ["not", "a", "schema"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "schema label must be a string"):
+                verify_package(archive, manifest_path)
 
     def test_verifier_rejects_archive_digest_and_record_digest_tampering(self):
         with tempfile.TemporaryDirectory() as temporary:
