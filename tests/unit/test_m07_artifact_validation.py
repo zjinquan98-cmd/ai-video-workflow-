@@ -123,7 +123,7 @@ class M07ArtifactValidationTests(unittest.TestCase):
         data["decision"] = "REJECT"
         data["gate_checks"][0]["status"] = "PASS"
         data["gate_checks"][1]["status"] = "PASS"
-        self.assertTrue(any("REJECT decision requires a required failed gate check" in error for error in validate("release_decision", data)))
+        self.assertTrue(any("REJECT requires at least one executed failed gate" in error for error in validate("release_decision", data)))
 
 
 if __name__ == "__main__":
