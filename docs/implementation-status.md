@@ -152,3 +152,11 @@ Frame extraction proves which frame bytes were captured. The release gate indepe
 - Importer regression coverage exercises exact synthetic 37-entry inventory, payload identity binding, digest tampering, unsafe paths, ZIP symlinks and duplicate members, and rollback after each publication step.
 - Run #1863 passed on commit `196475a4c91aa6fb24bf161a346330aa8a1df793`: 62 targeted workflow/handoff tests, 579 unit/artifact tests, 71 FFmpeg/FFprobe integration tests, and the continuity scale stress-test step. [Run #1863](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48860790616)
 - **Acceptance boundary:** Run #1863 exercised importer regression tests and generated-verifier behavior against synthetic test data. The external 37-record production archive has not yet been identified and imported in this CI run; its 37 official CLI validations and real cross-record checks remain NOT RUN. Do not interpret the passing synthetic package tests as acceptance of the production package.
+
+
+### Production intake manifest trust-anchor hardening — Run #1866
+
+- Commit `aedbfc66de4c1c3429aa702ad30b4438acc24f5c` pins the expected production handoff Manifest SHA-256 (`0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111`) in the importer. The importer hashes the raw Manifest bytes and rejects a mismatch before JSON parsing; the production CLI path uses this pinned default.
+- Commit `e7fafab8e9db05928cfc6473212893469831c3ef` adds a negative regression test proving that an untrusted Manifest digest is rejected. Synthetic fixture tests explicitly pass their generated Manifest digest and do not weaken the production default.
+- Run #1866 (ID `48862272504`) completed **SUCCESS** on commit `e7fafab8e9db05928cfc6473212893469831c3ef`. Raw logs confirm 62 targeted workflow/handoff tests, 579 unit/artifact tests, and 72 FFmpeg/FFprobe integration tests passed; the continuity scale stress-test step also passed.
+- This run verifies the pinned trust-anchor behavior using synthetic test packages. It does **not** establish that the external 37-record production archive has been identified, imported, or officially validated. Real 37/37 CLI and real cross-record acceptance remain pending.
