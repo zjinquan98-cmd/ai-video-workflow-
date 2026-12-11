@@ -432,7 +432,7 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = character_envelope()
+            envelope = character_envelope(["character_bible", "character_continuity_sheet", "prop_state_ledger", "voice_identity_spec", "character_continuity_sequence"])
             payloads = {
                 "character_bible": {
                     "project_id": "test-project", "bible_id": "bible-1", "version": "1.0.0",
