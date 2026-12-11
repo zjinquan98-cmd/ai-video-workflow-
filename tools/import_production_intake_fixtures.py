@@ -61,9 +61,11 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         cls.by_schema = {name: [] for name in EXPECTED}
         root = FIXTURE_ROOT.resolve()
         for record in cls.records:
-            rel = record["archive_path"]
+            rel = record.get("archive_path")
+            if not isinstance(rel, str) or not rel:
+                raise ValueError(f"Manifest archive_path must be a non-empty string: {rel!r}")
             pure = PurePosixPath(rel)
-            if (not isinstance(rel, str) or not rel or pure.is_absolute()
+            if (pure.is_absolute()
                     or any(part in {"", ".", ".."} for part in rel.split("/"))
                     or "\\" in rel or ":" in pure.parts[0]):
                 raise ValueError(f"Unsafe manifest archive_path: {rel!r}")
