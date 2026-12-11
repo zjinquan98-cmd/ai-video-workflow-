@@ -103,7 +103,7 @@ class M06ArtifactValidationTests(unittest.TestCase):
         data = self.sync()
         item = data["results"][0]
         item.pop("measured_offset")
-        self.assertTrue(any("requires visual_event_time" in error for error in validate("sync_report", data)))
+        self.assertTrue(any("measured_offset" in error for error in validate("sync_report", data)))
         item["measured_offset"] = 0.02
         item["expected_relationship"] = "audio_leads"
         item["expected_offset"] = 0.02
