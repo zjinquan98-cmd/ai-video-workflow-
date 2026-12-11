@@ -884,6 +884,9 @@ class WorkflowEngineTests(unittest.TestCase):
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m02_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 8)
+            envelope["input_artifacts"][0]["source_module_id"] = "M02"
+            with self.assertRaisesRegex(WorkflowError, "must originate from M01"):
+                engine._validate_artifact_contents(envelope)
 
     def test_content_verification_uses_dedicated_m05_collection_schema(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -993,6 +996,9 @@ class WorkflowEngineTests(unittest.TestCase):
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m03_bundle_status"], "PASS")
             self.assertEqual(len(result["schema_validated_artifact_ids"]), 7)
+            envelope["input_artifacts"][0]["source_module_id"] = "M03"
+            with self.assertRaisesRegex(WorkflowError, "must originate from M01"):
+                engine._validate_artifact_contents(envelope)
 
     def test_content_verification_rejects_m03_camera_spatial_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
