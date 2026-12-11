@@ -221,7 +221,7 @@ class M04BundleValidatorTests(unittest.TestCase):
             exit_code, report = self._run_prompt_renderer(root, output_dir)
             self.assertEqual(exit_code, 0)
             self.assertEqual(report["status"], "PASS")
-            self.assertEqual((output_dir / "01-shot-1.txt").read_text(encoding="utf-8"), "Hello\\n")
+            self.assertEqual((output_dir / "01-shot-1.txt").read_text(encoding="utf-8"), "Hello\n")
             manifest = json.loads((output_dir / "render-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["shots"][0]["shot_id"], "shot-1")
 
