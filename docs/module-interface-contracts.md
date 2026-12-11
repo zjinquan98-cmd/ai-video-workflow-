@@ -256,3 +256,8 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 ### M03 cross-artifact cinematography validator
 
 `tools.m03_bundle_validator` links the shot-spec list, camera plan, lighting setups, spatial continuity map, and ordered shot-spatial sequence. It checks exact shot identity/order, scene coverage, lighting/spatial coverage, valid zone adjacency and movement routes, and camera axis/side consistency. It validates authored plans only; it does not inspect rendered frames.
+
+
+### M01 cross-artifact story validator
+
+`tools.m01_bundle_validator` links the story concept, outline, scene breakdown, character motivation map, dialogue script, causal chain, and narrative constraints. It checks project identity, dramatic-question agreement, ordered scene/beat references, character and speaker resolution, causal predecessor direction, and scoped constraint targets. It validates referential consistency, not subjective story quality.
