@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -172,6 +173,30 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 "provider_output_acceptance": "PASS",
             },
         )
+
+        cli_output_path = self.root / "release-gate-cli-report.json"
+        cli_command = [
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(self.continuity_path),
+            "--frame-manifest", str(self.manifest_path),
+            "--visual-review-report", str(self.visual_report_path),
+            "--visual-review-input", str(self.review_input_path),
+            "--media-sync-report", str(self.sync_path),
+            "--technical-qc-report", str(self.qc_path),
+            "--kling-acceptance-bundle", str(self.acceptance_dir / "acceptance-bundle.json"),
+            "--kling-task-result", str(self.task_result_path),
+            "--kling-download-report", str(self.download_report_path),
+            "--output", str(cli_output_path),
+        ]
+        cli_result = subprocess.run(
+            cli_command, cwd=ROOT, capture_output=True, text=True, check=False
+        )
+        self.assertEqual(cli_result.returncode, 0, cli_result.stdout + cli_result.stderr)
+        self.assertEqual(json.loads(cli_result.stdout)["status"], "PASS")
+        cli_report = json.loads(cli_output_path.read_text(encoding="utf-8"))
+        self.assertEqual(cli_report["status"], "PASS")
+        self.assertEqual(cli_report["pass_count"], 6)
 
         duration_task = json.loads(self.task_result_path.read_text(encoding="utf-8"))
         duration_task["video_outputs"][0]["duration_seconds"] = "7.0"
