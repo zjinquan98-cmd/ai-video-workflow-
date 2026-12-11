@@ -498,48 +498,103 @@ class WorkflowEngineTests(unittest.TestCase):
 
     def test_content_verification_runs_m06_edit_export_gate(self):
         import hashlib
+        from test_m05_bundle_validator import M05BundleValidatorTests
         from test_m06_bundle_validator import M06BundleValidatorTests
 
         fixture = M06BundleValidatorTests()
         fixture.setUp()
+        audio_fixture = M05BundleValidatorTests()
+        audio_fixture.setUp()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            video_bytes, audio_bytes = b"edited video bytes", b"mixed audio bytes"
+            video_bytes, audio_bytes, source_audio_bytes = (
+                b"edited video bytes", b"mixed audio bytes", b"source audio bytes"
+            )
             video_path = artifacts_dir / "edited_video.mp4"
             audio_path = artifacts_dir / "audio_mix.wav"
+            source_audio_path = artifacts_dir / "source_audio.wav"
             video_path.write_bytes(video_bytes)
             audio_path.write_bytes(audio_bytes)
+            source_audio_path.write_bytes(source_audio_bytes)
             video_hash = hashlib.sha256(video_bytes).hexdigest()
             audio_hash = hashlib.sha256(audio_bytes).hexdigest()
+            source_audio_hash = hashlib.sha256(source_audio_bytes).hexdigest()
             fixture.video_asset.update({"sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"})
             fixture.audio_asset.update({"sha256": audio_hash, "content_ref": "artifacts/audio_mix.wav"})
             fixture.sync_report.update({"video_sha256": video_hash, "audio_sha256": audio_hash})
+            fixture.sync_report["results"][0].update({
+                "event_id": "phase-1", "cue_id": "cue-1",
+                "expected_relationship": "simultaneous", "expected_offset": 0,
+                "tolerance": 0.05, "measurement_unit": "seconds",
+            })
             fixture.export_manifest["actual_output"].update({
                 "sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"
             })
+            source_audio_ref = {
+                "asset_id": "source-audio-1", "asset_type": "audio_asset",
+                "version": "1.0.0", "sha256": source_audio_hash,
+            }
+            fixture.edl["source_asset_refs"].append(source_audio_ref)
+            fixture.export_manifest["source_asset_refs"].append(dict(source_audio_ref))
+            audio_fixture.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
             payloads = {
                 "edit_decision_list": fixture.edl,
                 "edit_timeline": fixture.edit_timeline,
                 "cross_shot_continuity_sequence": fixture.continuity,
                 "sync_report": fixture.sync_report,
                 "export_manifest": fixture.export_manifest,
+                "audio_cue_sheet": {
+                    "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                    "version": "1.0.0", "cues": audio_fixture.audio_cues,
+                },
+                "sync_reference_set": {
+                    "project_id": "p", "reference_set_id": "sync-set-1",
+                    "version": "1.0.0", "references": audio_fixture.sync_references,
+                },
+                "audio_mix_spec": audio_fixture.mix_spec,
             }
             envelope = module_envelope("M06", [
                 "edit_decision_list", "edit_timeline", "sync_report",
                 "export_manifest", "edited_video", "audio_mix",
             ])
             envelope["project_id"] = "p"
-            envelope["input_artifacts"] = [{
-                "artifact_id": "continuity-sequence-ref-1",
-                "artifact_type": "cross_shot_continuity_sequence",
-                "version": "1.0.0", "source_module_id": "M04",
-                "source_task_id": "m04-task",
-                "content_ref": "artifacts/cross_shot_continuity_sequence.json",
-                "media_type": "application/json",
-            }]
+            envelope["input_artifacts"] = [
+                {
+                    "artifact_id": "continuity-sequence-ref-1",
+                    "artifact_type": "cross_shot_continuity_sequence",
+                    "version": "1.0.0", "source_module_id": "M04",
+                    "source_task_id": "m04-task",
+                    "content_ref": "artifacts/cross_shot_continuity_sequence.json",
+                    "media_type": "application/json",
+                },
+                {
+                    "artifact_id": "cue-sheet-1", "artifact_type": "audio_cue_sheet",
+                    "version": "1.0.0", "source_module_id": "M05",
+                    "source_task_id": "m05-task", "content_ref": "artifacts/audio_cue_sheet.json",
+                    "media_type": "application/json",
+                },
+                {
+                    "artifact_id": "sync-set-1", "artifact_type": "sync_reference_set",
+                    "version": "1.0.0", "source_module_id": "M05",
+                    "source_task_id": "m05-task", "content_ref": "artifacts/sync_reference_set.json",
+                    "media_type": "application/json",
+                },
+                {
+                    "artifact_id": "mix-spec-1", "artifact_type": "audio_mix_spec",
+                    "version": "1.0.0", "source_module_id": "M05",
+                    "source_task_id": "m05-task", "content_ref": "artifacts/audio_mix_spec.json",
+                    "media_type": "application/json",
+                },
+                {
+                    "artifact_id": "source-audio-1", "artifact_type": "audio_asset",
+                    "version": "1.0.0", "source_module_id": "M05",
+                    "source_task_id": "m05-task", "content_ref": "artifacts/source_audio.wav",
+                    "media_type": "audio/wav", "sha256": source_audio_hash,
+                },
+            ]
             for artifact in envelope["artifacts"]:
                 if artifact["artifact_type"] == "edited_video":
                     artifact.update({
