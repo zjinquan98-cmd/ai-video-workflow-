@@ -60,6 +60,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     })
         manifest = {
             "archive": {
+                "bytes": archive.stat().st_size,
                 "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
                 "entry_count": 37,
             },
