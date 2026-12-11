@@ -193,8 +193,19 @@ def validate_m07_bundle(
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
                 errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
                 continue
-            path = (root / relative).resolve()
-            if not path.is_relative_to(root) or not path.is_file():
+            path = root
+            symlink_found = False
+            for component in relative.parts:
+                path = path / component
+                if path.is_symlink():
+                    errors.append(
+                        f"evidence {item['evidence_id']} content_ref traverses a symbolic link"
+                    )
+                    symlink_found = True
+                    break
+            if symlink_found:
+                continue
+            if not path.resolve().is_relative_to(root) or not path.is_file():
                 errors.append(f"evidence {item['evidence_id']} content_ref does not resolve inside evidence root")
                 continue
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
