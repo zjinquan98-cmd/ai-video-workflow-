@@ -2,10 +2,10 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest fully verified CI run:** [Run #1532](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48741060174) — completed successfully on 2026-12-11.  
-**Commit tested by Run #1532:** `23a610593c9405eacab371c9716cb5acf01bbd8d`  
-**Post-verification updates:** documentation-only corrections to this status record have been committed after the tested commit; no CI run is recorded for those follow-up commits.  
-**Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1531; Run #1532 re-ran the complete workflow on the commit identified above.
+**Latest fully verified CI run:** [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) — completed successfully on 2026-12-11.  
+**Commit tested by Run #1576:** `fa1d1575b59122d34526b5c9292037702834860f`  
+**Post-verification updates:** none at the time of this record.  
+**Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1576; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
 
@@ -25,6 +25,7 @@
 
 ### Actual media evidence and inspection
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
+- `tools/m04_submission_gate.py` performs a fail-closed pre-submission audit without authenticating, submitting, or spending credits. `tools/m04_task_result.py` parses a saved official Kling task-query response by exact provider task ID; `tools/m04_result_download.py` downloads only provider-reported successful outputs, pins the resolved public IP, rejects redirects/non-MP4 responses, and binds the local file to SHA-256 and FFprobe evidence.\n- `tools/m04_video_acceptance.py` binds task result, download receipt, current local video bytes, FFmpeg technical QC, and extracted frame evidence into a single acceptance-preparation bundle. It stops at `AWAITING_VISUAL_REVIEW` or `TECHNICAL_REVIEW_REQUIRED`; human visual review and final release approval remain separate.\n
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
 - `model_compatibility_report` now derives one exact readiness status from required capability evidence: verified unsupported requirements block; unknown or unverified required capabilities remain UNKNOWN; conditional requirements need intent-preserving adaptations; adaptations must reference declared requirements.\n- `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN. A category may be marked NOT APPLICABLE only with a nonblank rationale; this status is neutral, and an all-N/A review is BLOCKED rather than a vacuous PASS.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
@@ -60,22 +61,23 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content; K01–K10 layout coverage | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content; K01–K10 layout coverage | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
 | Runtime evidence identity: invocation IDs unique across skills; artifact IDs have one producer owner | PASS — 2 negative regression tests | [Run #1477](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48735079930) |
-| Runtime evidence provenance: trace-to-skill identity, artifact-to-producer binding, discovery scan binding, consumed content SHA-256, and handoff JSON payload matching | PASS — 5 additional regression tests; evidence files SHA-256 checked with `--evidence-root` | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Structured runtime evidence payloads: discovery scan JSON, skill invocation JSON, condition-decision trace JSON, and handoff-read JSON are parsed and cross-checked against report metadata; raw runtime output must be retained | PASS — file-payload regression tests; `--evidence-root` required for file verification | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Typed evidence JSON Schema: per-type required fields and event identity are enforced for discovery, invocation/decision, artifact, and handoff evidence | PASS — negative schema regression coverage; existing semantic rejection tests remain schema-valid | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Seedance ModelArk real-face reference and Draft mode constraints | PASS — adapter docs + model capability schema; S04/S05 static regression specs | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Kling audio input capability separation | PASS — voice-profile reference, background-music upload, and sound-effect upload are distinct M04 capabilities; K09/K10 static regression specs | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Kling reference asset preflight CLI | PASS — compatibility-report JSON Schema, verified per-asset capability support, duplicate IDs, video duration, and declared asset quotas; 17 dedicated unit tests including CLI PASS/BLOCKED paths | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Continuity engine, merger, and routing tests | PASS | Run #1531 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1531 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Complete unit/artifact suite | PASS — 455 tests | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1531](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48740737180) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1531 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; 1.194 seconds; synthetic structured data | Run #1531 |
+| Runtime evidence provenance: trace-to-skill identity, artifact-to-producer binding, discovery scan binding, consumed content SHA-256, and handoff JSON payload matching | PASS — 5 additional regression tests; evidence files SHA-256 checked with `--evidence-root` | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Structured runtime evidence payloads: discovery scan JSON, skill invocation JSON, condition-decision trace JSON, and handoff-read JSON are parsed and cross-checked against report metadata; raw runtime output must be retained | PASS — file-payload regression tests; `--evidence-root` required for file verification | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Typed evidence JSON Schema: per-type required fields and event identity are enforced for discovery, invocation/decision, artifact, and handoff evidence | PASS — negative schema regression coverage; existing semantic rejection tests remain schema-valid | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Seedance ModelArk real-face reference and Draft mode constraints | PASS — adapter docs + model capability schema; S04/S05 static regression specs | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Kling audio input capability separation | PASS — voice-profile reference, background-music upload, and sound-effect upload are distinct M04 capabilities; K09/K10 static regression specs | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Kling reference asset preflight CLI | PASS — compatibility-report JSON Schema, verified per-asset capability support, duplicate IDs, video duration, and declared asset quotas; 17 dedicated unit tests including CLI PASS/BLOCKED paths | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Kling async task parsing, secure result download, and post-download acceptance bundle | PASS — task/download identity and byte-hash binding; synthetic FFmpeg/FFprobe integration exercises technical QC plus extracted review frames; live Kling API submission/download remains NOT RUN | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Continuity engine, merger, and routing tests | PASS | Run #1576 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1576 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Complete unit/artifact suite | PASS — 517 tests | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Integration suite | PASS — 33 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1576](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48749540403) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1576 |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; 1.08 seconds; synthetic structured data | Run #1576 |
 
 Detailed evidence: [Acceptance Record — Run 1531](acceptance-record-2026-12-11-run-1531.md).
 
