@@ -69,3 +69,14 @@ The nine A/V technical scans report no black/freeze/silence intervals at the sta
 2. Run every plan, manifest and QC report through `tools.validate_artifact` in the repository environment.
 3. Have an accountable reviewer author all eight visual categories against exact sample hashes.
 4. Run `tools.visual_review_validator`, relevant A/V sync measurement, defect/retest linkage and final M07 release gate.
+
+
+## Kling 4.0 local asset-preflight screening
+
+The source of `tools/m04_asset_preflight.py` was inspected and its local byte-level constraints were independently applied to the ten assets. This was not an invocation of the repository CLI or its artifact validator; no provider upload or remote accessibility request was made.
+
+- **8/10 locally preflighted:** IN-001 through IN-006, IN-009 and IN-010.
+- **IN-007 BLOCKED:** 1000×600 violates the 700 px minimum side; 12 fps is below the 24 fps minimum.
+- **IN-008 BLOCKED:** 60 seconds exceeds the 30-second maximum. Its scene structure must be mapped before any split; do not arbitrarily divide the video.
+
+Every local preflight record retains `provider_upload_status=NOT_RUN` and `provider_accessibility_status=NOT_VERIFIED`. Local technical eligibility is not provider acceptance.
