@@ -286,3 +286,24 @@ Prioritize useful creative feedback over formal paperwork while preserving evide
 
 Creator-facing delivery: prioritized findings and a revised copy-ready prompt or concrete correction list. Never represent a checklist or synthetic fixture as a real media test.
 
+
+
+## M07 typed evidence, defect, and release artifacts
+
+Use the dedicated schemas; do not place these records in generic JSON blobs:
+
+- `test_report` → `contracts/test-report.schema.json`. Every test has a stable ID, category, objective, method, expected and actual result, execution status, evidence refs, and defect refs. Summary counts must reconcile exactly with individual test statuses. PASS requires evidence.
+- `defect_record` → `contracts/defect-record.schema.json`. Preserve affected artifact IDs/types/versions, severity, category, reproduction steps, evidence, root cause when known, corrective action, and retest. VERIFIED requires a PASS retest with evidence. ACCEPTED_RISK requires a formal approval record; Critical/High defects cannot be silently closed.
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`. Every evidence item carries a unique ID, content reference, media type, SHA-256, description, and source commit. The bundle's tested commit must match each evidence item's source commit. Hash the actual bytes; a filename or URL alone is not integrity evidence.
+- `release_decision` → `contracts/release-decision.schema.json`. Identify candidate asset IDs/types/versions/hashes, evidence bundle, test report refs, required gate checks, defect dispositions, decision, rationale, approver, and timestamp. APPROVE requires all required gate checks PASS with evidence and no unresolved Critical/High defect. ACCEPTED_RISK dispositions require an approval reference.
+
+Validate each record with:
+
+```bash
+python -m tools.validate_artifact --schema test_report --input path/to/test-report.json
+python -m tools.validate_artifact --schema defect_record --input path/to/defect-record.json
+python -m tools.validate_artifact --schema evidence_bundle --input path/to/evidence-bundle.json
+python -m tools.validate_artifact --schema release_decision --input path/to/release-decision.json
+```
+
+Schema and semantic validation establish internal consistency and evidence references, not that referenced media was actually inspected. M07 must independently resolve each content reference, verify hashes against actual bytes, confirm tested-commit lineage, and inspect the referenced test logs/media reports before making a release recommendation.
