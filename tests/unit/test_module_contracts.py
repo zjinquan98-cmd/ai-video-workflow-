@@ -173,6 +173,16 @@ class ModuleContractTests(unittest.TestCase):
             self.assertTrue(module["produces"])
             self.assertEqual(len(module["produces"]), len(set(module["produces"])))
 
+    def test_m06_clip_prefix_similarity_tool_is_documented_in_skill_and_module_map(self):
+        skill = (ROOT / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")
+        copy = (ROOT / ".agents" / "skills" / "editing" / "SKILL.md").read_text(encoding="utf-8")
+        module_map = (ROOT / "docs" / "module-map.md").read_text(encoding="utf-8")
+        guide = ROOT / "docs" / "clip-prefix-similarity.md"
+        self.assertEqual(skill, copy)
+        self.assertIn("tools.clip_prefix_similarity", skill)
+        self.assertTrue(guide.is_file())
+        self.assertIn("clip-prefix-similarity.md", module_map)
+
     def test_m06_clip_prefix_similarity_report_is_a_declared_optional_output(self):
         import json
         catalog = json.loads(

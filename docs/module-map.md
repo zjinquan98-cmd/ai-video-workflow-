@@ -700,3 +700,8 @@ M04 maintains model-specific prompt guidance separately from the universal creat
 - [Kling 4.0 / 4.0 Flash adapter](kling-model-adapter.md) and [Kling regression pack](kling-prompt-regression-tests.md).
 
 These documents are capability-scoped prompt specifications. Their existence does not establish live account access or successful model execution; generated-media tests remain separately recorded as PASS, FAIL, BLOCKED, or NOT RUN.
+
+
+## M06 Clip Prefix Similarity Review
+
+M06 may emit the optional `clip_prefix_similarity_report` from `tools/clip_prefix_similarity.py` when comparing candidate variants or clips that may repeat the same opening. A `REVIEW_REQUIRED` result is advisory and must be resolved in the EDL; it is not a replacement for full edit review. See [Clip Prefix Similarity Review](clip-prefix-similarity.md).

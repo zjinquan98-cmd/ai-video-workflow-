@@ -231,9 +231,10 @@ Validate against `contracts/edit-sync-report.schema.json`.
 Validate against `contracts/clip-prefix-similarity-report.schema.json`.
 
 - Compare the aligned opening portions of two candidate clips before concatenating alternate generations or variants of the same shot.
+- Run `python -m tools.clip_prefix_similarity --clip-a ... --clip-b ... --output ...` when two clips may share a repeated opening.
 - A `REVIEW_REQUIRED` result means the clips have a highly similar prefix and must be visually reviewed before both are placed in the edit.
 - The analyzer compares frames at matching timestamps after normalization; it does not detect arbitrary time-offset overlaps, semantic duplicates, or all repeated scenes.
-- Never auto-delete or auto-trim a clip based only on similarity. Record the human edit decision in the EDL.
+- Never auto-delete or auto-trim a clip based only on similarity. Record the human edit decision in the EDL. See `docs/clip-prefix-similarity.md`.
 
 ### C. `export_manifest`
 
