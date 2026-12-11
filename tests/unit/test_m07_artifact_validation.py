@@ -95,6 +95,14 @@ class M07ArtifactValidationTests(unittest.TestCase):
     def test_valid_evidence_bundle_allows_source_media_from_prior_commit(self):
         self.assertEqual(validate("evidence_bundle", self.evidence()), [])
 
+    def test_evidence_bundle_rejects_duplicate_content_refs(self):
+        data = self.evidence()
+        data["items"][1]["content_ref"] = data["items"][0]["content_ref"]
+        self.assertTrue(any(
+            "evidence content_ref values must be unique" in error
+            for error in validate("evidence_bundle", data)
+        ))
+
     def test_evidence_bundle_requires_execution_evidence_to_match_tested_commit(self):
         data = self.evidence()
         data["items"][0]["source_commit"] = "f" * 40
