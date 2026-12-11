@@ -16,6 +16,8 @@ def validate_m03_bundle(
     lighting_plan: dict[str, Any],
     spatial_map: dict[str, Any],
     shot_spatial_sequence: dict[str, Any],
+    scene_breakdown: dict[str, Any] | None = None,
+    character_bible: dict[str, Any] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     for index, shot in enumerate(shot_specs):
@@ -29,6 +31,16 @@ def validate_m03_bundle(
     ):
         for error in validate(name, payload):
             errors.append(f"{name}: {error}")
+    if scene_breakdown is not None:
+        errors.extend(
+            f"scene_breakdown: {error}"
+            for error in validate("scene_breakdown", scene_breakdown)
+        )
+    if character_bible is not None:
+        errors.extend(
+            f"character_bible: {error}"
+            for error in validate("character_bible", character_bible)
+        )
     if errors:
         return errors
 
@@ -37,6 +49,10 @@ def validate_m03_bundle(
         spatial_map["project_id"], shot_spatial_sequence["project_id"],
         *[shot["project_id"] for shot in shot_specs],
     }
+    if scene_breakdown is not None:
+        project_ids.add(scene_breakdown["project_id"])
+    if character_bible is not None:
+        project_ids.add(character_bible["project_id"])
     if len(project_ids) != 1:
         errors.append("all M03 artifacts and shot specs must share one project_id")
 
@@ -46,6 +62,23 @@ def validate_m03_bundle(
     scene_by_shot = {shot["shot_id"]: shot["scene_id"] for shot in shot_specs}
     if not shot_specs:
         errors.append("M03 bundle must contain at least one shot spec")
+
+    if scene_breakdown is not None:
+        known_scenes = {scene["scene_id"] for scene in scene_breakdown["scenes"]}
+        unknown_scenes = sorted(set(scene_by_shot.values()) - known_scenes)
+        if unknown_scenes:
+            errors.append("shot_specs reference scenes absent from M01 scene breakdown: " + ", ".join(unknown_scenes))
+    if character_bible is not None:
+        known_characters = {character["character_id"] for character in character_bible["characters"]}
+        for shot in shot_specs:
+            unknown_subjects = sorted(
+                {block["subject_id"] for block in shot["blocking"]} - known_characters
+            )
+            if unknown_subjects:
+                errors.append(
+                    f"shot {shot['shot_id']} blocking references characters absent from M02 character bible: "
+                    + ", ".join(unknown_subjects)
+                )
 
     camera_shots = camera_plan["shots"]
     camera_ids = [shot["shot_id"] for shot in camera_shots]
