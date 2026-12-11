@@ -457,10 +457,89 @@ def validate_marker_cue_sheet(
         "matched_marker_count": len(marker_payload["markers"]),
     }
 
+
+def validate_marker_sync_reference_set(
+    marker_payload: dict[str, Any], reference_payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate M06 markers against the authoritative M05 sync reference set."""
+    reference_errors = validate_artifact("sync_reference_set", reference_payload)
+    if reference_errors:
+        raise ValueError("sync reference set validation failed: " + "; ".join(reference_errors))
+    if reference_payload["project_id"] != marker_payload["project_id"]:
+        raise ValueError(
+            "sync reference set project_id does not match synchronization marker project_id"
+        )
+    references_by_cue: dict[str, dict[str, Any]] = {}
+    for reference in reference_payload["references"]:
+        cue_id = reference["cue_id"]
+        if reference.get("project_id") != reference_payload["project_id"]:
+            raise ValueError(f"sync reference {cue_id!r} project_id does not match its reference set")
+        if cue_id in references_by_cue:
+            raise ValueError(f"sync reference set contains duplicate cue_id {cue_id!r}")
+        references_by_cue[cue_id] = reference
+
+    seen_pairs: set[tuple[str, str]] = set()
+    for marker in marker_payload["markers"]:
+        cue_id = marker["cue_id"]
+        reference = references_by_cue.get(cue_id)
+        if reference is None:
+            raise ValueError(f"sync marker {marker['event_id']!r} references unknown M05 cue_id {cue_id!r}")
+        expected_event_id = reference["visual_event_id"]
+        if marker["event_id"] != expected_event_id:
+            raise ValueError(
+                f"sync marker event_id {marker['event_id']!r} does not match "
+                f"M05 cue {cue_id!r} visual_event_id {expected_event_id!r}"
+            )
+        pair = (marker["event_id"], cue_id)
+        if pair in seen_pairs:
+            raise ValueError(f"sync marker set repeats M05 event/cue pair {pair!r}")
+        seen_pairs.add(pair)
+        synchronization = reference["synchronization"]
+        timebase = reference["timebase"]
+        unit = synchronization.get("measurement_unit", timebase["unit"])
+        frame_rate = timebase.get("frame_rate_fps")
+        expected_seconds = _time_value_seconds(
+            synchronization.get("expected_offset", 0.0), unit, frame_rate
+        )
+        tolerance_ms = _time_value_seconds(
+            synchronization["tolerance"], unit, frame_rate
+        ) * 1000.0
+        if not math.isclose(
+            float(marker["expected_offset_seconds"]), expected_seconds,
+            rel_tol=0.0, abs_tol=1e-6
+        ):
+            raise ValueError(
+                f"sync marker {marker['event_id']!r} expected_offset_seconds "
+                f"does not match M05 sync reference for cue {cue_id!r}"
+            )
+        if not math.isclose(
+            float(marker["tolerance_ms"]), tolerance_ms,
+            rel_tol=0.0, abs_tol=1e-6
+        ):
+            raise ValueError(
+                f"sync marker {marker['event_id']!r} tolerance_ms "
+                f"does not match M05 sync reference for cue {cue_id!r}"
+            )
+        relationship = synchronization["expected_relationship"]
+        if relationship == "audio_leads" and expected_seconds >= 0:
+            raise ValueError(f"M05 cue {cue_id!r} audio_leads requires a negative expected_offset")
+        if relationship == "audio_follows" and expected_seconds <= 0:
+            raise ValueError(f"M05 cue {cue_id!r} audio_follows requires a positive expected_offset")
+        if relationship == "simultaneous" and not math.isclose(expected_seconds, 0.0, abs_tol=1e-9):
+            raise ValueError(f"M05 cue {cue_id!r} simultaneous requires a zero expected_offset")
+
+    return {
+        "status": "PASS",
+        "reference_set_id": reference_payload["reference_set_id"],
+        "version": reference_payload["version"],
+        "matched_marker_count": len(marker_payload["markers"]),
+    }
+
 def analyze(
     video_path: Path,
     marker_payload: dict[str, Any],
     audio_cue_sheet_payload: dict[str, Any] | None = None,
+    sync_reference_set_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     validate_markers(marker_payload)
     cue_sheet_handoff = (
@@ -469,6 +548,14 @@ def analyze(
         else {
             "status": "NOT_PROVIDED", "cue_sheet_id": None,
             "cue_sheet_version": None, "matched_marker_count": 0,
+        }
+    )
+    sync_reference_handoff = (
+        validate_marker_sync_reference_set(marker_payload, sync_reference_set_payload)
+        if sync_reference_set_payload is not None
+        else {
+            "status": "NOT_PROVIDED", "reference_set_id": None,
+            "version": None, "matched_marker_count": 0,
         }
     )
     if not video_path.is_file():
@@ -510,6 +597,7 @@ def analyze(
             "analysis_window_ms": WINDOW_MS,
             "visual_timestamp_source": "reviewer_supplied_frame_review_markers",
             "audio_cue_sheet_handoff": cue_sheet_handoff,
+            "sync_reference_set_handoff": sync_reference_handoff,
             "limitations": [
                 "Audio onset is detected by a configured RMS threshold; threshold choice affects onset time, and unrelated sounds can trigger the same threshold.",
                 "Visual event timestamps are supplied by a reviewer and are not inferred from video frames.",
@@ -529,6 +617,7 @@ def main() -> int:
     parser.add_argument("--video", required=True, type=Path, help="Video file containing video and audio streams")
     parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
     parser.add_argument("--audio-cue-sheet", type=Path, help="Optional M05 audio cue sheet JSON for cross-module handoff validation")
+    parser.add_argument("--sync-reference-set", type=Path, help="Optional authoritative M05 audiovisual sync reference set JSON")
     parser.add_argument("--output", required=True, type=Path, help="Destination measurement report JSON")
     parser.add_argument("--overwrite", action="store_true", help="Allow replacing an existing report")
     args = parser.parse_args()
@@ -538,15 +627,21 @@ def main() -> int:
             json.loads(args.audio_cue_sheet.read_text(encoding="utf-8"))
             if args.audio_cue_sheet else None
         )
+        sync_reference_payload = (
+            json.loads(args.sync_reference_set.read_text(encoding="utf-8"))
+            if args.sync_reference_set else None
+        )
         output_path = args.output.resolve()
         input_paths = {args.video.resolve(), args.markers.resolve()}
         if args.audio_cue_sheet:
             input_paths.add(args.audio_cue_sheet.resolve())
+        if args.sync_reference_set:
+            input_paths.add(args.sync_reference_set.resolve())
         if output_path in input_paths:
             raise ValueError("output path must differ from both media and marker inputs")
         if output_path.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
-        report = analyze(args.video, payload, cue_sheet_payload)
+        report = analyze(args.video, payload, cue_sheet_payload, sync_reference_payload)
         report_errors = validate_artifact("media_sync_report", report)
         if report_errors:
             raise ValueError("measurement report validation failed: " + "; ".join(report_errors))
