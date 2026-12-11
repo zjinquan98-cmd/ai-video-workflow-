@@ -4,7 +4,7 @@
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
 **Latest verified CI run:** [Run #1488](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48736046124)  
 **Tested commit:** `223ca3e931c5bec4568ec5719f08f9594f3913ca`  
-**Current branch HEAD:** `f75a7bbfec9baa3d9b7bea1fa56a70796ca690f4` (acceptance-record documentation only after tested commit)
+**Post-test changes:** acceptance-record and status documentation only; no executable code changed after the tested commit.
 
 ## Implemented
 
