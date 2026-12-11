@@ -852,6 +852,13 @@ class WorkflowEngine:
                         f"consumer input artifact {artifact_id} media_type does not match "
                         "the supplied producer output"
                     )
+                if input_ref.get("sha256") is not None and (
+                    input_ref.get("sha256") != output_ref.get("sha256")
+                ):
+                    raise WorkflowError(
+                        f"consumer input artifact {artifact_id} sha256 does not match "
+                        "the supplied producer output"
+                    )
                 seen_input_types.setdefault(producer_id, set()).add(input_ref["artifact_type"])
                 bound_ids_by_producer.setdefault(producer_id, []).append(artifact_id)
 
