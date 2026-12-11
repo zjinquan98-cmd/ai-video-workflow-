@@ -145,6 +145,7 @@ def _format_kling(
     lines.append("画面风格：" + universal["visual_style"])
     lines.append("起始状态：" + timed["starting_state"])
     lines.append("结束状态：" + timed["ending_state"])
+    lines.extend(_audio_lines(timed, audio_event_map))
     return "\n".join(line for line in lines if line.strip())
 
 
@@ -184,7 +185,41 @@ def _format_seedance(
     lines.append("起始状态：" + timed["starting_state"])
     lines.append("结束状态：" + timed["ending_state"])
     lines.extend(_common_constraints(universal, constraints))
+    lines.extend(_audio_lines(timed, audio_event_map))
     return "\n".join(line for line in lines if line.strip())
+
+
+
+def _audio_lines(
+    timed: Mapping[str, Any],
+    audio_event_map: Mapping[str, Mapping[str, Any]] | None,
+) -> list[str]:
+    event_ids = timed.get("audio_event_refs", [])
+    if not event_ids:
+        return []
+    if not isinstance(audio_event_map, Mapping):
+        raise ValueError(f"shot {timed['shot_id']} has audio_event_refs but no explicit audio_event_map")
+    lines = ["声音设计与同步："]
+    for event_id in event_ids:
+        event = audio_event_map.get(event_id)
+        if not isinstance(event, Mapping):
+            raise ValueError(f"audio event {event_id!r} has no explicit audio_event_map entry")
+        kind = event.get("kind")
+        timing = event.get("timing")
+        description = event.get("description")
+        if not all(isinstance(value, str) and value.strip() for value in (kind, timing, description)):
+            raise ValueError(f"audio event {event_id!r} requires kind, timing, and description")
+        lines.append(f"- {kind}｜{timing}：{description}")
+        for key, label in (
+            ("speaker_id", "说话者"),
+            ("dialogue_text", "台词"),
+            ("spatial_position", "声像位置"),
+            ("mix_notes", "混音要求"),
+        ):
+            value = event.get(key)
+            if isinstance(value, str) and value.strip():
+                lines.append(f"  {label}：{value}")
+    return lines
 
 
 def compile_m04_prompts(
