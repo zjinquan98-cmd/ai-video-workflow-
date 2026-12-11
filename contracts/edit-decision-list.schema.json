@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/edit-decision-list.schema.json",
+  "title": "M06 Edit Decision List",
+  "description": "Ordered, traceable editorial decisions connecting approved source clips to a planned timeline while preserving continuity and audio behavior.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "edl_id",
+    "version",
+    "timebase",
+    "total_duration",
+    "source_asset_refs",
+    "continuity_sequence_ref",
+    "decisions"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "edl_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "timebase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit"
+      ],
+      "properties": {
+        "unit": {
+          "enum": [
+            "seconds",
+            "milliseconds",
+            "frames"
+          ]
+        },
+        "frame_rate_fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "total_duration": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "source_asset_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "asset_type",
+          "version",
+          "sha256"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_type": {
+            "enum": [
+              "video_clip",
+              "audio_asset",
+              "audio_mix",
+              "other"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          }
+        }
+      }
+    },
+    "continuity_sequence_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_id",
+          "sequence",
+          "clip_id",
+          "source_asset_id",
+          "source_asset_version",
+          "scene_id",
+          "shot_id",
+          "track_id",
+          "source_in",
+          "source_out",
+          "timeline_start",
+          "timeline_end",
+          "narrative_purpose",
+          "audio_behavior"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_asset_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "track_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_in": {
+            "type": "number",
+            "minimum": 0
+          },
+          "source_out": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "timeline_start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "timeline_end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "narrative_purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audio_behavior": {
+            "enum": [
+              "cut",
+              "carry",
+              "prelap",
+              "postlap",
+              "crossfade",
+              "silence",
+              "other"
+            ]
+          },
+          "transition_in": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "duration"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "cut",
+                  "dissolve",
+                  "fade_in",
+                  "match_cut",
+                  "wipe",
+                  "other"
+                ]
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "transition_out": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "duration"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "cut",
+                  "dissolve",
+                  "fade_out",
+                  "match_cut",
+                  "wipe",
+                  "other"
+                ]
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "continuity_review_status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "excluded_assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "reason"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "revision_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "supersedes_edl_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "timebase": {
+            "properties": {
+              "unit": {
+                "const": "frames"
+              }
+            }
+          }
+        },
+        "required": [
+          "timebase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "timebase": {
+            "required": [
+              "frame_rate_fps"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
