@@ -1,9 +1,15 @@
 # Integration Test Plan
 
 **Contract baseline:** 1.0.0  
-**Execution status:** NOT RUN
+**Execution status:** PARTIAL — media-tool integration suite executed; end-to-end module handoffs remain NOT RUN
 
 Integration tests must execute actual module handoffs rather than merely describe them. The required artifact types and producer/consumer pairs are defined in `contracts/module-catalog.json`; the common exchange envelope is defined in `contracts/module-envelope.schema.json`.
+
+## Executed media-tool integration suite
+
+`tests/integration/test_media_sync_cli.py` runs against an actual FFmpeg/FFprobe-generated audiovisual fixture (not an AI-generated video). The four passing cases exercise frame extraction and SHA-256 manifests, visual-review report validation, audio-onset versus visual-marker offset measurement, black/freeze/silence technical QC, and release-gate outcomes for clean versus review-required media.
+
+This proves the local media inspection tools can execute on real encoded audiovisual bytes. It does **not** prove that Muse, Seedance, Kling, or another external generative-video service produced the fixture, and it does not count as a completed M01–M07 producer/consumer handoff. Those end-to-end scenarios below remain NOT RUN until actual module outputs are passed between modules.
 
 ## Required handoff scenarios
 
