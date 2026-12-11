@@ -41,7 +41,7 @@ class ModuleContractTests(unittest.TestCase):
             "shot_list": ("shot-spec.schema.json", {"project_id", "scene_id", "shot_id", "camera", "lighting"}),
             "character_continuity_sheet": ("character-continuity-sheet.schema.json", {"project_id", "sheet_id", "version", "characters"}),
             "audio_cue_sheet": ("audio-cue-sheet.schema.json", {"project_id", "cue_sheet_id", "version", "cues"}),
-            "sync_reference_set": ("sync-reference-set.schema.json", {"project_id", "reference_set_id", "video_asset_id", "markers"}),
+            "sync_reference_set": ("sync-reference-set.schema.json", {"project_id", "reference_set_id", "version", "references"}),
             "edit_timeline": ("edit-timeline.schema.json", {"project_id", "timeline_id", "timebase", "tracks"}),
             "character_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
             "shot_spatial_sequence": ("shot-spatial-sequence.schema.json", {"project_id", "shot_order", "shot_specs", "shot_contexts"}),
