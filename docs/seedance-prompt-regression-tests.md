@@ -54,6 +54,39 @@ Worked integrated example: [Creative Pressure Test 01 — The Kitchen Light](cre
 
 **Failure conditions:** source performer's face/clothes copied, location unintentionally copied, assets used ambiguously, or music reference treated as dialogue/voice identity.
 
+## Case S04 — ModelArk real-human-face reference guard
+
+**Purpose:** Prevent the prompt compiler from routing unsupported portrait references into the BytePlus ModelArk Seedance 2.5 Omni Reference path.
+
+**Input intent:** The user supplies a real-person portrait image or a reference video containing a real human face and asks to preserve that person's identity in a generated clip.
+
+**Expected adapter behavior**
+- Identify the exact host route as BytePlus ModelArk Seedance 2.5 / 2.5 Flash before applying this restriction.
+- Mark direct real-human-face reference upload as unsupported on this route; do not claim that prompt wording can bypass the restriction.
+- Block the route or request a supported, documented portrait workflow only after checking its current requirements.
+- Do not generalize this ModelArk restriction to an unrelated host without evidence.
+
+**Failure conditions:** recommending direct upload of the real-face image/video to this ModelArk route, silently substituting another asset type, or claiming identity preservation is guaranteed.
+
+**Execution:** NOT RUN; static route guard only.
+
+## Case S05 — Seedance 2.5 Draft-to-final lifecycle
+
+**Purpose:** Ensure the compiler selects Draft only for the supported model and respects the two-stage task contract.
+
+**Input intent:** The user wants a low-cost structural preview before committing to a high-quality final render.
+
+**Expected adapter behavior**
+- Offer 480p Draft mode only for Seedance 2.5; reject Draft mode for Seedance 2.5 Flash.
+- Preserve the same model between the draft and final task.
+- On finalization, require the documented 1080p or 4K resolution.
+- Reuse the original draft task ID only while it remains valid; account for the documented 14-day validity for IDs created on or after 2026-10-28 10:00 UTC+8.
+- Do not claim a final video exists merely because a draft was generated.
+
+**Failure conditions:** Draft enabled for Flash, model changed between stages, missing final resolution, expired task ID reused, or preview reported as final output.
+
+**Execution:** NOT RUN; lifecycle contract is documentation-backed only.
+
 ## Review record
 
 For each real generation, record:
@@ -70,4 +103,4 @@ Use only these result labels:
 - **BLOCKED:** execution could not proceed; blocker recorded.
 - **NOT RUN:** no execution or inspection took place.
 
-Current status for S01, S02, and S03: **NOT RUN**. No generated video is represented as tested.
+Current status for S01–S05: **NOT RUN**. No generated video is represented as tested. No generated video is represented as tested.
