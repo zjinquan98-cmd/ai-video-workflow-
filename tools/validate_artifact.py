@@ -1086,6 +1086,9 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         ids = [item.get("evidence_id") for item in items if isinstance(item, dict)]
         if len(ids) != len(set(ids)):
             errors.append("evidence_id values must be unique")
+        content_refs = [item.get("content_ref") for item in items if isinstance(item, dict)]
+        if len(content_refs) != len(set(content_refs)):
+            errors.append("evidence content_ref values must be unique")
         for index, item in enumerate(items):
             if (
                 isinstance(item, dict)
