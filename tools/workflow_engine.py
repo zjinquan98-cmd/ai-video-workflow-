@@ -18,6 +18,7 @@ from tools.m01_bundle_validator import validate_m01_bundle
 from tools.m02_bundle_validator import validate_m02_bundle
 from tools.m03_bundle_validator import validate_m03_bundle
 from tools.m04_bundle_validator import validate_m04_bundle
+from tools.m07_bundle_validator import validate_m07_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -145,6 +146,8 @@ class WorkflowEngine:
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
+        m07_payloads: dict[str, dict[str, Any]] = {}
+        m07_defects: list[dict[str, Any]] = []
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
@@ -257,6 +260,13 @@ class WorkflowEngine:
                     "generation_constraints", "model_compatibility_report",
                 }:
                     m04_payloads[artifact["artifact_type"]] = payload
+                if envelope.get("module_id") == "M07":
+                    if artifact["artifact_type"] == "defect_record":
+                        m07_defects.append(payload)
+                    elif artifact["artifact_type"] in {
+                        "test_report", "evidence_bundle", "release_decision",
+                    }:
+                        m07_payloads[artifact["artifact_type"]] = payload
             else:
                 structure_only.append(artifact_id)
         m01_bundle_status = None
@@ -348,12 +358,32 @@ class WorkflowEngine:
             if bundle_errors:
                 raise WorkflowError("M04 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
             m04_bundle_status = "PASS"
+        m07_bundle_status = None
+        if envelope.get("module_id") == "M07":
+            required_m07 = {"test_report", "evidence_bundle", "release_decision"}
+            missing_m07 = sorted(required_m07 - set(m07_payloads))
+            if missing_m07:
+                raise WorkflowError(
+                    "M07 content verification requires test_report, evidence_bundle and release_decision: "
+                    + ", ".join(missing_m07)
+                )
+            bundle_errors = validate_m07_bundle(
+                m07_payloads["test_report"],
+                m07_payloads["evidence_bundle"],
+                m07_payloads["release_decision"],
+                m07_defects,
+                evidence_root=root,
+            )
+            if bundle_errors:
+                raise WorkflowError("M07 cross-artifact governance acceptance failed: " + "; ".join(bundle_errors))
+            m07_bundle_status = "PASS"
         return {
             "schema_validated_artifact_ids": schema_results,
             "m01_bundle_status": m01_bundle_status,
             "m02_bundle_status": m02_bundle_status,
             "m03_bundle_status": m03_bundle_status,
             "m04_bundle_status": m04_bundle_status,
+            "m07_bundle_status": m07_bundle_status,
             "structure_only_artifact_ids": structure_only,
             "binary_integrity_only_artifact_ids": binary_integrity_only,
             "text_content_only_artifact_ids": text_content_only,
@@ -467,7 +497,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M01, M02, M03 and M04 cross-artifact gates); consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M01, M02, M03, M04 and M07 cross-artifact gates); consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
