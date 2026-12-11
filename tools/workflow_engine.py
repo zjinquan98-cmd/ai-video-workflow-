@@ -472,6 +472,7 @@ class WorkflowEngine:
                 media_asset(video_record),
                 media_asset(audio_record),
                 asset_root=root,
+                continuity_sequence_artifact_id=m06_artifact_records["cross_shot_continuity_sequence"]["artifact_id"],
             )
             if bundle_errors:
                 raise WorkflowError("M06 cross-artifact edit/export acceptance failed: " + "; ".join(bundle_errors))
