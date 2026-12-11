@@ -63,6 +63,12 @@ def validate_m06_bundle(
     if len(source_assets) != len(edl["source_asset_refs"]):
         errors.append("EDL source asset IDs must be unique")
 
+    decision_sequences = [item["sequence"] for item in edl["decisions"]]
+    if len(decision_sequences) != len(set(decision_sequences)):
+        errors.append("EDL decision sequence values must be unique")
+    if sorted(decision_sequences) != list(range(1, len(decision_sequences) + 1)):
+        errors.append("EDL decision sequence values must be contiguous from 1")
+
     decisions = {item["clip_id"]: item for item in edl["decisions"]}
     if len(decisions) != len(edl["decisions"]):
         errors.append("EDL clip IDs must be unique")
@@ -109,7 +115,9 @@ def validate_m06_bundle(
             elif clip[key] != decision[key]:
                 errors.append(f"clip {clip_id} {key} differs between EDL and edit timeline")
         source = source_assets.get(decision["source_asset_id"])
-        if source and source["version"] != decision["source_asset_version"]:
+        if source is None:
+            errors.append(f"clip {clip_id} references unknown EDL source asset {decision['source_asset_id']!r}")
+        elif source["version"] != decision["source_asset_version"]:
             errors.append(f"clip {clip_id} source version does not match EDL source asset reference")
 
     continuity_order = continuity_sequence["shot_order"]
