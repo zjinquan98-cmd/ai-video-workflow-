@@ -28,7 +28,12 @@ def _route_profile(target: Mapping[str, Any]) -> tuple[str, str]:
     model_version = str(target.get("model_version", "")).strip().lower()
     interface = target.get("interface")
 
-    if (\n        "kling" in provider\n        and "flash" not in model_id\n        and "flash" not in model_version\n        and ("kling-4.0" in model_id or "kling 4.0" in model_version)\n    ):
+    if (
+        "kling" in provider
+        and "flash" not in model_id
+        and "flash" not in model_version
+        and ("kling-4.0" in model_id or "kling 4.0" in model_version)
+    ):
         if interface not in {"consumer_app", "developer_api"}:
             raise ValueError("Kling 4.0 compiler requires consumer_app or developer_api interface")
         return "kling_4_0", "Kling 4.0"
@@ -37,8 +42,8 @@ def _route_profile(target: Mapping[str, Any]) -> tuple[str, str]:
     if is_seedance:
         if interface == "developer_api" and not any(x in provider for x in ("byteplus", "modelark")):
             raise ValueError("Seedance developer_api profile is verified here only for BytePlus ModelArk")
-        if interface == "consumer_app" and not any(x in provider for x in ("dreamina", "bytedance")):
-            raise ValueError("Seedance consumer_app profile requires an identified Dreamina/ByteDance host")
+        if interface in {"consumer_app", "web_app"} and not any(x in provider for x in ("dreamina", "bytedance")):
+            raise ValueError("Seedance app/web profile requires an identified Dreamina/ByteDance host")
         if interface not in {"consumer_app", "developer_api", "web_app"}:
             raise ValueError("Seedance compiler requires an identified consumer or API interface")
         return "seedance_2_5", "Seedance 2.5"
