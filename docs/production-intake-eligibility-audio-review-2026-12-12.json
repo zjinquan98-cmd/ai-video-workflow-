@@ -404,7 +404,48 @@
       "Scene-level EBU R128 results are per-segment measurements; short segments, especially 27.566667–30 s, may be statistically unstable.",
       "No dialogue/music separation, listening, speech intelligibility, or subjective mix acceptance was performed.",
       "No normalized media output or delivery loudness compliance was produced."
-    ]
+    ],
+    "visual_cut_review": {
+      "method": "Manual inspection of extracted source frames immediately before, at, and after the six algorithmic scene-change candidates, using the original IN-008 MP4.",
+      "findings": [
+        {
+          "time_seconds": 10,
+          "status": "VISUAL_CUT_CONFIRMED",
+          "observation": "The pre-cut corridor/entry view changes to a close view of the woman at the door; adjacent post-cut frames retain the new view."
+        },
+        {
+          "time_seconds": 20,
+          "status": "VISUAL_CUT_CONFIRMED",
+          "observation": "The pre-cut kitchen/sink view changes to a view of the older woman in the living/dining area; post-cut frames retain the new view."
+        },
+        {
+          "time_seconds": 27.566667,
+          "status": "FALSE_POSITIVE_FOR_HARD_CUT",
+          "observation": "Frames at 27.533, 27.567 and 27.600 seconds show the same close-up composition of the woman looking down at the object in her hands. The scene detector's candidate is not supported as a hard editorial cut by these sampled frames; retain as a visual-change candidate only, not a confirmed scene boundary."
+        },
+        {
+          "time_seconds": 30,
+          "status": "VISUAL_CUT_CONFIRMED",
+          "observation": "The close-up changes to a wider interior view with the woman standing and the older woman visible farther inside."
+        },
+        {
+          "time_seconds": 40,
+          "status": "VISUAL_CUT_CONFIRMED",
+          "observation": "The embrace view changes to a rear/medium view of the two women standing together."
+        },
+        {
+          "time_seconds": 50,
+          "status": "VISUAL_CUT_CONFIRMED",
+          "observation": "The close two-shot changes to a cake/candle view with the older woman centered and the younger woman partly visible."
+        }
+      ],
+      "limitations": [
+        "This is a frame-sampled manual visual check, not a full frame-by-frame editorial conform.",
+        "The 27.566667 s candidate is rejected as a hard cut only on the inspected adjacent frames; gradual changes remain possible.",
+        "Audio measurements remain aligned to algorithmic intervals in the prior analysis. For editorial scene-level audio interpretation, split the 20–30 s span at the visually confirmed 20 and 30 s cuts, while treating 27.566667 s as an unconfirmed detector event."
+      ],
+      "status": "MANUAL_FRAME_TRIAGE"
+    }
   },
   "av_stream_boundary_audit": {
     "method": "Independent local ffprobe inspection of all source MP4s available in /mnt/data/source_videos; compared first video/audio stream start_time and duration. SHA-256 was recomputed for each available preflight source before stream inspection.",
