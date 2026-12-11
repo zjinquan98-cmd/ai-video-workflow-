@@ -1263,6 +1263,26 @@ class WorkflowEngineTests(unittest.TestCase):
                 [producer], "M02", consumer_envelope=consumer
             )
 
+    def test_module_readiness_rejects_consumer_input_sha256_mismatch(self):
+        producer = producer_envelope()
+        producer["artifacts"][0]["sha256"] = "a" * 64
+        consumer = module_envelope("M02", [])
+        consumer["status"] = "NOT RUN"
+        consumer["validation_results"] = []
+        required_types = {
+            "character_motivation_map", "scene_breakdown", "narrative_constraints"
+        }
+        consumer["input_artifacts"] = [
+            {key: value for key, value in artifact.items() if key != "title"}
+            for artifact in producer["artifacts"]
+            if artifact["artifact_type"] in required_types
+        ]
+        consumer["input_artifacts"][0]["sha256"] = "b" * 64
+        with self.assertRaisesRegex(WorkflowError, "sha256 does not match"):
+            self.engine.check_module_readiness(
+                [producer], "M02", consumer_envelope=consumer
+            )
+
     def test_module_readiness_rejects_stale_consumer_input_reference(self):
         producer = producer_envelope()
         consumer = module_envelope("M02", [])
