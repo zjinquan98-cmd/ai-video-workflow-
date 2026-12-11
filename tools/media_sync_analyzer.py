@@ -94,16 +94,25 @@ def _stream_timeline(stream: dict[str, Any], first_packet: dict[str, Any]) -> di
     duration_seconds = _optional_float(stream.get("duration"))
     if duration_seconds is None:
         duration_seconds = _fraction_seconds(stream_duration_ts, time_base)
+    packet_pts_seconds = _optional_float(first_packet.get("pts_time"))
+    if packet_pts_seconds is None:
+        packet_pts_seconds = _fraction_seconds(packet_pts, time_base)
+    packet_dts_seconds = _optional_float(first_packet.get("dts_time"))
+    if packet_dts_seconds is None:
+        packet_dts_seconds = _fraction_seconds(packet_dts, time_base)
+    packet_duration_seconds = _optional_float(first_packet.get("duration_time"))
+    if packet_duration_seconds is None:
+        packet_duration_seconds = _fraction_seconds(packet_duration, time_base)
     return {
         "time_base": time_base,
         "stream_start_pts": int(stream_start_pts) if stream_start_pts not in (None, "N/A", "") else None,
         "stream_start_time_seconds": start_seconds,
         "first_packet_pts": int(packet_pts) if packet_pts not in (None, "N/A", "") else None,
-        "first_packet_pts_seconds": _optional_float(first_packet.get("pts_time")),
+        "first_packet_pts_seconds": packet_pts_seconds,
         "first_packet_dts": int(packet_dts) if packet_dts not in (None, "N/A", "") else None,
-        "first_packet_dts_seconds": _optional_float(first_packet.get("dts_time")),
+        "first_packet_dts_seconds": packet_dts_seconds,
         "first_packet_duration_ts": int(packet_duration) if packet_duration not in (None, "N/A", "") else None,
-        "first_packet_duration_seconds": _optional_float(first_packet.get("duration_time")),
+        "first_packet_duration_seconds": packet_duration_seconds,
         "stream_duration_ts": int(stream_duration_ts) if stream_duration_ts not in (None, "N/A", "") else None,
         "stream_duration_seconds": duration_seconds,
     }
