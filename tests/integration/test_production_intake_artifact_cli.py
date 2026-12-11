@@ -1,4 +1,5 @@
 """Run the repository's official artifact CLI against real intake-derived records."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -49,6 +50,33 @@ def assert_fixture_directory_inventory(test_case, fixture_directory, declared_pa
         declared_paths,
         "The production-intake fixture directory must contain exactly the "
         "declared JSON files and no unlisted entries.",
+    )
+
+
+def assert_frame_plan_matches_manifest(test_case, plan, manifest):
+    test_case.assertEqual(plan["project_id"], manifest["project_id"])
+    test_case.assertEqual(plan["video_asset_id"], manifest["video_asset_id"])
+    test_case.assertEqual(manifest["sample_count"], len(manifest["samples"]))
+
+    plan_samples = plan["samples"]
+    manifest_samples = manifest["samples"]
+    plan_ids = [sample["sample_id"] for sample in plan_samples]
+    manifest_ids = [sample["sample_id"] for sample in manifest_samples]
+    test_case.assertEqual(len(plan_ids), len(set(plan_ids)), "Plan sample_id values must be unique.")
+    test_case.assertEqual(
+        len(manifest_ids), len(set(manifest_ids)),
+        "Manifest sample_id values must be unique.",
+    )
+
+    fields = ("sample_id", "shot_id", "timestamp_seconds", "purpose")
+    normalized_plan = [tuple(sample[field] for field in fields) for sample in plan_samples]
+    normalized_manifest = [
+        tuple(sample[field] for field in fields) for sample in manifest_samples
+    ]
+    test_case.assertEqual(
+        normalized_plan,
+        normalized_manifest,
+        "Frame sample plan and extracted-frame manifest must match in order and sample semantics.",
     )
 
 
@@ -179,6 +207,41 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                     combined_output = result.stdout + result.stderr
                     self.assertIn(expected_output, combined_output)
                     self.assertNotIn("Traceback", combined_output)
+
+    def test_frame_sample_plan_matches_manifest_by_identity_and_sample_semantics(self):
+        plan_path = ROOT / "tests/fixtures/production-intake/in-002-frame-sample-plan.json"
+        manifest_path = ROOT / "tests/fixtures/production-intake/in-002-media-frame-evidence.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+        assert_frame_plan_matches_manifest(self, plan, manifest)
+
+        mutations = (
+            ("sample_id", "tampered_sample"),
+            ("shot_id", "tampered_shot"),
+            ("timestamp_seconds", 99.0),
+            ("purpose", "continuity_check"),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field):
+                changed_manifest = json.loads(json.dumps(manifest))
+                changed_manifest["samples"][0][field] = value
+                with self.assertRaisesRegex(
+                    AssertionError, "must match in order and sample semantics"
+                ):
+                    assert_frame_plan_matches_manifest(
+                        self, plan, changed_manifest
+                    )
+
+        duplicate_manifest = json.loads(json.dumps(manifest))
+        duplicate_manifest["samples"][1]["sample_id"] = duplicate_manifest["samples"][0]["sample_id"]
+        with self.assertRaisesRegex(AssertionError, "sample_id values must be unique"):
+            assert_frame_plan_matches_manifest(self, plan, duplicate_manifest)
+
+        changed_identity = json.loads(json.dumps(manifest))
+        changed_identity["video_asset_id"] = "IN-999"
+        with self.assertRaises(AssertionError):
+            assert_frame_plan_matches_manifest(self, plan, changed_identity)
 
     def test_real_intake_records_pass_official_validate_artifact_cli(self):
         for schema, relative_path in FIXTURES:
