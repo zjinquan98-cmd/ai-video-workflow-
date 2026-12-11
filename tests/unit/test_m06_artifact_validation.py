@@ -99,6 +99,16 @@ class M06ArtifactValidationTests(unittest.TestCase):
         self.assertTrue(any("must equal audio_event_time - visual_event_time" in error for error in errors))
         self.assertTrue(any("cannot PASS outside its declared tolerance" in error for error in errors))
 
+    def test_pass_sync_result_requires_actual_measurements_and_valid_offset_sign(self):
+        data = self.sync()
+        item = data["results"][0]
+        item.pop("measured_offset")
+        self.assertTrue(any("requires visual_event_time" in error for error in validate("sync_report", data)))
+        item["measured_offset"] = 0.02
+        item["expected_relationship"] = "audio_leads"
+        item["expected_offset"] = 0.02
+        self.assertTrue(any("audio_leads requires a negative" in error for error in validate("sync_report", data)))
+
     def test_blocked_sync_result_does_not_fabricate_measurement(self):
         data = self.sync()
         item = data["results"][0]
