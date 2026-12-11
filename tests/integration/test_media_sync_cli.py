@@ -191,6 +191,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
             "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
             "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(review_qc_path),
             "--output", str(review_release_path),
