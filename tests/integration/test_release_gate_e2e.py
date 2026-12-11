@@ -30,7 +30,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=6",
             "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.6",
             "-filter_complex",
-            "[1:a]volume=-40dB[bg];[2:a]adelay=3000,volume=-15dB[evt];"
+            "[1:a]volume=-20dB[bg];[2:a]adelay=3000,volume=-5dB[evt];"
             "[bg][evt]amix=inputs=2:duration=first:normalize=0[a]",
             "-map", "0:v:0", "-map", "[a]",
             "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", "-t", "6",
