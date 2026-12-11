@@ -179,7 +179,9 @@ def validate_m05_bundle(
         if cue["shot_id"] not in shot_map:
             errors.append(f"sync_references[{index}] references unknown timed shot {cue['shot_id']!r}")
         visual_event_id = cue.get("visual_event_id")
-        if visual_event_id and visual_event_id not in phase_ids and visual_event_id not in shot_map:
+        if not visual_event_id:
+            errors.append(f"sync reference {cue_id} requires visual_event_id")
+        elif visual_event_id not in phase_ids and visual_event_id not in shot_map:
             errors.append(f"sync reference {cue_id} visual_event_id does not resolve to a timed action phase or shot")
         synchronization = cue.get("synchronization", {})
         if "measured_offset" in synchronization and synchronization.get("verification_status") in {"PASS", "FAIL"}:
