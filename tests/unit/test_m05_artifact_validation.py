@@ -79,6 +79,43 @@ class M05ArtifactValidationTests(unittest.TestCase):
         data["tracks"][0]["lines"][0]["exact_text"] = ""
         self.assertTrue(any("explicitly nonverbal" in error for error in validate("dialogue_track_plan", data)))
 
+    def cue_sheet(self):
+        return {
+            "project_id": "p", "cue_sheet_id": "cues-1", "version": "1.0.0",
+            "cues": [{
+                "project_id": "p", "scene_id": "scene-1", "shot_id": "shot-1",
+                "cue_id": "cue-1", "cue_type": "dialogue", "source_ref": "audio/dialogue.wav",
+                "source_line_id": "line-1", "track_id": "track-1",
+                "timebase": {"unit": "seconds"}, "start_time": 0.5, "end_time": 1.2
+            }]
+        }
+
+    def sync_reference_set(self):
+        return {
+            "project_id": "p", "reference_set_id": "sync-1", "video_asset_id": "video-1",
+            "markers": [{
+                "event_id": "event-1", "cue_id": "cue-1",
+                "visual_event_time_seconds": 1.0, "expected_offset_seconds": 0,
+                "tolerance_ms": 50, "threshold_dbfs": -24, "min_duration_ms": 20,
+                "search_before_ms": 200, "search_after_ms": 200
+            }]
+        }
+
+    def test_audio_cue_sheet_has_collection_schema_and_unique_timed_cues(self):
+        self.assertEqual(validate("audio_cue_sheet", self.cue_sheet()), [])
+        data = self.cue_sheet()
+        data["cues"].append(dict(data["cues"][0]))
+        errors = validate("audio_cue_sheet", data)
+        self.assertTrue(any("cue_id values must be unique" in error for error in errors))
+
+    def test_sync_reference_set_has_dedicated_schema_and_unique_event_ids(self):
+        self.assertEqual(validate("sync_reference_set", self.sync_reference_set()), [])
+        data = self.sync_reference_set()
+        duplicate = dict(data["markers"][0])
+        duplicate["cue_id"] = "cue-2"
+        data["markers"].append(duplicate)
+        self.assertTrue(any("event_id values must be unique" in error for error in validate("sync_reference_set", data)))
+
     def test_valid_audio_mix_spec_passes(self):
         self.assertEqual(validate("audio_mix_spec", self.mix()), [])
 
