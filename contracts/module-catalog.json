@@ -258,7 +258,7 @@
     "camera_plan": "contracts/shot-spec.schema.json",
     "spatial_continuity_map": "contracts/shot-spec.schema.json",
     "character_continuity_sheet": "contracts/character-continuity.schema.json",
-    "prop_state_ledger": "contracts/character-continuity.schema.json",
+    "prop_state_ledger": "contracts/prop-state-ledger.schema.json",
     "audio_cue_sheet": "contracts/audio-cue.schema.json",
     "sync_reference_set": "contracts/audio-cue.schema.json",
     "edit_timeline": "contracts/edit-timeline.schema.json",
