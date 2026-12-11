@@ -66,6 +66,18 @@ class KlingLifecycleTests(unittest.TestCase):
         self.assertTrue(any("upload/availability" in item for item in report["blockers"]))
         self.assertEqual(validate("kling_submission_gate", report), [])
 
+    def test_invalid_runtime_status_values_fail_closed_with_valid_report(self):
+        report = assess_submission_readiness(
+            self._task_manifest(), "kling_task_manifest",
+            runtime_evidence={
+                "authentication_status": "AUTHENTICATED_MAYBE",
+                "evidence_refs": ["https://audit.example/auth"]
+            }
+        )
+        self.assertEqual(report["gate_status"], "BLOCKED")
+        self.assertEqual(report["authentication_status"], "NOT_CONFIGURED")
+        self.assertEqual(validate("kling_submission_gate", report), [])
+
     def test_successful_task_response_requires_video_output_and_preserves_qc_boundary(self):
         response = {
             "code": 0, "message": "SUCCEED", "request_id": "req-1",

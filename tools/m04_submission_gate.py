@@ -25,6 +25,9 @@ def assess_submission_readiness(
     if not isinstance(evidence, Mapping):
         raise ValueError("runtime_evidence must be an object")
     authentication_status = evidence.get("authentication_status", "NOT_CONFIGURED")
+    if authentication_status not in {"NOT_CONFIGURED", "VERIFIED"}:
+        blockers.append("runtime authentication_status is invalid")
+        authentication_status = "NOT_CONFIGURED"
     if authentication_status != "VERIFIED":
         blockers.append("provider authentication has not been verified in the execution environment")
 
@@ -40,9 +43,15 @@ def assess_submission_readiness(
 
     if manifest_type == "kling_omni_manifest":
         asset_delivery_status = manifest.get("asset_delivery_status")
+        if asset_delivery_status not in {"NOT_APPLICABLE", "NOT_VERIFIED", "VERIFIED_CONTENT_MATCH"}:
+            blockers.append("manifest asset_delivery_status is invalid")
+            asset_delivery_status = "NOT_VERIFIED"
         if asset_delivery_status not in {"VERIFIED_CONTENT_MATCH", "NOT_APPLICABLE"}:
             blockers.append("one or more image/video inputs lack matching remote-byte delivery evidence")
         asset_upload_status = evidence.get("asset_upload_status", "NOT_RUN")
+        if asset_upload_status not in {"NOT_APPLICABLE", "NOT_RUN", "NOT_REQUIRED", "VERIFIED"}:
+            blockers.append("runtime asset_upload_status is invalid")
+            asset_upload_status = "NOT_RUN"
         if asset_upload_status not in {"NOT_REQUIRED", "VERIFIED"}:
             blockers.append("provider asset upload/availability is neither verified nor explicitly not required")
     else:
