@@ -101,7 +101,7 @@ The Kling 4.0 User Guide labels repeated video extension (up to two minutes) **C
 The M04 `model_compatibility_report` must assess the exact provider/model/interface/version route. Derive its overall status from required capability evidence:
 
 - `BLOCKED`: at least one required capability is verified UNSUPPORTED.
-- `UNKNOWN`: verification has not been performed, or any required capability is UNKNOWN or lacks verified evidence.
+- `UNKNOWN`: verification has not been performed; the exact model version or interface is not verified; or any required capability is UNKNOWN or lacks verified evidence.
 - `READY_WITH_ADAPTATIONS`: no required capability is blocked or unknown, and at least one explicit adaptation is needed. Every required CONDITIONAL capability needs a declared adaptation that preserves intent.
 - `READY`: every required capability is verified SUPPORTED and no adaptation is required.
 
