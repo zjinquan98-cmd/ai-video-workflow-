@@ -97,6 +97,13 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_release_decision_rejects_unprovided_test_report_reference(self):
+        self.release["test_report_refs"].append("tests-unprovided")
+        self.assertTrue(any(
+            "test_report_refs must identify exactly the supplied test report" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_missing_evidence_reference(self):
         self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
         self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
