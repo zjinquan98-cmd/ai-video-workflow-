@@ -73,6 +73,28 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
         }
         assert_fixture_directory_inventory(self, fixture_directory, declared_paths)
 
+    def test_fixture_inventory_rejects_unlisted_and_missing_json_files(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            fixture_directory = Path(temporary_directory) / "fixtures"
+            fixture_directory.mkdir()
+            declared = fixture_directory / "declared.json"
+            declared.write_text("{}", encoding="utf-8")
+            extra = fixture_directory / "unlisted.json"
+            extra.write_text("{}", encoding="utf-8")
+
+            with self.assertRaisesRegex(AssertionError, "Every JSON record"):
+                assert_fixture_directory_inventory(
+                    self, fixture_directory, {declared}
+                )
+
+            extra.unlink()
+            declared.unlink()
+            missing = fixture_directory / "missing.json"
+            with self.assertRaisesRegex(AssertionError, "Every JSON record"):
+                assert_fixture_directory_inventory(
+                    self, fixture_directory, {missing}
+                )
+
     def test_fixture_inventory_rejects_symlinked_files_and_directories(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_root = Path(temporary_directory)
