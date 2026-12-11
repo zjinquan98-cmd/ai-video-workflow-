@@ -543,6 +543,14 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     if start < previous_start:
                         errors.append(f"tracks[{track_index}].lines must be ordered by start time")
                     previous_start = start
+                    for prior_index, prior in enumerate(lines[:line_index]):
+                        if not isinstance(prior, dict):
+                            continue
+                        prior_start, prior_end = prior.get("start"), prior.get("end")
+                        overlaps = isinstance(prior_start, (int, float)) and isinstance(prior_end, (int, float)) and start < prior_end and prior_start < end
+                        same_overlap_group = line.get("overlap_group") and line.get("overlap_group") == prior.get("overlap_group")
+                        if overlaps and not same_overlap_group:
+                            errors.append(f"tracks[{track_index}].lines[{line_index}] overlaps another line without a shared overlap_group")
                     if data.get("duration") is not None and end > data["duration"]:
                         errors.append(f"tracks[{track_index}].lines[{line_index}] exceeds declared duration")
                     if data.get("timebase", {}).get("unit") == "frames" and (not float(start).is_integer() or not float(end).is_integer()):
