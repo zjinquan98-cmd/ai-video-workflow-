@@ -271,7 +271,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
         errors = validate("model_compatibility_report", data)
         self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
 
-    def test_unsupported_required_capability_takes_precedence_over_unknown(self):
+    def test_unknown_route_identity_prevents_unsupported_capability_blocker_claim(self):
         data = {
             "project_id": "p", "report_id": "r6",
             "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
@@ -285,7 +285,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
             "overall_status": "UNKNOWN"
         }
         errors = validate("model_compatibility_report", data)
-        self.assertTrue(any("overall_status must be BLOCKED" in error for error in errors))
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
 
     def test_adaptation_must_reference_a_declared_requirement(self):
         data = {
