@@ -97,7 +97,7 @@ For Kling 4.0, the report should explicitly carry verified capabilities and unit
 - `video_reference_duration_limit`: 30 `seconds per task`.
 - `voice_profile_reference`: 3 `voice profiles per task`.
 
-The manifest uses asset types `image`, `video`, `element`, `video_element`, `video_edit_clip`, `voice_profile`, `background_music`, and `sound_effect`. The preflight rejects unsupported music/effect uploads, duplicate asset IDs, missing video durations, and exceeded quotas. It validates supplied metadata only; it does not upload files or confirm live UI acceptance.
+The manifest uses asset types `image`, `video`, `element`, `video_element`, `video_edit_clip`, `voice_profile`, `background_music`, and `sound_effect`. The preflight requires verified support for the asset's corresponding route capability (image-to-video, reference-to-video, reference roles, video editing, or voice-profile reference); it rejects unsupported music/effect uploads, duplicate asset IDs, missing video durations, and exceeded quotas. It validates supplied metadata only; it does not upload files or confirm live UI acceptance.
 
 ### 2.4 Video extension status
 
