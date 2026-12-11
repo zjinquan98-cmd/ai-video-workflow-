@@ -103,6 +103,8 @@
               "video_extension",
               "first_last_frame",
               "reference_asset_roles",
+              "real_human_face_reference",
+              "draft_mode",
               "native_audio",
               "speech",
               "multiple_speakers",
