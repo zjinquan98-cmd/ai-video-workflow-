@@ -84,6 +84,14 @@ class M05M06HandoffTests(unittest.TestCase):
         self.assertTrue(any("missing sync_reference_set event/cue pair" in error for error in errors))
         self.assertTrue(any("project_id must match" in error for error in errors))
 
+    def test_rejects_missing_dialogue_cue_and_unknown_marker_cue(self):
+        data = self.bundle()
+        data["audio_cue_sheet"]["cues"] = []
+        data["sync_reference_set"]["markers"][0]["cue_id"] = "missing-cue"
+        errors = validate_handoff(data)
+        self.assertTrue(any("has no dialogue cue" in error for error in errors))
+        self.assertTrue(any("references unknown audio cue" in error for error in errors))
+
     def test_rejects_dialogue_line_outside_declared_duration(self):
         data = self.bundle()
         data["dialogue_track_plan"]["tracks"][0]["lines"][0]["end"] = 6
