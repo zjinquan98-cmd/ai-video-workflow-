@@ -774,7 +774,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if data.get("decision") == "BLOCKED" and not any(item.get("status") in {"BLOCKED", "NOT RUN"} for item in required):
             errors.append("BLOCKED decision requires a required blocked or unrun gate check")
         if data.get("decision") == "REJECT" and not any(item.get("status") == "FAIL" for item in required):
-            errors.append("REJECT decision requires a required failed gate check")
+            errors.append("REJECT requires at least one executed failed gate")
 
     elif schema_name == "test_report":
         tests = data.get("tests", [])
