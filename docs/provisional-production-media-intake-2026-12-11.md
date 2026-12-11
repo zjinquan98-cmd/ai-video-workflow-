@@ -243,3 +243,38 @@ These are source-shot spans, not final editorial scene or story-act boundaries. 
 - Audio stream presence and equal stream/container duration do not establish dialogue intelligibility, event-to-picture sync, or lip-sync.
 
 Status remains REVIEW_REQUIRED pending reviewer-authored eight-category assessment. The source hash and frame-level cut observations are technical/AI-assisted evidence, not human approval or release-gate PASS.
+
+
+## Frame-accurate continuity re-review — IN-001, IN-004, IN-006 (2026-12-11)
+
+The original MP4s for IN-001, IN-004, IN-006, IN-002 and IN-005 were rematerialized from the Library. Their SHA-256 values were recomputed and match the intake inventory/manifests:
+
+- IN-001: `3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194`
+- IN-002: `20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65`
+- IN-004: `71840eb77c0a13661005ab99589def7528b1a82c15c5a0454e76bf272b8eadff`
+- IN-005: `84b6e9646a2368c60de9eebbb012078cbb6ccf1a6b9cfe998a9e27d29e14b48a`
+- IN-006: `f2c411d2404da7fecaa5a171a73059caf809ffa081c63415f302a83de9ea6338`
+
+FFmpeg `scdet` candidate scores were used only to choose frames for inspection. Each candidate below was checked against adjacent decoded frames; detector score alone was not treated as a cut or defect.
+
+### IN-004 — repeated train pass: continuity concern strengthened
+
+The dense adjacent-frame sheet confirms a train moves through the shot and fully clears the visible track by approximately 10.0 s. The track is visibly empty at 10.0 s and remains empty in the 11.967 s sample, but a visually similar locomotive/train is again visible far down the same track at 12.0 s and approaches the camera by 14.0 s. The camera composition and environment remain materially unchanged across these samples.
+
+This supports a **repeated-entry / temporal reset concern** more strongly than the earlier sparse note. It is still not automatically a defect: an intentional loop, second train, time jump or editorial reset could explain it. However, if the intended shot is one uninterrupted train pass, the reappearance is inconsistent with that action and must be resolved. Disposition: `REVIEW_REQUIRED`; request intended action/shot design and reviewer judgment. No hard cut is inferred at 10 s or 12 s from these samples.
+
+### IN-006 — bus departure sequence
+
+Adjacent samples around the detector candidates at 8.25 s and 9.21 s show the same stable composition: the bus is stopped with its door open and the man remains beside it. These scores do not correspond to a corroborated hard cut. Around 12.21 s the bus begins moving away; by 14.08 s it has left the visible frame and the man remains on the wet street. This is consistent with a stop-and-depart sequence in the inspected frames.
+
+The prior concern that the door was open while the bus was moving remains withdrawn. The unresolved narrative question is whether the man's choice not to board is intentional and legible. Disposition: story-intent review only; no confirmed physical continuity defect.
+
+### IN-001 — tabletop device handling
+
+Adjacent samples around the strongest score clusters show the same elderly man, same living-room composition and continuous progression from leaning forward to seated interaction with a small dark device, followed by tighter framing and hand interaction with a light rectangular object. The score clusters do not establish a hard cut by themselves. The exact identity relationship between the dark device and light rectangular object remains unresolved from these frames; do not assume they are the same prop or declare a prop mismatch without the intended prop design and a full-resolution reviewer check.
+
+Disposition: `REVIEW_REQUIRED` for prop identity/hand-contact tracking, not a confirmed continuity defect.
+
+### Scope and limits
+
+The dense review sheets cover selected detector candidates and neighboring frames, not every frame in each source. IN-002 and IN-005 were re-materialized and hash-verified in this session but were not given a new dense continuity disposition here. No speech transcription, phoneme-to-mouth alignment, acoustic event alignment, or human eight-category visual review was performed. These observations are AI-assisted triage only; the formal reviewer worksheet remains unfilled. They do not constitute artifact CLI validation, production acceptance, or release approval.
