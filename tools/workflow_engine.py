@@ -158,6 +158,7 @@ class WorkflowEngine:
             "dialogue-script.schema.json": "dialogue_script",
             "narrative-constraints.schema.json": "narrative_constraints",
             "character-bible.schema.json": "character_bible",
+            "character-continuity-sheet.schema.json": "character_continuity_sheet",
             "voice-identity-spec.schema.json": "voice_identity_spec",
             "prop-state-ledger.schema.json": "prop_state_ledger",
         }
