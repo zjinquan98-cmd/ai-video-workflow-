@@ -5,9 +5,15 @@ upload assets, call a provider, or guarantee that a live account UI accepts them
 """
 from __future__ import annotations
 
+import argparse
+import json
 import math
+import sys
+from pathlib import Path
 from collections import defaultdict
 from typing import Any, Mapping, Sequence
+
+from tools.validate_artifact import validate as validate_artifact
 
 
 VIDEO_ASSET_TYPES = {"video", "video_element", "video_edit_clip"}
@@ -114,6 +120,45 @@ def validate_reference_assets(
 
     if not normalized:
         return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compatibility-report", required=True, type=Path)
+    parser.add_argument("--asset-manifest", required=True, type=Path)
+    args = parser.parse_args()
+
+    try:
+        report = json.loads(args.compatibility_report.read_text(encoding="utf-8"))
+        manifest = json.loads(args.asset_manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "BLOCKED", "errors": [str(exc)]}, indent=2))
+        return 2
+
+    schema_errors = validate_artifact("model_compatibility_report", report)
+    if schema_errors:
+        result = {"status": "BLOCKED", "errors": [f"compatibility report: {item}" for item in schema_errors]}
+        print(json.dumps(result, indent=2))
+        return 1
+    if not isinstance(manifest, Mapping) or not isinstance(manifest.get("assets"), list):
+        result = {"status": "BLOCKED", "errors": ["asset manifest must be an object with an assets array"]}
+        print(json.dumps(result, indent=2))
+        return 1
+
+    errors = validate_reference_assets(report, manifest["assets"])
+    result = {
+        "status": "BLOCKED" if errors else "PASS",
+        "route": report["target_route"],
+        "asset_count": len(manifest["assets"]),
+        "errors": errors,
+        "scope": "Metadata and verified compatibility limits only; no provider upload or live account acceptance is performed.",
+    }
+    print(json.dumps(result, indent=2))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 
     total_limit = verified_limit("reference_asset_count_limit", "assets per task")
     if total_limit is not None and len(normalized) > total_limit:
