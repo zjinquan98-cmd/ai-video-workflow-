@@ -246,7 +246,7 @@ class WorkflowEngine:
             }
             missing_m03 = sorted(required_m03 - set(m03_payloads))
             if not m03_shot_specs or missing_m03:
-                missing = sorted(missing_m03 | ({"shot_list"} if not m03_shot_specs else set()))
+                missing = sorted(set(missing_m03) | ({"shot_list"} if not m03_shot_specs else set()))
                 raise WorkflowError(
                     "M03 content verification requires shot specs and all four design payloads: "
                     + ", ".join(missing)
