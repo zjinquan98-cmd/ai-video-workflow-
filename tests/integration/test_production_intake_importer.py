@@ -126,7 +126,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
     def test_generated_ci_rejects_symlinked_manifest_and_fixture_roots_before_read(self):
         manifest_guard = '_assert_no_symlink_path(MANIFEST, ROOT)'
         fixture_guard = '_assert_no_symlink_path(FIXTURE_ROOT, ROOT)'
-        manifest_read = 'cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))'
+        manifest_read = 'manifest_raw = MANIFEST.read_bytes()'
         self.assertIn('def _assert_no_symlink_path(path, root):', CI_TEST_SOURCE)
         self.assertIn(manifest_guard, CI_TEST_SOURCE)
         self.assertIn(fixture_guard, CI_TEST_SOURCE)
