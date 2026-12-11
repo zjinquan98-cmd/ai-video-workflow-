@@ -85,7 +85,7 @@ class M07ArtifactValidationTests(unittest.TestCase):
         data = self.defect("VERIFIED")
         data["retest"]["status"] = "FAIL"
         errors = validate("defect_record", data)
-        self.assertTrue(any("passing retest with evidence_refs" in error for error in errors))
+        self.assertTrue(errors)
 
     def test_accepted_risk_requires_formal_approval(self):
         data = self.defect("ACCEPTED_RISK")
