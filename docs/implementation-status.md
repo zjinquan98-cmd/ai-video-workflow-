@@ -47,17 +47,17 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS | Run #247 |
-| Module catalog, schemas, and typed handoffs | PASS | Run #247 |
-| Continuity engine, merger, and routing tests | PASS | Run #247 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #247 |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical file names and Git blob SHAs | Run #1391 verification |
+| Module catalog, schemas, and typed handoffs | PASS | Run #1391 |
+| Continuity engine, merger, and routing tests | PASS | Run #1391 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1391 |
 | Targeted workflow/handoff suite | PASS — 57 tests | [Run #1391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48717737401) |
 | Complete unit/artifact suite | PASS — 352 tests | [Run #1391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48717737401) |
 | Integration suite | PASS — 27 tests, including 4 FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1391](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48717737401) |
 | Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #1391 |
 | Continuity scale test | PASS — synthetic structured-data scale test | Run #1391 |
 
-**Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. The continuity scale test uses synthetic structured JSON.
+**Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. INT-001–INT-007 use schema-valid fixture payloads written to disk and exercise real router/validator code, but do not execute the AI creative skills. The continuity scale test uses synthetic structured JSON.
 
 ## Partially implemented
 
