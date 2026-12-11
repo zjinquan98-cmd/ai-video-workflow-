@@ -5,11 +5,11 @@
 ## Supported scope
 
 - Exactly one contiguous video track beginning at timeline zero.
-- Sequential clips joined by hard cuts; no gaps, overlaps, dissolves, wipes, or other transitions.
+- Sequential video and audio clips joined by hard cuts; no gaps, overlaps, dissolves, wipes, or other transitions.
 - Local video/audio assets resolved beneath an explicit asset root and verified against SHA-256 values in the render asset map.
-- Source asset IDs and versions must match the timeline; source in/out points must fit the selected stream duration.
+- Source asset IDs and versions must match the timeline; source in/out points must fit the selected stream duration. An explicitly supplied video continuity status must be PASS.
 - Simple unity-gain audio overlays, positioned on the output sample grid. Multiple audio clips are mixed without per-stem gain, pan, automation, crossfades, bus processing, or loudness normalization.
-- MP4 output using H.264 video and AAC audio, with explicit resolution, frame rate, sample rate, and mono/stereo channel count.
+- MP4 output using H.264 video and AAC audio, with even-pixel resolution, explicit frame rate, sample rate, and mono/stereo channel count.
 
 Unsupported editing features fail closed. This renderer does not interpret advanced EDL transitions, speed changes, nested sequences, multi-camera tracks, effects, color grades, keyframes, or full audio-mix specifications.
 
