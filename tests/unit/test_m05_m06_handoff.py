@@ -20,11 +20,16 @@ class M05M06HandoffTests(unittest.TestCase):
                 }]
             },
             "sync_reference_set": {
-                "project_id": "p", "markers": [{
-                    "event_id": "event-1", "cue_id": "cue-1",
-                    "visual_event_time_seconds": 1.5, "expected_offset_seconds": 0,
-                    "tolerance_ms": 50, "threshold_dbfs": -24, "min_duration_ms": 20,
-                    "search_before_ms": 200, "search_after_ms": 200
+                "project_id": "p", "reference_set_id": "sync-1", "version": "1.0.0",
+                "references": [{
+                    "project_id": "p", "scene_id": "scene-1", "shot_id": "shot-1",
+                    "cue_id": "cue-1", "cue_type": "dialogue", "source_ref": "line-1",
+                    "timebase": {"unit": "seconds"}, "start_time": 1, "end_time": 2,
+                    "visual_event_id": "event-1",
+                    "synchronization": {
+                        "offset_convention": "audio_event_time - visual_event_time",
+                        "expected_relationship": "simultaneous", "expected_offset": 0, "tolerance": 0.05
+                    }
                 }]
             },
             "audio_mix_spec": {
@@ -87,7 +92,7 @@ class M05M06HandoffTests(unittest.TestCase):
     def test_rejects_missing_dialogue_cue_and_unknown_marker_cue(self):
         data = self.bundle()
         data["audio_cue_sheet"]["cues"] = []
-        data["sync_reference_set"]["markers"][0]["cue_id"] = "missing-cue"
+        data["sync_reference_set"]["references"][0]["cue_id"] = "missing-cue"
         errors = validate_handoff(data)
         self.assertTrue(any("has no dialogue cue" in error for error in errors))
         self.assertTrue(any("references unknown audio cue" in error for error in errors))
