@@ -50,6 +50,16 @@ class ModuleContractTests(unittest.TestCase):
             "media_technical_qc_report": ("media-technical-qc-report.schema.json", {"video_file_name", "findings", "finding_count", "status"}),
             "visual_review_report": ("visual-review-report.schema.json", {"project_id", "video_asset_id", "category_summary", "status"}),
             "release_gate_report": ("release-gate-report.schema.json", {"project_id", "video_asset_id", "video_sha256", "checks", "status"}),
+            "character_bible": ("character-bible.schema.json", {"project_id", "bible_id", "version", "characters"}),
+            "voice_identity_spec": ("voice-identity-spec.schema.json", {"project_id", "spec_id", "version", "voices"}),
+            "prop_state_ledger": ("prop-state-ledger.schema.json", {"project_id", "ledger_id", "version", "props"}),
+            "story_concept": ("story-concept.schema.json", {"project_id", "concept_id", "working_title", "concept_statement", "logline"}),
+            "causal_chain": ("causal-chain.schema.json", {"project_id", "chain_id", "events"}),
+            "narrative_outline": ("narrative-outline.schema.json", {"project_id", "outline_id", "dramatic_question", "structure_type", "beats"}),
+            "scene_breakdown": ("scene-breakdown.schema.json", {"project_id", "breakdown_id", "scenes"}),
+            "character_motivation_map": ("character-motivation-map.schema.json", {"project_id", "map_id", "characters"}),
+            "dialogue_script": ("dialogue-script.schema.json", {"project_id", "script_id", "language", "scenes"}),
+            "narrative_constraints": ("narrative-constraints.schema.json", {"project_id", "register_id", "global_constraints", "constraints"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
