@@ -46,6 +46,48 @@ class SemanticValidationTests(unittest.TestCase):
         errors = validate("audio_cue", payload)
         self.assertTrue(any("exceeds tolerance" in error for error in errors))
 
+
+    def test_sync_report_converts_millisecond_expectations_to_seconds_timebase(self):
+        payload = {
+            "project_id": "demo", "report_id": "sync-1",
+            "video_asset_id": "video-1", "audio_asset_id": "audio-1",
+            "video_sha256": "a" * 64, "audio_sha256": "b" * 64,
+            "timebase": {"unit": "seconds"},
+            "measurement_method": "waveform_analysis",
+            "overall_status": "FAIL",
+            "results": [{
+                "event_id": "VIS-1", "cue_id": "CUE-1", "description": "Door closes",
+                "expected_relationship": "audio_follows", "expected_offset": 20,
+                "tolerance": 40, "measurement_unit": "milliseconds",
+                "verification_status": "FAIL", "evidence_refs": ["media-sync-report#results/0"],
+                "visual_event_time": 1.0, "audio_event_time": 1.5,
+                "measured_offset": 0.5, "measurement_method": "waveform_analysis"
+            }]
+        }
+        self.assertEqual(validate("sync_report", payload), [])
+
+        payload["results"][0]["verification_status"] = "PASS"
+        errors = validate("sync_report", payload)
+        self.assertTrue(any("cannot PASS outside its declared tolerance" in error for error in errors), errors)
+
+    def test_sync_report_converts_frame_expectations_using_report_frame_rate(self):
+        payload = {
+            "project_id": "demo", "report_id": "sync-frames",
+            "video_asset_id": "video-1", "audio_asset_id": "audio-1",
+            "video_sha256": "a" * 64, "audio_sha256": "b" * 64,
+            "timebase": {"unit": "seconds", "frame_rate_fps": 25},
+            "measurement_method": "waveform_analysis", "overall_status": "FAIL",
+            "results": [{
+                "event_id": "VIS-1", "cue_id": "CUE-1", "description": "Door closes",
+                "expected_relationship": "audio_follows", "expected_offset": 1,
+                "tolerance": 1, "measurement_unit": "frames",
+                "verification_status": "FAIL", "evidence_refs": ["media-sync-report#results/0"],
+                "visual_event_time": 1.0, "audio_event_time": 1.09,
+                "measured_offset": 0.09, "measurement_method": "waveform_analysis"
+            }]
+        }
+        self.assertEqual(validate("sync_report", payload), [])
+
     def test_frame_based_audio_requires_frame_rate(self):
         payload = {
             "project_id": "demo", "scene_id": "S01", "shot_id": "SH01",
