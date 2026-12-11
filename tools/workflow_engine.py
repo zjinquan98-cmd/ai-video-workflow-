@@ -159,6 +159,7 @@ class WorkflowEngine:
         m06_artifact_records: dict[str, dict[str, Any]] = {}
         m07_payloads: dict[str, dict[str, Any]] = {}
         m07_defects: list[dict[str, Any]] = []
+        m07_input_records: dict[str, dict[str, Any]] = {}
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
@@ -166,7 +167,7 @@ class WorkflowEngine:
             for schema_name, schema_path in SCHEMAS.items()
         }
         artifact_records = list(envelope.get("artifacts", []))
-        if envelope.get("module_id") in {"M02", "M03", "M04", "M05", "M06"}:
+        if envelope.get("module_id") in {"M02", "M03", "M04", "M05", "M06", "M07"}:
             # M02-M06 acceptance is cross-module: include immutable upstream
             # input references as well as this module's outputs.
             artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
@@ -218,6 +219,13 @@ class WorkflowEngine:
                 }
             if envelope.get("module_id") == "M06":
                 m06_artifact_records[artifact["artifact_type"]] = {
+                    **artifact, "_candidate_path": candidate, "_sha256": expected_hash
+                }
+            if envelope.get("module_id") == "M07" and artifact in envelope.get("input_artifacts", []):
+                artifact_type = artifact["artifact_type"]
+                if artifact_type in m07_input_records:
+                    raise WorkflowError(f"M07 input_artifacts contains duplicate artifact_type {artifact_type!r}")
+                m07_input_records[artifact_type] = {
                     **artifact, "_candidate_path": candidate, "_sha256": expected_hash
                 }
             if not is_json and is_text:
@@ -617,6 +625,48 @@ class WorkflowEngine:
                     "M07 content verification requires test_report, evidence_bundle and release_decision: "
                     + ", ".join(missing_m07)
                 )
+            if envelope.get("input_artifacts"):
+                required_by_type = {
+                    artifact_type: edge["from"]
+                    for edge in self.catalog["handoffs"]
+                    if edge["to"] == "M07"
+                    for artifact_type in edge["required_artifact_types"]
+                }
+                missing_inputs = sorted(set(required_by_type) - set(m07_input_records))
+                if missing_inputs:
+                    raise WorkflowError(
+                        "M07 content verification is missing required upstream input artifacts: "
+                        + ", ".join(missing_inputs)
+                    )
+                producer_by_type = {
+                    artifact_type: module["module_id"]
+                    for module in self.catalog["modules"]
+                    for artifact_type in module["produces"]
+                }
+                for artifact_type, record in m07_input_records.items():
+                    expected_source = producer_by_type.get(artifact_type)
+                    if expected_source is None or record.get("source_module_id") != expected_source:
+                        raise WorkflowError(
+                            f"M07 input {artifact_type} must originate from {expected_source}; "
+                            f"got {record.get('source_module_id')!r}"
+                        )
+                video_record = m07_input_records["edited_video"]
+                video_digest = video_record.get("_sha256") or hashlib.sha256(
+                    video_record["_candidate_path"].read_bytes()
+                ).hexdigest()
+                candidate_refs = [
+                    item for item in m07_payloads["release_decision"]["candidate_asset_refs"]
+                    if item["asset_id"] == video_record["artifact_id"]
+                ]
+                if len(candidate_refs) != 1:
+                    raise WorkflowError(
+                        "M07 release candidate must resolve to exactly one supplied M06 edited_video artifact"
+                    )
+                candidate_ref = candidate_refs[0]
+                if candidate_ref["version"] != video_record["version"] or candidate_ref["sha256"] != video_digest:
+                    raise WorkflowError(
+                        "M07 release candidate version/SHA-256 does not match supplied M06 edited_video bytes"
+                    )
             bundle_errors = validate_m07_bundle(
                 m07_payloads["test_report"],
                 m07_payloads["evidence_bundle"],
