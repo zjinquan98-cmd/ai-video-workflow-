@@ -194,6 +194,10 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             record["skill"] = "editing"
             self.assertTrue(any("payload skill does not match" in e
                                 for e in verify_evidence_files({"evidence_records": [record]}, root)))
+            record["skill"] = "story"
+            record["status"] = "FAIL"
+            self.assertTrue(any("payload status does not match" in e
+                                for e in verify_evidence_files({"evidence_records": [record]}, root)))
 
     def test_discovery_log_file_payload_is_bound_to_scan_results(self):
         import hashlib
