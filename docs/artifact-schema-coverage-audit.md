@@ -49,6 +49,8 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `defect_record` → `contracts/defect-record.schema.json`
 - `evidence_bundle` → `contracts/evidence-bundle.schema.json`
 - `release_decision` → `contracts/release-decision.schema.json`
+- `audio_cue_sheet` → `contracts/audio-cue-sheet.schema.json`: a typed collection of cue records with unique cue IDs, source-line lineage, track identity, explicit timebase, and cue timing.
+- `sync_reference_set` → `contracts/sync-reference-set.schema.json`: reviewer-authored event/cue markers with unique event IDs and declared measurement windows/tolerances.
 - `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`: exact script-derived dialogue lines, source beat IDs, speaker/voice identity, performance direction, explicit timing, and overlap groups.
 - `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
