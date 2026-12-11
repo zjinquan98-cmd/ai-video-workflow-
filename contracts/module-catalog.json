@@ -279,6 +279,10 @@
     "narrative_constraints": "contracts/narrative-constraints.schema.json",
     "character_bible": "contracts/character-bible.schema.json",
     "voice_identity_spec": "contracts/voice-identity-spec.schema.json",
-    "lighting_plan": "contracts/lighting-plan.schema.json"
+    "lighting_plan": "contracts/lighting-plan.schema.json",
+    "video_prompt_package": "contracts/video-prompt-package.schema.json",
+    "timed_shot_instruction": "contracts/timed-shot-instruction.schema.json",
+    "generation_constraints": "contracts/generation-constraints.schema.json",
+    "model_compatibility_report": "contracts/model-compatibility-report.schema.json"
   }
 }
