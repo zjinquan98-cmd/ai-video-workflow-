@@ -242,6 +242,12 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 
 
 
+
+### M04 upstream source provenance
+
+During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are read from their repository-relative content references. Every `video_prompt_package.source_artifact_refs` entry must resolve to an actual supplied `input_artifacts` record by exact artifact ID, and its artifact type, version, and SHA-256 must match the upstream metadata and bytes. Missing inputs, invented IDs, stale versions, or altered content hashes block M04 acceptance. This is provenance validation; it does not establish that a provider executed the prompt or that rendered media is correct.
+
+
 ### M05 audio bundle acceptance
 
 `tools.m05_bundle_validator` validates the dialogue track plan, approved dialogue script, voice identity specification, timed shot instructions, audio cue sheet, synchronization reference set, mix specification, and declared audio assets as one bundle. The workflow content gate resolves the upstream M01/M02/M04 input artifact references and M05 outputs, verifies dialogue source hashes, speaker/voice identity, exact dialogue text, shot and action-phase references, cue timing, synchronization cue parity, and mix-stem asset routing. Binary audio is hash-checked; this gate does not listen to or acoustically measure the audio.
