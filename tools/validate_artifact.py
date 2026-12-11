@@ -847,6 +847,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if accepted_without_approval:
             errors.append("accepted-risk defect dispositions require approval_ref")
         decision = data.get("decision")
+        if decision in {"APPROVE", "BLOCKED", "NOT RUN"} and not required:
+            errors.append(f"{decision} decision requires at least one mandatory gate check")
         if decision == "APPROVE":
             if any(item.get("status") != "PASS" for item in required):
                 errors.append("APPROVE requires every required gate check to PASS")
