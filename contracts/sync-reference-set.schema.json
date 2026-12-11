@@ -39,7 +39,9 @@
           "source_ref",
           "timebase",
           "start_time",
-          "end_time"
+          "end_time",
+          "visual_event_id",
+          "synchronization"
         ],
         "properties": {
           "project_id": {
