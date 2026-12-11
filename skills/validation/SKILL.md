@@ -475,3 +475,12 @@ python -m tools.m01_bundle_validator \
 ```
 
 The gate checks dramatic-question consistency, scene/beat sequence, causal predecessor order, character references, dialogue scene/speaker/response links, and scoped constraint targets. It validates structural story coherence, not creative merit, emotional effectiveness, or originality; those require editorial review.
+
+
+## M05 audio bundle acceptance
+
+Run the integrated workflow content gate with the M01 dialogue script, M02 voice identity specification, M04 timed shot instructions, and M05 dialogue track plan, cue sheet, sync reference set, audio mix specification, and audio asset. It checks exact dialogue/source hashes, voice-to-speaker identity, shot/action-phase references, cue timing and synchronization reference parity, and mix-stem asset routing. Audio bytes are hash-checked; listening and acoustic measurement remain separate acceptance activities.
+
+## M06 edit and export bundle acceptance
+
+Run the integrated workflow content gate with the EDL, edit timeline, exact M04 continuity sequence, sync report, export manifest, edited video, and final audio mix. It checks clip-level EDL/timeline parity, approved shot order, measured sync tolerance, export profile/duration/evidence, source asset hashes, and actual media byte hashes. A PASS on structural/hash checks does not claim that the video has passed visual review or that audio has passed listening review.
