@@ -119,8 +119,11 @@ def validate_visual_review(
         overall = "BLOCKED"
     elif "NOT RUN" in statuses:
         overall = "NOT RUN"
-    else:
+    elif "PASS" in statuses:
         overall = "PASS"
+    else:
+        # An all-N/A review has no applicable positive finding and cannot pass vacuously.
+        overall = "BLOCKED"
 
     return {
         "report_version": "1.0.0",

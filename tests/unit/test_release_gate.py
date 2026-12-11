@@ -44,6 +44,24 @@ class ReleaseGateUnitTests(unittest.TestCase):
         self.assertTrue(any("contradicts category counts" in error for error in errors))
         self.assertTrue(any("failed_assessments must uniquely enumerate" in error for error in errors))
 
+    def test_all_not_applicable_visual_review_is_blocked_not_passed(self):
+        from tools.release_gate import validate_visual_review_semantics
+        categories = (
+            "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+            "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+        )
+        report = {
+            "sample_count": 1, "assessment_count": 1, "status": "BLOCKED",
+            "category_summary": {
+                category: {"PASS": 0, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0, "NOT APPLICABLE": 1}
+                for category in categories
+            },
+            "failed_assessments": [],
+        }
+        manifest = {"sample_count": 1, "samples": [{"sample_id": "s1"}]}
+        errors = validate_visual_review_semantics(report, manifest)
+        self.assertFalse(errors, errors)
+
     def test_visual_review_semantics_requires_all_categories_per_frame(self):
         from tools.release_gate import validate_visual_review_semantics
         categories = (

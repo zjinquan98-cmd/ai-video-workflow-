@@ -90,8 +90,10 @@ def validate_visual_review_semantics(
         expected_status = "BLOCKED"
     elif "NOT RUN" in observed_statuses:
         expected_status = "NOT RUN"
-    else:
+    elif "PASS" in observed_statuses:
         expected_status = "PASS"
+    else:
+        expected_status = "BLOCKED"
     if report.get("status") != expected_status:
         errors.append(
             f"visual review status {report.get('status')!r} contradicts category counts ({expected_status})"

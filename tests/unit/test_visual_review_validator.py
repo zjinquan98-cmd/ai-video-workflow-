@@ -76,6 +76,22 @@ class VisualReviewValidatorTests(unittest.TestCase):
         self.assertEqual(report["category_summary"]["character_identity"]["NOT APPLICABLE"], 1)
         self.assertEqual(report["category_summary"]["character_identity"]["PASS"], 0)
 
+    def test_all_categories_not_applicable_is_blocked_not_vacuous_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, review_path, _, review = self.make_fixture(Path(directory))
+            review["assessments"][0]["categories"] = {
+                category: {
+                    "status": "NOT APPLICABLE",
+                    "notes": "This category does not apply to the reviewed frame.",
+                }
+                for category in CATEGORIES
+            }
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            report = validate_visual_review(manifest_path, review_path)
+        self.assertEqual(report["status"], "BLOCKED")
+        for category in CATEGORIES:
+            self.assertEqual(report["category_summary"][category]["NOT APPLICABLE"], 1)
+
     def test_not_applicable_category_without_reason_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest_path, review_path, _, review = self.make_fixture(Path(directory))

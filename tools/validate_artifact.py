@@ -891,12 +891,13 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         failed_count = sum(counts.get("FAIL", 0) for counts in summary.values())
         blocked_count = sum(counts.get("BLOCKED", 0) for counts in summary.values())
         not_run_count = sum(counts.get("NOT RUN", 0) for counts in summary.values())
-        if data.get("status") == "PASS" and (failed_count or blocked_count or not_run_count):
-            errors.append("visual_review_report PASS requires every category on every frame to PASS")
+        pass_count = sum(counts.get("PASS", 0) for counts in summary.values())
+        if data.get("status") == "PASS" and (failed_count or blocked_count or not_run_count or not pass_count):
+            errors.append("visual_review_report PASS requires at least one applicable PASS and no FAIL/BLOCKED/NOT RUN")
         if data.get("status") == "FAIL" and not failed_count:
             errors.append("visual_review_report FAIL requires at least one failed category")
-        if data.get("status") == "BLOCKED" and (failed_count or not blocked_count):
-            errors.append("visual_review_report BLOCKED requires blocked categories and no FAIL")
+        if data.get("status") == "BLOCKED" and (failed_count or (not blocked_count and pass_count)):
+            errors.append("visual_review_report BLOCKED requires blocked categories or no applicable categories, and no FAIL")
         if data.get("status") == "NOT RUN" and (failed_count or blocked_count or not not_run_count):
             errors.append("visual_review_report NOT RUN requires unrun categories and no FAIL/BLOCKED")
 
