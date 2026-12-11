@@ -255,6 +255,12 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 When M03 receives M01 `scene_breakdown` and M02 `character_bible` inputs, the content gate checks that every shot's `scene_id` exists in the story scene breakdown and every blocking `subject_id` exists in the approved character bible. Project identity must match across these inputs and the M03 shot/design outputs. Input records must also declare the expected producer module (M01 for scene breakdown; M02 for character bible), preventing a caller from relabeling an unrelated artifact as an approved upstream source. These checks are applied to supplied upstream payloads; they do not infer missing story or character data.
 
 
+
+### M05/M06 producer provenance
+
+M05 input provenance is fixed: `dialogue_script` from M01, `voice_identity_spec` from M02, and `timed_shot_instruction` from M04. M05's audio outputs and audio asset must be declared as M05 artifacts. M06 must consume the M04 continuity sequence and the M05 cue sheet, sync references, mix specification, and source audio asset; its EDL, timeline, measured sync report, export manifest, edited video, and final mix must be declared as M06 outputs. Content verification rejects producer-module relabeling before evaluating cross-artifact consistency.
+
+
 ### M04 upstream source provenance
 
 During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are read from their repository-relative content references. Every `video_prompt_package.source_artifact_refs` entry must resolve to an actual supplied `input_artifacts` record by exact artifact ID, and its artifact type, version, and SHA-256 must match the upstream metadata and bytes. The producer module is also checked: character/prop continuity artifacts must originate from M02, and shot/camera/lighting/spatial artifacts must originate from M03. Missing inputs, invented IDs, stale versions, or altered content hashes block M04 acceptance. This is provenance validation; it does not establish that a provider executed the prompt or that rendered media is correct.
