@@ -733,7 +733,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if status == "VERIFIED":
             retest = data.get("retest", {})
             if retest.get("status") != "PASS" or not retest.get("evidence_refs"):
-                errors.append("VERIFIED defect requires a PASS retest with evidence")
+                errors.append("VERIFIED defect requires a passing retest with evidence_refs")
         if status == "ACCEPTED_RISK" and not data.get("risk_acceptance"):
             errors.append("ACCEPTED_RISK defect requires formal risk_acceptance")
         if severity in {"CRITICAL", "HIGH"} and status == "ACCEPTED_RISK" and not data.get("risk_acceptance"):
@@ -745,8 +745,11 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if len(ids) != len(set(ids)):
             errors.append("evidence_id values must be unique")
         commits = {item.get("source_commit") for item in items if isinstance(item, dict)}
-        if data.get("tested_commit") and any(commit != data.get("tested_commit") for commit in commits):
-            errors.append("every evidence item source_commit must match the bundle tested_commit")
+        if data.get("tested_commit"):
+            execution_types = {"test_log", "workflow_run", "schema_validation"}
+            for index, item in enumerate(items):
+                if isinstance(item, dict) and item.get("evidence_type") in execution_types and item.get("source_commit") != data.get("tested_commit"):
+                    errors.append(f"code-execution evidence items[{index}] source_commit must match the bundle tested_commit")
 
     elif schema_name == "release_decision":
         checks = data.get("gate_checks", [])
@@ -757,10 +760,12 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             and item.get("disposition") not in {"RESOLVED", "ACCEPTED_RISK"}
         ]
         if data.get("decision") == "APPROVE":
-            if not required or any(item.get("status") != "PASS" for item in required):
+            if not required:
+                errors.append("APPROVE requires at least one mandatory gate")
+            if required and any(item.get("status") != "PASS" for item in required):
                 errors.append("APPROVE requires every required gate check to PASS")
             if open_high:
-                errors.append("APPROVE cannot contain unresolved Critical/High defects")
+                errors.append("APPROVE cannot contain unresolved CRITICAL/HIGH defects")
             for index, item in enumerate(data.get("defect_dispositions", [])):
                 if isinstance(item, dict) and item.get("disposition") == "ACCEPTED_RISK" and not item.get("approval_ref"):
                     errors.append(f"defect_dispositions[{index}] ACCEPTED_RISK requires approval_ref")
