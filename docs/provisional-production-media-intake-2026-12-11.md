@@ -196,3 +196,50 @@ Use these seven ranges only as **review buckets** for the next dense extraction 
 - Cake/candles: cake position, candle count/state, flame extinction, and hand interaction must follow a physically coherent sequence.
 
 Status remains REVIEW_REQUIRED. This map is AI-assisted triage, not reviewer-authored approval, not a repository CLI result, and not a release-gate PASS.
+
+
+## IN-008 frame-accurate scene-cut recheck (source MP4 available)
+
+The original IN-008 source MP4 was rematerialized and inspected directly in this pass. This supersedes the earlier seven review-bucket hypothesis where it conflicts with the source-stream evidence.
+
+**Source identity:** \`lv_0_20261208111553.mp4\`  
+**SHA-256:** \`7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c\` (matches the intake manifest)  
+**Container:** 60.000 s; HEVC 1280×720 at 30 fps; AAC audio 44.1 kHz; both streams start at 0.000 s and report 60.000 s duration.
+
+FFmpeg scene-change scoring was run over the decoded source, then each candidate was inspected at the immediately preceding frame, candidate frame, and following frame. The five strongest candidate boundaries below are corroborated by a visible shot/composition change in the neighboring decoded frames:
+
+| Cut ID | First frame of new shot | Timecode | Before → after |
+|---|---:|---:|---|
+| IN-008-CUT-01 | 300 | 10.000 s | Dark exterior/doorway approach → interior door close-up with the younger woman holding the package. |
+| IN-008-CUT-02 | 600 | 20.000 s | Younger woman at kitchen sink → wider kitchen composition with older woman at the counter. |
+| IN-008-CUT-03 | 900 | 30.000 s | Close-up of younger woman reacting to a photograph → wider interior view as she moves toward the older woman. |
+| IN-008-CUT-04 | 1200 | 40.000 s | Close embrace coverage → rear two-person composition in the home. |
+| IN-008-CUT-05 | 1500 | 50.000 s | Close two-person interaction → birthday-cake/candle composition. |
+
+The detector also produced a high score at frame 827 (27.566667 s). Inspection of frames immediately before, at, and after that timestamp shows the same close-up composition and continuous subject/action; it is **not** corroborated as a hard cut and must not be used as a segmentation boundary. This is an explicit false-positive example demonstrating why detector scores alone are insufficient.
+
+### Revised source-supported shot spans
+
+The current evidence supports six contiguous shot spans, with boundaries at 10, 20, 30, 40 and 50 seconds:
+
+| Shot span | Source interval | Visible content summary |
+|---|---:|---|
+| IN-008-S01 | [0, 10) s | Exterior night approach with the younger woman carrying a package, ending at the doorway transition. |
+| IN-008-S02 | [10, 20) s | Interior entry/package handling and movement into the kitchen; ends before the wider older-woman kitchen composition. |
+| IN-008-S03 | [20, 30) s | Older woman at the kitchen counter, then younger woman examining a photograph and reacting; the 27.566667 s score spike is internal movement/visual change, not a cut. |
+| IN-008-S04 | [30, 40) s | Wider domestic interior and movement toward the older woman, ending at the embrace coverage change. |
+| IN-008-S05 | [40, 50) s | Embrace and close two-person emotional interaction, ending at the cake/candle composition. |
+| IN-008-S06 | [50, 60) s | Birthday cake and candle sequence through the ending. |
+
+These are source-shot spans, not final editorial scene or story-act boundaries. The 10-second spans do not imply that each is a separate narrative scene. The previous seven review buckets (which split 10–20, 20–30, 30–40 and 40–50 without confirmed hard cuts) are superseded for shot segmentation. Use the six spans above for frame-accurate review planning, while retaining finer event annotations inside each shot.
+
+### Remaining review requirements
+
+- Confirm package state and hand occupancy at the 10-second cut and throughout the interior shot.
+- Track the older woman and younger woman separately through the kitchen and later coverage; do not infer identity solely from position.
+- Verify the photograph insert/reaction relationship inside S03, including image orientation and prop identity.
+- Verify the embrace contact and body/hand positions across the 40-second coverage change.
+- Verify cake/candle continuity at the 50-second cut, including candle count, lit/extinguished state, flame extinction and hand interaction.
+- Audio stream presence and equal stream/container duration do not establish dialogue intelligibility, event-to-picture sync, or lip-sync.
+
+Status remains REVIEW_REQUIRED pending reviewer-authored eight-category assessment. The source hash and frame-level cut observations are technical/AI-assisted evidence, not human approval or release-gate PASS.
