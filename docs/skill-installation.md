@@ -115,3 +115,5 @@ The runtime acceptance report records every catalog condition in `condition_deci
 ## 10. Per-artifact consumption evidence
 
 Each `handoffs[].artifacts[]` entry must include `consumption_evidence_ref` pointing to a `handoff_trace` evidence record. The record must bind its `consumer_invocation_ref` to the consumer invocation named by the handoff. The trace payload should capture the actual read/open event and identify the exact artifact reference and resolved content digest. `consumed_artifact_refs` remains a report-level cross-check, not independent proof of a read. Synthetic fixtures test validator behavior only; they cannot establish real runtime consumption.
+
+The `handoff_trace` record must also declare `event: artifact_read`, the exact `artifact_ref`, and both producer and consumer invocation references. The validator cross-checks all three references against the catalog handoff and invocation records; the trace file itself should preserve the underlying runtime event and content digest.

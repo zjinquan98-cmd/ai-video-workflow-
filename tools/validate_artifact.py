@@ -225,6 +225,18 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(
                         f"handoff {producer}->{consumer} consumption evidence must bind to the consumer invocation"
                     )
+                if consumption_record.get("producer_invocation_ref") != producer_invocation.get("invocation_ref"):
+                    errors.append(
+                        f"handoff {producer}->{consumer} consumption evidence must bind to the producer invocation"
+                    )
+                if consumption_record.get("artifact_ref") != artifact_ref:
+                    errors.append(
+                        f"handoff {producer}->{consumer} consumption evidence must identify the exact artifact"
+                    )
+                if consumption_record.get("event") != "artifact_read":
+                    errors.append(
+                        f"handoff {producer}->{consumer} consumption evidence must record artifact_read"
+                    )
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")

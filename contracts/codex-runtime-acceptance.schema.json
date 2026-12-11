@@ -300,6 +300,17 @@
           "consumer_invocation_ref": {
             "type": "string",
             "minLength": 1
+          },
+          "producer_invocation_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "artifact_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "event": {
+            "const": "artifact_read"
           }
         }
       }

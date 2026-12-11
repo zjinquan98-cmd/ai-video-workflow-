@@ -56,7 +56,10 @@ def valid_report():
              "uri": f"evidence/handoffs/{producer}-{consumer}-{kind}.trace",
              "sha256": "a" * 64,
              "captured_at": "2026-12-11T10:00:00Z",
-             "consumer_invocation_ref": f"trace:{consumer}"}
+             "consumer_invocation_ref": f"trace:{consumer}",
+             "producer_invocation_ref": f"trace:{producer}",
+             "artifact_ref": f"artifact:{producer}:{kind}",
+             "event": "artifact_read"}
             for edge, kinds in edge_artifacts.items()
             if edge != "audio-engineering|video-prompt"
             for producer, consumer in [edge.split("|")]
@@ -200,6 +203,22 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                     if item["evidence_type"] == "handoff_trace")
         read["consumer_invocation_ref"] = "trace:story"
         self.assertTrue(any("must bind to the consumer invocation" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_consumption_evidence_must_identify_exact_artifact(self):
+        report = valid_report()
+        read = next(item for item in report["evidence_records"]
+                    if item["evidence_type"] == "handoff_trace")
+        read["artifact_ref"] = "artifact:invented"
+        self.assertTrue(any("must identify the exact artifact" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_consumption_evidence_must_bind_to_producer_invocation(self):
+        report = valid_report()
+        read = next(item for item in report["evidence_records"]
+                    if item["evidence_type"] == "handoff_trace")
+        read["producer_invocation_ref"] = "trace:validation"
+        self.assertTrue(any("must bind to the producer invocation" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
     def test_consumption_evidence_must_be_handoff_trace(self):
