@@ -97,7 +97,7 @@ class AssetPreflightTests(unittest.TestCase):
         preflight = self._delivery_preflight()
         with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), patch("tools.m04_asset_delivery.subprocess.run") as run:
             def fake_curl(command, **kwargs):
-                Path(command[command.index("--output") + 1]).write_bytes(b"different bytes")
+                Path(command[command.index("--output") + 1]).write_bytes(b"x" * len(b"same source and remote bytes"))
                 Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\r\ncontent-type: image/jpeg\r\n\r\n")
                 return subprocess.CompletedProcess(command, 0, "200", "")
             run.side_effect = fake_curl
