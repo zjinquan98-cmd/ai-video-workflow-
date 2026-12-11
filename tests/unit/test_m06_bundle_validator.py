@@ -122,10 +122,12 @@ class M06BundleValidatorTests(unittest.TestCase):
 
     def test_sync_event_must_resolve_to_video_clip_and_fall_inside_its_timeline_range(self):
         self.sync_report["results"][0]["visual_event_time"] = 6.0
+        self.sync_report["results"][0]["audio_event_time"] = 6.02
         errors = self.run_bundle()
         self.assertTrue(any("falls outside its M04 video clip interval" in error for error in errors), errors)
 
         self.sync_report["results"][0]["visual_event_time"] = 1.0
+        self.sync_report["results"][0]["audio_event_time"] = 1.02
         self.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = []
         errors = self.run_bundle()
         self.assertTrue(any("must resolve to exactly one M04 video timeline clip" in error for error in errors), errors)
@@ -134,6 +136,7 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.edit_timeline["timebase"] = {"unit": "frames", "frame_rate_fps": 25}
         self.edit_timeline["tracks"][0]["clips"][0]["timeline_start"] = 0
         self.edit_timeline["tracks"][0]["clips"][0]["timeline_end"] = 125
+        self.edit_timeline["tracks"][0]["clips"][0]["source_out"] = 125
         self.sync_report["results"][0]["visual_event_time"] = 1.0
         self.assertEqual(self.run_bundle(), [])
 
@@ -177,6 +180,7 @@ class M06BundleValidatorTests(unittest.TestCase):
             "expected_relationship": "simultaneous", "expected_offset": 0,
             "tolerance": 0.05, "measurement_unit": "seconds",
         })
+        self.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = ["phase-1"]
         kwargs = {
             "audio_cue_sheet": {
                 "project_id": "p", "cue_sheet_id": "cue-sheet-1",
