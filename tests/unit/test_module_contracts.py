@@ -39,7 +39,7 @@ class ModuleContractTests(unittest.TestCase):
     def test_domain_payload_schemas_exist_and_parse(self):
         expected = {
             "shot_list": ("shot-spec.schema.json", {"project_id", "scene_id", "shot_id", "camera", "lighting"}),
-            "character_continuity_sheet": ("character-continuity.schema.json", {"project_id", "character_id", "costume", "props"}),
+            "character_continuity_sheet": ("character-continuity-sheet.schema.json", {"project_id", "sheet_id", "version", "characters"}),
             "audio_cue_sheet": ("audio-cue.schema.json", {"project_id", "cue_id", "timebase", "start_time", "end_time"}),
             "edit_timeline": ("edit-timeline.schema.json", {"project_id", "timeline_id", "timebase", "tracks"}),
             "character_continuity_sequence": ("continuity-sequence.schema.json", {"project_id", "shot_order", "states", "events"}),
