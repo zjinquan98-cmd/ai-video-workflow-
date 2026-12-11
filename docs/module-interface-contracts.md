@@ -230,3 +230,8 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 ### M05 cross-artifact audio validator
 
 `tools.m05_bundle_validator` validates the dialogue plan against the approved M01 script, M02 voice identity, M04 timed shots, dialogue/sound cues, synchronization references, audio asset manifest, and M05 mix specification. It checks exact dialogue text and speaker ownership, voice-to-character mapping, shot/time references, dialogue cue coverage/timing, sync-event references, and mix stem asset resolution. It is a structured plan-consistency check, not an audio generation, listening, or measured synchronization test.
+
+
+### M06 cross-artifact edit validator
+
+`tools.m06_bundle_validator` links the EDL, edit timeline, approved continuity sequence, measured synchronization report, export manifest, and actual video/audio asset records. It checks clip/track/source trim/timeline consistency, video-track shot order, exact final media IDs and hashes, export-to-video byte identity, and optional actual-file SHA-256 verification via `--asset-root`. It does not render or visually/audio-inspect the media.
