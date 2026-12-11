@@ -690,3 +690,13 @@ The M02-to-M04 and M02-to-M07 handoffs include `character_continuity_sequence`. 
 ## Deterministic Continuity Merge Tool
 
 M04 assembles the M02 and M03 artifacts with `tools/merge_continuity_sequence.py`. The tool rejects project/shot-order mismatches, incomplete per-shot specs/contexts, invalid transitions, and invalid character/prop state chains. It writes only a fully validated combined sequence, then the strict continuity CLI is run as a separate acceptance gate.
+
+
+## Model-Specific Prompt Adapters
+
+M04 maintains model-specific prompt guidance separately from the universal creative specification:
+
+- [Seedance adapter](seedance-model-adapter.md) and [Seedance regression pack](seedance-prompt-regression-tests.md).
+- [Kling 4.0 / 4.0 Flash adapter](kling-model-adapter.md) and [Kling regression pack](kling-prompt-regression-tests.md).
+
+These documents are capability-scoped prompt specifications. Their existence does not establish live account access or successful model execution; generated-media tests remain separately recorded as PASS, FAIL, BLOCKED, or NOT RUN.

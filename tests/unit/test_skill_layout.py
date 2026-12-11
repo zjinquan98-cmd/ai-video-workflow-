@@ -79,6 +79,20 @@ class SkillLayoutTests(unittest.TestCase):
                 self.assertIn(f"`skills/{name}/SKILL.md`", module_map)
                 self.assertIn(f"`.agents/skills/{name}/SKILL.md`", module_map)
 
+    def test_kling_adapter_and_regression_pack_are_discoverable_and_scoped(self) -> None:
+        adapter = (ROOT / "docs" / "kling-model-adapter.md").read_text(encoding="utf-8")
+        regression = (ROOT / "docs" / "kling-prompt-regression-tests.md").read_text(encoding="utf-8")
+        source = read_skill(ROOT / "skills" / "video-prompt" / "SKILL.md")
+        project_copy = read_skill(ROOT / ".agents" / "skills" / "video-prompt" / "SKILL.md")
+        self.assertEqual(source, project_copy)
+        self.assertIn("Kling Video Model Adapter", source)
+        self.assertIn("Kling Prompt Regression Pack", source)
+        for required in ("Omni Reference", "Keyframes", "Kling 4.0 Flash", "Coming soon", "NOT RUN"):
+            self.assertIn(required, adapter)
+        for case in ("K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08"):
+            self.assertIn(f"## {case}", regression)
+        self.assertIn("All generation cases are **NOT RUN**", regression)
+
     def test_validation_skill_release_gate_requires_original_review_input(self) -> None:
         source = read_skill(ROOT / "skills" / "validation" / "SKILL.md")
         project_copy = read_skill(ROOT / ".agents" / "skills" / "validation" / "SKILL.md")

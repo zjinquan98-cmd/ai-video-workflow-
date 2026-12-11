@@ -927,6 +927,14 @@ This is the primary creator-facing compiler. Its default output is a complete, c
 
 Creator-facing delivery order: (1) copy-ready prompt, (2) only essential continuity/audio notes, (3) model-specific caveats if verified. A prompt-design PASS does not mean the generated video passed review.
 
+## Kling model adapter
+
+When the target is Kling, identify the exact version and interface before adapting the prompt. Use the maintained [Kling Video Model Adapter](../../docs/kling-model-adapter.md) and [Kling Prompt Regression Pack](../../docs/kling-prompt-regression-tests.md).
+
+For Kling 4.0, distinguish Omni Reference from standalone Keyframes: Omni Reference is for mixed image/video/element/voice assets, while Keyframes is image-only and supports up to ten timeline nodes. Do not mix the two entry points. Treat Kling 4.0 Flash as a constrained 720p SDR route; do not route keyframe-critical or 4K/HDR work to Flash. Video extension remains BLOCKED until the exact interface is verified to have released it.
+
+Keep consumer-app prompt syntax and developer-API request syntax separate. A documentation-backed capability is not proof of the user's account access or generated-media quality. All Kling generation regression cases remain NOT RUN until actual outputs are submitted and inspected.
+
 ## Seedance model adapter
 
 When the target is Seedance, do not treat all generation tasks as one prompt mode. First identify whether the user is doing text-to-video, image-to-video, reference-to-video, editing, extension, or a first/last-frame workflow. Assign every supplied reference asset a clear role and priority, then compile a prompt appropriate to that mode.
