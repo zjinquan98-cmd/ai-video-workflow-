@@ -296,7 +296,11 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.edl["source_asset_refs"].append(source_ref)
         self.export_manifest["source_asset_refs"].append(dict(source_ref))
         audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        audio.sync_references[0]["synchronization"].update({
+            "tolerance": 50, "measurement_unit": "milliseconds",
+        })
         self.add_m05_audio_timeline_clip()
+        self.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = ["phase-1"]
         self.sync_report["results"][0].update({
             "event_id": "phase-1", "cue_id": "cue-1",
             "expected_relationship": "simultaneous", "expected_offset": 0,
