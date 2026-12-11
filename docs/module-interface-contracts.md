@@ -197,6 +197,14 @@ A PASS with `--verify-content` means all referenced payloads passed the checks a
 
 
 
+
+### M02 character bundle acceptance
+
+`tools.m02_bundle_validator` joins the character bible, character continuity sheet, prop-state ledger, voice identity specification, and character continuity sequence. It checks shared project identity, exact character coverage between the bible and continuity sheet, voice-to-character references, state shot references, prop custodians/actors/transfer recipients, and continuity event entity/shot references. It validates canonical design data only; it does not inspect generated character imagery or voice audio.
+
+When `check-readiness --verify-content` receives an M02 producer envelope, the workflow engine validates all five registered payload schemas and automatically executes this M02 cross-artifact gate. Missing payloads or broken identity/prop/continuity references fail readiness.
+
+
 ### M03 cinematography bundle acceptance
 
 `tools.m03_bundle_validator` joins the shot-spec collection, camera plan, lighting plan, spatial continuity map, and shot-spatial sequence. It checks project identity, exact shot order, scene coverage, lighting coverage, spatial-zone references, camera-axis/side agreement, and blocking-subject presence. It validates authored plans only; it does not inspect rendered video.
