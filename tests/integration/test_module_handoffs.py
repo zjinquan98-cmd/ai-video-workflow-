@@ -829,6 +829,24 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(len(result["schema_validated_artifact_ids"]), expected_schema_count)
 
+            empty_inputs = json.loads(json.dumps(m07_envelope))
+            empty_inputs["input_artifacts"] = []
+            with self.assertRaisesRegex(ValueError, "missing required upstream input artifacts"):
+                engine._validate_artifact_contents(empty_inputs)
+
+            release_record = next(
+                item for item in output_records
+                if item["artifact_type"] == "release_decision"
+            )
+            release_path = root / release_record["content_ref"]
+            valid_release = json.loads(release_path.read_text(encoding="utf-8"))
+            invalid_release = json.loads(json.dumps(valid_release))
+            invalid_release["candidate_asset_refs"][0]["sha256"] = "f" * 64
+            release_path.write_text(json.dumps(invalid_release), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match supplied M06 edited_video bytes"):
+                engine._validate_artifact_contents(m07_envelope)
+            release_path.write_text(json.dumps(valid_release), encoding="utf-8")
+
             tampered = json.loads(json.dumps(m07_envelope))
             wrong_source = next(
                 item for item in tampered["input_artifacts"]
