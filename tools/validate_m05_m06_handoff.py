@@ -76,7 +76,7 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
     cue_id_set = set(cue_ids)
     cue_source_lines = set()
     for index, cue in enumerate(cues):
-        source_line_id = cue.get("source_line_id")
+        source_line_id = cue.get("source_line_id") or cue.get("source_ref")
         if cue.get("cue_type") == "dialogue":
             if not source_line_id:
                 errors.append(f"audio_cue_sheet.cues[{index}] dialogue cue requires source_line_id")
