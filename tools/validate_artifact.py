@@ -1313,6 +1313,9 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
             except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 errors.append(f"evidence_records[{index}] handoff_trace must be valid JSON: {exc}")
                 continue
+            if not isinstance(payload, dict):
+                errors.append(f"evidence_records[{index}] handoff_trace payload must be a JSON object")
+                continue
             for field in ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"):
                 if payload.get(field) != record.get(field):
                     errors.append(f"evidence_records[{index}] handoff_trace payload {field} does not match its declared evidence record")
