@@ -447,6 +447,25 @@ class WorkflowEngine:
                     raise WorkflowError("M04 prompt package references upstream artifacts not supplied to this task: " + ", ".join(unknown))
             for artifact_id, declared in declared_refs.items():
                 supplied = supplied_refs[artifact_id]
+                expected_producer = {
+                    "character_bible": "M02",
+                    "character_continuity_sheet": "M02",
+                    "prop_state_ledger": "M02",
+                    "character_continuity_sequence": "M02",
+                    "shot_list": "M03",
+                    "camera_plan": "M03",
+                    "lighting_plan": "M03",
+                    "spatial_continuity_map": "M03",
+                    "shot_spatial_sequence": "M03",
+                }.get(supplied["artifact_type"])
+                if expected_producer is None:
+                    raise WorkflowError(
+                        f"M04 prompt source reference {artifact_id} uses unsupported upstream artifact type {supplied['artifact_type']!r}"
+                    )
+                if supplied.get("source_module_id") != expected_producer:
+                    raise WorkflowError(
+                        f"M04 prompt source reference {artifact_id} must originate from {expected_producer}"
+                    )
                 digest = supplied.get("_sha256") or hashlib.sha256(supplied["_candidate_path"].read_bytes()).hexdigest()
                 for field, actual in (
                     ("artifact_type", supplied["artifact_type"]),
