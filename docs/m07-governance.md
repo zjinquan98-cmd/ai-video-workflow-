@@ -35,7 +35,7 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - Code-execution evidence source commits match the tested commit.
 - Candidate edited-video/audio assets have matching content-addressed evidence.
 - Every supplied defect has exactly one disposition. VERIFIED defects must be RESOLVED; ACCEPTED_RISK defects must retain their approval reference; an unverified defect cannot be silently marked RESOLVED.
-- APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. Accepted risk requires a matching approval record.
+- APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. Non-required checks may remain REVIEW_REQUIRED or NOT RUN without blocking approval. Accepted risk requires a matching approval record.
 
 ## Exit states
 
