@@ -226,6 +226,44 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         self.assertEqual(provider_check["status"], "FAIL")
         self.assertIn("duration", provider_check["details"].lower())
 
+        for label, mutate, expected_detail in (
+            (
+                "container",
+                lambda item: item.update({"container_format": "matroska"}),
+                "container",
+            ),
+            (
+                "local-path",
+                lambda item: item.update({"local_path": str(self.root / "other.mp4")}),
+                "local path",
+            ),
+        ):
+            bad_download = json.loads(self.download_report_path.read_text(encoding="utf-8"))
+            mutate(bad_download)
+            bad_download_path = self.root / f"bad-{label}-download-report.json"
+            bad_download_path.write_text(json.dumps(bad_download), encoding="utf-8")
+            bad_bundle = json.loads(
+                (self.acceptance_dir / "acceptance-bundle.json").read_text(encoding="utf-8")
+            )
+            bad_bundle["evidence"]["download_report_sha256"] = hashlib.sha256(
+                bad_download_path.read_bytes()
+            ).hexdigest()
+            bad_bundle_path = self.root / f"bad-{label}-acceptance-bundle.json"
+            bad_bundle_path.write_text(json.dumps(bad_bundle), encoding="utf-8")
+            bad_release = self.build_release_report(
+                self.video, self.continuity_path, self.manifest_path,
+                self.visual_report_path, self.review_input_path,
+                self.sync_path, self.qc_path,
+                bad_bundle_path, self.task_result_path, bad_download_path,
+            )
+            self.assertEqual(bad_release["status"], "FAIL")
+            bad_provider_check = next(
+                item for item in bad_release["checks"]
+                if item["check_id"] == "provider_output_acceptance"
+            )
+            self.assertEqual(bad_provider_check["status"], "FAIL")
+            self.assertIn(expected_detail, bad_provider_check["details"].lower())
+
         tampered_sync = json.loads(self.sync_path.read_text(encoding="utf-8"))
         tampered_sync["video_sha256"] = "f" * 64
         tampered_path = self.root / "tampered-media-sync-report.json"
