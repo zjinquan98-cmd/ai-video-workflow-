@@ -52,14 +52,36 @@ EXPECTED = {
     "media_technical_qc_report": 9,
 }
 
+def _assert_no_symlink_path(path, root):
+    path = Path(path)
+    root = Path(root)
+    try:
+        relative = path.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"Path escapes repository root: {path}") from exc
+    cursor = root
+    if cursor.is_symlink():
+        raise ValueError(f"Symlinked repository root is not permitted: {cursor}")
+    for part in relative.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError(f"Symlinked path component is not permitted: {cursor}")
+
+
 class FullProductionIntakeInventoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        _assert_no_symlink_path(MANIFEST, ROOT)
+        if not MANIFEST.is_file():
+            raise ValueError(f"Manifest is not a regular file: {MANIFEST}")
+        _assert_no_symlink_path(FIXTURE_ROOT, ROOT)
+        if not FIXTURE_ROOT.is_dir():
+            raise ValueError(f"Fixture root is not a directory: {FIXTURE_ROOT}")
         cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         cls.records = cls.manifest["records"]["files"]
         cls.payloads = {}
         cls.by_schema = {name: [] for name in EXPECTED}
-        root = FIXTURE_ROOT.resolve()
+        root = FIXTURE_ROOT
         for record in cls.records:
             rel = record.get("archive_path")
             if not isinstance(rel, str) or not rel:
