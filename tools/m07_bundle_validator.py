@@ -114,11 +114,27 @@ def validate_m07_bundle(
                 errors.append(
                     f"defect {defect['defect_id']} retest references unknown test ID {retest['test_id']!r}"
                 )
-            elif test_by_id[retest["test_id"]]["status"] != retest["status"]:
-                errors.append(
-                    f"defect {defect['defect_id']} retest status {retest['status']} "
-                    f"does not match test report status {test_by_id[retest['test_id']]['status']}"
+            else:
+                retest_test = test_by_id[retest["test_id"]]
+                if retest_test["status"] != retest["status"]:
+                    errors.append(
+                        f"defect {defect['defect_id']} retest status {retest['status']} "
+                        f"does not match test report status {retest_test['status']}"
+                    )
+                if defect["defect_id"] not in retest_test["defect_refs"]:
+                    errors.append(
+                        f"defect {defect['defect_id']} retest test {retest['test_id']!r} "
+                        "must reference the defect in test_report.defect_refs"
+                    )
+                unattached_retest_evidence = (
+                    set(retest.get("evidence_refs", [])) - set(retest_test["evidence_refs"])
                 )
+                if unattached_retest_evidence:
+                    errors.append(
+                        f"defect {defect['defect_id']} retest evidence must be attached to "
+                        f"test {retest['test_id']!r}: "
+                        + ", ".join(sorted(unattached_retest_evidence))
+                    )
 
     dispositions = {item["defect_id"]: item for item in release_decision["defect_dispositions"]}
     if set(dispositions) != set(defect_by_id):
