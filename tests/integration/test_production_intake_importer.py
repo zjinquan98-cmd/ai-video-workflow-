@@ -106,7 +106,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         self.assertLess(CI_TEST_SOURCE.index(fixture_guard), CI_TEST_SOURCE.index(manifest_read))
 
     def test_generated_ci_symlink_path_guard_behavior(self):
-        namespace = {}
+        namespace = {"__file__": str(Path.cwd() / "tests/integration/test_full_production_intake_inventory.py")}
         exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
         guard = namespace["_assert_no_symlink_path"]
         with tempfile.TemporaryDirectory() as temporary:
