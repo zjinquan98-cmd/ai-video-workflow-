@@ -592,3 +592,17 @@ The 27.566667 s candidate is **not supported as a hard cut**: frames at 27.533, 
 This changes how the low-level audio interval should be interpreted: the previously reported 20.000–27.566667 s and 27.566667–30.000 s measurements were algorithmically segmented, not confirmed editorial scenes. For editorial scene-level interpretation, the supported visual span is 20–30 s, with the 27.566667 s split removed unless further evidence supports it. The audio VAD/loudness data remains descriptive and has not been remeasured or reinterpreted as dialogue absence.
 
 This is a frame-sampled manual triage, not a full frame-by-frame edit conform. Exact findings and limitations are in `scene_aligned_audio_analysis.visual_cut_review` in the companion JSON.
+
+
+### IN-008 continuous 20–30 s editorial-scene audio recheck
+
+After the 27.566667 s scene-detector candidate was rejected as a supported hard cut, the full visually supported 20–30 s span was re-extracted and analyzed as one continuous 10 s interval.
+
+- Whole interval: **-34.2 LUFS integrated**, **13.9 LU LRA**.
+- One-second integrated loudness (20 s through 29 s): **-42.4, -44.3, -43.1, -46.7, -49.3, -47.9, -39.3, -42.9, -27.1, -32.3 LUFS**.
+- The deepest trough is 24–25 s (-49.3 LUFS); 23–26 s remains especially low.
+- VAD was re-run on the same 10 s interval at all four aggressiveness modes. Positive-frame ratios were 46.25%, 42.64%, 34.53% and 16.52% for modes 0–3. All four modes recorded zero positive frames in 24–25 s. Activity increases after 26 s, and loudness rises sharply in 28–29 s.
+
+The robust interpretation is a low-energy passage with sparse detected speech-like activity from approximately 23–26 s, followed by a level/activity change. The detector cannot identify whether the sound is dialogue, music, ambience or effects; this does not establish missing dialogue or an edit defect. One-second loudness values are short-window descriptive diagnostics, not delivery-compliance measurements. No human listening, ASR, diarization, source separation, intelligibility assessment or editorial intent confirmation was performed.
+
+Full method and per-second VAD ratios are in `scene_aligned_audio_analysis.editorial_scene_20_30_recheck` in the companion JSON.
