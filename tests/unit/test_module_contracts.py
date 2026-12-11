@@ -281,6 +281,10 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("audio_mix_spec", module["produces"])
         self.assertEqual(self.catalog["artifact_schemas"]["dialogue_track_plan"], "contracts/dialogue-track-plan.schema.json")
         self.assertEqual(self.catalog["artifact_schemas"]["audio_mix_spec"], "contracts/audio-mix-spec.schema.json")
+        self.assertEqual(self.catalog["artifact_schemas"]["audio_cue_sheet"], "contracts/audio-cue-sheet.schema.json")
+        self.assertEqual(self.catalog["artifact_schemas"]["sync_reference_set"], "contracts/sync-reference-set.schema.json")
+        self.assertTrue((ROOT / "contracts/audio-cue-sheet.schema.json").is_file())
+        self.assertTrue((ROOT / "contracts/sync-reference-set.schema.json").is_file())
         handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
         self.assertIn("audio_mix_spec", handoffs[("M05", "M06")]["required_artifact_types"])
         self.assertEqual(
