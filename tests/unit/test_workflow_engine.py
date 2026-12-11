@@ -896,6 +896,7 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
             envelope = module_envelope("M05", ["dialogue_track_plan"])
+            envelope["module_id"] = "SCHEMA_ONLY"
             envelope["artifacts"][0]["media_type"] = "text/markdown"
             envelope["artifacts"][0]["content_ref"] = "artifacts/audio-plan.md"
             (artifacts_dir / "audio-plan.md").write_text("# Audio Plan\nA continuous ambience cue.", encoding="utf-8")
@@ -910,6 +911,7 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
             envelope = module_envelope("M06", ["edited_video"])
+            envelope["module_id"] = "SCHEMA_ONLY"
             envelope["artifacts"][0]["media_type"] = "video/mp4"
             (artifacts_dir / "edited_video.mp4").write_bytes(b"fake-media-bytes")
             envelope["artifacts"][0]["content_ref"] = "artifacts/edited_video.mp4"
