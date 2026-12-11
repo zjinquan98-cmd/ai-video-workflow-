@@ -60,6 +60,9 @@ class ModuleContractTests(unittest.TestCase):
             "character_motivation_map": ("character-motivation-map.schema.json", {"project_id", "map_id", "characters"}),
             "dialogue_script": ("dialogue-script.schema.json", {"project_id", "script_id", "language", "scenes"}),
             "narrative_constraints": ("narrative-constraints.schema.json", {"project_id", "register_id", "global_constraints", "constraints"}),
+            "camera_plan": ("camera-plan.schema.json", {"project_id", "plan_id", "version", "shots"}),
+            "lighting_plan": ("lighting-plan.schema.json", {"project_id", "plan_id", "version", "setups"}),
+            "spatial_continuity_map": ("spatial-continuity-map.schema.json", {"project_id", "map_id", "version", "spaces"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
