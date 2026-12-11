@@ -79,11 +79,25 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 write_payload(root, record, payload)
 
             m01_envelope = {
+                "schema_version": "1.0.0",
                 "project_id": "p",
                 "task_id": m01_task,
                 "module_id": "M01",
-                "artifacts": m01_records,
+                "status": "PASS",
+                "contract_version": "1.0.0",
+                "module_version": "1.0.0",
                 "input_artifacts": [],
+                "artifacts": m01_records,
+                "decisions": [],
+                "warnings": [],
+                "errors": [],
+                "validation_results": [{
+                    "check_id": "INT-001-M01-BUNDLE",
+                    "status": "PASS",
+                    "method": "TOOL_EXECUTION",
+                    "summary": "M01 payload schemas and cross-artifact bundle validated.",
+                    "evidence_refs": ["test-output://INT-001/M01"],
+                }],
             }
             m01_result = engine._validate_artifact_contents(m01_envelope)
             self.assertEqual(m01_result["m01_bundle_status"], "PASS")
