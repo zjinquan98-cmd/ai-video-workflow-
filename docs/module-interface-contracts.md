@@ -257,7 +257,7 @@ When M03 receives M01 `scene_breakdown` and M02 `character_bible` inputs, the co
 
 ### M04 upstream source provenance
 
-During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are read from their repository-relative content references. Every `video_prompt_package.source_artifact_refs` entry must resolve to an actual supplied `input_artifacts` record by exact artifact ID, and its artifact type, version, and SHA-256 must match the upstream metadata and bytes. Missing inputs, invented IDs, stale versions, or altered content hashes block M04 acceptance. This is provenance validation; it does not establish that a provider executed the prompt or that rendered media is correct.
+During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are read from their repository-relative content references. Every `video_prompt_package.source_artifact_refs` entry must resolve to an actual supplied `input_artifacts` record by exact artifact ID, and its artifact type, version, and SHA-256 must match the upstream metadata and bytes. The producer module is also checked: character/prop continuity artifacts must originate from M02, and shot/camera/lighting/spatial artifacts must originate from M03. Missing inputs, invented IDs, stale versions, or altered content hashes block M04 acceptance. This is provenance validation; it does not establish that a provider executed the prompt or that rendered media is correct.
 
 
 ### M05 audio bundle acceptance
