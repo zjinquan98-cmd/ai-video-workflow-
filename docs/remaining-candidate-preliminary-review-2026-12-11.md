@@ -42,3 +42,35 @@ Sparse samples show multiple domestic scenes, including a woman in a home interi
 - IN-005 dialogue/gaze/hand/lip-sync: **NOT RUN**.
 - IN-008 scene and character continuity: **NOT RUN**.
 - Formal M04/M07 acceptance for all four assets: **NOT RUN**.
+
+
+## Higher-density follow-up sampling (0.5–4.0 second intervals)
+
+A second pass was performed after the sparse contact-sheet review. This adds observations but remains preliminary; the sampling rate is not sufficient to validate lip-sync, hand contact at every frame, or all continuity categories.
+
+### IN-001 — 11796.mp4
+
+- 0.0–1.5 s: the older man approaches the coffee table and bends toward a small device on a tabletop stand.
+- 2.0–3.5 s: he is seated and leaning toward the device.
+- 4.0–6.5 s: the framing changes to a closer view; the device/stand remains visible near the front of the table while he interacts near it.
+- 7.0–8.5 s: he appears to hold a dark handheld rectangular object (possibly a second phone or the same device removed from the stand).
+- 9.0–10.0 s: he places or manipulates a light-colored rectangular object on the tabletop.
+
+The prop identity/continuity is **AMBIGUOUS**: the sampled frames do not conclusively establish whether the handheld object is the same device removed from the stand or a second device, nor whether the stand-mounted device remains in place. This is the highest-value targeted review for IN-001. Do not mark the action as a continuity pass until the exact device and handoff are checked at frame-level density.
+
+### IN-005 — 12529.mp4
+
+- Sampled at 0.25-second intervals across the 5.062-second clip.
+- The woman remains seated behind the counter and maintains attention toward the standing man; the man remains foreground/right with his back toward the camera.
+- A second water bottle becomes visible around 0.75–1.25 s, consistent with the man bringing/placing it; the two-bottle arrangement persists through the remaining samples.
+- A food container/plate and hand movement become more prominent later in the clip.
+
+No definite spatial or prop discontinuity is established by these samples. Dialogue, mouth articulation, hand contact, and exact object placement still require native-frame review and audio analysis. Lip-sync is **NOT RUN**.
+
+### IN-008 — lv_0_20261208111553.mp4
+
+- Sampled at approximately 4-second intervals over the 60-second asset.
+- The samples suggest a more coherent narrative progression than the first sparse review established: an exterior/alley sequence with a woman carrying an item, movement through an interior passage, domestic preparation, interaction with an older woman, affectionate contact, and a birthday/cake moment.
+- The sequence may represent one connected family story with multiple edited scenes, rather than unrelated domestic clips. The actual character identity, temporal order and continuity across cuts remain to be confirmed from the complete video and source brief.
+
+Do not classify the cuts themselves as continuity failures. First establish scene IDs, character IDs, and the intended narrative beat order. No formal character or emotional-performance review has been completed.
