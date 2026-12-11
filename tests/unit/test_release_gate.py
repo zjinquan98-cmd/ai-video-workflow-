@@ -18,6 +18,45 @@ class ReleaseGateUnitTests(unittest.TestCase):
         errors = validate("release_gate_report", report)
         self.assertTrue(any("pass_count" in error for error in errors))
 
+    def test_visual_review_semantics_rejects_inconsistent_pass_status(self):
+        from tools.release_gate import validate_visual_review_semantics
+        report = {
+            "sample_count": 1, "assessment_count": 8, "status": "PASS",
+            "category_summary": {
+                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+                for category in (
+                    "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+                    "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+                )
+            },
+            "failed_assessments": [],
+        }
+        manifest = {"sample_count": 1, "samples": [{"sample_id": "s1"}]}
+        report["category_summary"]["wardrobe"] = {
+            "PASS": 0, "FAIL": 1, "BLOCKED": 0, "NOT RUN": 0
+        }
+        errors = validate_visual_review_semantics(report, manifest)
+        self.assertTrue(any("contradicts category counts" in error for error in errors))
+        self.assertTrue(any("failed_assessments must uniquely enumerate" in error for error in errors))
+
+    def test_visual_review_semantics_requires_all_categories_per_frame(self):
+        from tools.release_gate import validate_visual_review_semantics
+        categories = (
+            "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+            "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+        )
+        report = {
+            "sample_count": 2, "assessment_count": 8, "status": "PASS",
+            "category_summary": {
+                category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
+                for category in categories
+            },
+            "failed_assessments": [],
+        }
+        manifest = {"sample_count": 2, "samples": [{"sample_id": "s1"}, {"sample_id": "s2"}]}
+        errors = validate_visual_review_semantics(report, manifest)
+        self.assertTrue(any("assessment_count" in error for error in errors))
+
     def test_all_pass_is_release_pass(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}] * 5), "PASS")
 

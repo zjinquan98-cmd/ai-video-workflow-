@@ -40,6 +40,79 @@ def aggregate_status(checks: list[dict[str, Any]]) -> str:
     return "PASS"
 
 
+VISUAL_REVIEW_CATEGORIES = (
+    "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+    "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+)
+
+
+def validate_visual_review_semantics(
+    report: dict[str, Any], manifest: dict[str, Any]
+) -> list[str]:
+    """Reconcile reviewer summary counts with the exact extracted frame manifest."""
+    errors: list[str] = []
+    sample_count = report.get("sample_count")
+    manifest_count = manifest.get("sample_count")
+    if sample_count != manifest_count or sample_count != len(manifest.get("samples", [])):
+        errors.append("visual review sample_count must match the frame manifest sample_count and samples")
+    if not isinstance(sample_count, int) or sample_count < 1:
+        return errors + ["visual review sample_count must be a positive integer"]
+
+    if report.get("assessment_count") != sample_count * len(VISUAL_REVIEW_CATEGORIES):
+        errors.append("visual review assessment_count must equal sample_count times all required categories")
+
+    summary = report.get("category_summary", {})
+    observed_statuses: list[str] = []
+    expected_failed: set[tuple[str, str]] = set()
+    valid_sample_ids = {item.get("sample_id") for item in manifest.get("samples", [])}
+    for category in VISUAL_REVIEW_CATEGORIES:
+        counts = summary.get(category, {})
+        category_total = 0
+        for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN"):
+            count = counts.get(status)
+            if not isinstance(count, int) or count < 0:
+                errors.append(f"visual review category {category} has invalid {status} count")
+                continue
+            category_total += count
+            if count:
+                observed_statuses.extend([status] * count)
+        if category_total != sample_count:
+            errors.append(f"visual review category {category} counts must sum to sample_count")
+        fail_count = counts.get("FAIL", 0)
+        if isinstance(fail_count, int) and fail_count > 0:
+            # The exact failed sample/category pairs are checked below against the report list.
+            pass
+
+    if "FAIL" in observed_statuses:
+        expected_status = "FAIL"
+    elif "BLOCKED" in observed_statuses:
+        expected_status = "BLOCKED"
+    elif "NOT RUN" in observed_statuses:
+        expected_status = "NOT RUN"
+    else:
+        expected_status = "PASS"
+    if report.get("status") != expected_status:
+        errors.append(
+            f"visual review status {report.get('status')!r} contradicts category counts ({expected_status})"
+        )
+
+    failed = report.get("failed_assessments", [])
+    failed_pairs: list[tuple[str, str]] = []
+    for item in failed:
+        pair = (item.get("sample_id"), item.get("category"))
+        failed_pairs.append(pair)
+        if pair[0] not in valid_sample_ids or pair[1] not in VISUAL_REVIEW_CATEGORIES:
+            errors.append("visual review failed_assessments contains an unknown sample/category")
+    expected_fail_total = sum(
+        summary.get(category, {}).get("FAIL", 0)
+        for category in VISUAL_REVIEW_CATEGORIES
+        if isinstance(summary.get(category, {}).get("FAIL", 0), int)
+    )
+    if len(failed_pairs) != expected_fail_total or len(set(failed_pairs)) != len(failed_pairs):
+        errors.append("visual review failed_assessments must uniquely enumerate every FAIL category assessment")
+    return errors
+
+
 def _check(check_id: str, status: str, details: str) -> dict[str, str]:
     return {"check_id": check_id, "status": status, "details": details}
 
@@ -108,6 +181,10 @@ def build_release_report(
         and sync_report.get("video_file_name") == video_path.name
         and technical_qc.get("video_file_name") == video_path.name
     )
+
+    visual_semantic_errors = validate_visual_review_semantics(visual_review, frame_manifest)
+    if visual_semantic_errors:
+        raise ReleaseGateError("visual review semantics invalid: " + "; ".join(visual_semantic_errors))
 
     engine = ContinuityEngine()
     continuity_errors = engine.validate_sequence(continuity)
