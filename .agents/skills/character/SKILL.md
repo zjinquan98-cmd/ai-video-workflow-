@@ -740,3 +740,14 @@ python -m tools.validate_artifact --schema prop_state_ledger --input path/to/pro
 
 Assign every recurring prop a stable ID and canonical description. Record its initial physical state and location, custodians, continuity anchors, and each state transition with sequence, prior state, resulting state, cause, actors, resulting location, and evidence. Transition IDs and sequence numbers must be unique and contiguous; each transition's `from_state` must match the previous state, and a transition must actually change state. This catches broken state chains but does not prove the prop appears correctly in generated footage; inspect every transfer, handoff, placement, and shot boundary in media review.
 
+
+## Machine-Validated Character Continuity Sheet
+
+For a structured `character_continuity_sheet`, validate with:
+
+```bash
+python -m tools.validate_artifact --schema character_continuity_sheet --input path/to/character-continuity-sheet.json
+```
+
+Keep canonical appearance and baseline wardrobe separate from shot-specific state. Each character's state timeline records scene and shot IDs, appearance deltas, wardrobe/accessory state, physical condition, action, and evidence. State IDs and sequence numbers must be unique and contiguous; each later state must point to the immediately preceding state. This is a structured continuity ledger, not visual proof: compare the actual generated frames at every state change and shot boundary.
+
