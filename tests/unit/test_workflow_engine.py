@@ -748,7 +748,7 @@ class WorkflowEngineTests(unittest.TestCase):
             video_prompt_envelope(),
             audio_envelope(),
             module_envelope("M06", [
-                "edit_timeline", "edited_video", "sync_report", "export_manifest",
+                "edit_decision_list", "edit_timeline", "edited_video", "sync_report", "export_manifest",
             ]),
         ]
         with tempfile.TemporaryDirectory() as directory:
