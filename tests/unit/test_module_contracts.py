@@ -231,6 +231,24 @@ class ModuleContractTests(unittest.TestCase):
             with self.subTest(rule=key):
                 self.assertTrue(self.catalog["rules"].get(key))
 
+    def test_m04_typed_handoffs_include_capability_evidence_and_constraints(self):
+        handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
+        self.assertEqual(
+            set(handoffs[("M04", "M05")]["required_artifact_types"]),
+            {"timed_shot_instruction", "generation_constraints", "model_compatibility_report"},
+        )
+        self.assertEqual(
+            set(handoffs[("M04", "M06")]["required_artifact_types"]),
+            {"video_prompt_package", "timed_shot_instruction", "generation_constraints", "cross_shot_continuity_sequence"},
+        )
+        self.assertEqual(
+            set(handoffs[("M04", "M07")]["required_artifact_types"]),
+            {"video_prompt_package", "timed_shot_instruction", "generation_constraints", "model_compatibility_report", "cross_shot_continuity_sequence"},
+        )
+        for artifact_type in ("video_prompt_package", "timed_shot_instruction", "generation_constraints", "model_compatibility_report"):
+            self.assertIn(artifact_type, self.catalog["artifact_schemas"])
+            self.assertIn(artifact_type, self.catalog["modules"][3]["produces"])
+
     def test_conditional_native_audio_revision_handoff_is_declared(self):
         handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
         edge = handoffs[("M05", "M04")]
