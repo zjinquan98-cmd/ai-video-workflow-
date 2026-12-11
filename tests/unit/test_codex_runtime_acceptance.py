@@ -167,7 +167,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "artifact_ref": "artifact:editing",
             "consumer_invocation_ref": "trace:story", "status": "PASS"
         })
-        self.assertTrue(any("is not an unconditional catalog edge" in e
+        self.assertTrue(any("is not a catalog edge" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
     def test_overall_pass_requires_all_seven_discoveries(self):
