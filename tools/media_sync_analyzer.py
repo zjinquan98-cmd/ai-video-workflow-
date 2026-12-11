@@ -118,33 +118,72 @@ def _stream_timeline(stream: dict[str, Any], first_packet: dict[str, Any]) -> di
     }
 
 
-def probe_media(video_path: Path) -> dict[str, Any]:
-    result = _run([
+def probe_media(video_path: Path, audio_path: Path | None = None) -> dict[str, Any]:
+    video_result = _run([
         "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json",
         str(video_path),
     ])
-    if result.returncode != 0:
-        raise MediaToolError(f"ffprobe failed: {result.stderr.strip()}")
+    if video_result.returncode != 0:
+        raise MediaToolError(f"ffprobe failed for video: {video_result.stderr.strip()}")
     try:
-        payload = json.loads(result.stdout)
+        video_payload = json.loads(video_result.stdout)
     except json.JSONDecodeError as exc:
-        raise MediaToolError("ffprobe returned invalid JSON") from exc
-    streams = payload.get("streams", [])
-    video_streams = [item for item in streams if item.get("codec_type") == "video"]
-    audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+        raise MediaToolError("ffprobe returned invalid video JSON") from exc
+
+    video_streams = [
+        item for item in video_payload.get("streams", [])
+        if item.get("codec_type") == "video"
+    ]
     if not video_streams:
-        raise MediaToolError("input has no video stream")
-    if not audio_streams:
-        raise MediaToolError("input has no audio stream")
+        raise MediaToolError("video input has no video stream")
     video_stream = video_streams[0]
+    video_fmt = video_payload.get("format", {})
+
+    if audio_path is None:
+        audio_payload = video_payload
+        audio_fmt = video_fmt
+        audio_streams = [
+            item for item in video_payload.get("streams", [])
+            if item.get("codec_type") == "audio"
+        ]
+        audio_source_path = video_path
+    else:
+        if not audio_path.is_file():
+            raise MediaToolError(f"audio file does not exist: {audio_path}")
+        audio_result = _run([
+            "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json",
+            str(audio_path),
+        ])
+        if audio_result.returncode != 0:
+            raise MediaToolError(f"ffprobe failed for external audio: {audio_result.stderr.strip()}")
+        try:
+            audio_payload = json.loads(audio_result.stdout)
+        except json.JSONDecodeError as exc:
+            raise MediaToolError("ffprobe returned invalid external audio JSON") from exc
+        audio_fmt = audio_payload.get("format", {})
+        audio_streams = [
+            item for item in audio_payload.get("streams", [])
+            if item.get("codec_type") == "audio"
+        ]
+        audio_source_path = audio_path
+
+    if not audio_streams:
+        source_label = "audio input" if audio_path is not None else "video input"
+        raise MediaToolError(f"{source_label} has no audio stream")
     audio_stream = audio_streams[0]
-    fmt = payload.get("format", {})
-    video_timeline = _stream_timeline(video_stream, _first_packet_timestamps(video_path, "v:0"))
-    audio_timeline = _stream_timeline(audio_stream, _first_packet_timestamps(video_path, "a:0"))
+
+    video_timeline = _stream_timeline(
+        video_stream, _first_packet_timestamps(video_path, "v:0")
+    )
+    audio_timeline = _stream_timeline(
+        audio_stream, _first_packet_timestamps(audio_source_path, "a:0")
+    )
     video_duration = video_timeline["stream_duration_seconds"]
     if video_duration is None:
-        video_duration = _optional_float(fmt.get("duration"))
+        video_duration = _optional_float(video_fmt.get("duration"))
     audio_duration = audio_timeline["stream_duration_seconds"]
+    if audio_duration is None:
+        audio_duration = _optional_float(audio_fmt.get("duration"))
     video_start = video_timeline["stream_start_time_seconds"]
     audio_start = audio_timeline["stream_start_time_seconds"]
     ffmpeg_version = _run(["ffmpeg", "-version"])
@@ -154,7 +193,8 @@ def probe_media(video_path: Path) -> dict[str, Any]:
             "ffmpeg": ffmpeg_version.stdout.splitlines()[0] if ffmpeg_version.stdout else "unknown",
             "ffprobe": ffprobe_version.stdout.splitlines()[0] if ffprobe_version.stdout else "unknown",
         },
-        "container_format": fmt.get("format_name"),
+        "container_format": video_fmt.get("format_name"),
+        "audio_source_mode": "external_audio_asset" if audio_path is not None else "embedded_video_stream",
         "duration_seconds": video_duration,
         "video": {
             "codec": video_stream.get("codec_name"),
@@ -175,7 +215,8 @@ def probe_media(video_path: Path) -> dict[str, Any]:
             "audio": audio_timeline,
             "av_start_offset_seconds": (
                 round(audio_start - video_start, 9)
-                if audio_start is not None and video_start is not None else None
+                if audio_path is None and audio_start is not None and video_start is not None
+                else None
             ),
             "av_duration_delta_seconds": (
                 round(audio_duration - video_duration, 9)
@@ -185,14 +226,15 @@ def probe_media(video_path: Path) -> dict[str, Any]:
     }
 
 
-def extract_audio(video_path: Path, wav_path: Path) -> None:
+def extract_audio(audio_source_path: Path, wav_path: Path) -> None:
     result = _run([
-        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video_path),
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(audio_source_path),
         "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(EXTRACT_SAMPLE_RATE),
         "-c:a", "pcm_s16le", "-f", "wav", str(wav_path),
     ])
     if result.returncode != 0:
         raise MediaToolError(f"ffmpeg audio extraction failed: {result.stderr.strip()}")
+
 
 
 def _dbfs(samples: array) -> float:
@@ -572,6 +614,9 @@ def analyze(
     marker_payload: dict[str, Any],
     audio_cue_sheet_payload: dict[str, Any] | None = None,
     sync_reference_set_payload: dict[str, Any] | None = None,
+    audio_path: Path | None = None,
+    audio_offset_seconds: float | None = None,
+    audio_asset_id: str | None = None,
 ) -> dict[str, Any]:
     validate_markers(marker_payload)
     cue_sheet_handoff = (
@@ -594,20 +639,35 @@ def analyze(
         validate_m05_audio_artifact_pair(audio_cue_sheet_payload, sync_reference_set_payload)
     if not video_path.is_file():
         raise MediaToolError(f"video file does not exist: {video_path}")
-    media = probe_media(video_path)
+    if audio_path is not None:
+        if audio_offset_seconds is None or not math.isfinite(audio_offset_seconds):
+            raise MediaToolError(
+                "external audio requires a finite --audio-offset-seconds value mapping "
+                "the extracted audio clock to the video timeline"
+            )
+        if not audio_asset_id or not audio_asset_id.strip():
+            raise MediaToolError("external audio requires a non-empty --audio-asset-id")
+        media = probe_media(video_path, audio_path)
+        audio_to_video_offset = float(audio_offset_seconds)
+    else:
+        if audio_offset_seconds is not None or audio_asset_id is not None:
+            raise MediaToolError("--audio-offset-seconds and --audio-asset-id require --audio")
+        media = probe_media(video_path)
+        timeline = media["timeline"]
+        video_start = timeline["video"]["stream_start_time_seconds"]
+        audio_start = timeline["audio"]["stream_start_time_seconds"]
+        if video_start is None or audio_start is None:
+            raise MediaToolError(
+                "cannot map extracted WAV samples to the video timeline: "
+                "FFprobe did not provide reliable video and audio stream start times"
+            )
+        audio_to_video_offset = audio_start - video_start
     timeline = media["timeline"]
-    video_start = timeline["video"]["stream_start_time_seconds"]
-    audio_start = timeline["audio"]["stream_start_time_seconds"]
-    if video_start is None or audio_start is None:
-        raise MediaToolError(
-            "cannot map extracted WAV samples to the video timeline: "
-            "FFprobe did not provide reliable video and audio stream start times"
-        )
-    audio_to_video_offset = audio_start - video_start
     timeline["audio_to_video_timeline_offset_seconds"] = round(audio_to_video_offset, 9)
+    audio_source_path = audio_path or video_path
     with tempfile.TemporaryDirectory(prefix="ai-video-sync-") as directory:
         wav_path = Path(directory) / "extracted-audio.wav"
-        extract_audio(video_path, wav_path)
+        extract_audio(audio_source_path, wav_path)
         results = [
             evaluate_marker(
                 marker,
@@ -623,6 +683,11 @@ def analyze(
         "video_asset_id": marker_payload["video_asset_id"],
         "video_file_name": video_path.name,
         "video_sha256": sha256_file(video_path),
+        **({
+            "audio_asset_id": audio_asset_id,
+            "audio_file_name": audio_path.name,
+            "audio_sha256": sha256_file(audio_path),
+        } if audio_path is not None else {}),
         "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
         "measured_at_utc": datetime.now(timezone.utc).isoformat(),
         "media": media,
@@ -648,7 +713,10 @@ def analyze(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--video", required=True, type=Path, help="Video file containing video and audio streams")
+    parser.add_argument("--video", required=True, type=Path, help="Video file containing the visual stream")
+    parser.add_argument("--audio", type=Path, help="Optional separate final audio asset; otherwise use the video's first audio stream")
+    parser.add_argument("--audio-asset-id", help="M06 asset ID for a separate audio asset")
+    parser.add_argument("--audio-offset-seconds", type=float, help="Explicit offset from extracted external-audio time zero to video timeline zero")
     parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
     parser.add_argument("--audio-cue-sheet", type=Path, help="Optional M05 audio cue sheet JSON for cross-module handoff validation")
     parser.add_argument("--sync-reference-set", type=Path, help="Optional authoritative M05 audiovisual sync reference set JSON")
@@ -667,6 +735,8 @@ def main() -> int:
         )
         output_path = args.output.resolve()
         input_paths = {args.video.resolve(), args.markers.resolve()}
+        if args.audio:
+            input_paths.add(args.audio.resolve())
         if args.audio_cue_sheet:
             input_paths.add(args.audio_cue_sheet.resolve())
         if args.sync_reference_set:
@@ -675,7 +745,10 @@ def main() -> int:
             raise ValueError("output path must differ from both media and marker inputs")
         if output_path.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
-        report = analyze(args.video, payload, cue_sheet_payload, sync_reference_payload)
+        report = analyze(
+            args.video, payload, cue_sheet_payload, sync_reference_payload,
+            args.audio, args.audio_offset_seconds, args.audio_asset_id,
+        )
         report_errors = validate_artifact("media_sync_report", report)
         if report_errors:
             raise ValueError("measurement report validation failed: " + "; ".join(report_errors))
