@@ -383,3 +383,24 @@ python -m tools.m07_bundle_validator \
 Repeat `--defect-record` for each defect in the release disposition. The validator checks shared project identity, tested commit lineage, report/bundle references, test/defect/evidence links, defect status-to-release disposition consistency, candidate media hashes represented in the bundle, and the rule that APPROVE requires every supplied test to PASS. When `--evidence-root` is supplied, it resolves each content reference safely and re-hashes the actual bytes against the recorded SHA-256.
 
 A PASS from this validator establishes cross-artifact traceability and (when enabled) file-hash integrity only. It does not rerun tests, re-inspect media, perform new synchronization measurements, or replace the media-specific `tools.release_gate`. The responsible release owner still reviews the evidence and owns the final approval.
+
+
+## M05→M06 audio handoff integration gate
+
+Validate the M05 audio artifacts and M06 edit artifacts individually with `tools.validate_artifact`, then validate their cross-artifact references together:
+
+```bash
+python -m tools.validate_m05_m06_handoff --input path/to/m05-m06-handoff.json
+```
+
+The input JSON object contains these seven named objects: `dialogue_track_plan`, `audio_cue_sheet`, `sync_reference_set`, `audio_mix_spec`, `edit_decision_list`, `edit_timeline`, and `sync_report`.
+
+The integration gate checks:
+- One project identity across all seven artifacts.
+- Every dialogue line has a cue; dialogue cues point back to known source line IDs; cue IDs are unique.
+- Every sync marker references an existing cue; the final sync report has exactly the event/cue pairs declared in the reviewer-authored sync reference set.
+- Every timeline audio cue and sync event reference resolves.
+- Every audio-mix stem source asset is declared in the EDL, and every timeline clip source ID/version is declared by the EDL.
+- Dialogue line timing stays within the dialogue plan's declared duration.
+
+This is a reference/contract integration check, not a media inspection. It does not prove that an audio asset exists, that an edit timeline was rendered, or that measured A/V synchronization is correct. Those claims require actual files, hash verification, waveform/frame inspection, and the M06 sync report evidence.
