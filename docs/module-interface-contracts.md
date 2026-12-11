@@ -119,6 +119,8 @@ The following high-risk payloads now have dedicated JSON Schemas and are registe
 | M04 timed shot instructions | `contracts/timed-shot-instruction.schema.json` | Explicit timebase, frame-rate requirement, ordered shot/action intervals, resulting states, and camera timing |
 | M04 generation constraints | `contracts/generation-constraints.schema.json` | Shot-scoped hard/soft requirements, enforcement, fallback, and failure behavior |
 | M04 model compatibility | `contracts/model-compatibility-report.schema.json` | Exact provider/model/interface/version, per-capability evidence, UNKNOWN/CONDITIONAL handling, and route readiness |
+| M05 dialogue track plan | `contracts/dialogue-track-plan.schema.json` | Exact approved script text, source beat references, speaker/voice identity, timed delivery, and intentional overlap groups |
+| M05 audio mix specification | `contracts/audio-mix-spec.schema.json` | Independent stems, source assets, bus routing, processing intent, automation, and delivery format constraints |
 
 Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
 
@@ -196,3 +198,8 @@ M04 structured handoff must also pass `python -m tools.m04_bundle_validator` wit
 
 
 When `check-readiness --verify-content` receives an M04 producer envelope, it validates the four registered M04 JSON payloads and automatically runs the cross-artifact M04 bundle gate. Downstream readiness therefore fails closed on missing payloads, route or shot-set mismatches, unverified generation-mode capability, or prompt-limit violations. Without `--verify-content`, the generic router checks envelope and artifact-type readiness only; it does not claim payload-level M04 acceptance.
+
+
+### M05 dialogue and mix acceptance
+
+M05 emits `dialogue_track_plan` and `audio_mix_spec` in addition to its cue sheet and synchronization references. Dialogue lines retain exact approved script text and source beat IDs; speaker/voice identity is explicit; intervals use a declared timebase and frame-based plans require frame rate. Mix stems have unique IDs, source assets, bus routing, gain/pan, and explicit delivery format. The master bus must route every declared stem exactly once. These checks validate the production plan, not rendered audio quality or measured synchronization.
