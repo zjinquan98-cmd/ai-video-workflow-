@@ -174,8 +174,26 @@ def validate_m05_bundle(
         if cue_id in sync_ids:
             errors.append(f"duplicate sync reference cue_id {cue_id!r}")
         sync_ids.add(cue_id)
-        if cue_id not in cue_by_id:
+        source_cue = cue_by_id.get(cue_id)
+        if source_cue is None:
             errors.append(f"sync reference {cue_id} does not resolve to an audio cue")
+        else:
+            if cue["shot_id"] != source_cue["shot_id"]:
+                errors.append(f"sync reference {cue_id} shot_id differs from its audio cue")
+            if cue["cue_type"] != source_cue["cue_type"]:
+                errors.append(f"sync reference {cue_id} cue_type differs from its audio cue")
+            if cue["source_ref"] != source_cue["source_ref"]:
+                errors.append(f"sync reference {cue_id} source_ref differs from its audio cue")
+            source_unit = source_cue["timebase"]["unit"]
+            reference_unit = cue["timebase"]["unit"]
+            source_fps = source_cue["timebase"].get("frame_rate_fps")
+            reference_fps = cue["timebase"].get("frame_rate_fps")
+            source_start = _seconds(source_cue["start_time"], source_unit, source_fps)
+            source_end = _seconds(source_cue["end_time"], source_unit, source_fps)
+            reference_start = _seconds(cue["start_time"], reference_unit, reference_fps)
+            reference_end = _seconds(cue["end_time"], reference_unit, reference_fps)
+            if abs(source_start - reference_start) > 1e-6 or abs(source_end - reference_end) > 1e-6:
+                errors.append(f"sync reference {cue_id} timing differs from its audio cue")
         if cue["shot_id"] not in shot_map:
             errors.append(f"sync_references[{index}] references unknown timed shot {cue['shot_id']!r}")
         visual_event_id = cue.get("visual_event_id")
