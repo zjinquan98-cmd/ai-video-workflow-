@@ -59,9 +59,24 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         cls.records = cls.manifest["records"]["files"]
         cls.payloads = {}
         cls.by_schema = {name: [] for name in EXPECTED}
+        root = FIXTURE_ROOT.resolve()
         for record in cls.records:
-            payload = json.loads((FIXTURE_ROOT / record["archive_path"]).read_text(encoding="utf-8"))
-            cls.payloads[record["archive_path"]] = payload
+            rel = record["archive_path"]
+            pure = PurePosixPath(rel)
+            if (not isinstance(rel, str) or not rel or pure.is_absolute()
+                    or any(part in {"", ".", ".."} for part in rel.split("/"))
+                    or "\\" in rel or ":" in pure.parts[0]):
+                raise ValueError(f"Unsafe manifest archive_path: {rel!r}")
+            path = root.joinpath(*pure.parts)
+            cursor = path
+            while cursor != root:
+                if cursor.is_symlink():
+                    raise ValueError(f"Symlinked fixture path is not permitted: {cursor}")
+                cursor = cursor.parent
+            if not path.is_file():
+                raise ValueError(f"Fixture is not a regular file: {rel}")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            cls.payloads[rel] = payload
             cls.by_schema[record["schema"]].append(payload)
 
     def test_manifest_inventory_and_hashes_are_exact(self):
