@@ -78,6 +78,21 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
     def test_generated_ci_test_module_compiles(self):
         compile(CI_TEST_SOURCE, "<generated-production-intake-ci-test>", "exec")
 
+    def test_generated_ci_rejects_manifest_paths_before_file_access(self):
+        type_guard = 'if not isinstance(rel, str) or not rel:'
+        path_parse = 'pure = PurePosixPath(rel)'
+        filesystem_access = 'path = root.joinpath(*pure.parts)'
+        file_read = 'payload = json.loads(path.read_text(encoding="utf-8"))'
+        self.assertIn(type_guard, CI_TEST_SOURCE)
+        self.assertIn(path_parse, CI_TEST_SOURCE)
+        self.assertIn(filesystem_access, CI_TEST_SOURCE)
+        self.assertIn(file_read, CI_TEST_SOURCE)
+        self.assertLess(CI_TEST_SOURCE.index(type_guard), CI_TEST_SOURCE.index(path_parse))
+        self.assertLess(CI_TEST_SOURCE.index(path_parse), CI_TEST_SOURCE.index(filesystem_access))
+        self.assertLess(CI_TEST_SOURCE.index(filesystem_access), CI_TEST_SOURCE.index(file_read))
+        self.assertIn('if cursor.is_symlink():', CI_TEST_SOURCE)
+        self.assertIn('if not path.is_file():', CI_TEST_SOURCE)
+
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary))
