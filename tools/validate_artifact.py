@@ -495,8 +495,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if data.get("overall_status") == "READY":
             if any(item.get("status") != "SUPPORTED" or item.get("evidence_status") != "verified" for item in required):
                 errors.append("overall_status READY requires every required capability to be verified SUPPORTED")
-            if any(item.get("status") == "CONDITIONAL" for item in requirements if isinstance(item, dict)):
-                errors.append("overall_status READY cannot contain unresolved CONDITIONAL capabilities")
+            if any(item.get("status") == "CONDITIONAL" for item in required):
+                errors.append("overall_status READY cannot contain unresolved required CONDITIONAL capabilities")
         if data.get("overall_status") == "READY_WITH_ADAPTATIONS":
             if not adaptations:
                 errors.append("READY_WITH_ADAPTATIONS requires at least one explicit adaptation")
