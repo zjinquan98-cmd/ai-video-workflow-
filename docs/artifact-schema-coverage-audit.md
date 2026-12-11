@@ -44,12 +44,12 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `video_prompt_package` → `contracts/video-prompt-package.schema.json`: universal creative intent separated from provider-specific prompt adaptation, exact route identity, generation mode, ordered shots, source artifact hashes, and compatibility-report reference.
 - `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`: explicit seconds/frames timebase, frame-rate requirement for frame timelines, ordered shot boundaries, action phases with resulting states, and bounded camera timing.
 - `generation_constraints` → `contracts/generation-constraints.schema.json`: shot-scoped hard/soft requirements, enforcement methods, explicit failure behavior, fallback instructions, and declared shot-ID set.
-- `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`
+- `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
 - `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`: exact script-derived dialogue lines, source beat IDs, speaker/voice identity, performance direction, explicit timing, and overlap groups.
 - `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
 - `sync_report` → `contracts/edit-sync-report.schema.json`: actual audio/video hashes, reviewed visual event times, measured audio event times, offset sign convention, tolerance, evidence, and honest PASS/FAIL/BLOCKED/NOT RUN states.
-- `export_manifest` → `contracts/export-manifest.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
+- `export_manifest` → `contracts/export-manifest.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.
 
 ## Registered schema-backed types
 
@@ -69,6 +69,11 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `media_technical_qc_report` → `contracts/media-technical-qc-report.schema.json`
 - `visual_review_report` → `contracts/visual-review-report.schema.json`
 - `release_gate_report` → `contracts/release-gate-report.schema.json`
+- `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`
+- `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`
+- `edit_decision_list` → `contracts/edit-decision-list.schema.json`
+- `sync_report` → `contracts/edit-sync-report.schema.json`
+- `export_manifest` → `contracts/export-manifest.schema.json`
 
 - `video_prompt_package` → `contracts/video-prompt-package.schema.json`
 - `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`
