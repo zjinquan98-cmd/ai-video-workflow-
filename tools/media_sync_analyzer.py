@@ -132,6 +132,29 @@ def detect_audio_onset(wav_path: Path, marker: dict[str, Any]) -> dict[str, Any]
         end_time = min(end_time, duration)
         start_frame = int(start_time * sample_rate)
         end_frame = min(total_frames, int(end_time * sample_rate))
+        samples_per_window = max(1, int(sample_rate * WINDOW_MS / 1000))
+        required_windows = max(1, math.ceil(marker["min_duration_ms"] / WINDOW_MS))
+        threshold = float(marker["threshold_dbfs"])
+
+        # Do not mistake a sound that was already active before the search
+        # window for a newly occurring event at the window boundary.
+        guard_frames = samples_per_window * required_windows
+        if start_frame >= guard_frames and guard_frames:
+            wav.setpos(start_frame - guard_frames)
+            guard_bytes = wav.readframes(guard_frames)
+            guard_samples = array("h")
+            guard_samples.frombytes(guard_bytes)
+            if sys.byteorder != "little":
+                guard_samples.byteswap()
+            if _dbfs(guard_samples) >= threshold:
+                return {
+                    "detected": False,
+                    "reason": "audio already exceeds threshold before search window; onset cannot be localized",
+                    "threshold_dbfs": threshold,
+                    "window_ms": WINDOW_MS,
+                    "audio_duration_seconds": round(duration, 6),
+                }
+
         wav.setpos(start_frame)
         frames = wav.readframes(max(0, end_frame - start_frame))
         samples = array("h")
@@ -139,9 +162,6 @@ def detect_audio_onset(wav_path: Path, marker: dict[str, Any]) -> dict[str, Any]
         if sys.byteorder != "little":
             samples.byteswap()
 
-    samples_per_window = max(1, int(sample_rate * WINDOW_MS / 1000))
-    required_windows = max(1, math.ceil(marker["min_duration_ms"] / WINDOW_MS))
-    threshold = float(marker["threshold_dbfs"])
     levels: list[float] = []
     for offset in range(0, len(samples), samples_per_window):
         levels.append(_dbfs(samples[offset:offset + samples_per_window]))
