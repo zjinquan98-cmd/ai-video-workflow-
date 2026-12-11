@@ -66,6 +66,14 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertAlmostEqual(result["measured_offset_seconds"], 0.02, delta=0.011)
 
+    def test_continuous_audio_before_search_window_is_not_misreported_as_onset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.wav"
+            write_test_wav(path, 0.0)
+            detection = detect_audio_onset(path, BASE_MARKER)
+        self.assertFalse(detection["detected"])
+        self.assertIn("already exceeds threshold before search window", detection["reason"])
+
     def test_event_missing_from_search_window_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.wav"
