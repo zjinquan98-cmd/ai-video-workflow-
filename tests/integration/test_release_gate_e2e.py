@@ -120,7 +120,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         )
         from tools.validate_artifact import validate
         self.assertEqual(validate("release_gate_report", report), [])
-        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["status"], "PASS", report["checks"])
         self.assertEqual(report["pass_count"], 5)
         self.assertEqual(report["fail_count"], 0)
         self.assertEqual(report["video_sha256"], hashlib.sha256(self.video.read_bytes()).hexdigest())
