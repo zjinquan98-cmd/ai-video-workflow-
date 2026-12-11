@@ -69,7 +69,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
         self.character = M02BundleValidatorTests()
         self.character.setUp()
 
-    def test_int_002_real_m01_scene_output_is_consumed_by_m03(self):
+    def test_int_002_fixture_backed_m01_scene_output_is_consumed_by_m03(self):
         from test_m03_bundle_validator import M03BundleValidatorTests
 
         cinematography = M03BundleValidatorTests()
@@ -790,6 +790,12 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
 
             video_bytes = b"INT-007 fixture-backed edited video bytes"
             video_hash = hashlib.sha256(video_bytes).hexdigest()
+            audio_mix_bytes = b"INT-007 fixture-backed final audio mix bytes"
+            audio_mix_hash = hashlib.sha256(audio_mix_bytes).hexdigest()
+            audio_source_bytes = b"INT-007 fixture-backed source audio bytes"
+            audio_source_hash = hashlib.sha256(audio_source_bytes).hexdigest()
+            audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+            edit.sync_report["audio_sha256"] = audio_mix_hash
             edit.export_manifest["actual_output"].update({
                 "content_ref": "artifacts/edited_video.mp4",
                 "sha256": video_hash,
@@ -821,7 +827,34 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                     write_payload(root, record, payload)
                     records.append(record)
                     all_input_records.append(record)
+                if module_id == "M05":
+                    source_audio_record = artifact_record(
+                        "M05", task_id, "audio_asset", "source-audio-1"
+                    )
+                    source_audio_record.update({
+                        "content_ref": "artifacts/source-audio.wav",
+                        "media_type": "audio/wav",
+                        "sha256": audio_source_hash,
+                    })
+                    source_audio_path = root / source_audio_record["content_ref"]
+                    source_audio_path.parent.mkdir(parents=True, exist_ok=True)
+                    source_audio_path.write_bytes(audio_source_bytes)
+                    records.append(source_audio_record)
+                    all_input_records.append(source_audio_record)
                 if module_id == "M06":
+                    audio_mix_record = artifact_record(
+                        "M06", task_id, "audio_mix", "audio-1"
+                    )
+                    audio_mix_record.update({
+                        "content_ref": "artifacts/audio_mix.wav",
+                        "media_type": "audio/wav",
+                        "sha256": audio_mix_hash,
+                    })
+                    audio_mix_path = root / audio_mix_record["content_ref"]
+                    audio_mix_path.parent.mkdir(parents=True, exist_ok=True)
+                    audio_mix_path.write_bytes(audio_mix_bytes)
+                    records.append(audio_mix_record)
+                    all_input_records.append(audio_mix_record)
                     video_record = artifact_record(
                         "M06", task_id, "edited_video", "video-1"
                     )
@@ -872,6 +905,9 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 if item["evidence_type"] == "video":
                     evidence_bytes = video_bytes
                     item["source_asset_id"] = video_record["artifact_id"]
+                elif item["evidence_type"] == "audio":
+                    evidence_bytes = audio_mix_bytes
+                    item["source_asset_id"] = "audio-1"
                 else:
                     evidence_bytes = f"INT-007 evidence fixture {index}".encode("utf-8")
                 evidence_path.write_bytes(evidence_bytes)
