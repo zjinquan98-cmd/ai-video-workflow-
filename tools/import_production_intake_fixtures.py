@@ -162,16 +162,24 @@ def _safe_relative_path(name: str) -> PurePosixPath:
 def verify_package(archive: Path, manifest_path: Path):
     """Verify archive hash, exact inventory, ZIP safety, bytes, hashes and JSON roots."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Manifest root must be a JSON object")
+    archive_metadata = manifest.get("archive")
+    records_metadata = manifest.get("records")
+    if not isinstance(archive_metadata, dict) or not isinstance(records_metadata, dict):
+        raise ValueError("Manifest must contain archive and records objects")
+    records = records_metadata.get("files")
+    if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
+        raise ValueError("Manifest records.files must be an array of JSON objects")
     actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
-    expected_hash = manifest.get("archive", {}).get("sha256")
+    expected_hash = archive_metadata.get("sha256")
     if actual_hash != expected_hash:
         raise ValueError(f"Archive SHA-256 mismatch: {actual_hash} != {expected_hash}")
-    records = manifest.get("records", {}).get("files", [])
-    if len(records) != 37 or manifest.get("records", {}).get("total") != 37:
+    if len(records) != 37 or records_metadata.get("total") != 37:
         raise ValueError("Manifest must declare exactly 37 records")
-    if manifest.get("archive", {}).get("entry_count") != 37:
+    if archive_metadata.get("entry_count") != 37:
         raise ValueError("Manifest archive.entry_count must be exactly 37")
-    if manifest.get("records", {}).get("by_schema") != EXPECTED_COUNTS:
+    if records_metadata.get("by_schema") != EXPECTED_COUNTS:
         raise ValueError("Manifest schema distribution must be exactly 10/10/8/9")
     if dict(Counter(r.get("schema") for r in records)) != EXPECTED_COUNTS:
         raise ValueError("Record schema labels do not match the 10/10/8/9 distribution")
@@ -189,6 +197,12 @@ def verify_package(archive: Path, manifest_path: Path):
         for record in records:
             rel = _safe_relative_path(record.get("archive_path"))
             name = rel.as_posix()
+            byte_count = record.get("bytes")
+            digest = record.get("sha256")
+            if isinstance(byte_count, bool) or not isinstance(byte_count, int) or byte_count < 1:
+                raise ValueError(f"Invalid byte count in manifest for {name}")
+            if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+                raise ValueError(f"Invalid SHA-256 in manifest for {name}")
             if name in declared:
                 raise ValueError(f"Manifest contains duplicate archive_path: {name}")
             declared.add(name)
@@ -200,9 +214,9 @@ def verify_package(archive: Path, manifest_path: Path):
             if stat.S_ISLNK(info.external_attr >> 16):
                 raise ValueError(f"ZIP symlink entries are not permitted: {name}")
             raw = zf.read(info)
-            if len(raw) != record.get("bytes"):
+            if len(raw) != byte_count:
                 raise ValueError(f"Byte count mismatch: {name}")
-            if hashlib.sha256(raw).hexdigest() != record.get("sha256"):
+            if hashlib.sha256(raw).hexdigest() != digest:
                 raise ValueError(f"SHA-256 mismatch: {name}")
             if not isinstance(json.loads(raw), dict):
                 raise ValueError(f"Fixture root is not an object: {name}")
@@ -242,9 +256,17 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
             published.append(destination)
             if failpoint is not None:
                 failpoint(label)
-    except BaseException:
+    except BaseException as publish_error:
+        rollback_errors = []
         for destination in reversed(published):
-            _remove_path(destination)
+            try:
+                _remove_path(destination)
+            except BaseException as rollback_error:
+                rollback_errors.append(f"{destination}: {rollback_error}")
+        if rollback_errors:
+            raise RuntimeError(
+                "Publication failed and rollback was incomplete: " + "; ".join(rollback_errors)
+            ) from publish_error
         raise
 
 
