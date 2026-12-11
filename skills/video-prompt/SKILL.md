@@ -1005,3 +1005,20 @@ Before M04 reports PASS, verify that:
 6. Upstream M02 identity/prop states and M03 camera/lighting/spatial decisions are preserved; any approved change is recorded with its source and rationale.
 
 JSON Schema validation and semantic linting establish artifact consistency only. They do not prove that a provider accepts the prompt, follows the instructions, or produces acceptable media.
+
+
+### Executable cross-artifact acceptance gate
+
+After the four JSON payloads have each passed their individual schema and semantic checks, run the cross-artifact gate before declaring structured M04 PASS:
+
+```bash
+python -m tools.m04_bundle_validator \
+  --prompt-package path/to/video-prompt-package.json \
+  --timed-instructions path/to/timed-shot-instruction.json \
+  --generation-constraints path/to/generation-constraints.json \
+  --compatibility-report path/to/model-compatibility-report.json
+```
+
+The gate requires one shared project ID; identical ordered shot IDs across prompt and timed instructions; exact shot-set equality in generation constraints; identical provider/model/interface/version identity across all route-bearing artifacts; a compatibility-report reference matching the supplied report; all required M02/M03 source artifact references with SHA-256 values; verified support for the selected generation mode; and a READY or READY_WITH_ADAPTATIONS compatibility result. If a verified character-based prompt limit is declared, every shot must provide its exact provider prompt character count and remain within that limit.
+
+A failed gate blocks the structured M04 handoff. Do not bypass it by changing a status label. The gate validates declared artifacts and evidence references; it does not independently fetch provider documentation, verify hashes against remote source files, submit a generation request, or inspect generated media.
