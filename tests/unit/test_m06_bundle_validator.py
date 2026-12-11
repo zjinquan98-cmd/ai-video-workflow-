@@ -232,6 +232,18 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.assertTrue(any("missing audio_cue_ref" in error for error in errors), errors)
         audio_clip["audio_cue_refs"] = ["cue-1"]
 
+        self.edit_timeline["timebase"] = {"unit": "frames", "frame_rate_fps": 25}
+        for track in self.edit_timeline["tracks"]:
+            for clip in track["clips"]:
+                clip["source_out"] = 125
+                clip["timeline_end"] = 125
+        self.assertEqual(self.run_bundle(**kwargs), [])
+        self.edit_timeline["timebase"] = {"unit": "seconds"}
+        for track in self.edit_timeline["tracks"]:
+            for clip in track["clips"]:
+                clip["source_out"] = 5
+                clip["timeline_end"] = 5
+
         self.sync_report["results"][0]["event_id"] = "different-visual-event"
         self.assertTrue(any("event_id differs from M05 visual_event_id" in error for error in self.run_bundle(**kwargs)))
         result = self.sync_report["results"][0]
