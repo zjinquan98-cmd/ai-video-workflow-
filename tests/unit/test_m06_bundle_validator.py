@@ -35,6 +35,7 @@ class M06BundleValidatorTests(unittest.TestCase):
                 "clips": [{
                     "clip_id": "clip-1", "source_asset_id": "source-1", "source_asset_version": "1.0.0",
                     "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+                    "sync_event_refs": ["event-1"],
                     "transition_in": "cut", "transition_out": "cut", "continuity_review_status": "PASS"
                 }]
             }]
@@ -117,6 +118,24 @@ class M06BundleValidatorTests(unittest.TestCase):
             continuity_sequence_artifact_id="different-continuity-artifact"
         )
         self.assertTrue(any("does not identify the supplied approved continuity sequence" in error for error in errors))
+
+
+    def test_sync_event_must_resolve_to_video_clip_and_fall_inside_its_timeline_range(self):
+        self.sync_report["results"][0]["visual_event_time"] = 6.0
+        errors = self.run_bundle()
+        self.assertTrue(any("falls outside its M04 video clip interval" in error for error in errors), errors)
+
+        self.sync_report["results"][0]["visual_event_time"] = 1.0
+        self.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = []
+        errors = self.run_bundle()
+        self.assertTrue(any("must resolve to exactly one M04 video timeline clip" in error for error in errors), errors)
+
+    def test_sync_event_time_is_compared_across_distinct_frame_and_seconds_timebases(self):
+        self.edit_timeline["timebase"] = {"unit": "frames", "frame_rate_fps": 25}
+        self.edit_timeline["tracks"][0]["clips"][0]["timeline_start"] = 0
+        self.edit_timeline["tracks"][0]["clips"][0]["timeline_end"] = 125
+        self.sync_report["results"][0]["visual_event_time"] = 1.0
+        self.assertEqual(self.run_bundle(), [])
 
     def test_pass_sync_report_requires_every_event_measured_within_tolerance(self):
         self.sync_report["results"][0]["measured_offset"] = 0.2
