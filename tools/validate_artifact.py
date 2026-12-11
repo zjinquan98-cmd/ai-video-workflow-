@@ -939,11 +939,55 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     calculated = audio - visual
                     if abs(calculated - measured) > 1e-6:
                         errors.append(f"results[{index}].measured_offset must equal audio_event_time - visual_event_time")
-                    within = abs(measured - item.get("expected_offset", 0)) <= item.get("tolerance", 0)
-                    if status == "PASS" and not within:
-                        errors.append(f"results[{index}] cannot PASS outside its declared tolerance")
-                    if status == "FAIL" and within:
-                        errors.append(f"results[{index}] cannot FAIL when measured offset is within tolerance")
+
+                    report_timebase = data.get("timebase", {})
+                    report_unit = report_timebase.get("unit", "seconds")
+                    frame_rate = report_timebase.get("frame_rate_fps")
+                    measurement_unit = item.get("measurement_unit", report_unit)
+
+                    def _to_seconds(value: float, unit: str) -> float | None:
+                        if unit == "seconds":
+                            return float(value)
+                        if unit == "milliseconds":
+                            return float(value) / 1000.0
+                        if unit == "frames":
+                            if not isinstance(frame_rate, (int, float)) or frame_rate <= 0:
+                                return None
+                            return float(value) / float(frame_rate)
+                        return None
+
+                    def _from_seconds(value: float, unit: str) -> float | None:
+                        if unit == "seconds":
+                            return float(value)
+                        if unit == "milliseconds":
+                            return float(value) * 1000.0
+                        if unit == "frames":
+                            if not isinstance(frame_rate, (int, float)) or frame_rate <= 0:
+                                return None
+                            return float(value) * float(frame_rate)
+                        return None
+
+                    expected_seconds = _to_seconds(item.get("expected_offset", 0), measurement_unit)
+                    tolerance_seconds = _to_seconds(item.get("tolerance", 0), measurement_unit)
+                    expected_in_report_unit = (
+                        _from_seconds(expected_seconds, report_unit)
+                        if expected_seconds is not None else None
+                    )
+                    tolerance_in_report_unit = (
+                        _from_seconds(tolerance_seconds, report_unit)
+                        if tolerance_seconds is not None else None
+                    )
+                    if expected_in_report_unit is None or tolerance_in_report_unit is None:
+                        errors.append(
+                            f"results[{index}] cannot compare {measurement_unit} measurements "
+                            f"with report timebase {report_unit}; a valid frame_rate_fps may be required"
+                        )
+                    else:
+                        within = abs(measured - expected_in_report_unit) <= tolerance_in_report_unit
+                        if status == "PASS" and not within:
+                            errors.append(f"results[{index}] cannot PASS outside its declared tolerance")
+                        if status == "FAIL" and within:
+                            errors.append(f"results[{index}] cannot FAIL when measured offset is within tolerance")
                 relationship = item.get("expected_relationship")
                 expected = item.get("expected_offset", 0)
                 if relationship == "simultaneous" and abs(expected) > item.get("tolerance", 0):
