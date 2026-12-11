@@ -1,0 +1,88 @@
+"""Cross-field validation for Codex runtime acceptance evidence."""
+import unittest
+
+from tools.validate_artifact import validate
+
+
+SKILLS = [
+    "story", "character", "cinematography", "video-prompt",
+    "audio-engineering", "editing", "validation",
+]
+
+
+def valid_report():
+    invocations = [
+        {"skill": skill, "status": "PASS", "invocation_ref": f"trace:{skill}",
+         "artifact_refs": [f"artifact:{skill}"], "timestamp": "2026-12-11T10:00:00Z"}
+        for skill in SKILLS
+    ]
+    return {
+        "schema_version": "1.0.0",
+        "runtime": {"product": "Codex", "version": "test-build"},
+        "project": {"repository": "zjinquan98-cmd/ai-video-workflow-",
+                    "root": "/workspace/ai-video-workflow-",
+                    "commit": "a" * 40},
+        "discovery": {"scanned_paths": [".agents/skills"],
+                      "discovered_skills": SKILLS[:],
+                      "evidence_refs": ["trace:discovery"]},
+        "skill_invocations": invocations,
+        "handoffs": [{
+            "producer_skill": "story", "consumer_skill": "character",
+            "artifact_ref": "artifact:story",
+            "consumer_invocation_ref": "trace:character", "status": "PASS"
+        }],
+        "overall_status": "PASS",
+        "created_at": "2026-12-11T10:00:00Z"
+    }
+
+
+class CodexRuntimeAcceptanceTests(unittest.TestCase):
+    def test_complete_runtime_acceptance_passes(self):
+        self.assertEqual(validate("codex_runtime_acceptance", valid_report()), [])
+
+    def test_overall_pass_requires_all_seven_discoveries(self):
+        report = valid_report()
+        report["discovery"]["discovered_skills"].remove("editing")
+        self.assertTrue(any("requires runtime discovery of 'editing'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_overall_pass_requires_all_seven_invocations(self):
+        report = valid_report()
+        report["skill_invocations"] = [x for x in report["skill_invocations"]
+                                       if x["skill"] != "validation"]
+        self.assertTrue(any("requires an invocation record for 'validation'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_overall_pass_rejects_failed_skill(self):
+        report = valid_report()
+        report["skill_invocations"][0]["status"] = "FAIL"
+        self.assertTrue(any("'story' invocation status PASS" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_duplicate_skill_invocation_is_rejected(self):
+        report = valid_report()
+        report["skill_invocations"].append(dict(report["skill_invocations"][0]))
+        self.assertTrue(any("duplicate entry for 'story'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_pass_handoff_must_reference_producer_artifact(self):
+        report = valid_report()
+        report["handoffs"][0]["artifact_ref"] = "artifact:invented"
+        self.assertTrue(any("artifact_ref must be listed by its producer" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_pass_handoff_must_reference_actual_consumer_invocation(self):
+        report = valid_report()
+        report["handoffs"][0]["consumer_invocation_ref"] = "trace:invented"
+        self.assertTrue(any("must identify an invocation of consumer_skill" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_pass_invocation_requires_output_artifact(self):
+        report = valid_report()
+        report["skill_invocations"][0]["artifact_refs"] = []
+        self.assertTrue(any("PASS requires artifact_refs" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+
+if __name__ == "__main__":
+    unittest.main()

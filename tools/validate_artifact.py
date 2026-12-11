@@ -73,6 +73,64 @@ def _pointer(path: Any) -> str:
 def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
 
+    if schema_name == "codex_runtime_acceptance":
+        required_skills = {
+            "story", "character", "cinematography", "video-prompt",
+            "audio-engineering", "editing", "validation",
+        }
+        discovery = data.get("discovery", {})
+        discovered = set(discovery.get("discovered_skills", []))
+        invocations = data.get("skill_invocations", [])
+        by_skill: dict[str, dict[str, Any]] = {}
+        for index, invocation in enumerate(invocations):
+            skill = invocation.get("skill")
+            if skill in by_skill:
+                errors.append(f"skill_invocations contains duplicate entry for {skill!r}")
+            else:
+                by_skill[skill] = invocation
+            if invocation.get("status") == "PASS":
+                if not invocation.get("invocation_ref"):
+                    errors.append(f"skill_invocations[{index}] PASS requires invocation_ref")
+                if not invocation.get("artifact_refs"):
+                    errors.append(f"skill_invocations[{index}] PASS requires artifact_refs")
+        for skill in sorted(discovered - required_skills):
+            errors.append(f"discovery contains unsupported skill {skill!r}")
+        for skill in sorted(required_skills - discovered):
+            if data.get("overall_status") == "PASS":
+                errors.append(f"overall PASS requires runtime discovery of {skill!r}")
+        for skill in sorted(required_skills - set(by_skill)):
+            if data.get("overall_status") == "PASS":
+                errors.append(f"overall PASS requires an invocation record for {skill!r}")
+        if data.get("overall_status") == "PASS":
+            for skill in sorted(required_skills):
+                invocation = by_skill.get(skill)
+                if invocation and invocation.get("status") != "PASS":
+                    errors.append(f"overall PASS requires {skill!r} invocation status PASS")
+            if not discovery.get("evidence_refs"):
+                errors.append("overall PASS requires discovery evidence_refs")
+            if not discovery.get("scanned_paths"):
+                errors.append("overall PASS requires scanned_paths")
+        invocation_by_ref = {
+            item.get("invocation_ref"): item
+            for item in invocations if item.get("invocation_ref")
+        }
+        for index, handoff in enumerate(data.get("handoffs", [])):
+            producer = by_skill.get(handoff.get("producer_skill"), {})
+            consumer = invocation_by_ref.get(handoff.get("consumer_invocation_ref"))
+            if handoff.get("status") == "PASS":
+                if handoff.get("artifact_ref") not in producer.get("artifact_refs", []):
+                    errors.append(
+                        f"handoffs[{index}] PASS artifact_ref must be listed by its producer invocation"
+                    )
+                if not consumer or consumer.get("skill") != handoff.get("consumer_skill"):
+                    errors.append(
+                        f"handoffs[{index}] consumer_invocation_ref must identify an invocation of consumer_skill"
+                    )
+        if data.get("overall_status") == "PASS":
+            for index, handoff in enumerate(data.get("handoffs", [])):
+                if handoff.get("status") != "PASS":
+                    errors.append(f"overall PASS requires handoffs[{index}] status PASS")
+
     if schema_name == "module_envelope":
         if data.get("status") == "PASS":
             results = data.get("validation_results", [])
