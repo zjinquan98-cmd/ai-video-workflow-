@@ -1,0 +1,57 @@
+# M04 Route-Specific Prompt Compiler
+
+## Purpose and evidence boundary
+
+`tools.m04_prompt_compiler` converts the validated M04 package, timed shot instructions, generation constraints, and compatibility report into provider-structured prompt text. It preserves the canonical shot prompt and composes it with validated narrative intent, action phases, camera timing, start/end states, and shot-applicable hard constraints.
+
+The compiler currently has two deterministic text-layout profiles:
+
+- **Kling 4.0**: subject/scene/event first, then shot action, time segments, camera, visual style, and continuity constraints. This follows the official Kling 4.0 prompt guidance.
+- **Seedance 2.5**: asset mapping (when supplied), creative summary, shot/timeline, action progression, camera, and continuity. This follows the official Seedance 2.5 prompt guide.
+
+Official references:
+- Kling 4.0 Video User Manual: https://kling.ai/document-api/api/usage-guide/kling-4-0
+- Kling 4.0 Video Prompt Guide: https://kling.ai/document-api/api/usage-guide/kling-4-0-prompt-guide
+- BytePlus ModelArk Seedance 2.5 Prompt Guide: https://docs.byteplus.com/en/docs/modelark/seedance-2-5-prompt-guide
+
+This is a **prompt text compiler**, not an API request adapter. It does not create provider JSON, upload references, call a model, or inspect generated media. Provider-specific request serialization and live generation remain NOT IMPLEMENTED / NOT RUN.
+
+## Route lock
+
+The current profiles require an exact, verified model version and an identified interface:
+
+- Kling profile: provider identifies Kling, model ID/version identifies Kling 4.0, interface is `consumer_app` or `developer_api`.
+- Seedance profile: model ID/version identifies Seedance 2.5. The developer API profile is restricted to BytePlus ModelArk; the consumer profile requires an identified Dreamina/ByteDance host.
+
+Other models, Flash variants, unknown interfaces, and unrecognized hosts fail closed. They are not silently treated as the closest supported profile.
+
+## Reference assets
+
+A package's `reference_asset_ids` are internal IDs, not provider-facing reference tokens. When a shot uses references, supply `--asset-role-map` JSON keyed by each internal asset ID. Each entry must explicitly provide:
+
+- `provider_reference_token`: exact token visible/assigned in the target interface.
+- `role`: the intended reference role.
+- `use`: exactly what to inherit from that reference.
+- `exclude` (optional): what must not be inherited.
+
+No token, role, or reference purpose is inferred from an ID. The compiler blocks if a referenced asset has no complete mapping. For Kling consumer UI, use the actual upload-order token shown by the UI; for Kling API, use the custom ID used in the request; for Seedance, use the exact asset token/numbering supported by the selected host.
+
+## Usage
+
+```bash
+python -m tools.m04_prompt_compiler \
+  --prompt-package artifacts/video-prompt-package.json \
+  --timed-instructions artifacts/timed-shot-instruction.json \
+  --generation-constraints artifacts/generation-constraints.json \
+  --compatibility-report artifacts/model-compatibility-report.json \
+  --asset-role-map artifacts/asset-role-map.json \
+  --output build/compiled-video-prompt-package.json
+```
+
+Omit `--asset-role-map` only when no shot contains reference asset IDs.
+
+The output retains the canonical prompt, adds a provider_prompt and exact Unicode code-point count to every shot, updates adapter_version, and records compiler profile/version plus `provider_submission=NOT_RUN` and `media_acceptance=NOT_RUN`.
+
+## What is not claimed
+
+A successful compile proves that M04 inputs passed the repository's cross-artifact checks and were formatted using the selected static profile. It does not prove the provider accepts every instruction, that the selected UI exposes all settings, or that the generated result preserves identity, action, camera, sound, or continuity.
