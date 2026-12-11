@@ -119,6 +119,13 @@ class M05BundleValidatorTests(unittest.TestCase):
         self.audio_cues[0]["source_ref"] = "missing-line"
         self.assertTrue(any("must identify a dialogue line_id" in error for error in self.run_bundle()))
 
+    def test_dialogue_cue_must_cover_each_line_at_matching_time(self):
+        self.audio_cues[0]["end_time"] = 1.4
+        self.assertTrue(any("timing does not match" in error for error in self.run_bundle()))
+        self.audio_cues[0]["end_time"] = 1.2
+        self.audio_cues.clear()
+        self.assertTrue(any("missing corresponding dialogue cues" in error for error in self.run_bundle()))
+
     def test_sync_reference_must_resolve_to_cue_and_timed_visual_event(self):
         self.sync_references[0]["visual_event_id"] = "missing-phase"
         self.assertTrue(any("does not resolve to a timed action phase" in error for error in self.run_bundle()))
