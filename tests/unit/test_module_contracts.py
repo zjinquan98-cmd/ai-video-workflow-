@@ -229,6 +229,16 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("character_continuity_sequence", self.catalog["modules"][1]["produces"])
         self.assertIn("shot_spatial_sequence", self.catalog["modules"][2]["produces"])
         self.assertIn("cross_shot_continuity_sequence", self.catalog["modules"][3]["produces"])
+
+    def test_m05_dialogue_and_mix_schemas_are_registered_and_produced(self):
+        module = next(item for item in self.catalog["modules"] if item["module_id"] == "M05")
+        self.assertIn("dialogue_track_plan", module["produces"])
+        self.assertIn("audio_mix_spec", module["produces"])
+        self.assertEqual(self.catalog["artifact_schemas"]["dialogue_track_plan"], "contracts/dialogue-track-plan.schema.json")
+        self.assertEqual(self.catalog["artifact_schemas"]["audio_mix_spec"], "contracts/audio-mix-spec.schema.json")
+        handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
+        self.assertIn("audio_mix_spec", handoffs[("M05", "M06")]["required_artifact_types"])
+
         for key in ("source_of_truth", "traceability", "status", "unknown_fields", "timebase", "synchronization"):
             with self.subTest(rule=key):
                 self.assertTrue(self.catalog["rules"].get(key))
