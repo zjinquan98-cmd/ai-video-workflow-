@@ -79,6 +79,14 @@ class SkillLayoutTests(unittest.TestCase):
                 self.assertIn(f"`skills/{name}/SKILL.md`", module_map)
                 self.assertIn(f"`.agents/skills/{name}/SKILL.md`", module_map)
 
+    def test_validation_skill_release_gate_requires_original_review_input(self) -> None:
+        source = read_skill(ROOT / "skills" / "validation" / "SKILL.md")
+        project_copy = read_skill(ROOT / ".agents" / "skills" / "validation" / "SKILL.md")
+        self.assertEqual(source, project_copy)
+        self.assertIn("--visual-review-input path/to/visual-review-input.json", source)
+        self.assertIn("original reviewer-authored input", source)
+        self.assertIn("SHA-256 hashes for every evidence input", source)
+
     def test_skill_readiness_producers_match_module_dependencies(self) -> None:
         import json
         import re

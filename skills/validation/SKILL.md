@@ -266,12 +266,13 @@ python -m tools.release_gate \
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \
   --visual-review-report path/to/visual-review-report.json \
+  --visual-review-input path/to/visual-review-input.json \
   --media-sync-report path/to/media-sync-report.json \
   --technical-qc-report path/to/media-technical-qc-report.json \
   --output path/to/release-gate-report.json
 ```
 
-The gate verifies project/video identity, source-video SHA-256 consistency across all media reports, the exact frame-manifest hash referenced by the visual review, complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
+The gate independently validates the original reviewer-authored input against the extracted frame manifest and on-disk frame hashes, reconciles it with the submitted visual-review report, records SHA-256 hashes for every evidence input, verifies project/video identity, and checks complete structured continuity, measured sync status, and technical QC status. It returns PASS only when every required check passes. A technical QC REVIEW_REQUIRED remains a review gate, not an automatic defect. See `docs/release-gate.md`.
 
 ## Creator-first operating mode
 
