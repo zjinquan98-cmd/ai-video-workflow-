@@ -637,6 +637,108 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cross_shot_continuity_sequence must originate from M04"):
                 engine._validate_artifact_contents(tampered)
 
+    def test_int_007_all_six_producers_reach_m07_and_release_evidence_is_verified(self):
+        import hashlib
+        from test_m07_bundle_validator import M07BundleValidatorTests
+
+        release_fixture = M07BundleValidatorTests()
+        release_fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contracts = root / "contracts"
+            contracts.mkdir()
+            (contracts / "module-catalog.json").write_text(
+                (ROOT / "contracts/module-catalog.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            engine = WorkflowEngine(root=root)
+
+            producer_envelopes = []
+            for module in engine.catalog["modules"]:
+                module_id = module["module_id"]
+                if module_id == "M07":
+                    continue
+                required_types = sorted({
+                    artifact_type
+                    for edge in engine.catalog["handoffs"]
+                    if edge["to"] == "M07" and edge["from"] == module_id
+                    for artifact_type in edge["required_artifact_types"]
+                })
+                if not required_types:
+                    continue
+                task_id = f"integration-int007-{module_id.lower()}"
+                records = [
+                    artifact_record(module_id, task_id, kind, f"int007-{module_id.lower()}-{kind}")
+                    for kind in required_types
+                ]
+                producer_envelopes.append({
+                    "schema_version": "1.0.0", "project_id": "p",
+                    "task_id": task_id, "module_id": module_id, "status": "PASS",
+                    "contract_version": "1.0.0", "module_version": "1.0.0",
+                    "input_artifacts": [], "artifacts": records,
+                    "decisions": [], "warnings": [], "errors": [],
+                    "validation_results": [{
+                        "check_id": f"{module_id}-INT007",
+                        "status": "PASS", "method": "TOOL_EXECUTION",
+                        "summary": "All catalog-required output types are present for the M07 readiness handoff.",
+                        "evidence_refs": [f"test-output://INT-007/{module_id}"],
+                    }],
+                })
+
+            readiness = engine.check_module_readiness(producer_envelopes, "M07")
+            self.assertEqual(readiness["status"], "PASS")
+            self.assertEqual(readiness["required_producers"], [
+                "M01", "M02", "M03", "M04", "M05", "M06"
+            ])
+
+            evidence_items = release_fixture.evidence_bundle["items"]
+            for index, item in enumerate(evidence_items):
+                evidence_path = root / item["content_ref"]
+                evidence_path.parent.mkdir(parents=True, exist_ok=True)
+                evidence_bytes = f"INT-007 evidence fixture {index}".encode("utf-8")
+                evidence_path.write_bytes(evidence_bytes)
+                item["sha256"] = hashlib.sha256(evidence_bytes).hexdigest()
+            release_fixture.release["candidate_asset_refs"][0]["sha256"] = next(
+                item["sha256"] for item in evidence_items
+                if item["evidence_type"] == "video"
+            )
+
+            m07_payloads = {
+                "test_report": release_fixture.test_report,
+                "defect_record": release_fixture.defect,
+                "evidence_bundle": release_fixture.evidence_bundle,
+                "release_decision": release_fixture.release,
+            }
+            m07_task = "integration-int007-m07"
+            output_records = [
+                artifact_record("M07", m07_task, kind, f"int007-m07-{kind}")
+                for kind in m07_payloads
+            ]
+            for record, payload in zip(output_records, m07_payloads.values()):
+                write_payload(root, record, payload)
+            m07_envelope = {
+                "project_id": "p", "task_id": m07_task, "module_id": "M07",
+                "input_artifacts": [], "artifacts": output_records,
+            }
+            result = engine._validate_artifact_contents(m07_envelope)
+            self.assertEqual(result["m07_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 4)
+
+            ci_log = root / "logs/ci.txt"
+            ci_log.write_bytes(b"tampered evidence after bundle assembly")
+            with self.assertRaisesRegex(ValueError, "M07 cross-artifact governance acceptance failed"):
+                engine._validate_artifact_contents(m07_envelope)
+
+            incomplete = json.loads(json.dumps(producer_envelopes))
+            m04 = next(item for item in incomplete if item["module_id"] == "M04")
+            m04["artifacts"] = [
+                item for item in m04["artifacts"]
+                if item["artifact_type"] != "cross_shot_continuity_sequence"
+            ]
+            with self.assertRaisesRegex(ValueError, "missing artifacts from M04"):
+                engine.check_module_readiness(incomplete, "M07")
+
+
     def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
