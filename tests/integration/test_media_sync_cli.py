@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name, video_path=None, audio_path=None, audio_asset_id=None, audio_offset_seconds=None, audio_cue_sheet_path=None, sync_reference_set_path=None):
+    def run_analyzer(self, visual_time, name, video_path=None, audio_path=None, audio_asset_id=None, audio_offset_seconds=None, audio_cue_sheet_path=None, sync_reference_set_path=None, edit_sync_output_path=None):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -70,6 +70,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             command.extend(["--audio-cue-sheet", str(audio_cue_sheet_path)])
         if sync_reference_set_path:
             command.extend(["--sync-reference-set", str(sync_reference_set_path)])
+        if edit_sync_output_path:
+            command.extend(["--edit-sync-output", str(edit_sync_output_path)])
         command.extend(["--output", str(output_path)])
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
         report = json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else None
@@ -656,10 +658,28 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], capture_output=True, text=True, check=False)
         self.assertEqual(audio_result.returncode, 0, audio_result.stdout + audio_result.stderr)
 
+        reference_path = self.directory / "external-audio-sync-reference.json"
+        reference_set = {
+            "project_id": "continuity-demo", "reference_set_id": "external-sync-v1",
+            "version": "1.0.0", "references": [{
+                "project_id": "continuity-demo", "scene_id": "scene-01", "shot_id": "shot-01",
+                "cue_id": "AUDIO-CUE-1", "cue_type": "sound_effect", "source_ref": "sfx-asset-01",
+                "timebase": {"unit": "milliseconds"}, "start_time": 1000, "end_time": 1500,
+                "visual_event_id": "VISUAL-EVENT-1",
+                "synchronization": {
+                    "offset_convention": "audio_event_time - visual_event_time",
+                    "expected_relationship": "simultaneous", "expected_offset": 0,
+                    "tolerance": 100, "measurement_unit": "milliseconds"
+                }
+            }]
+        }
+        reference_path.write_text(json.dumps(reference_set), encoding="utf-8")
+        edit_sync_path = self.directory / "external-audio-aligned.edit-sync.json"
         result, report = self.run_analyzer(
             1.0, "external-audio-aligned",
             video_path=video_only, audio_path=audio_asset,
             audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.0,
+            sync_reference_set_path=reference_path, edit_sync_output_path=edit_sync_path,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(report["status"], "PASS")
@@ -670,15 +690,32 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertIsNone(report["media"]["timeline"]["av_start_offset_seconds"])
         self.assertEqual(report["media"]["timeline"]["audio_to_video_timeline_offset_seconds"], 0.0)
         self.assertAlmostEqual(report["results"][0]["detection"]["audio_onset_seconds"], 1.0, delta=0.08)
+        edit_sync_report = json.loads(edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(edit_sync_report["overall_status"], "PASS")
+        self.assertEqual(edit_sync_report["audio_asset_id"], "final-audio-mix-v1")
+        self.assertEqual(edit_sync_report["audio_sha256"], report["audio_sha256"])
+        self.assertEqual(edit_sync_report["timebase"]["unit"], "seconds")
+        self.assertEqual(edit_sync_report["results"][0]["measurement_unit"], "milliseconds")
+        self.assertEqual(edit_sync_report["results"][0]["verification_status"], "PASS")
+        self.assertAlmostEqual(edit_sync_report["results"][0]["measured_offset"], 0.0, delta=0.08)
+        from tools.validate_artifact import validate
+        self.assertEqual(validate("sync_report", edit_sync_report), [])
 
+        shifted_edit_sync_path = self.directory / "external-audio-shifted.edit-sync.json"
         shifted, shifted_report = self.run_analyzer(
             1.0, "external-audio-shifted",
             video_path=video_only, audio_path=audio_asset,
             audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.2,
+            sync_reference_set_path=reference_path, edit_sync_output_path=shifted_edit_sync_path,
         )
         self.assertEqual(shifted.returncode, 1, shifted.stdout + shifted.stderr)
         self.assertEqual(shifted_report["status"], "FAIL")
         self.assertGreater(shifted_report["results"][0]["measured_offset_seconds"], 0.1)
+        shifted_edit_sync = json.loads(shifted_edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(shifted_edit_sync["overall_status"], "FAIL")
+        self.assertEqual(shifted_edit_sync["results"][0]["verification_status"], "FAIL")
+        self.assertGreater(shifted_edit_sync["results"][0]["measured_offset"], 100)
+        self.assertEqual(validate("sync_report", shifted_edit_sync), [])
 
         missing_offset, missing_offset_report = self.run_analyzer(
             1.0, "external-audio-missing-offset",
