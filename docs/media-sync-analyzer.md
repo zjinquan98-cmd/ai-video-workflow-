@@ -35,7 +35,7 @@ python -m tools.media_sync_analyzer \
 python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
 ```
 
-Existing reports are not overwritten unless `--overwrite` is supplied. The report includes container/stream metadata, ffmpeg/ffprobe version strings, detector parameters, event-level measured offsets, tolerance deviations, and limitations. It also records each selected stream's time base, stream start PTS/time, first-packet PTS and DTS (both raw ticks and seconds), first-packet duration, stream duration, and derived audio-minus-video start and duration deltas.
+Existing reports are not overwritten unless `--overwrite` is supplied. The report includes container/stream metadata, ffmpeg/ffprobe version strings, detector parameters, event-level measured offsets, tolerance deviations, and limitations. It also records each selected stream's time base, stream start PTS/time, first-packet PTS and DTS (both raw ticks and seconds), first-packet duration, stream duration, and derived audio-minus-video start and duration deltas. Because FFmpeg extraction rebases the selected audio stream to WAV time zero, the analyzer maps detected WAV onset times back to the video-relative presentation timeline using the audio-minus-video stream start offset. If either stream start time is unavailable, analysis fails closed rather than silently treating the WAV clock as the video clock.
 
 ## Interpretation
 
