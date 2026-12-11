@@ -469,6 +469,122 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["schema_validated_artifact_ids"], ["audio-artifact-0"])
             self.assertEqual(result["structure_only_artifact_ids"], [])
 
+    def test_content_verification_runs_m03_cross_artifact_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = cinematography_envelope()
+            payloads = {
+                "shot_list": {
+                    "project_id": "test-project", "scene_id": "scene-1", "shot_id": "shot-1",
+                    "duration_seconds": 5, "frame_rate_fps": 24,
+                    "framing": {"shot_size": "wide", "angle": "Eye level", "start_frame": "Wide", "end_frame": "Wide"},
+                    "camera": {
+                        "camera_id": "camera-1", "lens": {"focal_length_mm": 35},
+                        "movement": {
+                            "type": "static", "start_position_m": {"x": 0, "y": 0, "z": 1},
+                            "end_position_m": {"x": 0, "y": 0, "z": 1},
+                            "path_m": [{"x": 0, "y": 0, "z": 1}, {"x": 0, "y": 0, "z": 1}],
+                            "speed_mps": 0, "duration_seconds": 5
+                        }
+                    },
+                    "lighting": {"key_light_direction": "Left", "continuity_notes": "Stable."},
+                    "blocking": [], "continuity_constraints": []
+                },
+                "camera_plan": {
+                    "project_id": "test-project", "plan_id": "camera-1", "version": "1.0.0",
+                    "shots": [{
+                        "shot_id": "shot-1", "scene_id": "scene-1", "story_purpose": "Establish geography.",
+                        "framing": "Wide", "camera_height": "Eye level", "lens_intention": "Natural",
+                        "focus_behavior": "Deep focus",
+                        "movement": {"type": "static", "path": "Locked", "speed": "None", "start": "Wide", "end": "Wide"},
+                        "start_framing": "Wide", "end_framing": "Wide", "screen_direction": "Left to right",
+                        "axis_id": "axis-1", "camera_side": "A", "evidence_ref": "camera/shot-1"
+                    }]
+                },
+                "lighting_plan": {
+                    "project_id": "test-project", "plan_id": "lighting-1", "version": "1.0.0",
+                    "setups": [{
+                        "setup_id": "light-1", "scene_id": "scene-1", "key_source": "Window",
+                        "direction": "Left", "quality": "Soft", "color_temperature": "5600K",
+                        "exposure_intention": "Natural", "continuity_anchors": ["Window key from left"],
+                        "evidence_ref": "lighting/scene-1"
+                    }]
+                },
+                "spatial_continuity_map": {
+                    "project_id": "test-project", "map_id": "space-1", "version": "1.0.0",
+                    "spaces": [{
+                        "space_id": "room-1", "scene_id": "scene-1", "orientation_anchor": "Window north",
+                        "zones": [{"zone_id": "left", "description": "Left side"}],
+                        "character_positions": [], "movement_paths": [], "evidence_ref": "space/room-1"
+                    }]
+                },
+                "shot_spatial_sequence": {
+                    "project_id": "test-project", "shot_order": ["shot-1"],
+                    "shot_specs": [{"project_id": "test-project", "scene_id": "scene-1", "shot_id": "shot-1"}],
+                    "shot_contexts": [{"shot_id": "shot-1", "scene_id": "scene-1", "axis_id": "axis-1", "camera_side": "A"}]
+                }
+            }
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m03_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 5)
+
+    def test_content_verification_rejects_m03_camera_spatial_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = cinematography_envelope()
+            payloads = {
+                "shot_list": {
+                    "project_id": "test-project", "scene_id": "scene-1", "shot_id": "shot-1",
+                    "duration_seconds": 5, "frame_rate_fps": 24,
+                    "framing": {"shot_size": "wide", "angle": "Eye level", "start_frame": "Wide", "end_frame": "Wide"},
+                    "camera": {"camera_id": "camera-1", "lens": {"focal_length_mm": 35}, "movement": {
+                        "type": "static", "start_position_m": {"x": 0, "y": 0, "z": 1},
+                        "end_position_m": {"x": 0, "y": 0, "z": 1},
+                        "path_m": [{"x": 0, "y": 0, "z": 1}, {"x": 0, "y": 0, "z": 1}],
+                        "speed_mps": 0, "duration_seconds": 5
+                    }},
+                    "lighting": {"key_light_direction": "Left", "continuity_notes": "Stable."},
+                    "blocking": [], "continuity_constraints": []
+                },
+                "camera_plan": {
+                    "project_id": "test-project", "plan_id": "camera-1", "version": "1.0.0",
+                    "shots": [{"shot_id": "shot-1", "scene_id": "scene-1", "story_purpose": "Establish.",
+                        "framing": "Wide", "camera_height": "Eye level", "lens_intention": "Natural",
+                        "focus_behavior": "Deep", "movement": {"type": "static", "path": "Locked", "speed": "None", "start": "Wide", "end": "Wide"},
+                        "start_framing": "Wide", "end_framing": "Wide", "screen_direction": "Left to right",
+                        "axis_id": "axis-1", "camera_side": "A", "evidence_ref": "camera/shot-1"}]
+                },
+                "lighting_plan": {
+                    "project_id": "test-project", "plan_id": "lighting-1", "version": "1.0.0",
+                    "setups": [{"setup_id": "light-1", "scene_id": "scene-1", "key_source": "Window",
+                        "direction": "Left", "quality": "Soft", "color_temperature": "5600K",
+                        "exposure_intention": "Natural", "continuity_anchors": ["Window left"], "evidence_ref": "light/1"}]
+                },
+                "spatial_continuity_map": {
+                    "project_id": "test-project", "map_id": "space-1", "version": "1.0.0",
+                    "spaces": [{"space_id": "room-1", "scene_id": "scene-1", "orientation_anchor": "Window north",
+                        "zones": [{"zone_id": "left", "description": "Left"}], "character_positions": [],
+                        "movement_paths": [], "evidence_ref": "space/1"}]
+                },
+                "shot_spatial_sequence": {
+                    "project_id": "test-project", "shot_order": ["shot-1"],
+                    "shot_specs": [{"project_id": "test-project", "scene_id": "scene-1", "shot_id": "shot-1"}],
+                    "shot_contexts": [{"shot_id": "shot-1", "scene_id": "scene-1", "axis_id": "axis-WRONG", "camera_side": "B"}]
+                }
+            }
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(WorkflowError, "M03 cross-artifact acceptance failed"):
+                engine._validate_artifact_contents(envelope)
+
     def test_content_verification_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
