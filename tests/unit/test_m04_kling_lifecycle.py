@@ -64,6 +64,7 @@ class KlingLifecycleTests(unittest.TestCase):
         self.assertEqual(report["gate_status"], "BLOCKED")
         self.assertTrue(any("remote-byte" in item for item in report["blockers"]))
         self.assertTrue(any("upload/availability" in item for item in report["blockers"]))
+        self.assertEqual(validate("kling_submission_gate", report), [])
 
     def test_successful_task_response_requires_video_output_and_preserves_qc_boundary(self):
         response = {

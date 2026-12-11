@@ -112,10 +112,14 @@
         "properties": {
           "manifest_type": {
             "const": "kling_omni_manifest"
+          },
+          "gate_status": {
+            "const": "READY_FOR_EXPLICIT_USER_AUTHORIZATION"
           }
         },
         "required": [
-          "manifest_type"
+          "manifest_type",
+          "gate_status"
         ]
       },
       "then": {
