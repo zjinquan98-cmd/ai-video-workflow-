@@ -1,0 +1,8 @@
+{
+  "report_version":"1.0.0","project_id":"UNASSIGNED_LIBRARY_INTAKE","video_asset_id":"IN-001","video_file_name":"11796.mp4","video_sha256":"3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194","measured_at_utc":"2026-12-11T15:15:06.984422+00:00",
+  "media":{"tool_versions":{"ffmpeg":"ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers","ffprobe":"ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers"},"container_format":"mov,mp4,m4a,3gp,3g2,mj2","duration_seconds":10.041667,"video":{"codec":"h264","width":834,"height":1112,"frame_rate":"24/1"},"audio":{"codec":"aac","sample_rate_hz":44100,"channel_count":2}},
+  "parameters":{"black_min_duration_seconds":0.5,"freeze_min_duration_seconds":1.0,"silence_min_duration_seconds":0.5,"silence_threshold_db":-50.0,"freeze_threshold_db":-60},
+  "findings":{"black_segments":[],"freeze_segments":[],"silence_segments":[],"audio_levels":{"mean_volume_db":-22.4,"sample_peak_db":-1.4}},
+  "finding_count":0,"status":"PASS","interpretation":"Black, freeze and silence intervals are objective detections, not automatically defects; intentional intervals require reviewer disposition.",
+  "limitations":["This report does not evaluate narrative, identity, wardrobe, prop, spatial, or camera continuity.","Black, freeze, and silence detections can be intentional and require reviewer disposition.","Sample peak is not true peak or loudness-standard compliance."]
+}
