@@ -718,7 +718,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("test_id values must be unique")
         counts = {
             status: sum(1 for item in tests if isinstance(item, dict) and item.get("status") == status)
-            for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN", "NOT APPLICABLE")
+            for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN")
         }
         summary = data.get("summary", {})
         if summary.get("total") != len(tests):
