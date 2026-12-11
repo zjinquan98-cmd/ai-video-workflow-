@@ -28,7 +28,7 @@ def _route_profile(target: Mapping[str, Any]) -> tuple[str, str]:
     model_version = str(target.get("model_version", "")).strip().lower()
     interface = target.get("interface")
 
-    if "kling" in provider and ("kling-4.0" in model_id or "kling 4.0" in model_version):
+    if (\n        "kling" in provider\n        and "flash" not in model_id\n        and "flash" not in model_version\n        and ("kling-4.0" in model_id or "kling 4.0" in model_version)\n    ):
         if interface not in {"consumer_app", "developer_api"}:
             raise ValueError("Kling 4.0 compiler requires consumer_app or developer_api interface")
         return "kling_4_0", "Kling 4.0"
