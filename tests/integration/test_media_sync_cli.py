@@ -544,6 +544,28 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(timeline["av_duration_delta_seconds"])
 
 
+
+    def test_first_packet_negative_dts_does_not_replace_presentation_pts(self):
+        bframe_video = self.directory / "bframe-negative-dts.mp4"
+        command = [
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=2",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "mpeg4", "-bf", "2", "-g", "12",
+            "-c:a", "aac", "-t", "2", str(bframe_video),
+        ]
+        created = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+
+        from tools.media_sync_analyzer import probe_media
+        media = probe_media(bframe_video)
+        video_timeline = media["timeline"]["video"]
+        self.assertIsNotNone(video_timeline["first_packet_pts"])
+        self.assertIsNotNone(video_timeline["first_packet_dts"])
+        self.assertLess(video_timeline["first_packet_dts"], video_timeline["first_packet_pts"])
+        self.assertLess(video_timeline["first_packet_dts_seconds"], video_timeline["first_packet_pts_seconds"])
+
     def test_audio_stream_start_offset_is_preserved_after_wav_extraction(self):
         offset_video = self.directory / "audio-starts-late.mp4"
         command = [
