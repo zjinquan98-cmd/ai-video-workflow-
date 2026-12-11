@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name, video_path=None, audio_path=None, audio_asset_id=None, audio_offset_seconds=None, audio_cue_sheet_path=None, sync_reference_set_path=None, edit_sync_output_path=None):
+    def run_analyzer(self, visual_time, name, video_path=None, audio_path=None, audio_asset_id=None, audio_offset_seconds=None, audio_cue_sheet_path=None, sync_reference_set_path=None, edit_sync_output_path=None, search_before_ms=100):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -50,7 +50,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
                 "tolerance_ms": 100,
                 "threshold_dbfs": -30.0,
                 "min_duration_ms": 30,
-                "search_before_ms": 100,
+                "search_before_ms": search_before_ms,
                 "search_after_ms": 400,
                 "review_note": "Synthetic fixture transition at 1.0s; used only for integration testing."
             }]
@@ -750,7 +750,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             video_path=video_only, audio_path=audio_asset,
             audio_asset_id="final-audio-mix-v1", audio_offset_seconds=-0.2,
             sync_reference_set_path=reference_path,
-            edit_sync_output_path=leading_edit_sync_path,
+            edit_sync_output_path=leading_edit_sync_path, search_before_ms=400,
         )
         self.assertEqual(leading.returncode, 1, leading.stdout + leading.stderr)
         self.assertLess(leading_media_report["results"][0]["measured_offset_seconds"], -0.1)
@@ -767,7 +767,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             video_path=video_only, audio_path=audio_asset,
             audio_asset_id="final-audio-mix-v1", audio_offset_seconds=-1.2,
             sync_reference_set_path=reference_path,
-            edit_sync_output_path=prezero_edit_sync_path,
+            edit_sync_output_path=prezero_edit_sync_path, search_before_ms=1500,
         )
         self.assertEqual(prezero.returncode, 1, prezero.stdout + prezero.stderr)
         self.assertLess(prezero_media_report["results"][0]["detection"]["audio_onset_seconds"], 0)
