@@ -8,7 +8,7 @@ from array import array
 from pathlib import Path
 
 from tools.media_sync_analyzer import (
-    MediaToolError, detect_audio_onset, evaluate_marker, validate_markers,
+    MediaToolError, _fraction_seconds, _stream_timeline, detect_audio_onset, evaluate_marker, validate_markers,
 )
 from tools.validate_artifact import semantic_errors, validate
 
@@ -40,6 +40,21 @@ def write_test_wav(path: Path, onset_seconds: float | None, duration: float = 2.
 
 
 class MediaSyncAnalyzerTests(unittest.TestCase):
+
+    def test_timestamp_tick_conversion_preserves_pts_dts_and_missing_duration_fallbacks(self):
+        self.assertEqual(_fraction_seconds(90000, "1/90000"), 1.0)
+        self.assertEqual(_fraction_seconds(48000, "1/48000"), 1.0)
+        timeline = _stream_timeline(
+            {"time_base": "1/48000", "start_pts": "0", "duration_ts": "96000", "duration": "N/A"},
+            {"pts": "0", "dts": "-1024", "duration": "1024"},
+        )
+        self.assertEqual(timeline["first_packet_pts"], 0)
+        self.assertEqual(timeline["first_packet_pts_seconds"], 0.0)
+        self.assertEqual(timeline["first_packet_dts"], -1024)
+        self.assertAlmostEqual(timeline["first_packet_dts_seconds"], -1024 / 48000, places=9)
+        self.assertAlmostEqual(timeline["first_packet_duration_seconds"], 1024 / 48000, places=9)
+        self.assertEqual(timeline["stream_duration_seconds"], 2.0)
+
     def test_waveform_onset_is_measured_from_pcm(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.wav"
