@@ -622,7 +622,6 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             m06_payloads = {
                 "edit_decision_list": edit.edl,
                 "edit_timeline": edit.edit_timeline,
-                "audio_mix": edit.audio_asset,
                 "sync_report": edit.sync_report,
                 "export_manifest": edit.export_manifest,
             }
@@ -773,9 +772,6 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                     "version": "1.0.0", "references": audio.sync_references,
                 },
                 "audio_mix_spec": audio.mix_spec,
-                "audio_asset": {
-                    "project_id": "p", "assets": audio.audio_assets,
-                },
             }
             m06_payloads = {
                 "edit_decision_list": edit.edl,
