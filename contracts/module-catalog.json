@@ -255,8 +255,8 @@
   },
   "artifact_schemas": {
     "shot_list": "contracts/shot-spec.schema.json",
-    "camera_plan": "contracts/shot-spec.schema.json",
-    "spatial_continuity_map": "contracts/shot-spec.schema.json",
+    "camera_plan": "contracts/camera-plan.schema.json",
+    "spatial_continuity_map": "contracts/spatial-continuity-map.schema.json",
     "character_continuity_sheet": "contracts/character-continuity-sheet.schema.json",
     "prop_state_ledger": "contracts/prop-state-ledger.schema.json",
     "audio_cue_sheet": "contracts/audio-cue.schema.json",
@@ -278,6 +278,7 @@
     "dialogue_script": "contracts/dialogue-script.schema.json",
     "narrative_constraints": "contracts/narrative-constraints.schema.json",
     "character_bible": "contracts/character-bible.schema.json",
-    "voice_identity_spec": "contracts/voice-identity-spec.schema.json"
+    "voice_identity_spec": "contracts/voice-identity-spec.schema.json",
+    "lighting_plan": "contracts/lighting-plan.schema.json"
   }
 }
