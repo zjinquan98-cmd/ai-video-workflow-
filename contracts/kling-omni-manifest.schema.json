@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kling 4.0 Omni non-submitting task manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "provider",
+    "model",
+    "interface",
+    "shot_id",
+    "generation_mode",
+    "method",
+    "endpoint_url",
+    "request_body",
+    "submission_status",
+    "authentication_status",
+    "asset_upload_status",
+    "media_acceptance_status",
+    "evidence_refs",
+    "notes"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "provider": {
+      "const": "Kling"
+    },
+    "model": {
+      "const": "Kling 4.0"
+    },
+    "interface": {
+      "const": "developer_api"
+    },
+    "shot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generation_mode": {
+      "const": "omni_video"
+    },
+    "method": {
+      "const": "POST"
+    },
+    "endpoint_url": {
+      "const": "https://api-singapore.klingai.com/omni-video/kling-4.0"
+    },
+    "request_body": {
+      "type": "object",
+      "required": [
+        "contents",
+        "settings"
+      ],
+      "properties": {
+        "contents": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object"
+          }
+        },
+        "settings": {
+          "type": "object",
+          "required": [
+            "duration",
+            "resolution"
+          ],
+          "properties": {
+            "duration": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 30
+            },
+            "resolution": {
+              "enum": [
+                "720p",
+                "1080p",
+                "4k"
+              ]
+            },
+            "dynamic_range": {
+              "enum": [
+                "sdr",
+                "hdr"
+              ]
+            },
+            "aspect_ratio": {
+              "enum": [
+                "21:9",
+                "16:9",
+                "9:16",
+                "1:1",
+                "4:3",
+                "3:4"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "submission_status": {
+      "const": "NOT_SUBMITTED"
+    },
+    "authentication_status": {
+      "const": "NOT_CONFIGURED"
+    },
+    "asset_upload_status": {
+      "const": "NOT_RUN"
+    },
+    "media_acceptance_status": {
+      "const": "NOT_RUN"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
