@@ -218,6 +218,20 @@ class M06BundleValidatorTests(unittest.TestCase):
             "source_audio_asset": source_audio,
         }
         self.assertEqual(self.run_bundle(**kwargs), [])
+
+        audio_clip = self.edit_timeline["tracks"][1]["clips"][0]
+        audio_decision = self.edl["decisions"][1]
+        audio_clip["timeline_start"] = 1.1
+        audio_decision["timeline_start"] = 1.1
+        errors = self.run_bundle(**kwargs)
+        self.assertTrue(any("audio_event_time" in error and "outside its timeline clip interval" in error for error in errors), errors)
+        audio_clip["timeline_start"] = 0
+        audio_decision["timeline_start"] = 0
+        audio_clip["audio_cue_refs"] = []
+        errors = self.run_bundle(**kwargs)
+        self.assertTrue(any("missing audio_cue_ref" in error for error in errors), errors)
+        audio_clip["audio_cue_refs"] = ["cue-1"]
+
         self.sync_report["results"][0]["event_id"] = "different-visual-event"
         self.assertTrue(any("event_id differs from M05 visual_event_id" in error for error in self.run_bundle(**kwargs)))
         result = self.sync_report["results"][0]
