@@ -2,15 +2,15 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48720881203)  
-**Verified commit:** `0a60adaa2e81f102eec721764a8d3e848df1d783`
+**Latest verified CI run:** [Run #1423](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48721680696)  
+**Verified commit:** `f63562f884f767071417d979efe74a1e683a0bbb`
 
 ## Implemented
 
 ### Workflow foundation
 - Seven canonical skill specifications and seven byte-for-byte synchronized `.agents/skills/` project copies.
 - Versioned module exchange envelope, seven-module catalog, typed artifact outputs, and handoff rules.
-- Executable artifact validator: `tools/validate_artifact.py`.
+- Executable artifact validator: `tools/validate_artifact.py`, with consolidated and reachable M07 test-report, defect, evidence-bundle, and release-decision semantic checks.
 - Executable catalog-driven workflow router: `tools/workflow_engine.py`.
 - Cross-artifact acceptance gates for M01–M07, including story-to-character and story-to-shot reconciliation, exact M04 source artifact/hash binding, M05/M06 producer provenance, and M07 release-candidate binding to the actual supplied M06 edited-video bytes.
 - Domain contracts for shot specs, character/prop state, audio cues, edit timelines, ordered continuity sequences, spatial sequences, and media evidence.
@@ -47,13 +47,13 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48720881203) |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1423](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48721680696) |
 | Module catalog, schemas, typed handoffs, and skill prerequisite declarations | PASS | Run #1420 |
 | Continuity engine, merger, and routing tests | PASS | Run #1420 |
 | Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1420 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48720881203) |
-| Complete unit/artifact suite | PASS — 360 tests | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48720881203) |
-| Integration suite | PASS — 27 tests, including FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48720881203) |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48721680696) |
+| Complete unit/artifact suite | PASS — 365 tests | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48721680696) |
+| Integration suite | PASS — 27 tests, including FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1420](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48721680696) |
 | Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #1420 |
 | Continuity scale test | PASS — synthetic structured-data scale test | Run #1420 |
 
