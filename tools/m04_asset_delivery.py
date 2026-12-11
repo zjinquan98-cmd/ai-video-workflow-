@@ -60,6 +60,12 @@ def verify_remote_asset(preflight: dict[str, Any], url: str) -> dict[str, Any]:
         raise AssetDeliveryError("remote asset URL must be HTTPS and must not contain embedded credentials")
     if parsed.port not in (None, 443) or parsed.fragment:
         raise AssetDeliveryError("remote asset URL must use port 443 and must not contain a fragment")
+    try:
+        ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        pass
+    else:
+        raise AssetDeliveryError("asset URL must use a DNS hostname, not an IP literal")
     host = parsed.hostname.encode("idna").decode("ascii")
     pinned_ip = _resolve_public_address(host)
     resolve_value = f"{host}:443:{'[' + pinned_ip + ']' if ':' in pinned_ip else pinned_ip}"

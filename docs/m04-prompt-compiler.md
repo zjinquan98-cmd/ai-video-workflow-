@@ -123,3 +123,6 @@ python -m tools.m04_asset_delivery \
 The verifier performs a full HTTPS GET, pins the resolved public IP for the request, rejects private/reserved DNS destinations, embedded URL credentials, non-443 ports, redirects and non-200 responses, enforces the preflighted byte length, checks the returned Content-Type, and recomputes SHA-256 over the downloaded bytes. It does not upload files. It does not use proxy environment settings. The CDN must serve the correct MIME type and the complete object without redirects.
 
 A successful report means only that the public URL served byte-for-byte identical content at verification time. It explicitly keeps `provider_acceptance_status=NOT_VERIFIED`; it does not prove Kling has ingested or accepted the asset. The URL can later change or expire, so rerun verification before task submission.
+
+
+Omni asset mappings may include the generated `delivery_report` alongside `preflight_report`. The manifest builder validates the delivery report and binds it to the exact internal asset ID, media kind, request URL, SHA-256, byte length, and MIME type. A URL or hash mismatch blocks manifest construction. If no delivery report is supplied, the asset remains marked `NOT_VERIFIED`; the builder never upgrades an untested URL to verified.

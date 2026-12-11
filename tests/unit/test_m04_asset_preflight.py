@@ -83,6 +83,18 @@ class AssetPreflightTests(unittest.TestCase):
         self.assertEqual(report["provider_acceptance_status"], "NOT_VERIFIED")
         self.assertEqual(validate("kling_asset_delivery", report), [])
 
+    def test_remote_delivery_blocks_content_type_mismatch(self):
+        preflight = self._delivery_preflight()
+        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), \\
+             patch("tools.m04_asset_delivery.subprocess.run") as run:
+            def fake_curl(command, **kwargs):
+                Path(command[command.index("--output") + 1]).write_bytes(b"same source and remote bytes")
+                Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\\r\\ncontent-type: application/octet-stream\\r\\n\\r\\n")
+                return subprocess.CompletedProcess(command, 0, "200", "")
+            run.side_effect = fake_curl
+            with self.assertRaisesRegex(AssetDeliveryError, "Content-Type mismatch"):
+                verify_remote_asset(preflight, "https://cdn.example.test/portrait.jpg")
+
     def test_remote_delivery_blocks_hash_mismatch(self):
         preflight = self._delivery_preflight()
         with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), \\
@@ -94,6 +106,11 @@ class AssetPreflightTests(unittest.TestCase):
             run.side_effect = fake_curl
             with self.assertRaisesRegex(AssetDeliveryError, "SHA-256"):
                 verify_remote_asset(preflight, "https://cdn.example.test/portrait.jpg")
+
+    def test_remote_delivery_blocks_ip_literal_host(self):
+        preflight = self._delivery_preflight()
+        with self.assertRaisesRegex(AssetDeliveryError, "DNS hostname"):
+            verify_remote_asset(preflight, "https://93.184.216.34/portrait.jpg")
 
     def test_remote_delivery_blocks_private_network_destination(self):
         preflight = self._delivery_preflight()
