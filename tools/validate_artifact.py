@@ -45,6 +45,10 @@ SCHEMAS = {
     "lighting_plan": ROOT / "contracts/lighting-plan.schema.json",
     "spatial_continuity_map": ROOT / "contracts/spatial-continuity-map.schema.json",
     "prop_state_ledger": ROOT / "contracts/prop-state-ledger.schema.json",
+    "video_prompt_package": ROOT / "contracts/video-prompt-package.schema.json",
+    "timed_shot_instruction": ROOT / "contracts/timed-shot-instruction.schema.json",
+    "generation_constraints": ROOT / "contracts/generation-constraints.schema.json",
+    "model_compatibility_report": ROOT / "contracts/model-compatibility-report.schema.json",
 }
 
 
@@ -365,6 +369,111 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                         "measured_offset exceeds tolerance from expected_offset "
                         f"({measured} vs {expected}, tolerance {tolerance})"
                     )
+
+    elif schema_name == "video_prompt_package":
+        shots = data.get("shots", [])
+        shot_ids = [item.get("shot_id") for item in shots if isinstance(item, dict)]
+        sequences = [item.get("sequence") for item in shots if isinstance(item, dict)]
+        if len(shot_ids) != len(set(shot_ids)):
+            errors.append("shot_id values must be unique")
+        if len(sequences) != len(set(sequences)) or (sequences and sorted(sequences) != list(range(1, len(sequences) + 1))):
+            errors.append("shot sequence values must be unique and contiguous from 1")
+        target = data.get("target", {})
+        if target.get("model_version_status") == "verified" and not target.get("model_version"):
+            errors.append("verified model_version_status requires an exact model_version")
+        for index, shot in enumerate(shots):
+            if not isinstance(shot, dict):
+                continue
+            prompt = shot.get("canonical_prompt", "")
+            if shot.get("prompt_character_count") is not None and shot["prompt_character_count"] != len(prompt):
+                errors.append(f"shots[{index}].prompt_character_count must equal the canonical_prompt character count")
+            if shot.get("provider_prompt_character_count") is not None and shot["provider_prompt_character_count"] < 1:
+                errors.append(f"shots[{index}].provider_prompt_character_count must be positive")
+
+    elif schema_name == "timed_shot_instruction":
+        shots = data.get("shots", [])
+        shot_ids = [item.get("shot_id") for item in shots if isinstance(item, dict)]
+        sequences = [item.get("sequence") for item in shots if isinstance(item, dict)]
+        if len(shot_ids) != len(set(shot_ids)):
+            errors.append("shot_id values must be unique")
+        if len(sequences) != len(set(sequences)) or (sequences and sorted(sequences) != list(range(1, len(sequences) + 1))):
+            errors.append("shot sequence values must be unique and contiguous from 1")
+        previous_end = 0.0
+        for shot_index, shot in enumerate(shots):
+            if not isinstance(shot, dict):
+                continue
+            start, end = shot.get("start"), shot.get("end")
+            prefix = f"shots[{shot_index}]"
+            if isinstance(start, (int, float)) and isinstance(end, (int, float)):
+                if end <= start:
+                    errors.append(f"{prefix}.end must be greater than start")
+                if end > data.get("total_duration", end):
+                    errors.append(f"{prefix} exceeds total_duration")
+                if start < previous_end:
+                    errors.append(f"{prefix} overlaps or precedes the previous shot")
+                previous_end = max(previous_end, end)
+            phase_ids = [p.get("phase_id") for p in shot.get("action_phases", []) if isinstance(p, dict)]
+            if len(phase_ids) != len(set(phase_ids)):
+                errors.append(f"{prefix} phase_id values must be unique")
+            phase_end = start if isinstance(start, (int, float)) else 0.0
+            for phase_index, phase in enumerate(shot.get("action_phases", [])):
+                if not isinstance(phase, dict):
+                    continue
+                pstart, pend = phase.get("start"), phase.get("end")
+                if isinstance(pstart, (int, float)) and isinstance(pend, (int, float)):
+                    if pend <= pstart or pstart < start or pend > end:
+                        errors.append(f"{prefix}.action_phases[{phase_index}] must have a positive interval inside its shot")
+                    if pstart < phase_end:
+                        errors.append(f"{prefix}.action_phases[{phase_index}] overlaps or precedes the previous phase")
+                    phase_end = max(phase_end, pend)
+            camera = shot.get("camera_timing", {})
+            if isinstance(camera, dict):
+                cstart, cend = camera.get("start"), camera.get("end")
+                if isinstance(cstart, (int, float)) and isinstance(cend, (int, float)):
+                    if cend <= cstart or cstart < start or cend > end:
+                        errors.append(f"{prefix}.camera_timing must have a positive interval inside its shot")
+
+    elif schema_name == "generation_constraints":
+        constraints = data.get("constraints", [])
+        ids = [item.get("constraint_id") for item in constraints if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("constraint_id values must be unique")
+        known_shots = set(data.get("shot_ids", []))
+        for index, item in enumerate(constraints):
+            if not isinstance(item, dict):
+                continue
+            unknown = sorted(set(item.get("applies_to_shot_ids", [])) - known_shots)
+            if unknown:
+                errors.append(f"constraints[{index}] references undeclared shot IDs: {', '.join(unknown)}")
+            if item.get("severity") == "hard" and item.get("failure_behavior") == "allow_with_warning":
+                errors.append(f"constraints[{index}] hard constraints cannot use allow_with_warning")
+            if item.get("failure_behavior") == "fallback_route" and not item.get("fallback_instruction"):
+                errors.append(f"constraints[{index}] fallback_route requires fallback_instruction")
+
+    elif schema_name == "model_compatibility_report":
+        requirements = data.get("requirements", [])
+        ids = [item.get("requirement_id") for item in requirements if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("requirement_id values must be unique")
+        by_id = {item.get("requirement_id"): item for item in requirements if isinstance(item, dict)}
+        for index, item in enumerate(requirements):
+            if not isinstance(item, dict):
+                continue
+            status = item.get("status")
+            if status == "SUPPORTED" and (item.get("evidence_status") != "verified" or not item.get("evidence_refs")):
+                errors.append(f"requirements[{index}] SUPPORTED requires verified evidence_refs")
+            if status == "CONDITIONAL" and not item.get("conditions"):
+                errors.append(f"requirements[{index}] CONDITIONAL requires explicit conditions")
+            if item.get("criticality") == "required" and status == "UNSUPPORTED":
+                errors.append(f"required capability {item.get('requirement_id')!r} is unsupported")
+        required = [item for item in requirements if isinstance(item, dict) and item.get("criticality") == "required"]
+        if data.get("overall_status") == "READY":
+            if any(item.get("status") != "SUPPORTED" or item.get("evidence_status") != "verified" for item in required):
+                errors.append("overall_status READY requires every required capability to be verified SUPPORTED")
+            if any(item.get("status") == "CONDITIONAL" for item in requirements if isinstance(item, dict)):
+                errors.append("overall_status READY cannot contain unresolved CONDITIONAL capabilities")
+        if data.get("overall_status") == "UNKNOWN" and any(item.get("status") == "UNSUPPORTED" and item.get("criticality") == "required" for item in required):
+            errors.append("overall_status UNKNOWN cannot mask an explicitly unsupported required capability; use BLOCKED")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
