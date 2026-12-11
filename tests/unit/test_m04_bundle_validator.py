@@ -275,6 +275,23 @@ class M04BundleValidatorTests(unittest.TestCase):
         self.assertIn("连续性与状态", prompt)
         self.assertNotIn("主体、场景与核心事件", prompt)
 
+    def test_compiler_does_not_inherit_kling_4_profile_for_flash(self):
+        self._set_compiler_route("Kling", "kling-4.0-flash", "Kling 4.0 Flash")
+        with self.assertRaisesRegex(ValueError, "no evidence-scoped prompt profile"):
+            compile_m04_prompts(
+                self.package, self.timed, self.constraints, self.compatibility
+            )
+
+    def test_compiler_blocks_unverified_seedance_web_host(self):
+        self._set_compiler_route("Unknown Host", "seedance-2-5", "Seedance 2.5")
+        self.package["target"]["interface"] = "web_app"
+        self.constraints["target_route"]["interface"] = "web_app"
+        self.compatibility["target_route"]["interface"] = "web_app"
+        with self.assertRaisesRegex(ValueError, "Dreamina/ByteDance host"):
+            compile_m04_prompts(
+                self.package, self.timed, self.constraints, self.compatibility
+            )
+
     def test_compiler_blocks_unrecognized_provider_route(self):
         with self.assertRaisesRegex(ValueError, "no evidence-scoped prompt profile"):
             compile_m04_prompts(
