@@ -114,3 +114,31 @@ This correction is verified against the materialized archive and local package a
 
 
 The downloadable archive was rebuilt once more after the packaging audit and now includes `audit/integrity-audit.txt` plus ten contact sheets. The current ZIP contains 265 files (282 ZIP members including directory entries): 209 extracted frame images, 10 contact sheets, 10 frame plans, 10 manifests, 9 A/V QC reports, 8 canonical preflight records, two blocked screening records, summaries, README and audit note. ZIP SHA-256: `2d7d7216e31b60cb66fdac0a56814dae837d28235fda1478cf2181a0cdd2f621`.
+
+
+## AI-assisted dense-frame continuity re-review (not formal visual approval)
+
+A second pass inspected the extracted contact sheets for IN-004, IN-006 and IN-008. These observations refine earlier sparse-sampling notes; they are preliminary visual observations only, not reviewer-authored acceptance.
+
+### IN-004 — railway pass / repeated entrance
+
+The 0.5-second sample sequence shows a train entering and passing through the frame, clearing the frame, then a visually similar train entering again later in the same 15-second clip. This is a genuine repeated-pass pattern in the sampled sequence, not merely a single train remaining continuously visible. It is not automatically a defect: the intended edit/story may call for two separate passes or a loop. Until intent is documented, classify as `REVIEW_REQUIRED` for temporal/story continuity, not as a proven physical-continuity failure.
+
+### IN-006 — rainy bus stop (correction to preliminary concern)
+
+The denser 0.5-second sequence refines the earlier concern that the bus door might be open while the vehicle is still moving. The samples show the bus approaching, then holding a stable position with the door open for a boarding opportunity, and subsequently departing. The sampled evidence does **not** establish that the door is open during motion. The man remains at the stop rather than boarding; this may be an intentional narrative beat. Therefore withdraw the earlier implied door/motion defect. Keep only a story-intent question: is the man's decision not to board intentional and legible?
+
+### IN-008 — 60-second family narrative structure
+
+The 1-second samples support a coherent broad event chain:
+1. A young woman walks along a dim street carrying a box/package and enters a building/shop.
+2. The sequence moves indoors; she interacts with the package and proceeds into a family home.
+3. She encounters an older woman; they share a close greeting/embrace.
+4. The two prepare/approach a birthday cake and share a celebratory moment.
+5. The ending shows them together with the cake and family setting.
+
+The broad emotional arc is legible in the sampled frames. However, this does not establish stable character identity across every cut, prop/package continuity, dialogue intelligibility, lip-sync, exact scene chronology, or audio-event synchronization. Those remain unverified. Because the source is 60 seconds and exceeds the Kling 30-second intake limit, any segmentation must follow the actual narrative cut/event boundaries; no arbitrary 30+30 split is approved.
+
+### Review status
+
+These notes are AI-assisted triage only. They do not satisfy the repository's reviewer-authored eight-category visual-review requirement and must not be cited as human approval or a PASS release gate.
