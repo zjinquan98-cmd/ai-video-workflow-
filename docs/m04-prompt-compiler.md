@@ -36,6 +36,28 @@ A package's `reference_asset_ids` are internal IDs, not provider-facing referenc
 
 No token, role, or reference purpose is inferred from an ID. The compiler blocks if a referenced asset has no complete mapping. For Kling consumer UI, use the actual upload-order token shown by the UI; for Kling API, use the custom ID used in the request; for Seedance, use the exact asset token/numbering supported by the selected host.
 
+## Audio event handoff
+
+Timed-shot instructions may reference audio events by stable IDs in `audio_event_refs`. These IDs are not descriptive audio instructions. If any are present, pass an `--audio-event-map` JSON object keyed by the exact IDs. Each mapped event requires `kind`, `timing`, and `description`; optional fields are `speaker_id`, `dialogue_text`, `spatial_position`, and `mix_notes`. Missing mappings or incomplete required fields block compilation. This prevents the compiler from inventing dialogue, sound effects, or synchronization.
+
+Example:
+
+```json
+{
+  "dialogue-01": {
+    "kind": "dialogue",
+    "timing": "2.0–3.5 seconds",
+    "description": "Quiet spoken line synchronized to the character's mouth movement",
+    "speaker_id": "character-01",
+    "dialogue_text": "我回来了。",
+    "spatial_position": "foreground, camera-left",
+    "mix_notes": "Keep dialogue intelligible; duck room tone slightly."
+  }
+}
+```
+
+Audio text is preserved as a prompt instruction only. It is not a voice-generation call or a verified lip-sync result.
+
 ## Usage
 
 ```bash
@@ -48,7 +70,7 @@ python -m tools.m04_prompt_compiler \
   --output build/compiled-video-prompt-package.json
 ```
 
-Omit `--asset-role-map` only when no shot contains reference asset IDs.
+Omit `--asset-role-map` only when no shot contains reference asset IDs. Omit `--audio-event-map` only when no timed shot references audio events.
 
 The output retains the canonical prompt, adds a provider_prompt and exact Unicode code-point count to every shot, updates adapter_version, and records compiler profile/version plus `provider_submission=NOT_RUN` and `media_acceptance=NOT_RUN`.
 
