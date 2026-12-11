@@ -8,7 +8,7 @@ The system is designed for:
 
 - Original cinematic short films
 - AI-generated short dramas
-- Seedance video production
+- Seedance and Kling video production
 - Multi-shot narrative video generation
 - Audio-visual synchronized production
 - Automated quality assurance

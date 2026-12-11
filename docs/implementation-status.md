@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1425](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48722337515)  
-**Verified commit:** `e00033db5e791fc94baaf2333b108cd410c13313`
+**Latest verified CI run:** [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439)  
+**Verified commit:** `ceb1e2deb35b4ccebe94fb54ac3615767d9b8151`
 
 ## Implemented
 
@@ -30,6 +30,11 @@
 - `tools/release_gate.py` aggregates structured continuity, visual review, measured A/V onset, technical QC, and source-media identity. It produces PASS only when every required check passes and returns REVIEW_REQUIRED for unresolved technical QC intervals. It requires matching source-video SHA-256 across frame, sync, and QC evidence, and verifies the visual review references the exact frame manifest. It also independently reruns the visual-review validator against the original reviewer-authored input, re-hashes the extracted frames, and reconciles reviewer identity, input hash, frame-manifest hash, sample counts, all eight category totals, overall status, and failed-assessment details with the submitted report.
 - M07 catalog outputs include `media_frame_evidence`, `visual_review_report`, `media_sync_report`, `media_technical_qc_report`, and `release_gate_report`.
 
+### Model-specific prompt adaptation
+- Seedance model adapter and prompt regression pack separate universal creative intent from model-specific task modes.
+- Kling 4.0 / Kling 4.0 Flash adapter and eight-case prompt regression pack document official route capabilities, Omni Reference vs Keyframes, reference budgets, Flash constraints, and the current video-extension release boundary.
+- These are documentation-backed prompt specifications only. Live account UI checks and Kling/Seedance generation tests remain NOT RUN.
+
 ### Evidence contracts
 - Frame plans and manifests: `contracts/frame-sample-plan.schema.json`, `contracts/media-frame-evidence.schema.json`.
 - Human visual review: `contracts/visual-review-input.schema.json`, `contracts/visual-review-report.schema.json`.
@@ -47,15 +52,15 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1425](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48722337515) |
-| Module catalog, schemas, typed handoffs, and skill prerequisite declarations | PASS | Run #1425 |
-| Continuity engine, merger, and routing tests | PASS | Run #1425 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1425 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1425](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48722337515) |
-| Complete unit/artifact suite | PASS — 365 tests | [Run #1425](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48722337515) |
-| Integration suite | PASS — 27 tests, including FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1425](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48722337515) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #1425 |
-| Continuity scale test | PASS — synthetic structured-data scale test | Run #1425 |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
+| Module catalog, schemas, typed handoffs, and skill prerequisite declarations | PASS | Run #1428 |
+| Continuity engine, merger, and routing tests | PASS | Run #1428 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1428 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
+| Complete unit/artifact suite | PASS — 367 tests | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
+| Integration suite | PASS — 27 tests, including FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #1428 |
+| Continuity scale test | PASS — synthetic structured-data scale test | Run #1428 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. INT-001–INT-007 use schema-valid fixture payloads written to disk and exercise real router/validator code, but do not execute the AI creative skills. The continuity scale test uses synthetic structured JSON.
 
@@ -73,6 +78,8 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 | Capability | Status |
 |---|---|
 | Runtime discovery and invocation of skills in an actual Codex project | NOT RUN |
+| Live Kling 4.0 / 4.0 Flash account verification and generated-media regression | NOT RUN |
+| Live Seedance generated-media regression | NOT RUN |
 | AI/model-backed execution of the seven creative modules | NOT IMPLEMENTED |
 | Automatic retrieval and persistence of live M02/M03/model outputs | NOT IMPLEMENTED |
 | Fixture-backed module handoff contract integration | PASS — INT-001 through INT-007 |
