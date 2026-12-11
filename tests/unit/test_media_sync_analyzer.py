@@ -252,10 +252,10 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         marker_payload = {"project_id": "p1", "video_asset_id": "v1", "markers": [marker]}
         with self.assertRaisesRegex(ValueError, "project_id"):
             validate_marker_cue_sheet(marker_payload, dict(self._audio_cue_sheet(), project_id="other"))
+        unrelated_cue_sheet = self._audio_cue_sheet()
+        unrelated_cue_sheet["cues"][0]["cue_id"] = "UNRELATED-CUE"
         with self.assertRaisesRegex(ValueError, "unknown audio cue_id"):
-            validate_marker_cue_sheet(marker_payload, {
-                "project_id": "p1", "cue_sheet_id": "cs01", "version": "1.0.0", "cues": []
-            })
+            validate_marker_cue_sheet(marker_payload, unrelated_cue_sheet)
         bad_event = self._audio_cue_sheet()
         bad_event["cues"][0]["visual_event_id"] = "VIS-OTHER"
         with self.assertRaisesRegex(ValueError, "visual_event_id"):
