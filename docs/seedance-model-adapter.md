@@ -144,7 +144,26 @@ If the user requests silent video, explicitly state the intended audio behavior 
 
 ## 8. Model-version and interface safeguards
 
-Before using model-specific limits or parameters:
+### 8.1 BytePlus ModelArk Seedance 2.5 route-specific constraints
+
+The official BytePlus ModelArk documentation updated 2026-12-10 adds constraints that must not be generalized to every Seedance host or consumer app:
+
+- **Real-person face references:** Seedance 2.5 series on ModelArk does not support directly uploading reference images or reference videos containing real human faces. Do not promise identity locking from those assets on this route. The documentation points to separate portrait-video solutions; verify their availability and rules before suggesting them.
+- **Omni-reference quotas:** ModelArk documents up to 30 reference images, 10 reference videos, and 10 audio clips for Seedance 2.5; Seedance 2.5 Flash is limited to 10 images, 5 videos, and 5 audio clips. These are API-route limits, not guaranteed consumer-app limits.
+- **Video inputs:** non-editing reference videos are 2–30 seconds each; editing videos are 4–30 seconds each; total input-video duration is capped at 30 seconds.
+- **Audio inputs:** WAV/MP3, 2–30 seconds per clip, total duration no greater than 30 seconds; up to 10 clips on 2.5 and 5 on Flash.
+- **First-frame / first-and-last-frame tasks:** set the ratio to adaptive on the API route. The output aspect ratio follows the first frame; mismatched first/last aspect ratios can stretch the last frame.
+- **Video editing:** the API route requires an editing intent and a reference video; use adaptive ratio and duration `-1`. The reference video must be 4–30 seconds.
+- **Video extension:** use adaptive ratio and an explicit continuation/extend intent with a reference video. Do not assume extension behaves like ordinary semantic reference-to-video.
+- **Draft mode:** supported on Seedance 2.5, not Seedance 2.5 Flash. It creates a 480p preview before a final render. The final-render task must use the same model; resolution is required and must be 1080p or 4K. The draft task ID expires after 14 days for tasks created on or after 2026-10-28 10:00 UTC+8 (older draft IDs retain the seven-day validity period).
+
+These constraints are specific to BytePlus ModelArk documentation. Before applying them to Dreamina or another host's consumer UI, inspect that interface and use its own visible controls. A prompt cannot override an input restriction or a route-level parameter lock.
+
+Official documentation:
+- BytePlus ModelArk Seedance 2.5 series tutorial: https://docs.byteplus.com/en/docs/modelark/seedance-2-5
+- BytePlus ModelArk Seedance 2.5 prompt guide: https://docs.byteplus.com/en/docs/modelark/seedance-2-5-prompt-guide
+
+Before using any other model-specific limits or parameters:
 1. Identify the exact model/version from the user's interface or supplied documentation.
 2. Distinguish the Seedance model from the hosting platform's wrapper and UI.
 3. Verify duration, aspect ratio, resolution, reference asset limits, audio options, and generation mode against current documentation for that exact version.
