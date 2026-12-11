@@ -58,6 +58,7 @@ SCHEMAS = {
     "kling_asset_preflight": ROOT / "contracts/kling-asset-preflight.schema.json",
     "kling_asset_delivery": ROOT / "contracts/kling-asset-delivery.schema.json",
     "kling_submission_gate": ROOT / "contracts/kling-submission-gate.schema.json",
+    "kling_task_submission": ROOT / "contracts/kling-task-submission.schema.json",
     "kling_task_result": ROOT / "contracts/kling-task-result.schema.json",
     "kling_video_download": ROOT / "contracts/kling-video-download.schema.json",
     "kling_video_acceptance_bundle": ROOT / "contracts/kling-video-acceptance-bundle.schema.json",

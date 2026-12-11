@@ -207,3 +207,12 @@ python -m tools.m04_submission_gate \
 ```
 
 When a verified runtime evidence JSON is available, pass it with `--runtime-evidence`. The evidence file should contain `authentication_status: VERIFIED` and at least one HTTPS `evidence_refs` entry. For Omni, it must additionally state `asset_upload_status: NOT_REQUIRED` or `VERIFIED`; the manifest itself must already have `asset_delivery_status=VERIFIED_CONTENT_MATCH` or `NOT_APPLICABLE`. A READY result is still only permission to request explicit user authorization, not permission for this tool to submit.
+
+
+## Explicit Kling task submission (not executed by CI)
+
+The optional `tools.m04_submit_task` client uses the current Kling API-Key authentication method (`KLING_API_KEY`, Bearer header), not the legacy AccessKey/SecretKey JWT flow. It accepts only the allowlisted Singapore API host and the exact Kling 4.0 text-to-video, image-to-video, or Omni endpoint matching the manifest type. It requires a schema-valid readiness report whose canonical manifest SHA-256 exactly matches the submitted manifest, plus both explicit flags `--confirm-submit` and `--acknowledge-billing`.
+
+The client performs one POST only, disables redirects, uses TLS verification, limits the response to 1 MiB, never retries, and never logs or stores the API key. A successful HTTP/API response must contain `code=0` and an actual `data.id` to be recorded as ACCEPTED. A timeout, lost connection, malformed response, or server-side 5xx is UNKNOWN; it must be reconciled before any retry because the task may have been created. The report never claims final credit deduction; billing status remains UNKNOWN until independently queried. The CLI is intentionally not invoked in CI and no live task is created by automated tests.
+
+Official references: Kling API-Key authentication at https://kling.ai/document-api/apiReference/commonInfo and Kling 4.0 task creation at https://kling.ai/document-api/api/video/4-0/text-to-video or https://kling.ai/document-api/api/video/4-0.

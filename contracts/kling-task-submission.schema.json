@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kling task creation submission evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "submission_version",
+    "provider",
+    "endpoint_url",
+    "manifest_type",
+    "manifest_sha256",
+    "request_body_sha256",
+    "submitted_at_utc",
+    "http_status",
+    "api_code",
+    "request_id",
+    "task_id",
+    "task_status",
+    "submission_status",
+    "credits_spent_status",
+    "response_body_sha256",
+    "submission_attempted",
+    "error_message",
+    "acceptance_boundary"
+  ],
+  "properties": {
+    "submission_version": {
+      "const": "1.0.0"
+    },
+    "provider": {
+      "const": "Kling"
+    },
+    "endpoint_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "manifest_type": {
+      "enum": [
+        "kling_task_manifest",
+        "kling_omni_manifest"
+      ]
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_body_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "submitted_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "http_status": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 100,
+      "maximum": 599
+    },
+    "api_code": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "submitted",
+        "processing",
+        "succeeded",
+        "failed",
+        null
+      ]
+    },
+    "submission_status": {
+      "enum": [
+        "ACCEPTED",
+        "REJECTED",
+        "UNKNOWN"
+      ]
+    },
+    "credits_spent_status": {
+      "enum": [
+        "UNKNOWN",
+        "NOT_CONFIRMED"
+      ]
+    },
+    "response_body_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "submission_attempted": {
+      "const": true
+    },
+    "error_message": {
+      "type": "string"
+    },
+    "acceptance_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "submission_status": {
+            "const": "ACCEPTED"
+          }
+        },
+        "required": [
+          "submission_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "http_status": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 299
+          },
+          "api_code": {
+            "const": 0
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "response_body_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "submission_status": {
+            "const": "REJECTED"
+          }
+        },
+        "required": [
+          "submission_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "credits_spent_status": {
+            "const": "NOT_CONFIRMED"
+          }
+        }
+      }
+    }
+  ]
+}
