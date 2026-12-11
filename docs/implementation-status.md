@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1441](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48726093003)  
-**Verified commit:** `073ce6437160314a0c152bb8c1eacba1b0d9b2c4`
+**Latest verified CI run:** [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244)  
+**Verified commit:** `2596665740b49de7c632051ba04a2094a57ba856`
 
 ## Implemented
 
@@ -23,7 +23,7 @@
 ### Actual media evidence and inspection
 - `tools/media_hash.py` provides streaming SHA-256 identity for source media.
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
-- `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN. A category may be marked NOT APPLICABLE only with a nonblank rationale; this status is neutral, and an all-N/A review is BLOCKED rather than a vacuous PASS.
+- `model_compatibility_report` now derives one exact readiness status from required capability evidence: verified unsupported requirements block; unknown or unverified required capabilities remain UNKNOWN; conditional requirements need intent-preserving adaptations; adaptations must reference declared requirements.\n- `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN. A category may be marked NOT APPLICABLE only with a nonblank rationale; this status is neutral, and an all-N/A review is BLOCKED rather than a vacuous PASS.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
 - `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to extract the actual audio track, measures sustained RMS onset, and computes signed audio-minus-reviewer-visual-event offsets against declared tolerance. Reports include the source video's SHA-256.
 - `tools/media_qc_analyzer.py` runs FFmpeg blackdetect, freezedetect, silencedetect, and volumedetect on actual media; reports are bound to project ID, asset ID, and source-video SHA-256. Detected intervals produce REVIEW_REQUIRED rather than automatic defects because black, freeze, and silence may be intentional.
@@ -57,15 +57,15 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1441](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48726093003) |
-| Module catalog, schemas, typed handoffs, skill prerequisite declarations, and model-adapter evidence guard tests | PASS | Run #1441 |
-| Continuity engine, merger, and routing tests | PASS | Run #1441 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1441 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1441](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48726093003) |
-| Complete unit/artifact suite | PASS — 379 tests | [Run #1441](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48726093003) |
-| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1441](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48726093003) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1441 |
-| Continuity scale test | PASS — synthetic structured-data scale test | Run #1441 |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | Run #1448 |
+| Continuity engine, merger, and routing tests | PASS | Run #1448 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1448 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Complete unit/artifact suite | PASS — 383 tests | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1448 |
+| Continuity scale test | PASS — synthetic structured-data scale test | Run #1448 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. INT-001–INT-007 use schema-valid fixture payloads written to disk and exercise real router/validator code, but do not execute the AI creative skills. The continuity scale test uses synthetic structured JSON.
 
