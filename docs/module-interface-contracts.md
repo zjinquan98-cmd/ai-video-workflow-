@@ -67,15 +67,15 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 | M03 Cinematography | M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map |
 | M01 Story | M05 Audio | dialogue_script, narrative_constraints |
 | M02 Character | M05 Audio | voice_identity_spec |
-| M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints |
+| M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints, model_compatibility_report |
 | M05 Audio | M04 Video Prompt | audio_cue_sheet (conditional: native audio prompt revision only) |
-| M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction |
+| M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction, generation_constraints, cross_shot_continuity_sequence |
 | M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
 | M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
 | M01 Story | M07 Validation | narrative_outline, scene_breakdown, causal_chain |
 | M02 Character | M07 Validation | character_bible, character_continuity_sheet, prop_state_ledger |
 | M03 Cinematography | M07 Validation | shot_list, camera_plan, spatial_continuity_map |
-| M04 Video Prompt | M07 Validation | video_prompt_package, timed_shot_instruction, generation_constraints |
+| M04 Video Prompt | M07 Validation | video_prompt_package, timed_shot_instruction, generation_constraints, model_compatibility_report, cross_shot_continuity_sequence |
 | M05 Audio | M07 Validation | audio_cue_sheet, sync_reference_set, audio_mix_spec |
 
 M07 receives a typed evidence handoff from every production module, in addition to test cases, source assets, execution logs, and supporting evidence. The validation module must preserve provenance rather than flattening away source versions.
@@ -115,6 +115,10 @@ The following high-risk payloads now have dedicated JSON Schemas and are registe
 | Character and prop continuity | `contracts/character-continuity.schema.json` | Stable character/state IDs, appearance revision, costume, accessories, prop ownership/state, physical condition, action |
 | Audio cue and synchronization event | `contracts/audio-cue.schema.json` | Cue identity/type, explicit timebase, cue boundaries, synchronization convention, tolerance, measurement evidence fields |
 | Edit timeline and delivery sequence | `contracts/edit-timeline.schema.json` | Timeline identity/version, explicit timebase, track and clip identity, source/timeline ranges, sync references, delivery metadata |
+| M04 prompt package | `contracts/video-prompt-package.schema.json` | Universal intent, exact model/interface route, generation mode, canonical per-shot prompts, source hashes, and compatibility report reference |
+| M04 timed shot instructions | `contracts/timed-shot-instruction.schema.json` | Explicit timebase, frame-rate requirement, ordered shot/action intervals, resulting states, and camera timing |
+| M04 generation constraints | `contracts/generation-constraints.schema.json` | Shot-scoped hard/soft requirements, enforcement, fallback, and failure behavior |
+| M04 model compatibility | `contracts/model-compatibility-report.schema.json` | Exact provider/model/interface/version, per-capability evidence, UNKNOWN/CONDITIONAL handling, and route readiness |
 
 Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
 
@@ -181,3 +185,8 @@ python -m tools.workflow_engine check-readiness \
 ```
 
 A PASS with `--verify-content` means all referenced payloads passed the checks available for their registered schema coverage. It does not establish that free-form story/prompt content is creatively sound, that external references are authentic, or that generated audio/video is visually or acoustically correct.
+
+
+### M04 capability and prompt acceptance
+
+M04 emits four typed payloads: `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, and `model_compatibility_report`. The compatibility report is scoped to the exact provider/model/interface/version. `SUPPORTED` requires verified evidence references; `UNKNOWN` is never promoted to support by inference. A READY route requires every required capability to be verified SUPPORTED. Timecoded instructions declare seconds or frames; frame timebases require frame rate. Shot/action/camera intervals are checked for ordering and containment. Hard constraints cannot be warning-only. These are contract and lint checks, not proof that a provider obeys a prompt or that rendered media passes review.
