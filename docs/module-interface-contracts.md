@@ -213,6 +213,12 @@ When `check-readiness --verify-content` receives an M01 producer envelope, the w
 When `check-readiness --verify-content` receives an M02 producer envelope, the workflow engine validates all five registered payload schemas and automatically executes this M02 cross-artifact gate. Missing payloads or broken identity/prop/continuity references fail readiness.
 
 
+
+### M02 story-to-character consistency
+
+M02 content acceptance includes the M01 `character_motivation_map`, `scene_breakdown`, and `narrative_constraints` input artifacts. The character bible must cover exactly the story's declared character IDs, and every character-continuity state must reference a scene declared by M01. The inputs are schema-validated and project IDs must agree before the M02 bundle can pass.
+
+
 ### M03 cinematography bundle acceptance
 
 `tools.m03_bundle_validator` joins the shot-spec collection, camera plan, lighting plan, spatial continuity map, and shot-spatial sequence. It checks project identity, exact shot order, scene coverage, lighting coverage, spatial-zone references, camera-axis/side agreement, and blocking-subject presence. It validates authored plans only; it does not inspect rendered video.
