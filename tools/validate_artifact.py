@@ -23,6 +23,8 @@ SCHEMAS = {
     "continuity_sequence": ROOT / "contracts/continuity-sequence.schema.json",
     "shot_spatial_sequence": ROOT / "contracts/shot-spatial-sequence.schema.json",
     "audio_cue": ROOT / "contracts/audio-cue.schema.json",
+    "audio_cue_sheet": ROOT / "contracts/audio-cue-sheet.schema.json",
+    "sync_reference_set": ROOT / "contracts/sync-reference-set.schema.json",
     "edit_timeline": ROOT / "contracts/edit-timeline.schema.json",
     "sync_marker_set": ROOT / "contracts/sync-marker-set.schema.json",
     "media_sync_report": ROOT / "contracts/media-sync-report.schema.json",
@@ -956,6 +958,32 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"results[{index}] PASS requires deviation_from_expected_ms")
                 elif abs(item["deviation_from_expected_ms"]) > item.get("tolerance_ms", -1):
                     errors.append(f"results[{index}] PASS exceeds its declared tolerance")
+
+    elif schema_name == "audio_cue_sheet":
+        cues = data.get("cues", [])
+        cue_ids = [item.get("cue_id") for item in cues if isinstance(item, dict)]
+        if len(cue_ids) != len(set(cue_ids)):
+            errors.append("cue_id values must be unique within an audio cue sheet")
+        for index, cue in enumerate(cues):
+            if not isinstance(cue, dict):
+                continue
+            if cue.get("end_time", 0) <= cue.get("start_time", 0):
+                errors.append(f"cues[{index}] end_time must be greater than start_time")
+            if cue.get("timebase", {}).get("unit") == "frames":
+                rate = cue.get("timebase", {}).get("frame_rate_fps")
+                if not rate:
+                    errors.append(f"cues[{index}] frame timebase requires frame_rate_fps")
+                elif int(cue.get("start_time", 0)) != cue.get("start_time") or int(cue.get("end_time", 0)) != cue.get("end_time"):
+                    errors.append(f"cues[{index}] frame boundaries must be integers")
+
+    elif schema_name == "sync_reference_set":
+        markers = data.get("markers", [])
+        event_ids = [item.get("event_id") for item in markers if isinstance(item, dict)]
+        cue_ids = [item.get("cue_id") for item in markers if isinstance(item, dict)]
+        if len(event_ids) != len(set(event_ids)):
+            errors.append("event_id values must be unique within a sync reference set")
+        if len(cue_ids) != len(set(cue_ids)):
+            errors.append("each cue_id may have only one primary sync marker")
 
     elif schema_name == "edit_timeline":
         tracks = data.get("tracks", [])
