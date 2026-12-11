@@ -487,3 +487,33 @@ A second local FFmpeg pass measured 65 independent 1-second windows (5 for IN-00
 - The densest low-level region remains around 20–30 s, with another around 38–45 s, consistent with the broader 5-second scan. Isolated low windows also occur elsewhere, so the clip should not be characterized as having only two quiet sections.
 
 These measurements do not distinguish intentional pauses, ambience, transient sounds, or under-recorded dialogue. No voice activity detection, speech/music separation, listening, or human review was performed. Scene-aware listening remains required before any mix decision.
+
+
+## IN-008 source-verified scene-cut and aligned-audio analysis
+
+Unlike the earlier sample-supported boundary hypothesis, this pass had the original source MP4 available locally. Its SHA-256 was recomputed as `7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c`, matching the recorded source hash. FFmpeg scene detection (`select='gt(scene,0.25)'` plus `showinfo`) identified candidate transitions at 10.000, 20.000, 27.566667, 30.000, 40.000 and 50.000 seconds.
+
+The additional 27.566667-second candidate is important: the earlier coarse 10-second scan did not identify it. These are algorithmic scene-change candidates, not manually approved edit boundaries.
+
+Audio was then measured in intervals aligned to those candidate boundaries:
+
+| Candidate scene interval | Integrated loudness | LRA |
+|---|---:|---:|
+| 0–10 s | -31.5 LUFS | 10.4 LU |
+| 10–20 s | -35.5 LUFS | 5.5 LU |
+| 20–27.566667 s | -43.4 LUFS | 3.8 LU |
+| 27.566667–30 s | -27.3 LUFS | 0.0 LU |
+| 30–40 s | -23.7 LUFS | 9.7 LU |
+| 40–50 s | -23.6 LUFS | 17.4 LU |
+| 50–60 s | -21.5 LUFS | 9.0 LU |
+
+### Interpretation
+
+- The strongest scene-aligned low-level interval is **20–27.566667 s (-43.4 LUFS)**. This matches the earlier 20–25 s one-second-window trough and is now localized to a source-verified scene interval.
+- The 10–20 s scene is also relatively quiet (-35.5 LUFS).
+- A sharp level increase occurs after the 27.566667 s candidate transition: the 27.566667–30 s segment measures -27.3 LUFS, followed by approximately -23.7 LUFS for 30–50 s and -21.5 LUFS for 50–60 s.
+- The 40–50 s scene has a wide LRA of 17.4 LU. This is a dynamic-variation flag, not evidence that the whole scene is quiet; its integrated loudness is -23.6 LUFS. The earlier 40–45 s low 5-second window may reflect an internal quiet passage followed by louder content in the same scene.
+
+The 27.566667–30 s interval is only about 2.43 seconds, so its integrated loudness and LRA are less stable than longer programme segments. No dialogue/music separation, listening, speech intelligibility review, or subjective mix approval was performed. No normalization or delivery loudness compliance is claimed. The cut candidates require visual/editorial confirmation before being treated as authoritative edit boundaries.
+
+Structured results are stored under `scene_aligned_audio_analysis` in `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
