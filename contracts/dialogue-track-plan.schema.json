@@ -93,7 +93,8 @@
           "track_type",
           "speaker_id",
           "voice_id",
-          "lines"
+          "lines",
+          "voice_profile_ref"
         ],
         "properties": {
           "track_id": {
