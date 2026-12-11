@@ -113,6 +113,39 @@ class M04ArtifactValidationTests(unittest.TestCase):
         self.assertTrue(any("undeclared shot IDs" in error for error in errors))
         self.assertTrue(any("hard constraints cannot use allow_with_warning" in error for error in errors))
 
+    def test_verified_supported_required_capabilities_can_be_ready(self):
+        data = {
+            "project_id": "p", "report_id": "r9",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "verified", "model_version": "4.0"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "text-video", "capability": "text_to_video",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"]
+            }],
+            "overall_status": "READY"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
+    def test_required_conditional_with_intent_preserving_adaptation_can_be_ready(self):
+        data = {
+            "project_id": "p", "report_id": "r10",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "verified", "model_version": "4.0"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "camera-path", "capability": "camera_control",
+                "status": "CONDITIONAL", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs"],
+                "conditions": "Only one camera move per shot."
+            }],
+            "adaptations": [{
+                "requirement_id": "camera-path", "decision": "simplify",
+                "preserves_intent": True, "notes": "Use one dominant tracking move."
+            }],
+            "overall_status": "READY_WITH_ADAPTATIONS"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
     def test_compatibility_report_never_calls_unverified_capability_supported(self):
         data = {
             "project_id": "p", "report_id": "r1",
