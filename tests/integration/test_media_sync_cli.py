@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name, video_path=None, audio_cue_sheet_path=None):
+    def run_analyzer(self, visual_time, name, video_path=None, audio_cue_sheet_path=None, sync_reference_set_path=None):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -62,6 +62,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ]
         if audio_cue_sheet_path:
             command.extend(["--audio-cue-sheet", str(audio_cue_sheet_path)])
+        if sync_reference_set_path:
+            command.extend(["--sync-reference-set", str(sync_reference_set_path)])
         command.extend(["--output", str(output_path)])
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
         report = json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else None
@@ -585,19 +587,10 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         }
         reference_path.write_text(json.dumps(reference), encoding="utf-8")
         result, report = self.run_analyzer(
-            1.0, "m05-sync-reference-valid", audio_cue_sheet_path=None
+            1.0, "m05-sync-reference-valid", sync_reference_set_path=reference_path
         )
-        # The reference set is passed explicitly to the analyzer CLI.
-        marker_path = self.directory / "m05-sync-reference-valid.markers.json"
-        output_path = self.directory / "m05-sync-reference-valid.report.json"
-        rerun = subprocess.run([
-            sys.executable, "-m", "tools.media_sync_analyzer",
-            "--video", str(self.video), "--markers", str(marker_path),
-            "--sync-reference-set", str(reference_path), "--output", str(output_path)
-        ], cwd=ROOT, capture_output=True, text=True, check=False)
-        self.assertEqual(rerun.returncode, 0, rerun.stdout + rerun.stderr)
-        final_report = json.loads(output_path.read_text(encoding="utf-8"))
-        handoff = final_report["analysis_parameters"]["sync_reference_set_handoff"]
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        handoff = report["analysis_parameters"]["sync_reference_set_handoff"]
         self.assertEqual(handoff["status"], "PASS")
         self.assertEqual(handoff["reference_set_id"], "sync-reference-v1")
         self.assertEqual(handoff["matched_marker_count"], 1)
