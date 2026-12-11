@@ -1,0 +1,32 @@
+{
+  "report_version": "1.0.0",
+  "generated_at_utc": "2026-12-12T00:00:00+00:00",
+  "clip_a": {
+    "file_name": "12450.mp4",
+    "sha256": "6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a",
+    "duration_seconds": 10,
+    "width": 1280,
+    "height": 720,
+    "frame_rate": "24/1"
+  },
+  "clip_b": {
+    "file_name": "sample_5s.mp4",
+    "sha256": "64e0cef55c19fbb3368708e13cd6b180831badd8a7eaddc3a2c96ab52ab2b6c4",
+    "duration_seconds": 5,
+    "width": 1280,
+    "height": 720,
+    "frame_rate": "30/1"
+  },
+  "comparison_window_seconds": 5,
+  "sample_fps": 2,
+  "normalized_width": 320,
+  "normalized_height": 180,
+  "frame_count": 10,
+  "mean_ssim": 0.9888744154056883,
+  "min_ssim": 0.9881661381708481,
+  "max_ssim": 0.9904055728787801,
+  "threshold": 0.98,
+  "status": "REVIEW_REQUIRED",
+  "recommendation": "Treat as a high-similarity candidate pair. Preserve both intake IDs and request generation-task/export provenance; do not deduplicate or count as independent generations until provenance is confirmed.",
+  "scope_boundary": "SSIM is computed on grayscale frames resized to 320x180 at 0.5-second timestamps over the stated prefix. Similarity is not identity proof, provenance evidence, motion continuity approval, or creative acceptance."
+}
