@@ -120,21 +120,27 @@ class M06BundleValidatorTests(unittest.TestCase):
 
     def test_pass_sync_report_requires_every_event_measured_within_tolerance(self):
         self.sync_report["results"][0]["measured_offset"] = 0.2
-        self.assertTrue(any("exceeds its declared tolerance" in error for error in self.run_bundle()))
+        self.sync_report["results"][0]["audio_event_time"] = 1.2
+        self.assertTrue(any("cannot PASS outside its declared tolerance" in error for error in self.run_bundle()))
         self.sync_report["results"][0]["measured_offset"] = 0.02
+        self.sync_report["results"][0]["audio_event_time"] = 1.02
         self.sync_report["results"][0]["verification_status"] = "NOT RUN"
-        self.assertTrue(any("cannot be PASS while event" in error for error in self.run_bundle()))
+        self.assertTrue(any("overall_status PASS requires every synchronization result to PASS" in error for error in self.run_bundle()))
 
     def test_pass_export_requires_evidence_and_matching_output_profile(self):
         self.export_manifest["validation_evidence_refs"] = []
-        self.export_manifest["actual_output"]["video_codec"] = "prores"
         errors = self.run_bundle()
         self.assertTrue(any("without validation_evidence_refs" in error for error in errors))
-        self.assertTrue(any("video_codec does not match requested_profile" in error for error in errors))
+        self.export_manifest["validation_evidence_refs"] = ["export/ffprobe.json"]
+        self.export_manifest["actual_output"]["video_codec"] = "prores"
+        errors = self.run_bundle()
+        self.assertTrue(any("actual_output.video_codec does not match requested_profile" in error for error in errors))
 
     def test_edl_clip_ranges_and_timeline_duration_must_be_valid(self):
-        self.edl["decisions"][0]["source_out"] = 0
+        self.edl["decisions"][0]["source_in"] = 1
+        self.edl["decisions"][0]["source_out"] = 0.5
         self.assertTrue(any("source_out must be greater than source_in" in error for error in self.run_bundle()))
+        self.edl["decisions"][0]["source_in"] = 0
         self.edl["decisions"][0]["source_out"] = 5
         self.edl["total_duration"] = 6
         self.assertTrue(any("maximum end time must match EDL total_duration" in error for error in self.run_bundle()))
