@@ -595,6 +595,44 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(handoff["reference_set_id"], "sync-reference-v1")
         self.assertEqual(handoff["matched_marker_count"], 1)
 
+
+    def test_cli_validates_audio_cue_sheet_and_sync_reference_set_as_one_m05_handoff(self):
+        cue_sheet_path = self.directory / "paired-m05-audio-cue-sheet.json"
+        reference_path = self.directory / "paired-m05-sync-reference-set.json"
+        cue_sheet = {
+            "project_id": "continuity-demo", "cue_sheet_id": "paired-cue-sheet",
+            "version": "1.0.0", "cues": [{
+                "project_id": "continuity-demo", "scene_id": "scene-01", "shot_id": "shot-01",
+                "cue_id": "AUDIO-CUE-1", "cue_type": "sound_effect", "source_ref": "sfx-asset-01",
+                "timebase": {"unit": "seconds"}, "start_time": 1.0, "end_time": 1.5,
+                "visual_event_id": "VISUAL-EVENT-1"
+            }]
+        }
+        reference_set = {
+            "project_id": "continuity-demo", "reference_set_id": "paired-sync-set",
+            "version": "1.0.0", "references": [{
+                "project_id": "continuity-demo", "scene_id": "scene-01", "shot_id": "shot-01",
+                "cue_id": "AUDIO-CUE-1", "cue_type": "sound_effect", "source_ref": "sfx-asset-01",
+                "timebase": {"unit": "seconds"}, "start_time": 1.0, "end_time": 1.5,
+                "visual_event_id": "VISUAL-EVENT-1",
+                "synchronization": {
+                    "offset_convention": "audio_event_time - visual_event_time",
+                    "expected_relationship": "simultaneous", "expected_offset": 0.0,
+                    "tolerance": 0.1, "measurement_unit": "seconds"
+                }
+            }]
+        }
+        cue_sheet_path.write_text(json.dumps(cue_sheet), encoding="utf-8")
+        reference_path.write_text(json.dumps(reference_set), encoding="utf-8")
+        result, report = self.run_analyzer(
+            1.0, "paired-m05-handoff",
+            audio_cue_sheet_path=cue_sheet_path,
+            sync_reference_set_path=reference_path,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report["analysis_parameters"]["audio_cue_sheet_handoff"]["status"], "PASS")
+        self.assertEqual(report["analysis_parameters"]["sync_reference_set_handoff"]["status"], "PASS")
+
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
