@@ -136,7 +136,7 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
             "measured_at_utc": "2026-12-10T00:00:00+00:00",
             "media": {
                 "tool_versions": {"ffmpeg": "ffmpeg test", "ffprobe": "ffprobe test"},
-                "container_format": "mov,mp4",
+                "container_format": "mov,mp4", "audio_source_mode": "embedded_video_stream",
                 "duration_seconds": 2.0,
                 "video": {"codec": "h264", "width": 160, "height": 120, "frame_rate": "25/1", "time_base": "1/12800"},
                 "audio": {"codec": "aac", "sample_rate_hz": 48000, "channel_count": 2, "time_base": "1/48000"},
@@ -180,7 +180,7 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
             "video_file_name": "render.mp4",
             "measurement_method": "ffmpeg_pcm_rms_threshold_onset_vs_frame_review_marker",
             "measured_at_utc": "2026-12-10T00:00:00+00:00",
-            "media": {"tool_versions":{"ffmpeg":"f","ffprobe":"p"},"container_format":"mp4",
+            "media": {"tool_versions":{"ffmpeg":"f","ffprobe":"p"},"container_format":"mp4","audio_source_mode":"embedded_video_stream",
                       "duration_seconds":2.0,
                       "video":{"codec":"h264","width":160,"height":120,"frame_rate":"25/1","time_base":"1/1"},
                       "audio":{"codec":"aac","sample_rate_hz":48000,"channel_count":2,"time_base":"1/1"},
