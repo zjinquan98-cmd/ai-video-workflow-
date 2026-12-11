@@ -148,6 +148,27 @@ class M06TimelineRendererIntegrationTests(unittest.TestCase):
                 output, manifest_path, manifest_path,
             )
 
+    def test_rejects_audio_transitions_instead_of_silently_ignoring_them(self):
+        self.timeline["tracks"][1]["clips"][0]["transition_in"] = "crossfade"
+        with self.assertRaisesRegex(RenderError, "audio clip music-clip-1 uses unsupported transition_in"):
+            render_timeline(
+                self.timeline, self.asset_map, self.assets, *self._destinations()
+            )
+
+    def test_rejects_explicit_failed_continuity_review(self):
+        self.timeline["tracks"][0]["clips"][0]["continuity_review_status"] = "FAIL"
+        with self.assertRaisesRegex(RenderError, "continuity review status 'FAIL'"):
+            render_timeline(
+                self.timeline, self.asset_map, self.assets, *self._destinations()
+            )
+
+    def test_rejects_odd_yuv420p_delivery_dimensions(self):
+        self.timeline["delivery"]["resolution"] = "161x90"
+        with self.assertRaisesRegex(RenderError, "requires even dimensions"):
+            render_timeline(
+                self.timeline, self.asset_map, self.assets, *self._destinations()
+            )
+
     def test_rejects_asset_hash_substitution_before_render(self):
         self.asset_map["assets"][0]["sha256"] = "0" * 64
         with self.assertRaisesRegex(RenderError, "SHA-256 does not match"):
