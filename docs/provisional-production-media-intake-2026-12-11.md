@@ -151,3 +151,19 @@ The 0.5-second contact sheet supports a single elderly male subject moving from 
 ### IN-005 — counter conversation / bottles
 
 The 0.25-second samples show a stable two-person counter composition and a consistent arrangement of two visible blue-capped bottles across the sampled sequence. No definite bottle count/position discontinuity is apparent in the sampled frames. This does not validate dialogue, mouth articulation, lip-sync, hand-object contact at unsampled frames, or the full-resolution temporal transition between samples.
+
+## 2026-12-11 execution-session recheck (separate evidence build)
+
+The ten original Library MP4 files were re-materialized and their evidence rebuilt in a fresh execution workspace. This follow-up package is separate from the earlier 209-frame archive and must not be conflated with it.
+
+- 10 frame plans were checked against the repository's exact `frame-sample-plan.schema.json` structure.
+- 10 frame manifests were checked against the repository's exact `media-frame-evidence.schema.json` structure.
+- 223 extracted frame files were independently re-hashed; every frame hash and byte size matched its manifest, and all ten source-video hashes matched their manifests.
+- 9 audio-bearing assets produced technical QC reports with zero black/freeze/silence detections at the stated thresholds; the QC reports were checked against the retrieved `media-technical-qc-report.schema.json` structure and the corresponding `validate_artifact.py` finding-count/status semantic rules.
+- IN-007 remains A/V QC BLOCKED because it has no audio stream; a separate video-only freeze diagnostic again found long still intervals requiring reviewer disposition.
+
+This follow-up uses `UNASSIGNED_LIBRARY_INTAKE` and placeholder shot IDs. It is a **local contract-conformance recheck**, not a production mapping or reviewer approval.
+
+Execution boundary: the repository checkout and the exact `python -m tools.validate_artifact`, `tools.media_frame_sampler`, and `tools.media_qc_analyzer` CLIs were not available in this execution environment. The repository schema definitions and relevant semantic rule were retrieved and applied locally. Most frames in this follow-up were batch-extracted with FFmpeg's `fps` filter (with individual exact-timestamp extraction for final samples where the batch filter omitted the last timestamp), not by invoking the repository sampler. Therefore the official repository CLI remains **NOT RUN**. Do not interpret the schema-conformance recheck as proof that the repository CLI executed successfully.
+
+The follow-up archive is `official-contract-recheck-2026-12-11.zip`. It contains the ten plans, ten manifests, 223 frame images, nine technical QC reports, IN-007's blocked A/V record and video-only diagnostic, and a README documenting the execution boundary. It excludes source MP4s and reviewer-authored visual approval.
