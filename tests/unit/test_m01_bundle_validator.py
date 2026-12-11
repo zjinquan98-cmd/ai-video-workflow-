@@ -126,14 +126,9 @@ class M01BundleValidatorTests(unittest.TestCase):
         self.assertTrue(any("unknown speaker" in error for error in self.run_bundle()))
 
     def test_causal_chain_cannot_reference_future_causes(self):
+        # event-2 already exists later in the valid fixture; event-1 must not
+        # cite it as a cause because the causal direction would run backwards.
         self.causal["events"][0]["cause_event_ids"] = ["event-2"]
-        future = dict(self.causal["events"][0])
-        future.update({
-            "event_id": "event-2", "sequence": 2,
-            "event_type": "decision", "cause_event_ids": [],
-            "description": "Mina decides to ask Jun.",
-        })
-        self.causal["events"].append(future)
         self.assertTrue(any("do not occur earlier" in error for error in self.run_bundle()))
 
     def test_narrative_constraints_must_resolve_scene_targets(self):
