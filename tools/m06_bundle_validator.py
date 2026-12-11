@@ -67,7 +67,11 @@ def validate_m06_bundle(
         errors.append("EDL clip IDs must be unique")
 
     timeline_clips: dict[str, tuple[str, dict[str, Any]]] = {}
+    track_types: dict[str, str] = {}
     for track in edit_timeline["tracks"]:
+        if track["track_id"] in track_types:
+            errors.append(f"duplicate edit timeline track_id {track['track_id']!r}")
+        track_types[track["track_id"]] = track["track_type"]
         for clip in track["clips"]:
             if clip["clip_id"] in timeline_clips:
                 errors.append(f"duplicate edit timeline clip_id {clip['clip_id']!r}")
@@ -108,13 +112,18 @@ def validate_m06_bundle(
             errors.append(f"clip {clip_id} source version does not match EDL source asset reference")
 
     continuity_order = continuity_sequence["shot_order"]
+    video_track_ids = {track_id for track_id, track_type in track_types.items() if track_type == "video"}
+    if not video_track_ids:
+        errors.append("edit timeline must contain at least one video track")
     edl_shot_order: list[str] = []
     for decision in sorted(edl["decisions"], key=lambda item: item["sequence"]):
+        if decision["track_id"] not in video_track_ids:
+            continue
         shot_id = decision["shot_id"]
         if not edl_shot_order or edl_shot_order[-1] != shot_id:
             edl_shot_order.append(shot_id)
     if edl_shot_order != continuity_order:
-        errors.append("EDL shot order must match the approved continuity_sequence.shot_order")
+        errors.append("EDL video shot order must match the approved continuity_sequence.shot_order")
 
     if sync_report["video_asset_id"] != video_asset.get("asset_id"):
         errors.append("sync report video_asset_id does not identify the supplied actual video asset")
