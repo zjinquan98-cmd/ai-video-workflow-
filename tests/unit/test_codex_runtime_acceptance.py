@@ -310,6 +310,18 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         self.assertTrue(any("duplicate entry for 'story'" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
+    def test_invocation_trace_cannot_be_reused_by_two_skills(self):
+        report = valid_report()
+        report["skill_invocations"][1]["invocation_ref"] = "trace:story"
+        errors = validate("codex_runtime_acceptance", report)
+        self.assertTrue(any("reuses invocation_ref 'trace:story'" in e for e in errors))
+
+    def test_artifact_cannot_be_claimed_by_two_producer_skills(self):
+        report = valid_report()
+        report["skill_invocations"][1]["artifact_refs"].append("artifact:story")
+        errors = validate("codex_runtime_acceptance", report)
+        self.assertTrue(any("claimed by multiple producer skills" in e for e in errors))
+
     def test_pass_handoff_must_reference_producer_artifact(self):
         report = valid_report()
         report["handoffs"][0]["artifact_ref"] = "artifact:invented"
