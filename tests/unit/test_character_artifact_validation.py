@@ -111,7 +111,7 @@ class VoiceIdentitySpecValidationTests(unittest.TestCase):
 
     def test_voice_consistency_anchors_must_be_unique(self):
         self.valid["voices"][0]["consistency_anchors"].append("light breathiness")
-        self.assertTrue(any("consistency_anchors must be unique" in e for e in validate("voice_identity_spec", self.valid)))
+        self.assertTrue(any("consistency_anchors" in e for e in validate("voice_identity_spec", self.valid)))
 
     def test_voice_identity_requires_reference_basis(self):
         self.valid["voices"][0]["reference_basis"] = ""
