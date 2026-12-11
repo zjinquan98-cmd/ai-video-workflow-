@@ -167,3 +167,32 @@ This follow-up uses `UNASSIGNED_LIBRARY_INTAKE` and placeholder shot IDs. It is 
 Execution boundary: the repository checkout and the exact `python -m tools.validate_artifact`, `tools.media_frame_sampler`, and `tools.media_qc_analyzer` CLIs were not available in this execution environment. The repository schema definitions and relevant semantic rule were retrieved and applied locally. Most frames in this follow-up were batch-extracted with FFmpeg's `fps` filter (with individual exact-timestamp extraction for final samples where the batch filter omitted the last timestamp), not by invoking the repository sampler. Therefore the official repository CLI remains **NOT RUN**. Do not interpret the schema-conformance recheck as proof that the repository CLI executed successfully.
 
 The follow-up archive is `official-contract-recheck-2026-12-11.zip`. It contains the ten plans, ten manifests, 223 frame images, nine technical QC reports, IN-007's blocked A/V record and video-only diagnostic, and a README documenting the execution boundary. It excludes source MP4s and reviewer-authored visual approval.
+
+
+## IN-008 provisional narrative-boundary map (60 one-second samples)
+
+This map is a **sample-supported editorial segmentation hypothesis**, not a frame-accurate hard-cut detection result. The source MP4 was not present in the current execution workspace during this pass; therefore no FFmpeg scene-change detector was run against the original stream, and the intervals below must not be treated as exact cut timecodes. The evidence basis is the existing 60-frame manifest (timestamps 0–59 seconds, 1-second cadence) and its contact sheet.
+
+| Candidate segment | Sample-supported interval | Visible event / composition | Boundary confidence | Required confirmation |
+|---|---:|---|---|---|
+| IN-008-C01 | 0–9 s | Exterior night street; woman carries a box/package, approaches and enters the doorway/interior threshold. | Medium | Check whether the doorway transition is a hard cut or continuous camera movement; confirm package remains in hand. |
+| IN-008-C02 | 10–14 s | Warm-lit interior; woman handles/looks at the package and moves further into the home. | Medium | Inspect exact transition around 9–11 s and package state/hand changes. |
+| IN-008-C03 | 15–20 s | Wider domestic interior/kitchen; older woman is visible working at the counter while the younger woman enters the room. | Medium | Confirm whether this is a new shot or merely a change in sampled composition; map both characters and package. |
+| IN-008-C04 | 21–30 s | Younger woman near a shelf of framed photographs; close views of her examining a photograph and reacting emotionally. | Medium-high | Verify photograph identity/orientation and whether the close-up sequence is contiguous. |
+| IN-008-C05 | 31–40 s | Two-shot/reverse coverage of the women facing one another, followed by a close greeting and embrace. | High for event transition; exact cut unknown | Confirm contact continuity, hand placement, facial identity and whether the embrace begins before the cut. |
+| IN-008-C06 | 41–50 s | Both women at the table with birthday cake; preparation/interaction around the cake and intimate close coverage. | Medium-high | Verify cake, candles, utensils and hand positions across the coverage. |
+| IN-008-C07 | 51–59 s | Birthday-candle moment; older woman blows out candles, then both women share the cake/celebration. | High for event transition; exact cut unknown | Verify candle state (lit → extinguished), smoke/flame continuity, cake orientation and final action chronology. |
+
+### Segmentation decision
+
+Use these seven ranges only as **review buckets** for the next dense extraction pass. Do not encode them as production shot identifiers, do not use them to split the source automatically, and do not infer that each bucket equals one camera shot. The strongest provisional event transitions are the exterior-to-interior move, the photograph/reaction beat, the embrace, and the candle/blow-out sequence. The 1-second cadence can miss short cuts and transitional frames; exact boundaries require the original MP4 and frame-accurate inspection around each candidate transition.
+
+### Continuity risks to carry into frame-accurate review
+
+- Package/box: hand occupancy, visible wrapping/label, orientation, and whether it remains present after entering the home.
+- Photograph: identity in the frame, image orientation, and continuity between insert and reaction shots.
+- Character mapping: the younger woman and older woman must retain consistent wardrobe, hair, and screen direction across coverage.
+- Embrace: contact onset, hand/arm placement, and body positions must not jump across edits.
+- Cake/candles: cake position, candle count/state, flame extinction, and hand interaction must follow a physically coherent sequence.
+
+Status remains REVIEW_REQUIRED. This map is AI-assisted triage, not reviewer-authored approval, not a repository CLI result, and not a release-gate PASS.
