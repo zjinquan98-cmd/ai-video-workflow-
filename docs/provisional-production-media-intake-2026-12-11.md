@@ -567,3 +567,17 @@ For IN-008, the low-loudness scene-aligned interval at 20.000–27.566667 s also
 ### Limits
 
 VAD can mark music, noise, breaths and effects as speech, and can miss quiet, distant, reverberant or overlapped dialogue. Ratios are not word counts or intelligibility scores. No transcript, diarization, source separation, listening review, normalization, denoising or gating was performed. Full per-second values, method and candidate segments are in `voice_activity_diagnostic` in the companion JSON report.
+
+
+### VAD aggressiveness sensitivity
+
+The same source audio was re-run at all four WebRTC VAD aggressiveness modes (0 = least aggressive, 3 = most aggressive), keeping the 30 ms frame size and 16 kHz decode fixed.
+
+| Asset | Mode 0 | Mode 1 | Mode 2 | Mode 3 |
+|---|---:|---:|---:|---:|
+| IN-005 positive-frame ratio | 59.52% | 36.90% | 32.14% | 31.55% |
+| IN-008 positive-frame ratio | 82.15% | 79.40% | 71.25% | 57.50% |
+
+IN-005 is materially mode-sensitive: modes 2 and 3 agree closely, while less aggressive modes classify substantially more audio as speech-like. Its two mode-2 candidate spans are therefore triage locations, not confirmed dialogue.
+
+For IN-008, the 20–25 s passage remains relatively sparse across all modes. In the eight one-second bins from 20–27 s, the mode-2 ratios are 0.30, 0.24, 0.24, 0.27, 0.00, 0.26, 0.64 and 0.61; mode 3 is 0.27, 0.24, 0.24, 0.15, 0.00, 0.12, 0.55 and 0.18. The 24–25 s bin has zero positive frames in all four modes. The robust finding is *relative sparsity*, not a precise dialogue-coverage percentage. Full per-mode data is in the companion JSON.
