@@ -323,6 +323,28 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(tampered_kling_report["status"], "FAIL")
         self.assertEqual(tampered_kling_report["checks"][-1]["status"], "FAIL")
 
+        # Status labels cannot conceal numeric duration disagreement.
+        tampered_duration_bundle = json.loads(kling_bundle_path.read_text(encoding="utf-8"))
+        tampered_duration_bundle["provider_duration_seconds"] = 9.0
+        tampered_duration_path = self.directory / "kling-acceptance-duration-tampered.json"
+        tampered_duration_path.write_text(json.dumps(tampered_duration_bundle), encoding="utf-8")
+        tampered_duration_report_path = self.directory / "release-tampered-duration.json"
+        tampered_duration_release = subprocess.run([
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+            "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
+            "--media-sync-report", str(self.directory / "release-sync.report.json"),
+            "--technical-qc-report", str(clean_qc_path),
+            "--kling-acceptance-bundle", str(tampered_duration_path),
+            "--output", str(tampered_duration_report_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(tampered_duration_release.returncode, 1, tampered_duration_release.stdout + tampered_duration_release.stderr)
+        tampered_duration_report = json.loads(tampered_duration_report_path.read_text(encoding="utf-8"))
+        self.assertEqual(tampered_duration_report["checks"][-1]["status"], "FAIL")
+
         # The release gate must independently re-validate the original reviewer
         # input, not trust a report whose input hash or category summary was altered.
         original_review_report = json.loads(review_report.read_text(encoding="utf-8"))

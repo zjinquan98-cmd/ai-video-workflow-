@@ -140,6 +140,8 @@ def evaluate_kling_acceptance_bundle(
     if errors:
         raise ReleaseGateError("Kling acceptance bundle contract invalid: " + "; ".join(errors))
     actual_hash = sha256_file(video_path)
+    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest")
+    technical_qc = _read_json(technical_qc_path, "technical QC report")
     identity_ok = (
         bundle.get("provider") == "Kling"
         and bundle.get("project_id") == project_id
@@ -147,6 +149,8 @@ def evaluate_kling_acceptance_bundle(
         and bundle.get("video_file_name") == video_path.name
         and bundle.get("video_sha256") == actual_hash
         and bundle.get("video_size_bytes") == video_path.stat().st_size
+        and bundle.get("frame_sample_count") == frame_manifest.get("sample_count")
+        and bundle.get("technical_qc_status") == technical_qc.get("status")
     )
     evidence = bundle.get("evidence", {})
     evidence_ok = (
@@ -158,13 +162,24 @@ def evaluate_kling_acceptance_bundle(
         bundle.get("download_report_duration_status"),
         bundle.get("duration_match_status"),
     )
-    duration_ok = all(value == "MATCH" for value in duration_states)
+    durations = (
+        bundle.get("provider_duration_seconds"),
+        bundle.get("downloaded_duration_seconds"),
+        bundle.get("ffprobe_duration_seconds"),
+        technical_qc.get("media", {}).get("duration_seconds"),
+    )
+    numeric_durations = all(
+        isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+        for value in durations
+    )
+    duration_values_match = numeric_durations and max(durations) - min(durations) <= 0.25
+    duration_ok = all(value == "MATCH" for value in duration_states) and duration_values_match
     if not identity_ok:
-        return "FAIL", "Kling acceptance bundle does not identify the exact release video, project, asset, or bytes."
+        return "FAIL", "Kling acceptance bundle does not identify the exact release video, project, asset, frame count, or technical-QC status."
     if not evidence_ok:
         return "FAIL", "Kling acceptance bundle technical-QC or frame-manifest hashes do not match the release inputs."
     if not duration_ok:
-        return "FAIL", "Kling provider, download receipt, and FFprobe duration evidence do not all match."
+        return "FAIL", "Kling provider, download receipt, bundle FFprobe, and release QC duration values do not all match within 0.25 seconds."
     if bundle.get("technical_qc_status") != "PASS" or bundle.get("status") != "AWAITING_VISUAL_REVIEW":
         return "REVIEW_REQUIRED", "Kling provider evidence is bound to this video, but its technical acceptance remains unresolved."
     return "PASS", "Kling task/output identity, video bytes, QC/frame evidence hashes, and all duration measurements match."
