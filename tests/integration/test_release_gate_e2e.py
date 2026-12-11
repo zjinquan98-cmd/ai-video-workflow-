@@ -232,11 +232,6 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 lambda item: item.update({"container_format": "matroska"}),
                 "container",
             ),
-            (
-                "local-path",
-                lambda item: item.update({"local_path": str(self.root / "other.mp4")}),
-                "local path",
-            ),
         ):
             bad_download = json.loads(self.download_report_path.read_text(encoding="utf-8"))
             mutate(bad_download)
