@@ -173,6 +173,32 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.assertEqual(self.run_bundle(**kwargs), [])
         self.sync_report["results"][0]["event_id"] = "different-visual-event"
         self.assertTrue(any("event_id differs from M05 visual_event_id" in error for error in self.run_bundle(**kwargs)))
+        result = self.sync_report["results"][0]
+        result["event_id"] = "phase-1"
+
+        for field, invalid_value in (
+            ("expected_relationship", "overlap"),
+            ("expected_offset", 0.1),
+            ("tolerance", 0.1),
+            ("measurement_unit", "frames"),
+        ):
+            original_value = result[field]
+            result[field] = invalid_value
+            errors = self.run_bundle(**kwargs)
+            self.assertTrue(any(field in error for error in errors), (field, errors))
+            result[field] = original_value
+
+        original_results = self.sync_report["results"]
+        self.sync_report["results"] = []
+        errors = self.run_bundle(**kwargs)
+        self.assertTrue(any("omits M05 synchronization cues" in error for error in errors), errors)
+        self.sync_report["results"] = original_results
+
+        extra_result = dict(result, cue_id="unmapped-cue", event_id="unmapped-event")
+        self.sync_report["results"].append(extra_result)
+        errors = self.run_bundle(**kwargs)
+        self.assertTrue(any("cues absent from M05 synchronization references" in error for error in errors), errors)
+        self.sync_report["results"].pop()
 
     def test_m06_rejects_duplicate_m05_cue_and_sync_reference_ids(self):
         from test_m05_bundle_validator import M05BundleValidatorTests
