@@ -1194,6 +1194,61 @@ class WorkflowEngineTests(unittest.TestCase):
         self.assertIn("shot_spatial_sequence",
                       result["verified_artifacts_by_producer"]["M03"])
 
+    def test_module_readiness_binds_consumer_input_refs_to_exact_producer_outputs(self):
+        producer = producer_envelope()
+        consumer = module_envelope("M02", [])
+        consumer["status"] = "NOT RUN"
+        consumer["validation_results"] = []
+        required_types = {
+            "character_motivation_map", "scene_breakdown", "narrative_constraints"
+        }
+        consumer["input_artifacts"] = [
+            {key: value for key, value in artifact.items() if key != "title"}
+            for artifact in producer["artifacts"]
+            if artifact["artifact_type"] in required_types
+        ]
+        result = self.engine.check_module_readiness(
+            [producer], "M02", consumer_envelope=consumer
+        )
+        self.assertEqual(result["consumer_input_binding"]["status"], "PASS")
+        self.assertEqual(
+            len(result["consumer_input_binding"]["bound_artifact_ids_by_producer"]["M01"]),
+            3,
+        )
+
+    def test_module_readiness_rejects_missing_consumer_input_reference(self):
+        producer = producer_envelope()
+        consumer = module_envelope("M02", [])
+        consumer["status"] = "NOT RUN"
+        consumer["validation_results"] = []
+        consumer["input_artifacts"] = [
+            {key: value for key, value in artifact.items() if key != "title"}
+            for artifact in producer["artifacts"]
+            if artifact["artifact_type"] != "scene_breakdown"
+        ]
+        with self.assertRaisesRegex(WorkflowError, "missing input_artifacts from M01"):
+            self.engine.check_module_readiness(
+                [producer], "M02", consumer_envelope=consumer
+            )
+
+    def test_module_readiness_rejects_stale_consumer_input_reference(self):
+        producer = producer_envelope()
+        consumer = module_envelope("M02", [])
+        consumer["status"] = "NOT RUN"
+        consumer["validation_results"] = []
+        consumer["input_artifacts"] = [
+            {key: value for key, value in artifact.items() if key != "title"}
+            for artifact in producer["artifacts"]
+            if artifact["artifact_type"] in {
+                "character_motivation_map", "scene_breakdown", "narrative_constraints"
+            }
+        ]
+        consumer["input_artifacts"][0]["content_ref"] = "artifacts/stale-version.json"
+        with self.assertRaisesRegex(WorkflowError, "content_ref does not match"):
+            self.engine.check_module_readiness(
+                [producer], "M02", consumer_envelope=consumer
+            )
+
     def test_module_readiness_rejects_mixed_project_envelopes(self):
         camera = cinematography_envelope()
         camera["project_id"] = "another-project"
