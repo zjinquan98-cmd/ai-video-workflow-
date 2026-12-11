@@ -196,6 +196,14 @@ python -m tools.workflow_engine check-readiness \
 A PASS with `--verify-content` means all referenced payloads passed the checks available for their registered schema coverage. It does not establish that free-form story/prompt content is creatively sound, that external references are authentic, or that generated audio/video is visually or acoustically correct.
 
 
+
+### M03 cinematography bundle acceptance
+
+`tools.m03_bundle_validator` joins the shot-spec collection, camera plan, lighting plan, spatial continuity map, and shot-spatial sequence. It checks project identity, exact shot order, scene coverage, lighting coverage, spatial-zone references, camera-axis/side agreement, and blocking-subject presence. It validates authored plans only; it does not inspect rendered video.
+
+When `check-readiness --verify-content` receives an M03 producer envelope, the workflow engine now validates every registered M03 payload schema and automatically executes this cross-artifact M03 gate. A missing required payload or cross-artifact mismatch fails readiness. Without `--verify-content`, the generic router checks envelope and artifact-type readiness only.
+
+
 ### M04 capability and prompt acceptance
 
 M04 emits four typed payloads: `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, and `model_compatibility_report`. The compatibility report is scoped to the exact provider/model/interface/version. `SUPPORTED` requires verified evidence references; `UNKNOWN` is never promoted to support by inference. A READY route requires every required capability to be verified SUPPORTED. Timecoded instructions declare seconds or frames; frame timebases require frame rate. Shot/action/camera intervals are checked for ordering and containment. Hard constraints cannot be warning-only. These are contract and lint checks, not proof that a provider obeys a prompt or that rendered media passes review.
