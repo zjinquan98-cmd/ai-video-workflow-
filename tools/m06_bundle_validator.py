@@ -339,8 +339,26 @@ def validate_m06_bundle(
             measured = result.get("measured_offset")
             if measured is None:
                 errors.append(f"sync event {result['event_id']} cannot pass without measured_offset")
-            elif abs(measured - result["expected_offset"]) > result["tolerance"]:
-                errors.append(f"sync event {result['event_id']} measured offset exceeds its declared tolerance")
+            else:
+                report_frame_rate = sync_timebase.get("frame_rate_fps")
+                measurement_unit = result.get("measurement_unit", sync_unit)
+                try:
+                    expected_seconds = _seconds(
+                        result["expected_offset"], measurement_unit, report_frame_rate
+                    )
+                    tolerance_seconds = _seconds(
+                        result["tolerance"], measurement_unit, report_frame_rate
+                    )
+                except ValueError as exc:
+                    errors.append(
+                        f"sync event {result['event_id']} has an invalid measurement unit: {exc}"
+                    )
+                else:
+                    if abs(measured - expected_seconds) > tolerance_seconds + 1e-9:
+                        errors.append(
+                            f"sync event {result['event_id']} measured offset exceeds its declared "
+                            f"{measurement_unit} tolerance after conversion to seconds"
+                        )
 
     if export_manifest["export_status"] == "PASS":
         if not actual_output:
