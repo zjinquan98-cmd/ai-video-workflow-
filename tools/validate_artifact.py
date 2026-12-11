@@ -54,6 +54,10 @@ SCHEMAS = {
     "edit_decision_list": ROOT / "contracts/edit-decision-list.schema.json",
     "sync_report": ROOT / "contracts/edit-sync-report.schema.json",
     "export_manifest": ROOT / "contracts/export-manifest.schema.json",
+    "test_report": ROOT / "contracts/test-report.schema.json",
+    "defect_record": ROOT / "contracts/defect-record.schema.json",
+    "evidence_bundle": ROOT / "contracts/evidence-bundle.schema.json",
+    "release_decision": ROOT / "contracts/release-decision.schema.json",
 }
 
 
@@ -766,6 +770,94 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("BLOCKED decision requires a required blocked or unrun gate check")
         if data.get("decision") == "REJECT" and not any(item.get("status") == "FAIL" for item in required):
             errors.append("REJECT decision requires a required failed gate check")
+
+    elif schema_name == "test_report":
+        tests = data.get("tests", [])
+        ids = [item.get("test_id") for item in tests if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("test_id values must be unique")
+        counts = {status: sum(1 for item in tests if isinstance(item, dict) and item.get("status") == status) for status in ("PASS", "FAIL", "BLOCKED", "NOT RUN")}
+        summary = data.get("summary", {})
+        if summary.get("total") != len(tests):
+            errors.append("summary.total must equal the number of test records")
+        for status, count in counts.items():
+            if summary.get(status) != count:
+                errors.append(f"summary.{status} must equal the number of {status} test records")
+        for index, item in enumerate(tests):
+            if not isinstance(item, dict):
+                continue
+            status = item.get("status")
+            if status in {"PASS", "FAIL"}:
+                if not item.get("executed_at"):
+                    errors.append(f"tests[{index}] executed {status} requires executed_at")
+                if not item.get("evidence_refs"):
+                    errors.append(f"tests[{index}] executed {status} requires evidence_refs")
+            if status == "BLOCKED" and not item.get("blocker"):
+                errors.append(f"tests[{index}] BLOCKED requires a documented blocker")
+            if status == "NOT RUN" and item.get("executed_at"):
+                errors.append(f"tests[{index}] NOT RUN cannot claim executed_at")
+
+    elif schema_name == "defect_record":
+        status = data.get("status")
+        if status == "VERIFIED":
+            retest = data.get("retest", {})
+            if retest.get("status") != "PASS" or not retest.get("evidence_refs"):
+                errors.append("VERIFIED defect requires a passing retest with evidence_refs")
+            if not data.get("resolution"):
+                errors.append("VERIFIED defect requires a documented resolution")
+        if status == "ACCEPTED_RISK" and not data.get("risk_acceptance"):
+            errors.append("ACCEPTED_RISK defect requires formal risk_acceptance")
+        location = data.get("location", {})
+        if isinstance(location, dict) and location.get("start_time") is not None and location.get("end_time") is not None and location["end_time"] <= location["start_time"]:
+            errors.append("defect location end_time must be greater than start_time")
+
+    elif schema_name == "evidence_bundle":
+        items = data.get("items", [])
+        ids = [item.get("evidence_id") for item in items if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("evidence_id values must be unique")
+        for index, item in enumerate(items):
+            if isinstance(item, dict) and item.get("source_commit") != data.get("tested_commit"):
+                errors.append(f"items[{index}].source_commit must match the bundle tested_commit")
+
+    elif schema_name == "release_decision":
+        checks = data.get("gate_checks", [])
+        ids = [item.get("check_id") for item in checks if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("gate check IDs must be unique")
+        required = [item for item in checks if isinstance(item, dict) and item.get("required")]
+        for index, item in enumerate(checks):
+            if not isinstance(item, dict):
+                continue
+            if item.get("status") == "PASS" and not item.get("evidence_refs"):
+                errors.append(f"gate_checks[{index}] PASS requires evidence_refs")
+        dispositions = data.get("defect_dispositions", [])
+        defect_ids = [item.get("defect_id") for item in dispositions if isinstance(item, dict)]
+        if len(defect_ids) != len(set(defect_ids)):
+            errors.append("defect disposition IDs must be unique")
+        unresolved_critical = [
+            item for item in dispositions
+            if isinstance(item, dict) and item.get("severity") in {"CRITICAL", "HIGH"}
+            and item.get("disposition") not in {"RESOLVED", "ACCEPTED_RISK"}
+        ]
+        accepted_without_approval = [
+            item for item in dispositions
+            if isinstance(item, dict) and item.get("disposition") == "ACCEPTED_RISK" and not item.get("approval_ref")
+        ]
+        if accepted_without_approval:
+            errors.append("accepted-risk defect dispositions require approval_ref")
+        decision = data.get("decision")
+        if decision == "APPROVE":
+            if any(item.get("status") != "PASS" for item in required):
+                errors.append("APPROVE requires every required gate check to PASS")
+            if unresolved_critical:
+                errors.append("APPROVE is blocked by unresolved CRITICAL/HIGH defects")
+        if decision == "REJECT" and not any(item.get("status") == "FAIL" for item in checks):
+            errors.append("REJECT requires at least one executed failed gate check")
+        if decision == "BLOCKED" and not any(item.get("status") in {"BLOCKED", "NOT RUN", "REVIEW_REQUIRED"} for item in required):
+            errors.append("BLOCKED requires a blocked, unrun, or review-required mandatory gate")
+        if decision == "NOT RUN" and any(item.get("status") != "NOT RUN" for item in required):
+            errors.append("NOT RUN decision requires every mandatory gate to be NOT RUN")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
