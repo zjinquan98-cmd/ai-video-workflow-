@@ -12,6 +12,7 @@ from typing import Any
 
 from tools.m04_submit_task import MAX_RESPONSE_BYTES, NoRedirectHandler
 from tools.m04_task_result import TaskResultError, parse_task_query_response
+from tools.validate_artifact import validate
 
 
 API_BASE = "https://api-singapore.klingai.com"
@@ -85,7 +86,7 @@ def main() -> int:
         if not 200 <= status < 300:
             raise KlingTaskQueryError(f"Kling task query returned HTTP {status}; raw response was preserved")
         report = parse_kling_task_response(raw, args.task_id)
-        errors = __import__("tools.validate_artifact", fromlist=["validate"]).validate("kling_task_result", report)
+        errors = validate("kling_task_result", report)
         if errors:
             raise KlingTaskQueryError("task result report schema invalid: " + "; ".join(errors))
         args.output_report.parent.mkdir(parents=True, exist_ok=True)
