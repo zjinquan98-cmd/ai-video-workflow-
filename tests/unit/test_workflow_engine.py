@@ -500,6 +500,11 @@ class WorkflowEngineTests(unittest.TestCase):
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m04_bundle_status"], "PASS")
 
+            envelope["input_artifacts"][0]["source_module_id"] = "M01"
+            with self.assertRaisesRegex(WorkflowError, "must originate from M02"):
+                engine._validate_artifact_contents(envelope)
+            envelope["input_artifacts"][0]["source_module_id"] = "M02"
+
             prompt.package["source_artifact_refs"][0]["sha256"] = "f" * 64
             (artifacts_dir / "video_prompt_package.json").write_text(
                 json.dumps(prompt.package), encoding="utf-8"
