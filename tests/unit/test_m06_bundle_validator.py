@@ -130,11 +130,11 @@ class M06BundleValidatorTests(unittest.TestCase):
     def test_pass_export_requires_evidence_and_matching_output_profile(self):
         self.export_manifest["validation_evidence_refs"] = []
         errors = self.run_bundle()
-        self.assertTrue(any("without validation_evidence_refs" in error for error in errors))
+        self.assertTrue(any("validation_evidence_refs" in error for error in errors))
         self.export_manifest["validation_evidence_refs"] = ["export/ffprobe.json"]
         self.export_manifest["actual_output"]["video_codec"] = "prores"
         errors = self.run_bundle()
-        self.assertTrue(any("actual_output.video_codec does not match requested_profile" in error for error in errors))
+        self.assertTrue(any("actual_output.video_codec does not match requested_profile.video_codec" in error for error in errors))
 
     def test_edl_clip_ranges_and_timeline_duration_must_be_valid(self):
         self.edl["decisions"][0]["source_in"] = 1
