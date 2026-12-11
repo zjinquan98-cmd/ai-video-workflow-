@@ -1,0 +1,69 @@
+"""Tests for Kling submission readiness and asynchronous task result evidence."""
+from __future__ import annotations
+
+import unittest
+
+from tools.m04_submission_gate import assess_submission_readiness
+from tools.m04_task_result import TaskResultError, parse_task_query_response
+from tools.validate_artifact import validate
+
+
+class KlingLifecycleTests(unittest.TestCase):
+    def test_submission_gate_blocks_draft_with_unconfigured_auth_and_unverified_acceptance(self):
+        manifest = {
+            "manifest_version": "1.0.0", "provider": "Kling", "model": "Kling 4.0",
+            "interface": "developer_api", "shot_id": "shot-1", "generation_mode": "text_to_video",
+            "method": "POST", "endpoint_url": "https://api-singapore.klingai.com/text-to-video/kling-4.0",
+            "request_body": {"prompt": "A person walks.", "settings": {"duration": 5, "resolution": "1080p"}},
+            "submission_status": "NOT_SUBMITTED", "authentication_status": "NOT_CONFIGURED",
+            "media_acceptance_status": "NOT_RUN",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0/text-to-video", "https://kling.ai/document-api/api/usage-guide/kling-4-0"],
+            "notes": ["Draft only."]
+        }
+        report = assess_submission_readiness(manifest, "kling_task_manifest")
+        self.assertEqual(report["gate_status"], "BLOCKED")
+        self.assertFalse(report["submission_performed"])
+        self.assertFalse(report["credits_spent"])
+        self.assertTrue(any("authentication" in item for item in report["blockers"]))
+        self.assertEqual(validate("kling_submission_gate", report), [])
+
+    def test_successful_task_response_requires_video_output_and_preserves_qc_boundary(self):
+        response = {
+            "code": 0, "message": "SUCCEED", "request_id": "req-1",
+            "data": [{
+                "id": "task-123", "status": "succeeded", "message": "",
+                "create_time": 1790000000000, "update_time": 1790000005000,
+                "outputs": [{"type": "video", "id": "video-123", "url": "https://cdn.example/video.mp4", "duration": "5"}]
+            }]
+        }
+        report = parse_task_query_response(response, expected_task_id="task-123")
+        self.assertEqual(report["generation_status"], "GENERATED")
+        self.assertEqual(report["video_outputs"][0]["provider_video_id"], "video-123")
+        self.assertEqual(report["media_technical_qc_status"], "NOT_RUN")
+        self.assertEqual(validate("kling_task_result", report), [])
+
+    def test_processing_task_is_pending_not_generated(self):
+        response = {"code": 0, "data": [{"id": "task-123", "status": "processing", "message": ""}]}
+        report = parse_task_query_response(response, expected_task_id="task-123")
+        self.assertEqual(report["generation_status"], "PENDING")
+        self.assertEqual(report["video_outputs"], [])
+
+    def test_failed_task_preserves_provider_failure_message(self):
+        response = {"code": 0, "data": [{"id": "task-123", "status": "failed", "message": "content policy"}]}
+        report = parse_task_query_response(response, expected_task_id="task-123")
+        self.assertEqual(report["generation_status"], "FAILED")
+        self.assertEqual(report["task_message"], "content policy")
+
+    def test_task_query_requires_exactly_one_matching_id(self):
+        response = {"code": 0, "data": [{"id": "another-task", "status": "succeeded"}]}
+        with self.assertRaisesRegex(TaskResultError, "exactly one"):
+            parse_task_query_response(response, expected_task_id="task-123")
+
+    def test_succeeded_task_without_video_url_is_rejected(self):
+        response = {"code": 0, "data": [{"id": "task-123", "status": "succeeded", "outputs": []}]}
+        with self.assertRaisesRegex(TaskResultError, "no video output"):
+            parse_task_query_response(response, expected_task_id="task-123")
+
+    def test_nonzero_api_code_is_not_treated_as_task_failure_or_success(self):
+        with self.assertRaisesRegex(TaskResultError, "response code is not 0"):
+            parse_task_query_response({"code": 1001, "data": []}, expected_task_id="task-123")

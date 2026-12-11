@@ -129,3 +129,15 @@ Omni asset mappings may include the generated `delivery_report` alongside `prefl
 
 
 Every Omni manifest now carries an explicit `asset_delivery_status`: `NOT_APPLICABLE` when there are no image/video URL inputs, `NOT_VERIFIED` when even one image/video lacks either local preflight or matching remote-byte evidence, and `VERIFIED_CONTENT_MATCH` only when every such URL is bound to a valid local preflight report and a full-GET SHA-256 delivery report. This status is deliberately separate from `asset_upload_status=NOT_RUN` and `provider_acceptance_status=NOT_VERIFIED`.
+
+
+## Kling async task lifecycle and result evidence
+
+The official Kling 4.0 task API is asynchronous. After a real create-task response, persist the exact `data.id` (not `request_id`). Query the same task with `GET https://api-singapore.klingai.com/tasks?task_ids=<id>`; the response `data` is an array and must be matched by exact task ID. The documented states are `submitted`, `processing`, `succeeded`, and `failed`. Poll the existing task rather than resubmitting while it is pending. Successful video outputs expose `outputs[].type=video`, provider video ID, URL, and duration. Result URLs are retained for 30 days and should be saved promptly.
+
+`tools.m04_submission_gate.assess_submission_readiness` performs a local fail-closed readiness audit. It never authenticates, submits, or spends credits. The current draft manifests intentionally remain blocked because credentials, explicit live-submission authorization, and provider-side media acceptance are not configured/verified.
+
+`tools.m04_task_result.parse_task_query_response` parses an actual GET /tasks response for one exact task ID. It rejects nonzero API codes, missing/duplicate task matches, unknown states, succeeded tasks without HTTPS video outputs, and outputs attached to pending/failed tasks. Its report keeps technical media QC and visual/continuity review at `NOT_RUN`; provider-reported success alone is not a final acceptance decision.
+
+Official lifecycle reference: https://kling.ai/document-api/api/usage-guide/kling-4-0
+Official Omni response/query reference: https://kling.ai/document-api/api/video/4-0

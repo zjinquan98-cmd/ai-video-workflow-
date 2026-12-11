@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kling async video task result evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "result_version",
+    "provider",
+    "task_id",
+    "task_status",
+    "task_message",
+    "video_outputs",
+    "generation_status",
+    "media_technical_qc_status",
+    "visual_continuity_review_status",
+    "review_boundary"
+  ],
+  "properties": {
+    "result_version": {
+      "const": "1.0.0"
+    },
+    "provider": {
+      "const": "Kling"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_status": {
+      "enum": [
+        "submitted",
+        "processing",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "task_message": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "create_time_ms": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "update_time_ms": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "video_outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider_video_id",
+          "url",
+          "duration_seconds"
+        ],
+        "properties": {
+          "provider_video_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "duration_seconds": {
+            "type": "string",
+            "minLength": 1
+          },
+          "watermark_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "generation_status": {
+      "enum": [
+        "PENDING",
+        "GENERATED",
+        "FAILED"
+      ]
+    },
+    "media_technical_qc_status": {
+      "const": "NOT_RUN"
+    },
+    "visual_continuity_review_status": {
+      "const": "NOT_RUN"
+    },
+    "review_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "task_status": {
+            "const": "succeeded"
+          }
+        },
+        "required": [
+          "task_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "generation_status": {
+            "const": "GENERATED"
+          },
+          "video_outputs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "task_status": {
+            "enum": [
+              "submitted",
+              "processing"
+            ]
+          }
+        },
+        "required": [
+          "task_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "generation_status": {
+            "const": "PENDING"
+          },
+          "video_outputs": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "task_status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "task_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "generation_status": {
+            "const": "FAILED"
+          },
+          "video_outputs": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}
