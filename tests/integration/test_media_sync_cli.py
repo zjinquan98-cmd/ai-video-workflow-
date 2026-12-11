@@ -545,6 +545,26 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
 
 
 
+
+    def test_analyzer_selects_first_audio_stream_deterministically(self):
+        multitrack = self.directory / "multiple-audio-tracks.mp4"
+        command = [
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x120:r=25:d=2",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=2",
+            "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=2",
+            "-map", "0:v:0", "-map", "1:a:0", "-map", "2:a:0",
+            "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", "-t", "2",
+            str(multitrack),
+        ]
+        created = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+
+        from tools.media_sync_analyzer import probe_media
+        media = probe_media(multitrack)
+        self.assertEqual(media["audio"]["sample_rate_hz"], 44100)
+        self.assertEqual(media["timeline"]["audio"]["time_base"], "1/44100")
+
     def test_first_packet_negative_dts_does_not_replace_presentation_pts(self):
         bframe_video = self.directory / "bframe-negative-dts.mp4"
         command = [
