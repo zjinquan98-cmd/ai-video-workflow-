@@ -447,6 +447,28 @@ class WorkflowEngineTests(unittest.TestCase):
                 result["schema_validated_artifact_ids"], ["character-artifact-0"]
             )
 
+    def test_content_verification_uses_dedicated_m05_collection_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            envelope = audio_envelope(["audio_cue_sheet"])
+            payload = {
+                "project_id": "test-project", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": [{
+                    "project_id": "test-project", "scene_id": "scene-1", "shot_id": "shot-1",
+                    "cue_id": "cue-1", "cue_type": "foley", "source_ref": "audio/foley.wav",
+                    "timebase": {"unit": "seconds"}, "start_time": 0.5, "end_time": 1.0
+                }]
+            }
+            (artifacts_dir / "audio_cue_sheet.json").write_text(
+                json.dumps(payload), encoding="utf-8"
+            )
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["schema_validated_artifact_ids"], ["audio-artifact-0"])
+            self.assertEqual(result["structure_only_artifact_ids"], [])
+
     def test_content_verification_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
