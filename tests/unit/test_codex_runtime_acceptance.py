@@ -32,7 +32,10 @@ def valid_report():
     artifact_records = [
         {"evidence_id": ref, "evidence_type": "artifact",
          "uri": f"artifacts/{ref.replace(':', '_')}.json", "sha256": "d" * 64,
-         "captured_at": "2026-12-11T10:00:00Z"}
+         "captured_at": "2026-12-11T10:00:00Z",
+         "producer_skill": invocation["skill"],
+         "producer_invocation_ref": invocation["invocation_ref"],
+         "artifact_type": ref.split(":", 2)[2] if ref.count(":") >= 2 else "skill_output"}
         for invocation in invocations for ref in invocation["artifact_refs"]
     ]
     return {
@@ -46,10 +49,10 @@ def valid_report():
                       "evidence_refs": ["trace:discovery"]},
         "skill_invocations": invocations,
         "evidence_records": ([
-            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"},
+            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z", "scanned_paths": [".agents/skills"], "discovered_skills": SKILLS[:]},
             {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z"}
         ] + [
-            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
+            {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z", "skill": skill, "invocation_ref": f"trace:{skill}"} for skill in SKILLS
         ] + artifact_records + [
             {"evidence_id": f"read:{producer}:{consumer}:{kind}",
              "evidence_type": "handoff_trace",
@@ -59,7 +62,7 @@ def valid_report():
              "consumer_invocation_ref": f"trace:{consumer}",
              "producer_invocation_ref": f"trace:{producer}",
              "artifact_ref": f"artifact:{producer}:{kind}",
-             "event": "artifact_read"}
+             "event": "artifact_read", "content_sha256": "d" * 64}
             for edge, kinds in edge_artifacts.items()
             if edge != "audio-engineering|video-prompt"
             for producer, consumer in [edge.split("|")]
@@ -120,6 +123,59 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             self.assertEqual(verify_evidence_files(report, root), [])
             report["evidence_records"][0]["sha256"] = "0" * 64
             self.assertTrue(any("SHA-256 mismatch" in e for e in verify_evidence_files(report, root)))
+
+    def test_runtime_trace_must_bind_to_exact_skill_and_invocation(self):
+        report = valid_report()
+        trace = next(item for item in report["evidence_records"] if item["evidence_id"] == "trace:story")
+        trace["skill"] = "editing"
+        self.assertTrue(any("runtime_trace must bind to its exact skill" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_artifact_evidence_must_bind_to_producer_invocation(self):
+        report = valid_report()
+        artifact = next(item for item in report["evidence_records"] if item["evidence_id"] == "artifact:story:character_motivation_map")
+        artifact["producer_invocation_ref"] = "trace:editing"
+        self.assertTrue(any("producer_invocation_ref must match its invocation" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_handoff_consumption_must_bind_exact_artifact_digest(self):
+        report = valid_report()
+        read = next(item for item in report["evidence_records"] if item["evidence_type"] == "handoff_trace")
+        read["content_sha256"] = "0" * 64
+        self.assertTrue(any("consumed content SHA-256" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_discovery_evidence_must_match_discovered_skills(self):
+        report = valid_report()
+        report["evidence_records"][0]["discovered_skills"] = ["story"]
+        self.assertTrue(any("discovery evidence discovered_skills must match" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_handoff_trace_file_payload_is_checked_against_declared_event(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = {
+                "event": "artifact_read", "artifact_ref": "artifact:story:scene_breakdown",
+                "producer_invocation_ref": "trace:story",
+                "consumer_invocation_ref": "trace:character",
+                "content_sha256": "d" * 64
+            }
+            raw = json.dumps(payload, sort_keys=True).encode("utf-8")
+            (root / "handoff.json").write_bytes(raw)
+            record = {
+                "evidence_type": "handoff_trace", "uri": "handoff.json",
+                "sha256": hashlib.sha256(raw).hexdigest(), **payload
+            }
+            self.assertEqual(verify_evidence_files({"evidence_records": [record]}, root), [])
+            record["artifact_ref"] = "artifact:invented"
+            self.assertTrue(any("payload artifact_ref does not match" in e
+                                for e in verify_evidence_files({"evidence_records": [record]}, root)))
 
     def test_evidence_files_cannot_escape_root(self):
         import tempfile
