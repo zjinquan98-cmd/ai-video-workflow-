@@ -35,6 +35,12 @@ def parse_task_query_response(response: Mapping[str, Any], *, expected_task_id: 
     outputs = task.get("outputs", [])
     if not isinstance(outputs, list):
         raise TaskResultError("task outputs must be an array")
+    usage_raw = task.get("usage")
+    if usage_raw is not None and not isinstance(usage_raw, Mapping):
+        raise TaskResultError("Kling task usage must be an object when present")
+    billing_raw = task.get("billing", [])
+    if not isinstance(billing_raw, list) or any(not isinstance(item, Mapping) for item in billing_raw):
+        raise TaskResultError("Kling task billing must be an array of objects when present")
     video_outputs = [item for item in outputs if isinstance(item, Mapping) and item.get("type") == "video"]
     if status == "succeeded":
         if not video_outputs:
