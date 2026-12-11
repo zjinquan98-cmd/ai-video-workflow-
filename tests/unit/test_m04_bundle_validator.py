@@ -13,6 +13,7 @@ from unittest.mock import patch
 from tools.render_prompt_package import main as render_prompt_package_main
 
 from tools.m04_bundle_validator import validate_m04_bundle
+from tools.m04_prompt_compiler import compile_m04_prompts
 
 
 class M04BundleValidatorTests(unittest.TestCase):
@@ -235,6 +236,77 @@ class M04BundleValidatorTests(unittest.TestCase):
             self.assertEqual(exit_code, 1)
             self.assertEqual(report["status"], "BLOCKED")
             self.assertFalse(output_dir.exists())
+
+    def _set_compiler_route(self, provider, model_id, model_version):
+        for route in (
+            self.package["target"],
+            self.constraints["target_route"],
+            self.compatibility["target_route"],
+        ):
+            route["provider"] = provider
+            route["model_id"] = model_id
+            route["model_version"] = model_version
+            route["model_version_status"] = "verified"
+
+    def test_kling_compiler_formats_validated_timeline_and_preserves_canonical_prompt(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        result = compile_m04_prompts(
+            self.package, self.timed, self.constraints, self.compatibility
+        )
+        prompt = result["shots"][0]["provider_prompt"]
+        self.assertIn("主体、场景与核心事件", prompt)
+        self.assertIn("Hello", prompt)
+        self.assertIn("0–5 秒", prompt)
+        self.assertIn("摄影机", prompt)
+        self.assertEqual(result["shots"][0]["canonical_prompt"], "Hello")
+        self.assertEqual(result["compiler"]["provider_submission"], "NOT_RUN")
+
+    def test_seedance_compiler_uses_distinct_timeline_and_continuity_layout(self):
+        self._set_compiler_route("BytePlus ModelArk", "seedance-2-5", "Seedance 2.5")
+        self.package["target"]["interface"] = "developer_api"
+        self.constraints["target_route"]["interface"] = "developer_api"
+        self.compatibility["target_route"]["interface"] = "developer_api"
+        result = compile_m04_prompts(
+            self.package, self.timed, self.constraints, self.compatibility
+        )
+        prompt = result["shots"][0]["provider_prompt"]
+        self.assertIn("创作摘要", prompt)
+        self.assertIn("动作推进", prompt)
+        self.assertIn("连续性与状态", prompt)
+        self.assertNotIn("主体、场景与核心事件", prompt)
+
+    def test_compiler_blocks_unrecognized_provider_route(self):
+        with self.assertRaisesRegex(ValueError, "no evidence-scoped prompt profile"):
+            compile_m04_prompts(
+                self.package, self.timed, self.constraints, self.compatibility
+            )
+
+    def test_compiler_blocks_unmapped_reference_asset(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        self.package["shots"][0]["reference_asset_ids"] = ["ref-1"]
+        with self.assertRaisesRegex(ValueError, "no explicit asset_role_map"):
+            compile_m04_prompts(
+                self.package, self.timed, self.constraints, self.compatibility
+            )
+
+    def test_compiler_requires_explicit_reference_token_and_role(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        self.package["shots"][0]["reference_asset_ids"] = ["ref-1"]
+        role_map = {
+            "ref-1": {
+                "provider_reference_token": "@Image1",
+                "role": "character identity",
+                "use": "face and wardrobe",
+                "exclude": "source location",
+            }
+        }
+        result = compile_m04_prompts(
+            self.package, self.timed, self.constraints, self.compatibility, role_map
+        )
+        prompt = result["shots"][0]["provider_prompt"]
+        self.assertIn("@Image1", prompt)
+        self.assertIn("character identity", prompt)
+        self.assertIn("source location", prompt)
 
     def test_bundle_rejects_project_id_mismatch(self):
         self.timed["project_id"] = "different-project"
