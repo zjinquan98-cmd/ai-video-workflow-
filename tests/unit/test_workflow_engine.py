@@ -427,6 +427,86 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["structure_only_artifact_ids"], [])
             self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
 
+    def test_content_verification_binds_m04_prompt_sources_to_actual_upstream_artifacts(self):
+        import hashlib
+        from test_m02_bundle_validator import M02BundleValidatorTests
+        from test_m03_bundle_validator import M03BundleValidatorTests
+        from test_m04_bundle_validator import M04BundleValidatorTests
+
+        character = M02BundleValidatorTests()
+        character.setUp()
+        camera = M03BundleValidatorTests()
+        camera.setUp()
+        prompt = M04BundleValidatorTests()
+        prompt.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            payloads = {
+                "character_bible": character.bible,
+                "character_continuity_sheet": character.sheet,
+                "prop_state_ledger": character.props,
+                "character_continuity_sequence": character.sequence,
+                "shot_list": camera.shot_specs[0],
+                "camera_plan": camera.camera_plan,
+                "lighting_plan": camera.lighting_plan,
+                "spatial_continuity_map": camera.spatial_map,
+                "shot_spatial_sequence": camera.sequence,
+            }
+            prompt.package["project_id"] = "p"
+            prompt.timed["project_id"] = "p"
+            prompt.constraints["project_id"] = "p"
+            prompt.compatibility["project_id"] = "p"
+            input_sources = []
+            source_refs = []
+            for index, (artifact_type, payload) in enumerate(payloads.items()):
+                path = artifacts_dir / f"{artifact_type}.json"
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                source_module = "M02" if artifact_type in {
+                    "character_bible", "character_continuity_sheet", "prop_state_ledger",
+                    "character_continuity_sequence",
+                } else "M03"
+                artifact_id = f"upstream-{index}"
+                input_sources.append({
+                    "artifact_id": artifact_id, "artifact_type": artifact_type,
+                    "version": "1.0.0", "source_module_id": source_module,
+                    "source_task_id": f"{source_module.lower()}-task",
+                    "content_ref": f"artifacts/{artifact_type}.json",
+                    "media_type": "application/json",
+                })
+                source_refs.append({
+                    "artifact_id": artifact_id, "artifact_type": artifact_type,
+                    "version": "1.0.0", "sha256": digest,
+                })
+            prompt.package["source_artifact_refs"] = source_refs
+            output_payloads = {
+                "video_prompt_package": prompt.package,
+                "timed_shot_instruction": prompt.timed,
+                "generation_constraints": prompt.constraints,
+                "model_compatibility_report": prompt.compatibility,
+            }
+            envelope = module_envelope("M04", list(output_payloads))
+            envelope["project_id"] = "p"
+            envelope["input_artifacts"] = input_sources
+            for artifact in envelope["artifacts"]:
+                artifact["media_type"] = "application/json"
+            for artifact_type, payload in output_payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            from tools.validate_artifact import validate
+            self.assertEqual(validate("module_envelope", envelope), [])
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m04_bundle_status"], "PASS")
+
+            prompt.package["source_artifact_refs"][0]["sha256"] = "f" * 64
+            (artifacts_dir / "video_prompt_package.json").write_text(
+                json.dumps(prompt.package), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(WorkflowError, "sha256 does not match the supplied upstream artifact"):
+                engine._validate_artifact_contents(envelope)
+
     def test_content_verification_runs_m05_cross_module_audio_gate(self):
         import hashlib
         from test_m05_bundle_validator import M05BundleValidatorTests
