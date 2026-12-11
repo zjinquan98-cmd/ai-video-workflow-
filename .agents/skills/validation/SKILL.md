@@ -441,3 +441,19 @@ python -m tools.m03_bundle_validator \
 ```
 
 The validator requires exact shot order across shot specs, camera plan, and spatial sequence; scene-level lighting and spatial coverage; valid spatial zone adjacency/positions/routes; camera axis and side agreement; and blocking subjects present in the spatial scene map. This validates design artifacts, not generated-video continuity. Rendered media still requires independent frame review.
+
+
+## M02 character bundle acceptance
+
+Before handing M02 outputs to M03/M04/M05, validate the character bible, continuity sheet, prop ledger, voice identity specification, and continuity sequence together:
+
+```bash
+python -m tools.m02_bundle_validator \
+  --character-bible path/to/character-bible.json \
+  --continuity-sheet path/to/character-continuity-sheet.json \
+  --prop-ledger path/to/prop-state-ledger.json \
+  --voice-identity path/to/voice-identity-spec.json \
+  --continuity-sequence path/to/character-continuity-sequence.json
+```
+
+The validator checks canonical character coverage, voice-to-character identity, character state shot references, prop custodians and transfer actors, and continuity event entity/shot references. It is a structured-data gate; generated character appearance and voice consistency still require actual image/video/audio review.
