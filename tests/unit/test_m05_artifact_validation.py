@@ -91,14 +91,17 @@ class M05ArtifactValidationTests(unittest.TestCase):
         }
 
     def sync_reference_set(self):
+        cue = self.cue_sheet()["cues"][0]
+        cue.pop("source_line_id")
+        cue.pop("track_id")
+        cue["visual_event_id"] = "event-1"
+        cue["synchronization"] = {
+            "offset_convention": "audio_event_time - visual_event_time",
+            "expected_relationship": "simultaneous", "expected_offset": 0, "tolerance": 0.05
+        }
         return {
-            "project_id": "p", "reference_set_id": "sync-1", "video_asset_id": "video-1",
-            "markers": [{
-                "event_id": "event-1", "cue_id": "cue-1",
-                "visual_event_time_seconds": 1.0, "expected_offset_seconds": 0,
-                "tolerance_ms": 50, "threshold_dbfs": -24, "min_duration_ms": 20,
-                "search_before_ms": 200, "search_after_ms": 200
-            }]
+            "project_id": "p", "reference_set_id": "sync-1", "version": "1.0.0",
+            "references": [cue]
         }
 
     def test_audio_cue_sheet_has_collection_schema_and_unique_timed_cues(self):
@@ -111,10 +114,10 @@ class M05ArtifactValidationTests(unittest.TestCase):
     def test_sync_reference_set_has_dedicated_schema_and_unique_event_ids(self):
         self.assertEqual(validate("sync_reference_set", self.sync_reference_set()), [])
         data = self.sync_reference_set()
-        duplicate = dict(data["markers"][0])
+        duplicate = dict(data["references"][0])
         duplicate["cue_id"] = "cue-2"
-        data["markers"].append(duplicate)
-        self.assertTrue(any("event_id values must be unique" in error for error in validate("sync_reference_set", data)))
+        data["references"].append(duplicate)
+        self.assertTrue(any("visual_event_id values must be unique" in error for error in validate("sync_reference_set", data)))
 
     def test_valid_audio_mix_spec_passes(self):
         self.assertEqual(validate("audio_mix_spec", self.mix()), [])
