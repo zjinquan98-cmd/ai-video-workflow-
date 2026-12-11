@@ -173,6 +173,32 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             },
         )
 
+        duration_task = json.loads(self.task_result_path.read_text(encoding="utf-8"))
+        duration_task["video_outputs"][0]["duration_seconds"] = "7.0"
+        duration_task_path = self.root / "duration-mismatch-task-result.json"
+        duration_task_path.write_text(json.dumps(duration_task), encoding="utf-8")
+        duration_bundle = json.loads(
+            (self.acceptance_dir / "acceptance-bundle.json").read_text(encoding="utf-8")
+        )
+        duration_bundle["evidence"]["task_result_sha256"] = hashlib.sha256(
+            duration_task_path.read_bytes()
+        ).hexdigest()
+        duration_bundle_path = self.root / "duration-mismatch-acceptance-bundle.json"
+        duration_bundle_path.write_text(json.dumps(duration_bundle), encoding="utf-8")
+        duration_mismatch_release = self.build_release_report(
+            self.video, self.continuity_path, self.manifest_path,
+            self.visual_report_path, self.review_input_path,
+            self.sync_path, self.qc_path,
+            duration_bundle_path, duration_task_path, self.download_report_path,
+        )
+        self.assertEqual(duration_mismatch_release["status"], "FAIL")
+        provider_check = next(
+            item for item in duration_mismatch_release["checks"]
+            if item["check_id"] == "provider_output_acceptance"
+        )
+        self.assertEqual(provider_check["status"], "FAIL")
+        self.assertIn("duration", provider_check["details"].lower())
+
         tampered_sync = json.loads(self.sync_path.read_text(encoding="utf-8"))
         tampered_sync["video_sha256"] = "f" * 64
         tampered_path = self.root / "tampered-media-sync-report.json"
