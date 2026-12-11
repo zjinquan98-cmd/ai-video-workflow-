@@ -148,6 +148,7 @@ class WorkflowEngine:
         m02_input_payloads: dict[str, dict[str, Any]] = {}
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
+        m03_input_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
         m04_input_records: dict[str, dict[str, Any]] = {}
         m05_payloads: dict[str, dict[str, Any]] = {}
@@ -163,7 +164,7 @@ class WorkflowEngine:
             for schema_name, schema_path in SCHEMAS.items()
         }
         artifact_records = list(envelope.get("artifacts", []))
-        if envelope.get("module_id") in {"M02", "M04", "M05", "M06"}:
+        if envelope.get("module_id") in {"M02", "M03", "M04", "M05", "M06"}:
             # M02/M04/M05/M06 acceptance is cross-module: include immutable upstream
             # input references as well as this module's outputs.
             artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
@@ -277,6 +278,10 @@ class WorkflowEngine:
                     "character_motivation_map", "scene_breakdown", "narrative_constraints",
                 }:
                     m02_input_payloads[artifact["artifact_type"]] = payload
+                if envelope.get("module_id") == "M03" and artifact["artifact_type"] in {
+                    "scene_breakdown", "character_bible",
+                }:
+                    m03_input_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M03":
                     if artifact["artifact_type"] == "shot_list":
                         m03_shot_specs.append(payload)
@@ -378,6 +383,8 @@ class WorkflowEngine:
                 m03_payloads["lighting_plan"],
                 m03_payloads["spatial_continuity_map"],
                 m03_payloads["shot_spatial_sequence"],
+                scene_breakdown=m03_input_payloads.get("scene_breakdown"),
+                character_bible=m03_input_payloads.get("character_bible"),
             )
             if bundle_errors:
                 raise WorkflowError("M03 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
