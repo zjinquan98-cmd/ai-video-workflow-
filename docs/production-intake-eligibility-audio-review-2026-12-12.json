@@ -828,8 +828,72 @@
       "VAD may classify music, noise, breaths, or effects as speech and may miss quiet, distant, reverberant, or overlapped dialogue.",
       "Frame ratios are not word counts, intelligibility scores, or dialogue coverage percentages.",
       "No transcript, speaker diarization, source separation, listening review, or editorial intent assessment was performed.",
-      "No gain, denoising, gating, or normalization was applied."
+      "No gain, denoising, gating, or normalization was applied.",
+      "Sensitivity analysis across VAD aggressiveness modes shows substantial mode dependence, especially for IN-005; candidate segments and frame ratios must not be treated as confirmed dialogue."
     ],
-    "status": "MACHINE_TRIAGE_ONLY"
+    "status": "MACHINE_TRIAGE_ONLY",
+    "sensitivity_check": {
+      "method": "Re-ran identical 30 ms frames at all four WebRTC VAD aggressiveness modes (0 least aggressive, 3 most aggressive), same source decode and mono 16 kHz PCM. Ratios are VAD-positive frame ratios, not probabilities.",
+      "IN-005": {
+        "positive_frame_ratio_by_mode": {
+          "0": 0.5952,
+          "1": 0.369,
+          "2": 0.3214,
+          "3": 0.3155
+        },
+        "interpretation": "Modes 2 and 3 are closely aligned, while less aggressive modes classify substantially more frames as speech-like. The two mode-2 candidate spans should be treated as conservative triage, not confirmed dialogue."
+      },
+      "IN-008": {
+        "positive_frame_ratio_by_mode": {
+          "0": 0.8215,
+          "1": 0.794,
+          "2": 0.7125,
+          "3": 0.575
+        },
+        "low_energy_interval_per_second_ratios_by_mode": {
+          "0": [
+            0.48,
+            0.39,
+            0.53,
+            0.45,
+            0.12,
+            0.29,
+            0.76,
+            0.76
+          ],
+          "1": [
+            0.48,
+            0.27,
+            0.29,
+            0.45,
+            0,
+            0.29,
+            0.76,
+            0.76
+          ],
+          "2": [
+            0.3,
+            0.24,
+            0.24,
+            0.27,
+            0,
+            0.26,
+            0.64,
+            0.61
+          ],
+          "3": [
+            0.27,
+            0.24,
+            0.24,
+            0.15,
+            0,
+            0.12,
+            0.55,
+            0.18
+          ]
+        },
+        "interpretation": "Across all modes, 20–25 s is markedly less active than much of the clip; 24–25 s has zero positive frames in all four modes. The exact activity ratio changes materially with aggressiveness, so the robust conclusion is relative sparsity, not a precise speech-coverage percentage."
+      }
+    }
   }
 }
