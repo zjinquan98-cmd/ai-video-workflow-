@@ -261,3 +261,8 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 ### M01 cross-artifact story validator
 
 `tools.m01_bundle_validator` links the story concept, outline, scene breakdown, character motivation map, dialogue script, causal chain, and narrative constraints. It checks project identity, dramatic-question agreement, ordered scene/beat references, character and speaker resolution, causal predecessor direction, and scoped constraint targets. It validates referential consistency, not subjective story quality.
+
+
+### M02 cross-artifact character validator
+
+`tools.m02_bundle_validator` links the character bible, continuity sheet, prop-state ledger, voice identity specification, and combined continuity sequence. It checks character coverage, voice-to-character ownership, prop custodian/transfer references, state-to-shot references, and continuity-event entity/shot resolution. It validates the authored identity/state graph, not rendered character or prop consistency.
