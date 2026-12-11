@@ -445,6 +445,138 @@
         "Audio measurements remain aligned to algorithmic intervals in the prior analysis. For editorial scene-level audio interpretation, split the 20–30 s span at the visually confirmed 20 and 30 s cuts, while treating 27.566667 s as an unconfirmed detector event."
       ],
       "status": "MANUAL_FRAME_TRIAGE"
+    },
+    "editorial_scene_20_30_recheck": {
+      "source": "IN-008 original source MP4, source SHA-256 7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c",
+      "method": "Re-extracted the full 20.000–30.000 s interval as one continuous 10 s segment after rejecting 27.566667 s as a confirmed hard cut. Integrated loudness measured with FFmpeg ebur128; one-second subranges were independently analyzed. WebRTC VAD was run on mono 16 kHz PCM in 30 ms frames at aggressiveness modes 0–3.",
+      "whole_interval": {
+        "start_seconds": 20,
+        "end_seconds": 30,
+        "duration_seconds": 10,
+        "integrated_loudness_lufs": -34.2,
+        "loudness_range_lu": 13.9
+      },
+      "one_second_loudness": [
+        {
+          "start_seconds": 20,
+          "end_seconds": 21,
+          "integrated_loudness_lufs": -42.4
+        },
+        {
+          "start_seconds": 21,
+          "end_seconds": 22,
+          "integrated_loudness_lufs": -44.3
+        },
+        {
+          "start_seconds": 22,
+          "end_seconds": 23,
+          "integrated_loudness_lufs": -43.1
+        },
+        {
+          "start_seconds": 23,
+          "end_seconds": 24,
+          "integrated_loudness_lufs": -46.7
+        },
+        {
+          "start_seconds": 24,
+          "end_seconds": 25,
+          "integrated_loudness_lufs": -49.3
+        },
+        {
+          "start_seconds": 25,
+          "end_seconds": 26,
+          "integrated_loudness_lufs": -47.9
+        },
+        {
+          "start_seconds": 26,
+          "end_seconds": 27,
+          "integrated_loudness_lufs": -39.3
+        },
+        {
+          "start_seconds": 27,
+          "end_seconds": 28,
+          "integrated_loudness_lufs": -42.9
+        },
+        {
+          "start_seconds": 28,
+          "end_seconds": 29,
+          "integrated_loudness_lufs": -27.1
+        },
+        {
+          "start_seconds": 29,
+          "end_seconds": 30,
+          "integrated_loudness_lufs": -32.3
+        }
+      ],
+      "vad": {
+        "decoded_duration_seconds": 10,
+        "frame_duration_ms": 30,
+        "total_frames": 333,
+        "positive_frame_ratio_by_mode": {
+          "0": 0.4625,
+          "1": 0.4264,
+          "2": 0.3453,
+          "3": 0.1652
+        },
+        "per_second_positive_frame_ratios_by_mode": {
+          "0": [
+            0.412,
+            0.303,
+            0.455,
+            0.324,
+            0,
+            0.182,
+            0.706,
+            0.818,
+            0.697,
+            0.727
+          ],
+          "1": [
+            0.382,
+            0.303,
+            0.212,
+            0.324,
+            0,
+            0.182,
+            0.676,
+            0.818,
+            0.636,
+            0.727
+          ],
+          "2": [
+            0.265,
+            0.273,
+            0.152,
+            0.235,
+            0,
+            0.121,
+            0.618,
+            0.576,
+            0.576,
+            0.636
+          ],
+          "3": [
+            0.088,
+            0.091,
+            0.061,
+            0.029,
+            0,
+            0.061,
+            0.412,
+            0.182,
+            0.242,
+            0.485
+          ]
+        }
+      },
+      "interpretation": "The full editorially supported 20–30 s scene has integrated loudness -34.2 LUFS and LRA 13.9 LU. The deepest one-second troughs are 23–26 s (-46.7 to -49.3 LUFS). All four VAD modes report zero positive frames in 24–25 s; activity rises after 26 s and loudness rises sharply in 28–29 s (-27.1 LUFS). This supports a low-energy/sparse-speech-activity passage followed by an audible-level change, but cannot identify the sound source or establish missing dialogue.",
+      "limitations": [
+        "One-second integrated loudness estimates have short-window limitations and are descriptive, not delivery compliance metrics.",
+        "VAD aggressiveness materially changes frame ratios; no exact speech-coverage interpretation is valid.",
+        "No human listening, ASR, speaker attribution, source separation, dialogue intelligibility assessment or editorial intent confirmation was performed.",
+        "The 27.566667 s detector candidate is not used as a scene boundary."
+      ],
+      "status": "MACHINE_RECHECKED_EDITORIAL_SCENE"
     }
   },
   "av_stream_boundary_audit": {
