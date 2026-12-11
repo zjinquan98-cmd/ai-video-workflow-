@@ -389,6 +389,62 @@ class M04BundleValidatorTests(unittest.TestCase):
                 settings={"duration": 5, "resolution": "1080p"},
             )
 
+    def test_kling_omni_manifest_maps_explicit_assets_and_roles(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"] = [{
+            "requirement_id": "omni", "capability": "omni_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        }]
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        manifest = build_kling_omni_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 8, "resolution": "1080p", "aspect_ratio": "16:9"},
+            asset_map={
+                "character-ref-01": {
+                    "type": "refer_image", "provider_reference_id": "character_1",
+                    "url": "https://assets.example/character.png",
+                    "role": "character identity", "purpose": "Preserve face, hair, clothing and identity.",
+                    "metadata": {"width": 1024, "height": 1024, "size_bytes": 1200000}
+                },
+                "action-ref-01": {
+                    "type": "feature_video", "provider_reference_id": "action_1",
+                    "url": "https://assets.example/action.mp4",
+                    "role": "action rhythm", "purpose": "Follow movement rhythm only; do not copy background.",
+                    "metadata": {"width": 1280, "height": 720, "size_bytes": 20000000, "duration_seconds": 5, "frame_rate": 30}
+                }
+            }
+        )
+        self.assertEqual(manifest["endpoint_url"], "https://api-singapore.klingai.com/omni-video/kling-4.0")
+        self.assertEqual(manifest["request_body"]["contents"][1]["id"], "character_1")
+        self.assertIn("@character_1", manifest["request_body"]["contents"][0]["text"])
+        self.assertIn("action rhythm", manifest["request_body"]["contents"][0]["text"])
+        self.assertEqual(manifest["asset_upload_status"], "NOT_RUN")
+        self.assertEqual(manifest["submission_status"], "NOT_SUBMITTED")
+
+    def test_kling_omni_manifest_blocks_missing_asset_role_purpose(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"] = [{
+            "requirement_id": "omni", "capability": "omni_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        }]
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        with self.assertRaisesRegex(ValueError, "explicit role and purpose"):
+            build_kling_omni_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 8, "resolution": "1080p"},
+                asset_map={"asset-1": {"type": "refer_image", "provider_reference_id": "img_1", "url": "https://assets.example/a.png", "metadata": {"width": 800, "height": 800, "size_bytes": 1000}}}
+            )
+
     def test_compiler_blocks_unrecognized_provider_route(self):
         with self.assertRaisesRegex(ValueError, "no evidence-scoped prompt profile"):
             compile_m04_prompts(
