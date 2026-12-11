@@ -146,6 +146,22 @@ class M05BundleValidatorTests(unittest.TestCase):
         self.sync_references[0]["visual_event_id"] = "missing-phase"
         self.assertTrue(any("does not resolve to a timed action phase" in error for error in self.run_bundle()))
 
+    def test_sync_reference_must_match_source_audio_cue_identity_and_timing(self):
+        self.sync_references[0]["shot_id"] = "other-shot"
+        self.assertTrue(any("shot_id differs from its audio cue" in error for error in self.run_bundle()))
+        self.sync_references[0]["shot_id"] = "shot-1"
+        self.sync_references[0]["source_ref"] = "other-line"
+        self.assertTrue(any("source_ref differs from its audio cue" in error for error in self.run_bundle()))
+        self.sync_references[0]["source_ref"] = "line-1"
+        self.sync_references[0]["start_time"] = 0.6
+        self.assertTrue(any("timing differs from its audio cue" in error for error in self.run_bundle()))
+
+    def test_sync_reference_may_use_equivalent_timebase_units(self):
+        self.sync_references[0]["timebase"] = {"unit": "milliseconds"}
+        self.sync_references[0]["start_time"] = 500
+        self.sync_references[0]["end_time"] = 1200
+        self.assertEqual(self.run_bundle(), [])
+
     def test_m05_design_cannot_claim_measured_sync(self):
         self.sync_references[0]["synchronization"]["measured_offset"] = 0
         self.sync_references[0]["synchronization"]["measurement_method"] = "waveform_analysis"
