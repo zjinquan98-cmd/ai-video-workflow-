@@ -30,6 +30,7 @@ def validate_m06_bundle(
     video_asset: dict[str, Any],
     audio_asset: dict[str, Any],
     asset_root: Path | None = None,
+    continuity_sequence_artifact_id: str | None = None,
 ) -> list[str]:
     errors: list[str] = []
     for name, payload in (
@@ -140,6 +141,73 @@ def validate_m06_bundle(
             errors.append("export manifest actual_output SHA-256 does not match the supplied video asset")
         if actual_output.get("content_ref") != video_asset.get("content_ref"):
             errors.append("export manifest actual_output content_ref does not match the supplied video asset")
+
+    if continuity_sequence_artifact_id is not None and edl["continuity_sequence_ref"] != continuity_sequence_artifact_id:
+        errors.append("EDL continuity_sequence_ref does not identify the supplied approved continuity sequence")
+
+    for decision in edl["decisions"]:
+        if decision["source_out"] <= decision["source_in"]:
+            errors.append(f"clip {decision['clip_id']} source_out must be greater than source_in")
+        if decision["timeline_end"] <= decision["timeline_start"]:
+            errors.append(f"clip {decision['clip_id']} timeline_end must be greater than timeline_start")
+
+    expected_duration_seconds = _seconds(edl["total_duration"], edl_unit, edl_fps)
+    timeline_end_seconds = max(
+        (_seconds(clip["timeline_end"], timeline_unit, timeline_fps)
+         for _, clip in timeline_clips.values()),
+        default=0.0,
+    )
+    if abs(timeline_end_seconds - expected_duration_seconds) > 1e-6:
+        errors.append("edit timeline maximum end time must match EDL total_duration")
+
+    if sync_report["overall_status"] == "PASS":
+        for result in sync_report["results"]:
+            if result["verification_status"] != "PASS":
+                errors.append(
+                    f"sync report cannot be PASS while event {result['event_id']} is {result['verification_status']}"
+                )
+            measured = result.get("measured_offset")
+            if measured is None:
+                errors.append(f"sync event {result['event_id']} cannot pass without measured_offset")
+            elif abs(measured - result["expected_offset"]) > result["tolerance"]:
+                errors.append(f"sync event {result['event_id']} measured offset exceeds its declared tolerance")
+
+    if export_manifest["export_status"] == "PASS":
+        if not actual_output:
+            errors.append("export manifest cannot be PASS without actual_output metadata")
+        if not export_manifest["validation_evidence_refs"]:
+            errors.append("export manifest cannot be PASS without validation_evidence_refs")
+        if actual_output:
+            profile = export_manifest["requested_profile"]
+            comparisons = {
+                "container": actual_output.get("container"),
+                "video_codec": actual_output.get("video_codec"),
+                "audio_codec": actual_output.get("audio_codec"),
+                "frame_rate_fps": actual_output.get("frame_rate_fps"),
+                "audio_sample_rate_hz": actual_output.get("audio_sample_rate_hz"),
+                "channel_layout": actual_output.get("channel_layout"),
+            }
+            for key, actual in comparisons.items():
+                if profile.get(key) != actual:
+                    errors.append(f"export actual_output {key} does not match requested_profile")
+            expected_resolution = profile.get("resolution")
+            actual_resolution = f"{actual_output.get('width')}x{actual_output.get('height')}"
+            if expected_resolution != actual_resolution:
+                errors.append("export actual_output resolution does not match requested_profile")
+            frame_rate = actual_output.get("frame_rate_fps") or 0
+            duration_tolerance = 1.0 / frame_rate if frame_rate > 0 else 1e-3
+            if abs(actual_output.get("duration_seconds", 0) - expected_duration_seconds) > duration_tolerance:
+                errors.append("export actual_output duration differs from EDL total_duration by more than one frame")
+
+    manifest_sources = {
+        item["asset_id"]: (item["version"], item["sha256"])
+        for item in export_manifest["source_asset_refs"]
+    }
+    for asset_id, source in source_assets.items():
+        if asset_id not in manifest_sources:
+            errors.append(f"export manifest omits EDL source asset {asset_id!r}")
+        elif manifest_sources[asset_id] != (source["version"], source["sha256"]):
+            errors.append(f"export manifest source asset {asset_id!r} version or SHA-256 differs from EDL")
 
     if asset_root is not None:
         root = asset_root.resolve()
