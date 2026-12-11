@@ -53,7 +53,15 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`: independently addressable stems, source asset IDs, bus routing, processing intent, automation, and explicit delivery constraints.
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
 - `sync_report` → `contracts/edit-sync-report.schema.json`: actual audio/video hashes, reviewed visual event times, measured audio event times, offset sign convention, tolerance, evidence, and honest PASS/FAIL/BLOCKED/NOT RUN states.
-- `export_manifest` → `contracts/export-manifest.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.
+- `export_manifest` → `contracts/export-manifest.schema.json`
+- `test_report` → `contracts/test-report.schema.json`
+- `defect_record` → `contracts/defect-record.schema.json`
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`
+- `release_decision` → `contracts/release-decision.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.
+- `test_report` → `contracts/test-report.schema.json`: exact tested commit/environment, per-test method/status/evidence, and reconciled status counts.
+- `defect_record` → `contracts/defect-record.schema.json`: affected versions, severity, reproducibility, evidence, retest, and formal risk acceptance.
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`: content-addressed evidence index with media type, hash, source commit, and test/defect links.
+- `release_decision` → `contracts/release-decision.schema.json`: candidate assets, mandatory gate statuses, defect dispositions, approval evidence, and explicit release decision.
 - `test_report` → `contracts/test-report.schema.json`: versioned test inventory, method, tested commit, expected/actual result, status, evidence, defect references, and reconciled status counts.
 - `defect_record` → `contracts/defect-record.schema.json`: severity/category, affected artifact versions, reproducible steps, evidence, corrective action, verified retest, or formal risk acceptance.
 - `evidence_bundle` → `contracts/evidence-bundle.schema.json`: content-addressed evidence index with SHA-256, media type, source commit, provenance, and related test/defect IDs.
@@ -90,9 +98,9 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Next schema-engineering priorities
 
-1. M07: validate cross-artifact evidence linkage among test reports, evidence bundles, defects, media inspection reports, and release decisions. Never let an unperformed inspection become PASS.
-2. M05: add cross-artifact validation tying approved dialogue beats, M02 voice identity, M04 timed shots, cue events, binary audio assets, and mix stems together.
-3. M06: add cross-artifact validation linking EDL decisions, edit timeline, approved continuity lineage, actual rendered media hashes, synchronization measurements, and export metadata.
+1. M05: add cross-artifact validation tying approved dialogue beats, M02 voice identity, M04 timed shots, cue events, binary audio assets, and mix stems together.
+2. M06: add cross-artifact validation linking EDL decisions, edit timeline, approved continuity lineage, actual rendered media hashes, synchronization measurements, and export metadata.
+3. M07: connect test reports, defects, evidence bundles, media-specific reports, and release decisions with hash-verified content references and end-to-end release tests.
 4. M04: continue exact provider/model/interface/version compatibility evidence and real generation-route testing; unknown capabilities must remain UNKNOWN.
 5. M03: validate camera, lighting, spatial, and shot-sequence invariants together against actual shot plans while preserving the distinction between a plan and rendered-media review.
 6. Keep rendered video and audio as binary assets with provenance and hashes; do not create placeholder JSON schemas for media bytes.
