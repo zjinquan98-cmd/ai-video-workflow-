@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.media_hash import sha256_file
+from tools.validate_artifact import validate as validate_artifact
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 VIDEO_EXTENSIONS = {".mp4", ".mov"}
@@ -108,7 +109,7 @@ def inspect_asset(path: Path, asset_id: str, asset_kind: str) -> dict[str, Any]:
             raise AssetPreflightError("ffprobe did not report a usable video duration")
         if not 3 <= duration <= 30:
             raise AssetPreflightError("video duration must be 3–30 seconds")
-        frame_rate = _rate(stream.get("avg_frame_rate") or stream.get("r_frame_rate"))
+        frame_rate = _rate(stream.get("avg_frame_rate")) or _rate(stream.get("r_frame_rate"))
         if frame_rate is None or not 24 <= frame_rate <= 60:
             raise AssetPreflightError("video frame rate must be 24–60 fps")
         codec = stream.get("codec_name")
@@ -145,6 +146,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = inspect_asset(args.file, args.asset_id, args.kind)
+        errors = validate_artifact("kling_asset_preflight", report)
+        if errors:
+            raise ValueError("asset preflight schema validation failed: " + "; ".join(errors))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.output.with_name(args.output.name + ".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
