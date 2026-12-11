@@ -403,6 +403,7 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
             envelope = producer_envelope(artifact_types=["narrative_constraints"])
+            envelope["module_id"] = "M07"  # Isolated schema-coverage test; full M01 bundle is tested separately.
             payload = {
                 "project_id": "test-project", "register_id": "constraints-1",
                 "global_constraints": {
@@ -425,6 +426,37 @@ class WorkflowEngineTests(unittest.TestCase):
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["structure_only_artifact_ids"], [])
             self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
+
+    def test_content_verification_runs_m01_story_bundle_gate(self):
+        from test_m01_bundle_validator import M01BundleValidatorTests
+
+        fixture = M01BundleValidatorTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            artifact_types = [
+                "story_concept", "narrative_outline", "scene_breakdown",
+                "character_motivation_map", "dialogue_script", "causal_chain", "narrative_constraints",
+            ]
+            envelope = producer_envelope(artifact_types=artifact_types)
+            envelope["project_id"] = "p"
+            payloads = {
+                "story_concept": fixture.story,
+                "narrative_outline": fixture.outline,
+                "scene_breakdown": fixture.scenes,
+                "character_motivation_map": fixture.motivation,
+                "dialogue_script": fixture.dialogue,
+                "causal_chain": fixture.causal,
+                "narrative_constraints": fixture.constraints,
+            }
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m01_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 7)
 
     def test_content_verification_runs_m02_character_bundle_gate(self):
         with tempfile.TemporaryDirectory() as directory:
