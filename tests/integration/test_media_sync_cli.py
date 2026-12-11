@@ -744,6 +744,23 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertGreater(shifted_edit_sync["results"][0]["measured_offset"], 0.1)
         self.assertEqual(validate("sync_report", shifted_edit_sync), [])
 
+        blocked_edit_sync_path = self.directory / "external-audio-undetected.edit-sync.json"
+        blocked, blocked_media_report = self.run_analyzer(
+            0.2, "external-audio-undetected",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.0,
+            sync_reference_set_path=reference_path,
+            edit_sync_output_path=blocked_edit_sync_path,
+        )
+        self.assertEqual(blocked.returncode, 1, blocked.stdout + blocked.stderr)
+        self.assertFalse(blocked_media_report["results"][0]["detection"]["detected"])
+        blocked_edit_sync = json.loads(blocked_edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(blocked_edit_sync["overall_status"], "BLOCKED")
+        self.assertEqual(blocked_edit_sync["results"][0]["verification_status"], "BLOCKED")
+        self.assertNotIn("audio_event_time", blocked_edit_sync["results"][0])
+        self.assertNotIn("measured_offset", blocked_edit_sync["results"][0])
+        self.assertEqual(validate("sync_report", blocked_edit_sync), [])
+
         missing_offset, missing_offset_report = self.run_analyzer(
             1.0, "external-audio-missing-offset",
             video_path=video_only, audio_path=audio_asset,
