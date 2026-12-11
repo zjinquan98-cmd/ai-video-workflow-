@@ -199,14 +199,21 @@ def evaluate_kling_acceptance_bundle(
         bundle.get("download_report_duration_status"),
         bundle.get("duration_match_status"),
     )
+    try:
+        provider_output_duration = float(outputs[0]["duration_seconds"])
+    except (KeyError, TypeError, ValueError, IndexError):
+        provider_output_duration = None
     durations = (
+        provider_output_duration,
+        download_report.get("duration_seconds"),
         bundle.get("provider_duration_seconds"),
         bundle.get("downloaded_duration_seconds"),
         bundle.get("ffprobe_duration_seconds"),
         technical_qc.get("media", {}).get("duration_seconds"),
     )
     numeric_durations = all(
-        isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value) and value >= 0
         for value in durations
     )
     duration_values_match = numeric_durations and max(durations) - min(durations) <= 0.25
