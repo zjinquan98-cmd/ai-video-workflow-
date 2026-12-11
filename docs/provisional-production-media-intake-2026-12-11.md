@@ -476,3 +476,14 @@ A follow-up local FFmpeg EBU R128 pass measured short windows from the original 
 This is local source-file analysis only. No listening, speech recognition, dialogue/music separation, intelligibility judgment, clipping audition, normalization, or platform compliance check was performed. The EBU R128 window peak shown above is a filter measurement in dBFS, not a certified delivery true-peak compliance result. No normalization target has been approved.
 
 Machine-readable window results are recorded in `docs/production-intake-eligibility-audio-review-2026-12-12.json` under `segmented_audio_analysis`.
+
+
+### One-second audio localization scan
+
+A second local FFmpeg pass measured 65 independent 1-second windows (5 for IN-005; 60 for IN-008) using `ebur128=peak=true`. This is a localization diagnostic only; short-window integrated loudness is sensitive to sparse/transient content and is not a programme loudness or delivery compliance metric.
+
+- **IN-005:** 0–1 s measured -36.8 LUFS, 1–2 s -23.0 LUFS, 2–3 s -34.2 LUFS, 3–4 s -24.4 LUFS, and 4–5 s -36.1 LUFS. The 2.5-second averages therefore conceal substantial within-clip variation. This scan does not identify the sound sources or establish a defect.
+- **IN-008:** the lowest 1-second window was 24–25 s (-49.0 LUFS); the highest was 56–57 s (-18.5 LUFS). Windows at or below -40 LUFS began at seconds 7, 11, 15, 20–25, 27, 30, 33, 38–41, 44, 48, and 52. Windows at or above -25 LUFS began at seconds 34–35, 37, 46–47, 50, 53, and 55–58.
+- The densest low-level region remains around 20–30 s, with another around 38–45 s, consistent with the broader 5-second scan. Isolated low windows also occur elsewhere, so the clip should not be characterized as having only two quiet sections.
+
+These measurements do not distinguish intentional pauses, ambience, transient sounds, or under-recorded dialogue. No voice activity detection, speech/music separation, listening, or human review was performed. Scene-aware listening remains required before any mix decision.
