@@ -80,30 +80,38 @@ class SkillLayoutTests(unittest.TestCase):
                 self.assertIn(f"`.agents/skills/{name}/SKILL.md`", module_map)
 
     def test_skill_readiness_producers_match_module_dependencies(self) -> None:
-        expected = {
-            "story": [],
-            "character": ["M01"],
-            "cinematography": ["M01", "M02"],
-            "video-prompt": ["M02", "M03"],
-            "audio-engineering": ["M01", "M02", "M04"],
-            "editing": ["M04", "M05"],
-            "validation": ["M01", "M02", "M03", "M04", "M05", "M06"],
-        }
+        import json
         import re
-        for name, producers in expected.items():
+
+        catalog = json.loads(
+            (ROOT / "contracts" / "module-catalog.json").read_text(encoding="utf-8")
+        )
+        consumers = {
+            "character": "M02",
+            "cinematography": "M03",
+            "video-prompt": "M04",
+            "audio-engineering": "M05",
+            "editing": "M06",
+            "validation": "M07",
+        }
+        for name, consumer in consumers.items():
             with self.subTest(skill=name):
                 source = read_skill(ROOT / "skills" / name / "SKILL.md")
                 copy = read_skill(ROOT / ".agents" / "skills" / name / "SKILL.md")
                 self.assertEqual(source, copy)
+                expected = [
+                    edge["from"] for edge in catalog["handoffs"]
+                    if edge["to"] == consumer
+                ]
                 actual = re.findall(
                     r"--producer-envelope\s+path/to/(M\d+)-envelope\.json",
                     source,
                 )
-                self.assertEqual(actual, producers)
-                if producers:
-                    self.assertIn("--consumer M", source)
-                else:
-                    self.assertNotIn("check-readiness", source)
+                self.assertEqual(actual, expected)
+                self.assertIn(f"--consumer {consumer}", source)
+
+        story = read_skill(ROOT / "skills" / "story" / "SKILL.md")
+        self.assertNotIn("check-readiness", story)
 
     def test_module_map_has_no_obsolete_audio_directory(self) -> None:
         module_map = (ROOT / "docs" / "module-map.md").read_text(encoding="utf-8")
