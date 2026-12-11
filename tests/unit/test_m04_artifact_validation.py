@@ -207,6 +207,42 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         self.assertEqual(validate("model_compatibility_report", data), [])
 
+    def test_verified_modelark_real_human_face_reference_limit_blocks_required_route(self):
+        data = {
+            "project_id": "p", "report_id": "modelark-seedance-25-face-reference",
+            "target_route": {
+                "provider": "BytePlus ModelArk", "model_id": "Seedance 2.5",
+                "interface": "developer_api", "model_version_status": "verified",
+                "model_version": "Seedance-2.5"
+            },
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "portrait-reference", "capability": "real_human_face_reference",
+                "status": "UNSUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://docs.byteplus.com/en/docs/modelark/seedance-2-5"]
+            }],
+            "overall_status": "BLOCKED"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
+    def test_seedance_25_draft_mode_is_a_distinct_verified_capability(self):
+        data = {
+            "project_id": "p", "report_id": "seedance-25-draft",
+            "target_route": {
+                "provider": "BytePlus ModelArk", "model_id": "Seedance 2.5",
+                "interface": "developer_api", "model_version_status": "verified",
+                "model_version": "Seedance-2.5"
+            },
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "draft-preview", "capability": "draft_mode",
+                "status": "SUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://docs.byteplus.com/en/docs/modelark/seedance-2-5"]
+            }],
+            "overall_status": "READY"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
     def test_compatibility_report_never_calls_unverified_capability_supported(self):
         data = {
             "project_id": "p", "report_id": "r1",
