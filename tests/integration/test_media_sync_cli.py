@@ -302,7 +302,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "local_file_name": self.video.name, "local_path": str(self.video),
             "sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
             "size_bytes": self.video.stat().st_size, "content_type": "video/mp4",
-            "container_format": "mp4", "duration_seconds": 2.0,
+            "container_format": json.loads(clean_qc_path.read_text(encoding="utf-8"))["media"]["container_format"], "duration_seconds": 2.0,
             "video_stream_count": 1, "downloaded_at_utc": "2026-12-11T00:00:00+00:00",
             "download_status": "DOWNLOADED_AND_PROBED",
             "technical_qc_status": "NOT_RUN",
