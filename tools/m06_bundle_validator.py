@@ -31,6 +31,10 @@ def validate_m06_bundle(
     audio_asset: dict[str, Any],
     asset_root: Path | None = None,
     continuity_sequence_artifact_id: str | None = None,
+    audio_cue_sheet: dict[str, Any] | None = None,
+    sync_reference_set: dict[str, Any] | None = None,
+    audio_mix_spec: dict[str, Any] | None = None,
+    source_audio_asset: dict[str, Any] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     for name, payload in (
@@ -42,7 +46,21 @@ def validate_m06_bundle(
     ):
         for error in validate(name, payload):
             errors.append(f"{name}: {error}")
+    optional_audio = (
+        ("audio_cue_sheet", audio_cue_sheet),
+        ("sync_reference_set", sync_reference_set),
+        ("audio_mix_spec", audio_mix_spec),
+    )
+    for schema_name, payload in optional_audio:
+        if payload is not None:
+            errors.extend(f"{schema_name}: {error}" for error in validate(schema_name, payload))
     if errors:
+        return errors
+
+    if any(value is not None for _, value in optional_audio) and (
+        any(value is None for _, value in optional_audio) or source_audio_asset is None
+    ):
+        errors.append("M06 audio cross-check requires audio_cue_sheet, sync_reference_set, audio_mix_spec and source_audio_asset together")
         return errors
 
     project_ids = {
@@ -51,6 +69,12 @@ def validate_m06_bundle(
         export_manifest["project_id"], video_asset.get("project_id"),
         audio_asset.get("project_id"),
     }
+    if source_audio_asset is not None:
+        project_ids.add(source_audio_asset.get("project_id"))
+    if audio_cue_sheet is not None:
+        project_ids.add(audio_cue_sheet["project_id"])
+        project_ids.add(sync_reference_set["project_id"])
+        project_ids.add(audio_mix_spec["project_id"])
     if len(project_ids) != 1 or None in project_ids:
         errors.append("EDL, timeline, continuity, sync, export and actual assets must share one project_id")
 
@@ -142,6 +166,56 @@ def validate_m06_bundle(
         errors.append("sync report audio_asset_id does not identify the supplied actual audio asset")
     if sync_report["audio_sha256"] != audio_asset.get("sha256"):
         errors.append("sync report audio_sha256 does not match the supplied actual audio asset")
+
+    if source_audio_asset is not None:
+        upstream_audio = source_audio_asset
+        upstream_ref = source_assets.get(upstream_audio.get("asset_id"))
+        if upstream_ref is None:
+            errors.append("EDL source_asset_refs omits the M05 source audio asset")
+        elif (upstream_ref["version"], upstream_ref["sha256"]) != (
+            upstream_audio.get("version"), upstream_audio.get("sha256")
+        ):
+            errors.append("EDL source audio asset version or SHA-256 differs from M05 audio asset")
+        mix_source_ids = {
+            asset_id for stem in audio_mix_spec["stems"]
+            for asset_id in stem["source_asset_ids"]
+        }
+        if upstream_audio.get("asset_id") not in mix_source_ids:
+            errors.append("M05 audio_mix_spec does not route the supplied source audio asset into any mix stem")
+        cue_ids = {cue["cue_id"] for cue in audio_cue_sheet["cues"]}
+        reference_by_cue = {item["cue_id"]: item for item in sync_reference_set["references"]}
+        if cue_ids != set(reference_by_cue):
+            errors.append("M05 audio cue sheet and synchronization reference set must cover the same cue IDs")
+        report_by_cue: dict[str, dict[str, Any]] = {}
+        for result in sync_report["results"]:
+            cue_id = result.get("cue_id")
+            if not cue_id:
+                errors.append(f"sync result {result['event_id']} must identify its source cue_id")
+                continue
+            if cue_id in report_by_cue:
+                errors.append(f"duplicate sync report cue_id {cue_id!r}")
+            report_by_cue[cue_id] = result
+        if set(report_by_cue) != set(reference_by_cue):
+            missing = sorted(set(reference_by_cue) - set(report_by_cue))
+            extra = sorted(set(report_by_cue) - set(reference_by_cue))
+            if missing:
+                errors.append("M06 sync report omits M05 synchronization cues: " + ", ".join(missing))
+            if extra:
+                errors.append("M06 sync report contains cues absent from M05 synchronization references: " + ", ".join(extra))
+        for cue_id, reference in reference_by_cue.items():
+            result = report_by_cue.get(cue_id)
+            if result is None:
+                continue
+            expected = reference["synchronization"]
+            if result["event_id"] != reference["visual_event_id"]:
+                errors.append(f"sync result for cue {cue_id} event_id differs from M05 visual_event_id")
+            for field in ("expected_relationship", "expected_offset", "tolerance"):
+                expected_value = expected.get(field, 0 if field == "expected_offset" else None)
+                if result[field] != expected_value:
+                    errors.append(f"sync result for cue {cue_id} {field} differs from M05 synchronization reference")
+            expected_unit = expected.get("measurement_unit", reference["timebase"]["unit"])
+            if result["measurement_unit"] != expected_unit:
+                errors.append(f"sync result for cue {cue_id} measurement_unit differs from M05 synchronization reference")
 
     actual_output = export_manifest.get("actual_output", {})
     if actual_output:
