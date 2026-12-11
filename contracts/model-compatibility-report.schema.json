@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/model-compatibility-report.schema.json",
+  "title": "M04 provider and model capability compatibility report",
+  "description": "Evidence-scoped capability matrix for an exact provider/model/interface/version route; unknown is never treated as supported.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "report_id",
+    "target_route",
+    "checked_at",
+    "verification_scope",
+    "requirements",
+    "overall_status"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "report_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model_id",
+        "interface",
+        "model_version_status"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interface": {
+          "enum": [
+            "consumer_app",
+            "developer_api",
+            "web_app",
+            "unknown"
+          ]
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_version_status": {
+          "enum": [
+            "verified",
+            "user_declared",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verification_scope": {
+      "enum": [
+        "official_documentation",
+        "live_account_ui",
+        "provider_api",
+        "user_supplied_evidence",
+        "static_repository_audit",
+        "not_checked"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "capability",
+          "status",
+          "criticality",
+          "evidence_status"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capability": {
+            "enum": [
+              "text_to_video",
+              "image_to_video",
+              "reference_to_video",
+              "video_edit",
+              "video_extension",
+              "first_last_frame",
+              "reference_asset_roles",
+              "native_audio",
+              "speech",
+              "multiple_speakers",
+              "lip_sync",
+              "camera_control",
+              "duration_control",
+              "aspect_ratio_control",
+              "resolution_control",
+              "seed_control",
+              "negative_prompt",
+              "prompt_length_limit",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "SUPPORTED",
+              "UNSUPPORTED",
+              "CONDITIONAL",
+              "UNKNOWN"
+            ]
+          },
+          "criticality": {
+            "enum": [
+              "required",
+              "preferred",
+              "optional"
+            ]
+          },
+          "evidence_status": {
+            "enum": [
+              "verified",
+              "user_reported",
+              "not_verified"
+            ]
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "conditions": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit_value": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "limit_unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "adaptations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "decision",
+          "preserves_intent"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision": {
+            "enum": [
+              "use_native",
+              "simplify",
+              "split_workflow",
+              "post_produce",
+              "omit_with_approval",
+              "block"
+            ]
+          },
+          "preserves_intent": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overall_status": {
+      "enum": [
+        "READY",
+        "READY_WITH_ADAPTATIONS",
+        "BLOCKED",
+        "UNKNOWN"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verification_scope": {
+            "const": "not_checked"
+          }
+        },
+        "required": [
+          "verification_scope"
+        ]
+      },
+      "then": {
+        "properties": {
+          "overall_status": {
+            "const": "UNKNOWN"
+          }
+        }
+      }
+    }
+  ]
+}
