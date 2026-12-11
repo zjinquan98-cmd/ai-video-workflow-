@@ -145,6 +145,7 @@ class WorkflowEngine:
         text_content_only: list[str] = []
         m01_payloads: dict[str, dict[str, Any]] = {}
         m02_payloads: dict[str, dict[str, Any]] = {}
+        m02_input_payloads: dict[str, dict[str, Any]] = {}
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
@@ -162,8 +163,8 @@ class WorkflowEngine:
             for schema_name, schema_path in SCHEMAS.items()
         }
         artifact_records = list(envelope.get("artifacts", []))
-        if envelope.get("module_id") in {"M04", "M05", "M06"}:
-            # M04/M05/M06 acceptance is cross-module: include immutable upstream
+        if envelope.get("module_id") in {"M02", "M04", "M05", "M06"}:
+            # M02/M04/M05/M06 acceptance is cross-module: include immutable upstream
             # input references as well as this module's outputs.
             artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
         for artifact in artifact_records:
@@ -272,6 +273,10 @@ class WorkflowEngine:
                     "voice_identity_spec", "character_continuity_sequence",
                 }:
                     m02_payloads[artifact["artifact_type"]] = payload
+                if envelope.get("module_id") == "M02" and artifact["artifact_type"] in {
+                    "character_motivation_map", "scene_breakdown", "narrative_constraints",
+                }:
+                    m02_input_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M03":
                     if artifact["artifact_type"] == "shot_list":
                         m03_shot_specs.append(payload)
@@ -334,7 +339,10 @@ class WorkflowEngine:
                 "character_bible", "character_continuity_sheet", "prop_state_ledger",
                 "voice_identity_spec", "character_continuity_sequence",
             }
+            required_m02_inputs = {"character_motivation_map", "scene_breakdown", "narrative_constraints"}
             missing_m02 = sorted(required_m02 - set(m02_payloads))
+            missing_m02_inputs = sorted(required_m02_inputs - set(m02_input_payloads))
+            missing_m02.extend("input:" + name for name in missing_m02_inputs)
             if missing_m02:
                 raise WorkflowError(
                     "M02 content verification requires all five structured payloads: "
@@ -346,6 +354,8 @@ class WorkflowEngine:
                 m02_payloads["prop_state_ledger"],
                 m02_payloads["voice_identity_spec"],
                 m02_payloads["character_continuity_sequence"],
+                character_motivation_map=m02_input_payloads["character_motivation_map"],
+                scene_breakdown=m02_input_payloads["scene_breakdown"],
             )
             if bundle_errors:
                 raise WorkflowError("M02 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
