@@ -59,6 +59,8 @@ class M05ArtifactValidationTests(unittest.TestCase):
         data["tracks"][0]["lines"][0]["start"] = 0.5
         errors = validate("dialogue_track_plan", data)
         self.assertTrue(any("frame_rate_fps" in error for error in errors))
+        data["timebase"]["frame_rate_fps"] = 24
+        errors = validate("dialogue_track_plan", data)
         self.assertTrue(any("frame boundaries must be integers" in error for error in errors))
 
     def test_empty_dialogue_text_must_be_explicitly_nonverbal(self):
