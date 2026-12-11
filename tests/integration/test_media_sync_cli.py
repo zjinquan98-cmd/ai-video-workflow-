@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name, video_path=None, audio_cue_sheet_path=None, sync_reference_set_path=None):
+    def run_analyzer(self, visual_time, name, video_path=None, audio_path=None, audio_asset_id=None, audio_offset_seconds=None, audio_cue_sheet_path=None, sync_reference_set_path=None):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -60,6 +60,12 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--video", str(video_path or self.video),
             "--markers", str(marker_path),
         ]
+        if audio_path:
+            command.extend(["--audio", str(audio_path)])
+        if audio_asset_id:
+            command.extend(["--audio-asset-id", audio_asset_id])
+        if audio_offset_seconds is not None:
+            command.extend(["--audio-offset-seconds", str(audio_offset_seconds)])
         if audio_cue_sheet_path:
             command.extend(["--audio-cue-sheet", str(audio_cue_sheet_path)])
         if sync_reference_set_path:
@@ -632,6 +638,47 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(report["analysis_parameters"]["audio_cue_sheet_handoff"]["status"], "PASS")
         self.assertEqual(report["analysis_parameters"]["sync_reference_set_handoff"]["status"], "PASS")
+
+
+    def test_external_audio_asset_is_measured_against_video_only_asset(self):
+        video_only = self.directory / "video-only.mp4"
+        audio_asset = self.directory / "final-mix.wav"
+        video_result = subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(self.video),
+            "-map", "0:v:0", "-an", "-c:v", "copy", str(video_only)
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(video_result.returncode, 0, video_result.stdout + video_result.stderr)
+        audio_result = subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.5",
+            "-af", "adelay=1000,apad=pad_dur=0.5", "-t", "2",
+            "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(audio_asset)
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(audio_result.returncode, 0, audio_result.stdout + audio_result.stderr)
+
+        result, report = self.run_analyzer(
+            1.0, "external-audio-aligned",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.0,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["audio_asset_id"], "final-audio-mix-v1")
+        self.assertEqual(report["audio_file_name"], audio_asset.name)
+        self.assertEqual(report["audio_sha256"], hashlib.sha256(audio_asset.read_bytes()).hexdigest())
+        self.assertEqual(report["media"]["audio_source_mode"], "external_audio_asset")
+        self.assertIsNone(report["media"]["timeline"]["av_start_offset_seconds"])
+        self.assertEqual(report["media"]["timeline"]["audio_to_video_timeline_offset_seconds"], 0.0)
+        self.assertAlmostEqual(report["results"][0]["detection"]["audio_onset_seconds"], 1.0, delta=0.08)
+
+        shifted, shifted_report = self.run_analyzer(
+            1.0, "external-audio-shifted",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.2,
+        )
+        self.assertEqual(shifted.returncode, 1, shifted.stdout + shifted.stderr)
+        self.assertEqual(shifted_report["status"], "FAIL")
+        self.assertGreater(shifted_report["results"][0]["measured_offset_seconds"], 0.1)
 
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
