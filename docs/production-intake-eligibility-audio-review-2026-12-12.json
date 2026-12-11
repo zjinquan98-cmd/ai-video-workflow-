@@ -450,6 +450,69 @@
       "No content-level lip-sync assessment or correction was performed.",
       "IN-007 source MP4 remains unavailable locally and is excluded."
     ],
-    "status": "REVIEW_NOTE_ONLY"
+    "status": "REVIEW_NOTE_ONLY",
+    "packet_boundary_cross_check": {
+      "method": "ffprobe -show_packets on first audio/video streams for IN-001, IN-005 and IN-006; recorded first and last packet PTS/DTS/duration and AAC skip-sample side data where present.",
+      "packet_findings": [
+        {
+          "asset_id": "IN-001",
+          "video": {
+            "first_pts_seconds": 0,
+            "last_pts_seconds": 10,
+            "duration_seconds": 0.041667,
+            "last_packet_end_seconds": 10.041667
+          },
+          "audio": {
+            "first_pts_seconds": -0.04644,
+            "first_duration_seconds": 0.02322,
+            "first_packet_skip_samples": 2048,
+            "last_pts_seconds": 10.07746,
+            "last_duration_seconds": 0.00254,
+            "last_packet_end_seconds": 10.08
+          },
+          "interpretation": "AAC first packet carries 2048 skip_samples and negative PTS; the final packet is a short 2.540 ms tail. Stream-level duration extension is consistent with packet/codec timing metadata, not by itself audible content beyond picture."
+        },
+        {
+          "asset_id": "IN-005",
+          "video": {
+            "first_pts_seconds": 0,
+            "last_pts_seconds": 5,
+            "duration_seconds": 0.041667,
+            "last_packet_end_seconds": 5.041667
+          },
+          "audio": {
+            "first_pts_seconds": 0,
+            "first_duration_seconds": 0.02322,
+            "last_pts_seconds": 5.03873,
+            "last_duration_seconds": 0.02322,
+            "last_packet_end_seconds": 5.06195
+          },
+          "interpretation": "Audio starts at zero and the final AAC packet overlaps the video endpoint while its nominal packet duration extends 20.283 ms past it. No skip-sample side data was reported on the first packet."
+        },
+        {
+          "asset_id": "IN-006",
+          "video": {
+            "first_pts_seconds": 0,
+            "last_pts_seconds": 15,
+            "duration_seconds": 0.041667,
+            "last_packet_end_seconds": 15.041667
+          },
+          "audio": {
+            "first_pts_seconds": -0.04644,
+            "first_duration_seconds": 0.02322,
+            "first_packet_skip_samples": 2048,
+            "last_pts_seconds": 15.023311,
+            "last_duration_seconds": 0.018685,
+            "last_packet_end_seconds": 15.041996
+          },
+          "interpretation": "AAC first packet carries 2048 skip_samples and negative PTS; final packet end differs from video endpoint by about 0.329 ms, effectively negligible at this precision."
+        }
+      ],
+      "limitations": [
+        "Packet PTS and nominal packet duration do not identify the final audible decoded sample; AAC priming and discard padding must be interpreted by the decoder/container.",
+        "No decoded-sample endpoint comparison or listening test was performed.",
+        "These observations do not establish lip-sync drift, an audible tail, or a mux defect; no remux or timing correction was applied."
+      ]
+    }
   }
 }
