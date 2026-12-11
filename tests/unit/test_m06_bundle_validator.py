@@ -176,16 +176,16 @@ class M06BundleValidatorTests(unittest.TestCase):
         result = self.sync_report["results"][0]
         result["event_id"] = "phase-1"
 
-        for field, invalid_value in (
-            ("expected_relationship", "overlap"),
-            ("expected_offset", 0.1),
-            ("tolerance", 0.1),
-            ("measurement_unit", "frames"),
+        for field, invalid_value, expected_error in (
+            ("expected_relationship", "overlap", "expected_relationship"),
+            ("expected_offset", 0.1, "simultaneous relationship must target zero offset"),
+            ("tolerance", 0.1, "tolerance"),
+            ("measurement_unit", "frames", "measurement_unit"),
         ):
             original_value = result[field]
             result[field] = invalid_value
             errors = self.run_bundle(**kwargs)
-            self.assertTrue(any(field in error for error in errors), (field, errors))
+            self.assertTrue(any(expected_error in error for error in errors), (field, errors))
             result[field] = original_value
 
         original_results = self.sync_report["results"]
