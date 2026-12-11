@@ -312,8 +312,7 @@
                 "type": "boolean"
               },
               "audio_onset_seconds": {
-                "type": "number",
-                "minimum": 0
+                "type": "number"
               },
               "peak_window_dbfs": {
                 "type": "number"
