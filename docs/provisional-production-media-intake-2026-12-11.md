@@ -327,3 +327,32 @@ Across the 20 samples, the same two-person counter composition is maintained. Th
 ### Scope and limitations
 
 These are AI-assisted, fixed-interval visual triage sheets, not frame-by-frame human review. The 4 fps sampling is suitable for broad continuity screening but can miss short events between samples. No dialogue transcription, phoneme alignment, lip-sync judgment, or creative approval was performed. The formal eight-category reviewer worksheet remains unfilled; both assets remain `REVIEW_REQUIRED` for production acceptance purposes.
+
+
+## Dense continuity review — IN-003, IN-009 and IN-010 (2026-12-12)
+
+The three source files were rematerialized and independently SHA-256 verified against the intake inventory:
+
+- IN-003 `12450.mp4`: `6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a`; 10.000 s; H.264 1280×720, 24 fps.
+- IN-009 `sample_10s.mp4`: `5c282ac7d7d99e6d3ffdc28d451dc202d8ce5f27c849a2f7ce3545457dd50e77`; 10.000 s; H.264 1280×720, 30 fps.
+- IN-010 `sample_5s.mp4`: `64e0cef55c19fbb3368708e13cd6b180831badd8a7eaddc3a2c96ab52ab2b6c4`; 5.000 s; H.264 1280×720, 30 fps.
+
+Each asset was sampled at 4 frames/second (40, 40 and 20 samples respectively). IN-003 and IN-009 show the same train-approach sequence and nearly identical frame content. A secondary comparison of 20 corresponding frames at 0.5-second intervals, scaled to 320×180, produced mean absolute RGB pixel differences of 2.39/255. IN-003 versus IN-010 over the first five seconds produced 2.26/255. These low differences strongly suggest visually near-duplicate source content/variants, but are not cryptographic or semantic identity proofs: the files have distinct hashes, frame rates and encoding characteristics. Do not collapse their separate intake IDs or evidence records. Investigate whether they are intentionally separate exports, alternate encodes, or duplicated submissions.
+
+### IN-003 — train approach
+
+The train enters from the far left in the distant background and steadily approaches, increasing in apparent size while the track, camera viewpoint and surrounding landscape remain stable. Across the 4 fps samples there is no observed clear-frame/re-entry event. No obvious sampled temporal discontinuity is established. This does not prove native-frame smoothness or physical rail/contact realism.
+
+### IN-009 — train approach, near-duplicate of IN-003
+
+The same train, track, landscape and approach progression are visible. The sampled frames are extremely close to IN-003 at matching timestamps, with only small image-level differences. This should be treated as a potential duplicate/alternate encode requiring provenance clarification, not as an independent creative success or a separate defect-free scene.
+
+### IN-010 — first five seconds of the same train approach
+
+The 20 samples show the same train-approach scene and are also near-identical to the first five seconds of IN-003 at matching timestamps. The train moves from a small distant subject toward a larger foreground subject; no clear-frame/re-entry event is sampled. This may be a five-second excerpt or alternate export of the same underlying generation. Confirm source task IDs, export lineage and intended distinctness before counting it as an independent production asset.
+
+### Scope and disposition
+
+All three are AI-assisted fixed-interval visual triage, not full-frame human review. Sampling can miss brief defects between frames. No speech transcription, lip-sync, physical realism, or creative approval was performed. Keep IN-003, IN-009 and IN-010 as separate hash-addressed intake records until provenance is established. Their formal status remains `REVIEW_REQUIRED`, not production-approved.
+
+Contact sheets are retained outside the repository in `continuity-review-IN003-IN009-IN010-2026-12-12.zip` (SHA-256 `57576b952fd2f99a3eb2eef934a1a47025988e87a4cc46488d4ca9a058fd5c35`).
