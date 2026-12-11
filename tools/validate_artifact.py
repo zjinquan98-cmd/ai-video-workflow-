@@ -855,6 +855,29 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             if data.get("status") != expected_status:
                 errors.append(f"overall release status must be {expected_status}")
 
+    elif schema_name == "clip_prefix_similarity_report":
+        clip_a = data.get("clip_a", {})
+        clip_b = data.get("clip_b", {})
+        window = data.get("comparison_window_seconds")
+        if isinstance(window, (int, float)):
+            for label, clip in (("clip_a", clip_a), ("clip_b", clip_b)):
+                duration = clip.get("duration_seconds")
+                if isinstance(duration, (int, float)) and window > duration:
+                    errors.append(f"comparison_window_seconds cannot exceed {label} duration")
+        minimum = data.get("min_ssim")
+        mean = data.get("mean_ssim")
+        maximum = data.get("max_ssim")
+        if all(isinstance(value, (int, float)) for value in (minimum, mean, maximum)):
+            if not minimum <= mean <= maximum:
+                errors.append("SSIM values must satisfy min_ssim <= mean_ssim <= max_ssim")
+        threshold = data.get("threshold")
+        if isinstance(mean, (int, float)) and isinstance(threshold, (int, float)):
+            expected_status = "REVIEW_REQUIRED" if mean >= threshold else "PASS"
+            if data.get("status") != expected_status:
+                errors.append(
+                    f"clip prefix similarity status must be {expected_status} for the reported mean_ssim and threshold"
+                )
+
     elif schema_name == "visual_review_report":
         if data.get("assessment_count") != data.get("sample_count"):
             errors.append("assessment_count must equal sample_count; every evidence frame requires one review")

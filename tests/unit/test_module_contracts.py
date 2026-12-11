@@ -192,6 +192,41 @@ class ModuleContractTests(unittest.TestCase):
         self.assertTrue(guide.is_file())
         self.assertIn("clip-prefix-similarity.md", module_map)
 
+    def test_clip_prefix_similarity_report_semantics_are_reconciled(self):
+        from tools.validate_artifact import validate
+        report = {
+            "report_version": "1.0.0",
+            "generated_at_utc": "2026-12-11T00:00:00+00:00",
+            "clip_a": {
+                "file_name": "short.mp4", "sha256": "a" * 64,
+                "duration_seconds": 5.0, "width": 1280, "height": 720, "frame_rate": "24/1",
+            },
+            "clip_b": {
+                "file_name": "long.mp4", "sha256": "b" * 64,
+                "duration_seconds": 10.0, "width": 1280, "height": 720, "frame_rate": "24/1",
+            },
+            "comparison_window_seconds": 5.0,
+            "sample_fps": 6.0,
+            "normalized_width": 320, "normalized_height": 180,
+            "frame_count": 30,
+            "mean_ssim": 0.997, "min_ssim": 0.996, "max_ssim": 0.998,
+            "threshold": 0.99, "status": "REVIEW_REQUIRED",
+            "recommendation": "Review before concatenating.",
+            "scope_boundary": "Aligned opening frames only.",
+        }
+        self.assertEqual(validate("clip_prefix_similarity_report", report), [])
+        report["status"] = "PASS"
+        errors = validate("clip_prefix_similarity_report", report)
+        self.assertTrue(any("status must be REVIEW_REQUIRED" in error for error in errors))
+        report["status"] = "REVIEW_REQUIRED"
+        report["comparison_window_seconds"] = 6.0
+        errors = validate("clip_prefix_similarity_report", report)
+        self.assertTrue(any("cannot exceed clip_a duration" in error for error in errors))
+        report["comparison_window_seconds"] = 5.0
+        report["min_ssim"] = 0.999
+        errors = validate("clip_prefix_similarity_report", report)
+        self.assertTrue(any("min_ssim <= mean_ssim <= max_ssim" in error for error in errors))
+
     def test_m06_clip_prefix_similarity_report_is_a_declared_optional_output(self):
         import json
         catalog = json.loads(
