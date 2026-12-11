@@ -361,8 +361,116 @@ def validate_markers(payload: dict[str, Any]) -> None:
             raise ValueError(f"markers[{index}] search windows must be non-negative")
 
 
-def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
+
+def _time_value_seconds(value: float, unit: str, frame_rate_fps: float | None) -> float:
+    if unit == "seconds":
+        return float(value)
+    if unit == "milliseconds":
+        return float(value) / 1000.0
+    if unit == "frames":
+        if frame_rate_fps is None or frame_rate_fps <= 0:
+            raise ValueError("frame-based audio cue synchronization requires timebase.frame_rate_fps")
+        return float(value) / float(frame_rate_fps)
+    raise ValueError(f"unsupported audio cue time unit: {unit!r}")
+
+
+def validate_marker_cue_sheet(
+    marker_payload: dict[str, Any], cue_sheet_payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate M06 reviewer markers against their M05 audio cue sheet.
+
+    Cue synchronization offsets and tolerances use synchronization.measurement_unit
+    when present, otherwise the cue's declared timebase unit.
+    """
+    cue_errors = validate_artifact("audio_cue_sheet", cue_sheet_payload)
+    if cue_errors:
+        raise ValueError("audio cue sheet validation failed: " + "; ".join(cue_errors))
+    if cue_sheet_payload["project_id"] != marker_payload["project_id"]:
+        raise ValueError(
+            "audio cue sheet project_id does not match synchronization marker project_id"
+        )
+
+    cue_by_id: dict[str, dict[str, Any]] = {}
+    duplicates: set[str] = set()
+    for cue in cue_sheet_payload["cues"]:
+        cue_id = cue["cue_id"]
+        if cue.get("project_id") != cue_sheet_payload["project_id"]:
+            raise ValueError(f"audio cue {cue_id!r} project_id does not match its cue sheet")
+        if cue_id in cue_by_id:
+            duplicates.add(cue_id)
+        else:
+            cue_by_id[cue_id] = cue
+    if duplicates:
+        raise ValueError("audio cue sheet contains duplicate cue_id values: " + ", ".join(sorted(duplicates)))
+
+    for marker in marker_payload["markers"]:
+        cue_id = marker["cue_id"]
+        cue = cue_by_id.get(cue_id)
+        if cue is None:
+            raise ValueError(f"sync marker {marker['event_id']!r} references unknown audio cue_id {cue_id!r}")
+        visual_event_id = cue.get("visual_event_id")
+        if visual_event_id and visual_event_id != marker["event_id"]:
+            raise ValueError(
+                f"sync marker event_id {marker['event_id']!r} does not match "
+                f"audio cue {cue_id!r} visual_event_id {visual_event_id!r}"
+            )
+        synchronization = cue.get("synchronization")
+        if not synchronization or "expected_offset" not in synchronization:
+            raise ValueError(f"audio cue {cue_id!r} must declare synchronization.expected_offset")
+        timebase = cue["timebase"]
+        unit = synchronization.get("measurement_unit", timebase["unit"])
+        frame_rate = timebase.get("frame_rate_fps")
+        expected_seconds = _time_value_seconds(
+            synchronization["expected_offset"], unit, frame_rate
+        )
+        tolerance_ms = _time_value_seconds(
+            synchronization["tolerance"], unit, frame_rate
+        ) * 1000.0
+        if not math.isclose(
+            float(marker["expected_offset_seconds"]), expected_seconds,
+            rel_tol=0.0, abs_tol=1e-6
+        ):
+            raise ValueError(
+                f"sync marker {marker['event_id']!r} expected_offset_seconds "
+                f"does not match M05 cue {cue_id!r} after {unit} to seconds conversion"
+            )
+        if not math.isclose(
+            float(marker["tolerance_ms"]), tolerance_ms,
+            rel_tol=0.0, abs_tol=1e-6
+        ):
+            raise ValueError(
+                f"sync marker {marker['event_id']!r} tolerance_ms does not match "
+                f"M05 cue {cue_id!r} after {unit} to milliseconds conversion"
+            )
+        relationship = synchronization["expected_relationship"]
+        if relationship == "audio_leads" and expected_seconds >= 0:
+            raise ValueError(f"audio cue {cue_id!r} audio_leads requires a negative expected_offset")
+        if relationship == "audio_follows" and expected_seconds <= 0:
+            raise ValueError(f"audio cue {cue_id!r} audio_follows requires a positive expected_offset")
+        if relationship == "simultaneous" and not math.isclose(expected_seconds, 0.0, abs_tol=1e-9):
+            raise ValueError(f"audio cue {cue_id!r} simultaneous requires a zero expected_offset")
+
+    return {
+        "status": "PASS",
+        "cue_sheet_id": cue_sheet_payload["cue_sheet_id"],
+        "cue_sheet_version": cue_sheet_payload["version"],
+        "matched_marker_count": len(marker_payload["markers"]),
+    }
+
+def analyze(
+    video_path: Path,
+    marker_payload: dict[str, Any],
+    audio_cue_sheet_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     validate_markers(marker_payload)
+    cue_sheet_handoff = (
+        validate_marker_cue_sheet(marker_payload, audio_cue_sheet_payload)
+        if audio_cue_sheet_payload is not None
+        else {
+            "status": "NOT_PROVIDED", "cue_sheet_id": None,
+            "cue_sheet_version": None, "matched_marker_count": 0,
+        }
+    )
     if not video_path.is_file():
         raise MediaToolError(f"video file does not exist: {video_path}")
     media = probe_media(video_path)
@@ -401,6 +509,7 @@ def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
             "extracted_sample_rate_hz": EXTRACT_SAMPLE_RATE,
             "analysis_window_ms": WINDOW_MS,
             "visual_timestamp_source": "reviewer_supplied_frame_review_markers",
+            "audio_cue_sheet_handoff": cue_sheet_handoff,
             "limitations": [
                 "Audio onset is detected by a configured RMS threshold; threshold choice affects onset time, and unrelated sounds can trigger the same threshold.",
                 "Visual event timestamps are supplied by a reviewer and are not inferred from video frames.",
@@ -419,17 +528,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path, help="Video file containing video and audio streams")
     parser.add_argument("--markers", required=True, type=Path, help="Reviewer-authored visual event marker JSON")
+    parser.add_argument("--audio-cue-sheet", type=Path, help="Optional M05 audio cue sheet JSON for cross-module handoff validation")
     parser.add_argument("--output", required=True, type=Path, help="Destination measurement report JSON")
     parser.add_argument("--overwrite", action="store_true", help="Allow replacing an existing report")
     args = parser.parse_args()
     try:
         payload = json.loads(args.markers.read_text(encoding="utf-8"))
+        cue_sheet_payload = (
+            json.loads(args.audio_cue_sheet.read_text(encoding="utf-8"))
+            if args.audio_cue_sheet else None
+        )
         output_path = args.output.resolve()
-        if output_path in {args.video.resolve(), args.markers.resolve()}:
+        input_paths = {args.video.resolve(), args.markers.resolve()}
+        if args.audio_cue_sheet:
+            input_paths.add(args.audio_cue_sheet.resolve())
+        if output_path in input_paths:
             raise ValueError("output path must differ from both media and marker inputs")
         if output_path.exists() and not args.overwrite:
             raise ValueError(f"output already exists (use --overwrite to replace): {output_path}")
-        report = analyze(args.video, payload)
+        report = analyze(args.video, payload, cue_sheet_payload)
         report_errors = validate_artifact("media_sync_report", report)
         if report_errors:
             raise ValueError("measurement report validation failed: " + "; ".join(report_errors))
