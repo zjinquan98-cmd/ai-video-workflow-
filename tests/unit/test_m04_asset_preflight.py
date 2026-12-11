@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.m04_asset_preflight import AssetPreflightError, inspect_asset
+from tools.validate_artifact import validate
 
 
 class AssetPreflightTests(unittest.TestCase):
@@ -41,6 +42,14 @@ class AssetPreflightTests(unittest.TestCase):
         self.assertEqual(report["metadata"]["duration_seconds"], 5.0)
         self.assertEqual(report["metadata"]["frame_rate"], 30.0)
         self.assertEqual(report["mime_type"], "video/mp4")
+
+    def test_preflight_report_passes_registered_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "portrait.jpg"
+            path.write_bytes(b"image-bytes-fixture")
+            with patch("tools.m04_asset_preflight._probe", return_value=self._probe()):
+                report = inspect_asset(path, "character-ref-01", "image")
+        self.assertEqual(validate("kling_asset_preflight", report), [])
 
     def test_video_preflight_blocks_out_of_range_frame_rate(self):
         with tempfile.TemporaryDirectory() as directory:

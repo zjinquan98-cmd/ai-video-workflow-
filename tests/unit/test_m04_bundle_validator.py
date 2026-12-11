@@ -426,6 +426,28 @@ class M04BundleValidatorTests(unittest.TestCase):
         self.assertEqual(manifest["asset_upload_status"], "NOT_RUN")
         self.assertEqual(manifest["submission_status"], "NOT_SUBMITTED")
 
+    def test_kling_omni_manifest_requires_first_frame_first_image_and_last_frame_last_image(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"].append({
+            "requirement_id": "omni", "capability": "omni_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        })
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        with self.assertRaisesRegex(ValueError, "first_frame must be the first image"):
+            build_kling_omni_manifest(
+                compiled, self.compatibility, shot_id="shot-1",
+                settings={"duration": 8, "resolution": "1080p"},
+                asset_map={
+                    "reference": {"type": "refer_image", "provider_reference_id": "ref_1", "url": "https://assets.example/ref.png", "role": "style", "purpose": "Style only.", "metadata": {"width": 800, "height": 800, "size_bytes": 1000}},
+                    "first": {"type": "first_frame", "provider_reference_id": "first_1", "url": "https://assets.example/first.png", "role": "first frame", "purpose": "Opening composition.", "metadata": {"width": 800, "height": 800, "size_bytes": 1000}}
+                }
+            )
+
     def test_kling_omni_manifest_blocks_missing_asset_role_purpose(self):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):

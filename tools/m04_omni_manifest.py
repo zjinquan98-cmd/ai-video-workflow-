@@ -65,11 +65,16 @@ def build_kling_omni_manifest(
     provider_settings: dict[str, Any] = {"duration": duration, "resolution": resolution}
     if dynamic_range is not None:
         provider_settings["dynamic_range"] = dynamic_range
+    audio_mode = settings.get("audio")
+    if audio_mode is not None and audio_mode not in {"native", "original"}:
+        raise ValueError("audio must be native or original")
     aspect_ratio = settings.get("aspect_ratio")
     if aspect_ratio is not None:
         if aspect_ratio not in {"21:9", "16:9", "9:16", "1:1", "4:3", "3:4"}:
             raise ValueError("Omni aspect_ratio must be 21:9, 16:9, 9:16, 1:1, 4:3, or 3:4")
         provider_settings["aspect_ratio"] = aspect_ratio
+    if audio_mode is not None:
+        provider_settings["audio"] = audio_mode
 
     if not isinstance(asset_map, Mapping):
         raise ValueError("asset_map must be keyed by stable internal asset references")
@@ -82,6 +87,7 @@ def build_kling_omni_manifest(
     base_video_count = 0
     first_frame_positions: list[int] = []
     last_frame_positions: list[int] = []
+    image_positions: list[tuple[str, int]] = []
 
     for asset_ref, item in asset_map.items():
         if not isinstance(asset_ref, str) or not asset_ref.strip() or not isinstance(item, Mapping):
@@ -113,6 +119,7 @@ def build_kling_omni_manifest(
             if not 0.4 <= ratio <= 2.5:
                 raise ValueError(f"image asset {asset_ref!r} aspect ratio must be between 2:5 and 5:2")
             obj["url"] = url
+            image_positions.append((kind, len(contents)))
             if kind == "first_frame":
                 first_frame_positions.append(len(contents))
             if kind == "last_frame":
@@ -180,10 +187,16 @@ def build_kling_omni_manifest(
         raise ValueError("Kling Omni supports at most 3 video character Elements")
     if voice_count > 3:
         raise ValueError("Kling Omni supports at most 3 voice profiles")
+    if audio_mode == "original" and voice_count:
+        raise ValueError("audio=original cannot be combined with voice reference assets")
+    if audio_mode == "original" and video_count == 0:
+        raise ValueError("audio=original requires at least one base_video or feature_video")
     if len(first_frame_positions) > 1 or len(last_frame_positions) > 1:
         raise ValueError("Kling Omni supports at most one first_frame and one last_frame")
-    if first_frame_positions and last_frame_positions and first_frame_positions[0] > last_frame_positions[0]:
-        raise ValueError("when both are present, first_frame must precede last_frame in contents")
+    if first_frame_positions and image_positions and image_positions[0][0] != "first_frame":
+        raise ValueError("first_frame must be the first image input in contents")
+    if last_frame_positions and image_positions and image_positions[-1][0] != "last_frame":
+        raise ValueError("last_frame must be the last image input in contents")
     prompt_lines.append("所有参考素材 ID 必须在提示词中以 @ID 形式引用；不得改变每项素材声明的用途。")
     contents.insert(0, {"type": "prompt", "text": "\n".join(prompt_lines)})
     return {
