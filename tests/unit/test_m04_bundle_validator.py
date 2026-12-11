@@ -393,12 +393,12 @@ class M04BundleValidatorTests(unittest.TestCase):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
             route["interface"] = "developer_api"
-        self.compatibility["requirements"] = [{
+        self.compatibility["requirements"].append({
             "requirement_id": "omni", "capability": "omni_video",
             "status": "SUPPORTED", "criticality": "required",
             "evidence_status": "verified",
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
-        }]
+        })
         compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
         from tools.m04_omni_manifest import build_kling_omni_manifest
         manifest = build_kling_omni_manifest(
@@ -430,12 +430,12 @@ class M04BundleValidatorTests(unittest.TestCase):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
             route["interface"] = "developer_api"
-        self.compatibility["requirements"] = [{
+        self.compatibility["requirements"].append({
             "requirement_id": "omni", "capability": "omni_video",
             "status": "SUPPORTED", "criticality": "required",
             "evidence_status": "verified",
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
-        }]
+        })
         compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
         from tools.m04_omni_manifest import build_kling_omni_manifest
         with self.assertRaisesRegex(ValueError, "explicit role and purpose"):
