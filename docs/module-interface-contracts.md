@@ -249,6 +249,12 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 
 
 
+
+### M03 upstream story and character references
+
+When M03 receives M01 `scene_breakdown` and M02 `character_bible` inputs, the content gate checks that every shot's `scene_id` exists in the story scene breakdown and every blocking `subject_id` exists in the approved character bible. Project identity must match across these inputs and the M03 shot/design outputs. These checks are applied to supplied upstream payloads; they do not infer missing story or character data.
+
+
 ### M04 upstream source provenance
 
 During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are read from their repository-relative content references. Every `video_prompt_package.source_artifact_refs` entry must resolve to an actual supplied `input_artifacts` record by exact artifact ID, and its artifact type, version, and SHA-256 must match the upstream metadata and bytes. Missing inputs, invented IDs, stale versions, or altered content hashes block M04 acceptance. This is provenance validation; it does not establish that a provider executed the prompt or that rendered media is correct.
