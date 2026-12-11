@@ -252,7 +252,7 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 
 ### M03 upstream story and character references
 
-When M03 receives M01 `scene_breakdown` and M02 `character_bible` inputs, the content gate checks that every shot's `scene_id` exists in the story scene breakdown and every blocking `subject_id` exists in the approved character bible. Project identity must match across these inputs and the M03 shot/design outputs. These checks are applied to supplied upstream payloads; they do not infer missing story or character data.
+When M03 receives M01 `scene_breakdown` and M02 `character_bible` inputs, the content gate checks that every shot's `scene_id` exists in the story scene breakdown and every blocking `subject_id` exists in the approved character bible. Project identity must match across these inputs and the M03 shot/design outputs. Input records must also declare the expected producer module (M01 for scene breakdown; M02 for character bible), preventing a caller from relabeling an unrelated artifact as an approved upstream source. These checks are applied to supplied upstream payloads; they do not infer missing story or character data.
 
 
 ### M04 upstream source provenance
