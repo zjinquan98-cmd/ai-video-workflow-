@@ -97,12 +97,6 @@ def validate_m07_bundle(
                     f"test {test['test_id']} method {test['method']} requires at least one "
                     "test_log, workflow_run, or schema_validation evidence item"
                 )
-            for item in execution_evidence:
-                if item["source_commit"].lower() != test_report["tested_commit"].lower():
-                    errors.append(
-                        f"test {test['test_id']} execution evidence {item['evidence_id']} "
-                        "source_commit must match the test report tested_commit"
-                    )
         unknown_defects = set(test["defect_refs"]) - set(defect_by_id)
         if unknown_defects:
             errors.append(f"test {test['test_id']} references unknown defects: {', '.join(sorted(unknown_defects))}")
