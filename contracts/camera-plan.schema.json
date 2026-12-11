@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Camera Plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "plan_id",
+    "version",
+    "shots"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shot_id",
+          "scene_id",
+          "story_purpose",
+          "framing",
+          "camera_height",
+          "lens_intention",
+          "focus_behavior",
+          "movement",
+          "start_framing",
+          "end_framing",
+          "screen_direction",
+          "evidence_ref"
+        ],
+        "properties": {
+          "shot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "story_purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "framing": {
+            "type": "string",
+            "minLength": 1
+          },
+          "camera_height": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lens_intention": {
+            "type": "string",
+            "minLength": 1
+          },
+          "focus_behavior": {
+            "type": "string",
+            "minLength": 1
+          },
+          "movement": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "path",
+              "speed",
+              "start",
+              "end"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "static",
+                  "handheld",
+                  "pan",
+                  "tilt",
+                  "dolly",
+                  "tracking",
+                  "crane",
+                  "zoom",
+                  "combination"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              }
+            }
+          },
+          "start_framing": {
+            "type": "string",
+            "minLength": 1
+          },
+          "end_framing": {
+            "type": "string",
+            "minLength": 1
+          },
+          "screen_direction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "axis_id": {
+            "type": "string"
+          },
+          "camera_side": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
