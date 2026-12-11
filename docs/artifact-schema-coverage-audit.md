@@ -5,8 +5,8 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **35**
-- Types without a catalog schema mapping: **7**
+- Types with catalog schema mappings: **39**
+- Types without a catalog schema mapping: **3**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
@@ -19,7 +19,7 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 | M04 — Video Prompt Engineering | — |
 | M05 — Audio Design | `audio_asset` (binary asset; provenance/hash validation rather than JSON schema) |
 | M06 — Editing and Assembly | `edited_video`, `audio_mix` (binary media; validate actual bytes and technical metadata) |
-| M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
+| M07 — Quality Validation | — |
 
 ## Newly registered story and character schemas
 
@@ -50,6 +50,10 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 - `edit_decision_list` → `contracts/edit-decision-list.schema.json`: source asset/version/hash, ordered editorial decisions, source trims, timeline positions, transitions, audio behavior, and continuity lineage.
 - `sync_report` → `contracts/edit-sync-report.schema.json`: actual audio/video hashes, reviewed visual event times, measured audio event times, offset sign convention, tolerance, evidence, and honest PASS/FAIL/BLOCKED/NOT RUN states.
 - `export_manifest` → `contracts/export-manifest.schema.json`: requested profile separated from actual exported file bytes and measured technical metadata, with evidence-gated PASS.
+- `test_report` → `contracts/test-report.schema.json`: versioned test inventory, method, tested commit, expected/actual result, status, evidence, defect references, and reconciled status counts.
+- `defect_record` → `contracts/defect-record.schema.json`: severity/category, affected artifact versions, reproducible steps, evidence, corrective action, verified retest, or formal risk acceptance.
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`: content-addressed evidence index with SHA-256, media type, source commit, provenance, and related test/defect IDs.
+- `release_decision` → `contracts/release-decision.schema.json`: candidate asset hashes, evidence bundle, test reports, required gate statuses, defect dispositions, and explicit release decision.
 
 ## Registered schema-backed types
 
@@ -82,7 +86,7 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Next schema-engineering priorities
 
-1. M07: define typed test reports, defect records, evidence-bundle indexes, and release decisions. A report schema must never turn an unperformed inspection into PASS.
+1. M07: validate cross-artifact evidence linkage among test reports, evidence bundles, defects, media inspection reports, and release decisions. Never let an unperformed inspection become PASS.
 2. M05: add cross-artifact validation tying approved dialogue beats, M02 voice identity, M04 timed shots, cue events, binary audio assets, and mix stems together.
 3. M06: add cross-artifact validation linking EDL decisions, edit timeline, approved continuity lineage, actual rendered media hashes, synchronization measurements, and export metadata.
 4. M04: continue exact provider/model/interface/version compatibility evidence and real generation-route testing; unknown capabilities must remain UNKNOWN.
