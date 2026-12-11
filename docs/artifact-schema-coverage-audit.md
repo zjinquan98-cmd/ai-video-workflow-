@@ -72,9 +72,9 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Next schema-engineering priorities
 
-1. Define canonical payload schemas for story causality and dialogue artifacts before adding mappings for M01.
+1. Continue M01/M05/M06/M07 domain schemas, prioritizing dialogue-track and mix specifications while keeping binary media as provenance-tracked assets.
 2. Define a versioned character bible and voice-identity model for M02; retain the existing state/sequence schemas for continuity.
-3. Define lighting-plan semantics for M03 rather than treating a shot-spec schema as an assumed substitute.
+3. M03 now has dedicated camera, lighting, spatial, and shot-sequence contracts; next verify their cross-artifact invariants against rendered shot plans.
 4. M04 now has dedicated prompt-package, timed-shot, generation-constraint, and model-capability report schemas. Future M04 work should focus on cross-artifact semantic validation and live provider-route evidence, not adding generic fields.
 5. Define dialogue-track and mix specifications for M05; keep actual audio files as binary assets with provenance and hashes, not JSON payloads.
 6. Define edit decision lists, audio/video assembly manifests, and measured synchronization reports for M06. Keep rendered media binary.
