@@ -564,6 +564,44 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertIsNone(rejected_report)
         self.assertIn("tolerance_ms does not match", rejected.stdout)
 
+
+    def test_cli_validates_authoritative_m05_sync_reference_set(self):
+        reference_path = self.directory / "m05-sync-reference-set.json"
+        reference = {
+            "project_id": "continuity-demo",
+            "reference_set_id": "sync-reference-v1",
+            "version": "1.0.0",
+            "references": [{
+                "project_id": "continuity-demo", "scene_id": "scene-01", "shot_id": "shot-01",
+                "cue_id": "AUDIO-CUE-1", "cue_type": "sound_effect", "source_ref": "sfx-asset-01",
+                "timebase": {"unit": "seconds"}, "start_time": 1.0, "end_time": 1.5,
+                "visual_event_id": "VISUAL-EVENT-1",
+                "synchronization": {
+                    "offset_convention": "audio_event_time - visual_event_time",
+                    "expected_relationship": "simultaneous", "expected_offset": 0.0,
+                    "tolerance": 0.1, "measurement_unit": "seconds"
+                }
+            }]
+        }
+        reference_path.write_text(json.dumps(reference), encoding="utf-8")
+        result, report = self.run_analyzer(
+            1.0, "m05-sync-reference-valid", audio_cue_sheet_path=None
+        )
+        # The reference set is passed explicitly to the analyzer CLI.
+        marker_path = self.directory / "m05-sync-reference-valid.markers.json"
+        output_path = self.directory / "m05-sync-reference-valid.report.json"
+        rerun = subprocess.run([
+            sys.executable, "-m", "tools.media_sync_analyzer",
+            "--video", str(self.video), "--markers", str(marker_path),
+            "--sync-reference-set", str(reference_path), "--output", str(output_path)
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(rerun.returncode, 0, rerun.stdout + rerun.stderr)
+        final_report = json.loads(output_path.read_text(encoding="utf-8"))
+        handoff = final_report["analysis_parameters"]["sync_reference_set_handoff"]
+        self.assertEqual(handoff["status"], "PASS")
+        self.assertEqual(handoff["reference_set_id"], "sync-reference-v1")
+        self.assertEqual(handoff["matched_marker_count"], 1)
+
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
