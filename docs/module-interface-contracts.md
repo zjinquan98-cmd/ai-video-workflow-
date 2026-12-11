@@ -68,21 +68,21 @@ The registry in `contracts/module-catalog.json` is authoritative for machine-rea
 | M01 Story | M05 Audio | dialogue_script, narrative_constraints |
 | M02 Character | M05 Audio | voice_identity_spec |
 | M04 Video Prompt | M05 Audio | timed_shot_instruction, generation_constraints, model_compatibility_report |
-| M05 Audio | M04 Video Prompt | audio_cue_sheet (conditional: native audio prompt revision only) |
+| M05 Audio | M04 Video Prompt | dialogue_track_plan, audio_cue_sheet (conditional: native audio prompt revision only) |
 | M04 Video Prompt | M06 Editing | video_prompt_package, timed_shot_instruction, generation_constraints, cross_shot_continuity_sequence |
-| M05 Audio | M06 Editing | audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
+| M05 Audio | M06 Editing | dialogue_track_plan, audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec |
 | M06 Editing | M07 Validation | edit_timeline, edited_video, sync_report, export_manifest |
 | M01 Story | M07 Validation | narrative_outline, scene_breakdown, causal_chain |
 | M02 Character | M07 Validation | character_bible, character_continuity_sheet, prop_state_ledger |
 | M03 Cinematography | M07 Validation | shot_list, camera_plan, spatial_continuity_map |
 | M04 Video Prompt | M07 Validation | video_prompt_package, timed_shot_instruction, generation_constraints, model_compatibility_report, cross_shot_continuity_sequence |
-| M05 Audio | M07 Validation | audio_cue_sheet, sync_reference_set, audio_mix_spec |
+| M05 Audio | M07 Validation | dialogue_track_plan, audio_cue_sheet, sync_reference_set, audio_mix_spec |
 
 M07 receives a typed evidence handoff from every production module, in addition to test cases, source assets, execution logs, and supporting evidence. The validation module must preserve provenance rather than flattening away source versions.
 
 ### Conditional native-audio prompt revision
 
-The normal production dependency is M04 timed visual prompt instructions → M05 audio design. M05 finalizes cue timing against those shot instructions. If (and only if) the chosen generator is expected to create native audio from the prompt, M05 may return its approved `audio_cue_sheet` to M04 for a controlled final prompt revision. This is an additional catalog-declared M05 → M04 handoff, not a requirement for post-produced audio. The machine-readable condition key is `native_audio_generation`; set it to boolean `true` only after the user has selected native-audio generation and the exact model/interface capability has been verified. The workflow router requires an explicit JSON context value of boolean `true` (for example, `{"native_audio_generation": true}`) before it will permit this edge. Missing, false, or non-boolean values block the handoff. This is an explicit caller attestation; the router does not independently query the provider or verify the evidence. M04 may incorporate only cues compatible with the verified model/interface; it must preserve story-owned dialogue wording, M02 voice identity, and approved visual/timing decisions. The revised M04 package increments its version and records the M05 artifact in `input_artifacts`. If the cue sheet changes after that revision, repeat the revision/approval loop; do not silently overwrite either artifact.
+The normal production dependency is M04 timed visual prompt instructions → M05 audio design. M05 finalizes cue timing against those shot instructions. If (and only if) the chosen generator is expected to create native audio from the prompt, M05 may return its approved `dialogue_track_plan` and `audio_cue_sheet` to M04 for a controlled final prompt revision. This is an additional catalog-declared M05 → M04 handoff, not a requirement for post-produced audio. The machine-readable condition key is `native_audio_generation`; set it to boolean `true` only after the user has selected native-audio generation and the exact model/interface capability has been verified. The workflow router requires an explicit JSON context value of boolean `true` (for example, `{"native_audio_generation": true}`) before it will permit this edge. Missing, false, or non-boolean values block the handoff. This is an explicit caller attestation; the router does not independently query the provider or verify the evidence. M04 may incorporate only cues compatible with the verified model/interface; it must preserve story-owned dialogue wording, M02 voice identity, and approved visual/timing decisions. The revised M04 package increments its version and records the M05 artifact in `input_artifacts`. If the cue sheet changes after that revision, repeat the revision/approval loop; do not silently overwrite either artifact.
 
 ## 6. Interface rules
 
@@ -166,7 +166,7 @@ python -m tools.workflow_engine check-readiness \
 
 The gate reads all incoming catalog edges for the selected consumer, validates each producer envelope, requires producer status `PASS`, rejects duplicate/unexpected producers, verifies all required artifact types, and requires a consistent `project_id` across the supplied envelopes. It returns `PASS` only when every unconditional upstream dependency is present.
 
-Conditional incoming edges remain optional unless their condition is explicitly set to JSON boolean `true` in the optional `--context` JSON object. For M04, the M05 audio cue-sheet producer is therefore not required for post-produced audio; it becomes required only when native-audio generation is selected and the exact model/interface capability has been verified. Unknown condition keys and non-boolean condition values are rejected.
+Conditional incoming edges remain optional unless their condition is explicitly set to JSON boolean `true` in the optional `--context` JSON object. For M04, the M05 dialogue-track and audio cue-sheet producer is therefore not required for post-produced audio; it becomes required only when native-audio generation is selected and the exact model/interface capability has been verified. Unknown condition keys and non-boolean condition values are rejected.
 
 This command is a readiness gate, not a module executor. A PASS confirms the declared upstream envelope/artifact-type prerequisites only; it does not validate referenced artifact file contents, invoke a creative skill, generate media, or establish visual/audio quality. Continue to run the domain schema validators and module-specific tools described below.
 
