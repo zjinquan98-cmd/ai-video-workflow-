@@ -69,13 +69,12 @@ class AssetPreflightTests(unittest.TestCase):
     def test_remote_delivery_verifies_downloaded_bytes_and_mime(self):
         preflight = self._delivery_preflight()
         content = b"same source and remote bytes"
-        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), \\
-             patch("tools.m04_asset_delivery.subprocess.run") as run:
+        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), patch("tools.m04_asset_delivery.subprocess.run") as run:
             def fake_curl(command, **kwargs):
                 body = Path(command[command.index("--output") + 1])
                 headers = Path(command[command.index("--dump-header") + 1])
                 body.write_bytes(content)
-                headers.write_text("HTTP/2 200\\r\\ncontent-type: image/jpeg\\r\\ncontent-length: 28\\r\\n\\r\\n")
+                headers.write_text("HTTP/2 200\r\ncontent-type: image/jpeg\r\ncontent-length: 28\r\n\r\n")
                 return subprocess.CompletedProcess(command, 0, "200", "")
             run.side_effect = fake_curl
             report = verify_remote_asset(preflight, "https://cdn.example.test/portrait.jpg")
@@ -85,11 +84,10 @@ class AssetPreflightTests(unittest.TestCase):
 
     def test_remote_delivery_blocks_content_type_mismatch(self):
         preflight = self._delivery_preflight()
-        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), \\
-             patch("tools.m04_asset_delivery.subprocess.run") as run:
+        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), patch("tools.m04_asset_delivery.subprocess.run") as run:
             def fake_curl(command, **kwargs):
                 Path(command[command.index("--output") + 1]).write_bytes(b"same source and remote bytes")
-                Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\\r\\ncontent-type: application/octet-stream\\r\\n\\r\\n")
+                Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\r\ncontent-type: application/octet-stream\r\n\r\n")
                 return subprocess.CompletedProcess(command, 0, "200", "")
             run.side_effect = fake_curl
             with self.assertRaisesRegex(AssetDeliveryError, "Content-Type mismatch"):
@@ -97,11 +95,10 @@ class AssetPreflightTests(unittest.TestCase):
 
     def test_remote_delivery_blocks_hash_mismatch(self):
         preflight = self._delivery_preflight()
-        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), \\
-             patch("tools.m04_asset_delivery.subprocess.run") as run:
+        with patch("tools.m04_asset_delivery._resolve_public_address", return_value="93.184.216.34"), patch("tools.m04_asset_delivery.subprocess.run") as run:
             def fake_curl(command, **kwargs):
                 Path(command[command.index("--output") + 1]).write_bytes(b"different bytes")
-                Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\\r\\ncontent-type: image/jpeg\\r\\n\\r\\n")
+                Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\r\ncontent-type: image/jpeg\r\n\r\n")
                 return subprocess.CompletedProcess(command, 0, "200", "")
             run.side_effect = fake_curl
             with self.assertRaisesRegex(AssetDeliveryError, "SHA-256"):
