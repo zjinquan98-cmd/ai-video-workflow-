@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import SCHEMAS, validate
+from tools.m03_bundle_validator import validate_m03_bundle
 from tools.m04_bundle_validator import validate_m04_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +138,8 @@ class WorkflowEngine:
         structure_only: list[str] = []
         binary_integrity_only: list[str] = []
         text_content_only: list[str] = []
+        m03_shot_specs: list[dict[str, Any]] = []
+        m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
@@ -222,6 +225,13 @@ class WorkflowEngine:
                         + "; ".join(errors)
                     )
                 schema_results.append(artifact_id)
+                if envelope.get("module_id") == "M03":
+                    if artifact["artifact_type"] == "shot_list":
+                        m03_shot_specs.append(payload)
+                    elif artifact["artifact_type"] in {
+                        "camera_plan", "lighting_plan", "spatial_continuity_map", "shot_spatial_sequence",
+                    }:
+                        m03_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M04" and artifact["artifact_type"] in {
                     "video_prompt_package", "timed_shot_instruction",
                     "generation_constraints", "model_compatibility_report",
@@ -229,6 +239,28 @@ class WorkflowEngine:
                     m04_payloads[artifact["artifact_type"]] = payload
             else:
                 structure_only.append(artifact_id)
+        m03_bundle_status = None
+        if envelope.get("module_id") == "M03":
+            required_m03 = {
+                "camera_plan", "lighting_plan", "spatial_continuity_map", "shot_spatial_sequence",
+            }
+            missing_m03 = sorted(required_m03 - set(m03_payloads))
+            if not m03_shot_specs or missing_m03:
+                missing = sorted(missing_m03 | ({"shot_list"} if not m03_shot_specs else set()))
+                raise WorkflowError(
+                    "M03 content verification requires shot specs and all four design payloads: "
+                    + ", ".join(missing)
+                )
+            bundle_errors = validate_m03_bundle(
+                m03_shot_specs,
+                m03_payloads["camera_plan"],
+                m03_payloads["lighting_plan"],
+                m03_payloads["spatial_continuity_map"],
+                m03_payloads["shot_spatial_sequence"],
+            )
+            if bundle_errors:
+                raise WorkflowError("M03 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
+            m03_bundle_status = "PASS"
         m04_bundle_status = None
         if envelope.get("module_id") == "M04":
             required_m04 = {
@@ -252,6 +284,7 @@ class WorkflowEngine:
             m04_bundle_status = "PASS"
         return {
             "schema_validated_artifact_ids": schema_results,
+            "m03_bundle_status": m03_bundle_status,
             "m04_bundle_status": m04_bundle_status,
             "structure_only_artifact_ids": structure_only,
             "binary_integrity_only_artifact_ids": binary_integrity_only,
@@ -366,7 +399,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including the M04 cross-artifact gate); consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M03 and M04 cross-artifact gates); consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
