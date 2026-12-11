@@ -83,6 +83,13 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.defect["project_id"] = "other-project"
         self.assertTrue(any("share one project_id" in error for error in self.run_bundle()))
 
+    def test_automated_test_requires_code_execution_evidence_type(self):
+        self.test_report["tests"][0]["evidence_refs"] = ["review/media-review.json"]
+        self.assertTrue(any(
+            "requires at least one test_log, workflow_run, or schema_validation evidence item" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_missing_evidence_reference(self):
         self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
         self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
