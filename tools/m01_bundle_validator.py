@@ -157,7 +157,7 @@ def validate_m01_bundle(
             if unknown:
                 errors.append(f"character constraint {constraint['constraint_id']} references unknown characters: {', '.join(sorted(unknown))}")
         elif constraint["scope"] == "sequence":
-            known_sequences = {str(beat["sequence"]) for beat in outline_beats}
+            known_sequences = {str(scene["sequence"]) for scene in scenes}
             unknown = targets - known_sequences
             if unknown:
                 errors.append(f"sequence constraint {constraint['constraint_id']} references unknown outline sequence numbers: {', '.join(sorted(unknown))}")
