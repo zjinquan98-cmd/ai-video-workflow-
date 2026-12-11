@@ -10,7 +10,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, publish_staged_outputs, verify_package
+from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -34,6 +34,10 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             repo / "tests/fixtures/production-intake/full-inventory-manifest.json",
             repo / "tests/integration/test_full_production_intake_inventory.py",
         )
+
+    def _verify_synthetic(self, archive: Path, manifest_path: Path):
+        digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        return verify_package(archive, manifest_path, expected_manifest_sha256=digest)
 
     def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False):
         archive = root / "records.zip"
@@ -124,9 +128,16 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary))
-            verified, manifest = verify_package(archive, manifest_path)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
             self.assertEqual(len(verified), 37)
             self.assertEqual(manifest["records"]["total"], 37)
+
+    def test_verifier_rejects_manifest_not_matching_pinned_handoff_digest(self):
+        self.assertEqual(len(EXPECTED_MANIFEST_SHA256), 64)
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, _ = self._synthetic_package(Path(temporary))
+            with self.assertRaisesRegex(ValueError, "Manifest SHA-256 mismatch"):
+                verify_package(archive, manifest_path)
 
     def test_verifier_rejects_manifest_payload_identity_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -135,7 +146,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             manifest["records"]["files"][0]["asset_id"] = "different-asset"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Asset identity mismatch"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_rejects_non_string_schema_labels(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -144,7 +155,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             manifest["records"]["files"][0]["schema"] = ["not", "a", "schema"]
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "schema label must be a string"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_rejects_archive_digest_and_record_digest_tampering(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -153,7 +164,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             manifest["archive"]["sha256"] = "0" * 64
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Archive SHA-256 mismatch"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -161,7 +172,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             manifest["records"]["files"][0]["sha256"] = "0" * 64
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_rejects_unsafe_paths_symlinks_and_duplicate_zip_members(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -170,19 +181,19 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             manifest["records"]["files"][0]["archive_path"] = "../escape.json"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary), symlink_first=True)
             with self.assertRaisesRegex(ValueError, "symlink entries"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
         with tempfile.TemporaryDirectory() as temporary:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)
                 archive, manifest_path, _ = self._synthetic_package(Path(temporary), duplicate_first=True)
             with self.assertRaisesRegex(ValueError, "duplicate member names"):
-                verify_package(archive, manifest_path)
+                self._verify_synthetic(archive, manifest_path)
 
     def test_failure_after_each_publish_step_rolls_back_every_output(self):
         for fail_label in ("fixture_directory", "manifest", "ci_test"):
