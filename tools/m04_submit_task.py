@@ -56,7 +56,7 @@ def submit_kling_task(
     confirm_submit: bool = False,
     acknowledge_billing: bool = False,
     timeout_seconds: int = 60,
-    attempt_marker: Path | None = None,
+    attempt_marker: Path,
 ) -> tuple[dict[str, Any], bytes | None]:
     """Perform exactly one POST; never retry ambiguous outcomes."""
     if not confirm_submit or not acknowledge_billing:
@@ -100,10 +100,9 @@ def submit_kling_task(
     if not isinstance(request_body, Mapping):
         raise KlingSubmissionError("manifest request_body must be an object")
     body_bytes = json.dumps(dict(request_body), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if attempt_marker is not None:
-        marker = attempt_marker.expanduser().resolve()
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        marker_payload = {
+    marker = attempt_marker.expanduser().resolve()
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker_payload = {
             "manifest_sha256": _canonical_sha256(manifest),
             "endpoint_url": endpoint,
             "prepared_at_utc": datetime.now(timezone.utc).isoformat(),

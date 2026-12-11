@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.m04_submission_gate import assess_submission_readiness
@@ -57,11 +59,13 @@ class KlingSubmitTests(unittest.TestCase):
             "code": 0, "request_id": "req-123",
             "data": {"id": "task-123", "status": "submitted"}
         }))
-        with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
-            report, raw = submit_kling_task(
-                manifest, "kling_task_manifest", gate, "secret-not-to-log",
-                confirm_submit=True, acknowledge_billing=True
-            )
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "attempt.json"
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                report, raw = submit_kling_task(
+                    manifest, "kling_task_manifest", gate, "secret-not-to-log",
+                    confirm_submit=True, acknowledge_billing=True, attempt_marker=marker
+                )
         self.assertEqual(report["submission_status"], "ACCEPTED")
         self.assertEqual(report["task_id"], "task-123")
         self.assertEqual(report["credits_spent_status"], "UNKNOWN")
@@ -108,27 +112,32 @@ class KlingSubmitTests(unittest.TestCase):
         manifest, gate = self._manifest_and_gate()
         manifest["request_body"]["prompt"] = "Changed after readiness audit."
         opener = FakeOpener(FakeResponse({"code": 0, "data": {"id": "task-123"}}))
-        with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
-            with self.assertRaisesRegex(KlingSubmissionError, "exact manifest"):
-                submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=True, acknowledge_billing=True)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                with self.assertRaisesRegex(KlingSubmissionError, "exact manifest"):
+                    submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=True, acknowledge_billing=True, attempt_marker=Path(directory) / "attempt.json")
         self.assertEqual(opener.calls, 0)
 
     def test_missing_explicit_authorization_blocks_before_network(self):
         manifest, gate = self._manifest_and_gate()
         opener = FakeOpener(FakeResponse({"code": 0, "data": {"id": "task-123"}}))
-        with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
-            with self.assertRaisesRegex(KlingSubmissionError, "confirm_submit"):
-                submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=False, acknowledge_billing=True)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                with self.assertRaisesRegex(KlingSubmissionError, "confirm_submit"):
+                    submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=False, acknowledge_billing=True, attempt_marker=Path(directory) / "attempt.json")
         self.assertEqual(opener.calls, 0)
 
     def test_ambiguous_network_failure_is_unknown_and_never_retried(self):
         manifest, gate = self._manifest_and_gate()
         opener = FakeOpener(error=TimeoutError("simulated timeout"))
-        with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "attempt.json"
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
             report, raw = submit_kling_task(
                 manifest, "kling_task_manifest", gate, "secret",
-                confirm_submit=True, acknowledge_billing=True
-            )
+                    confirm_submit=True, acknowledge_billing=True, attempt_marker=marker
+                )
+            self.assertTrue(marker.is_file())
         self.assertEqual(report["submission_status"], "UNKNOWN")
         self.assertIsNone(report["task_id"])
         self.assertEqual(opener.calls, 1)
@@ -138,11 +147,12 @@ class KlingSubmitTests(unittest.TestCase):
     def test_provider_api_error_is_rejected(self):
         manifest, gate = self._manifest_and_gate()
         opener = FakeOpener(FakeResponse({"code": 1001, "message": "Authorization is empty"}))
-        with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
-            report, _ = submit_kling_task(
-                manifest, "kling_task_manifest", gate, "secret",
-                confirm_submit=True, acknowledge_billing=True
-            )
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
+                report, _ = submit_kling_task(
+                    manifest, "kling_task_manifest", gate, "secret",
+                    confirm_submit=True, acknowledge_billing=True, attempt_marker=Path(directory) / "attempt.json"
+                )
         self.assertEqual(report["submission_status"], "REJECTED")
         self.assertEqual(report["api_code"], 1001)
         self.assertEqual(validate("kling_task_submission", report), [])
@@ -153,5 +163,6 @@ class KlingSubmitTests(unittest.TestCase):
         gate = assess_submission_readiness(manifest, "kling_task_manifest", {
             "authentication_status": "VERIFIED", "evidence_refs": ["https://audit.example/auth"]
         })
-        with self.assertRaises(KlingSubmissionError):
-            submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=True, acknowledge_billing=True)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(KlingSubmissionError):
+                submit_kling_task(manifest, "kling_task_manifest", gate, "secret", confirm_submit=True, acknowledge_billing=True, attempt_marker=Path(directory) / "attempt.json")
