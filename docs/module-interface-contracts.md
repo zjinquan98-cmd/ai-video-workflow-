@@ -121,6 +121,9 @@ The following high-risk payloads now have dedicated JSON Schemas and are registe
 | M04 model compatibility | `contracts/model-compatibility-report.schema.json` | Exact provider/model/interface/version, per-capability evidence, UNKNOWN/CONDITIONAL handling, and route readiness |
 | M05 dialogue track plan | `contracts/dialogue-track-plan.schema.json` | Exact approved script text, source beat references, speaker/voice identity, timed delivery, and intentional overlap groups |
 | M05 audio mix specification | `contracts/audio-mix-spec.schema.json` | Independent stems, source assets, bus routing, processing intent, automation, and delivery format constraints |
+| M06 edit decision list | `contracts/edit-decision-list.schema.json` | Versioned source references, trims, ordered timeline decisions, transitions, audio behavior, and continuity lineage |
+| M06 synchronization report | `contracts/edit-sync-report.schema.json` | Actual media hashes, reviewed visual events, measured audio offsets, tolerance, and evidence-backed status |
+| M06 export manifest | `contracts/export-manifest.schema.json` | Requested-vs-actual delivery profile, file hash, export metadata, and evidence-gated completion |
 
 Frame-based audio and edit timelines require an explicit frame rate. A measured synchronization offset must include its measurement method, unit, and verification status. The schema describes required data; it does not itself prove that a measurement or media operation occurred.
 
@@ -203,3 +206,8 @@ When `check-readiness --verify-content` receives an M04 producer envelope, it va
 ### M05 dialogue and mix acceptance
 
 M05 emits `dialogue_track_plan` and `audio_mix_spec` in addition to its cue sheet and synchronization references. Dialogue lines retain exact approved script text and source beat IDs; speaker/voice identity is explicit; intervals use a declared timebase and frame-based plans require frame rate. Mix stems have unique IDs, source assets, bus routing, gain/pan, and explicit delivery format. The master bus must route every declared stem exactly once. These checks validate the production plan, not rendered audio quality or measured synchronization.
+
+
+### M06 editorial, sync, and export acceptance
+
+M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and `export_manifest`. The EDL resolves every source asset ID/version/hash and references M04 continuity lineage. Synchronization PASS/FAIL requires actual event timestamps and measured offsets under the declared sign convention and tolerance; BLOCKED/NOT RUN cannot claim measurements. Export PASS requires actual output bytes, hash, job/timestamp, technical metadata, and evidence; actual properties must match the requested delivery profile. Rendered video and audio remain binary assets and are never replaced by metadata-only claims.
