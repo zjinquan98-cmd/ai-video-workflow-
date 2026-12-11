@@ -27,12 +27,24 @@ def validate_m05_bundle(
     dialogue_script_ref: dict[str, Any],
     voice_identity: dict[str, Any],
     timed_shots: dict[str, Any],
-    audio_cues: list[dict[str, Any]],
-    sync_references: list[dict[str, Any]],
+    audio_cues: dict[str, Any] | list[dict[str, Any]],
+    sync_references: dict[str, Any] | list[dict[str, Any]],
     mix_spec: dict[str, Any],
     audio_assets: list[dict[str, Any]],
 ) -> list[str]:
     errors: list[str] = []
+    if isinstance(audio_cues, dict):
+        if audio_cues.get("project_id") != dialogue_plan.get("project_id"):
+            errors.append("audio_cue_sheet project_id must match dialogue_track_plan")
+        audio_cues = audio_cues.get("cues", [])
+    if isinstance(sync_references, dict):
+        if sync_references.get("project_id") != dialogue_plan.get("project_id"):
+            errors.append("sync_reference_set project_id must match dialogue_track_plan")
+        sync_references = sync_references.get("references", [])
+    if not isinstance(audio_cues, list) or any(not isinstance(item, dict) for item in audio_cues):
+        return errors + ["audio_cues must be a list or an audio_cue_sheet object with a cues list"]
+    if not isinstance(sync_references, list) or any(not isinstance(item, dict) for item in sync_references):
+        return errors + ["sync_references must be a list or a sync_reference_set object with a references list"]
     payloads = [
         ("dialogue_track_plan", dialogue_plan),
         ("dialogue_script", dialogue_script),
