@@ -148,6 +148,7 @@ class WorkflowEngine:
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
         m04_payloads: dict[str, dict[str, Any]] = {}
+        m04_input_records: dict[str, dict[str, Any]] = {}
         m05_payloads: dict[str, dict[str, Any]] = {}
         m05_artifact_records: dict[str, dict[str, Any]] = {}
         m06_payloads: dict[str, dict[str, Any]] = {}
@@ -161,8 +162,8 @@ class WorkflowEngine:
             for schema_name, schema_path in SCHEMAS.items()
         }
         artifact_records = list(envelope.get("artifacts", []))
-        if envelope.get("module_id") in {"M05", "M06"}:
-            # M05/M06 acceptance is cross-module: include immutable upstream
+        if envelope.get("module_id") in {"M04", "M05", "M06"}:
+            # M04/M05/M06 acceptance is cross-module: include immutable upstream
             # input references as well as this module's outputs.
             artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
         for artifact in artifact_records:
@@ -203,6 +204,10 @@ class WorkflowEngine:
                 or candidate.suffix.lower() == ".json"
                 or (bool(schema_path) and not is_text)
             )
+            if envelope.get("module_id") == "M04" and artifact in envelope.get("input_artifacts", []):
+                m04_input_records[artifact["artifact_id"]] = {
+                    **artifact, "_candidate_path": candidate, "_sha256": expected_hash
+                }
             if envelope.get("module_id") == "M05":
                 m05_artifact_records[artifact["artifact_type"]] = {
                     **artifact, "_candidate_path": candidate, "_sha256": expected_hash
@@ -387,6 +392,30 @@ class WorkflowEngine:
             )
             if bundle_errors:
                 raise WorkflowError("M04 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
+            supplied_refs = {item["artifact_id"]: item for item in m04_input_records.values()}
+            declared_refs = {
+                item["artifact_id"]: item
+                for item in m04_payloads["video_prompt_package"]["source_artifact_refs"]
+            }
+            if set(declared_refs) != set(supplied_refs):
+                missing = sorted(set(supplied_refs) - set(declared_refs))
+                unknown = sorted(set(declared_refs) - set(supplied_refs))
+                if missing:
+                    raise WorkflowError("M04 prompt package omits supplied upstream inputs: " + ", ".join(missing))
+                if unknown:
+                    raise WorkflowError("M04 prompt package references upstream artifacts not supplied to this task: " + ", ".join(unknown))
+            for artifact_id, declared in declared_refs.items():
+                supplied = supplied_refs[artifact_id]
+                digest = supplied.get("_sha256") or hashlib.sha256(supplied["_candidate_path"].read_bytes()).hexdigest()
+                for field, actual in (
+                    ("artifact_type", supplied["artifact_type"]),
+                    ("version", supplied["version"]),
+                    ("sha256", digest),
+                ):
+                    if declared[field] != actual:
+                        raise WorkflowError(
+                            f"M04 prompt source reference {artifact_id} {field} does not match the supplied upstream artifact"
+                        )
             m04_bundle_status = "PASS"
         m05_bundle_status = None
         if envelope.get("module_id") == "M05":
