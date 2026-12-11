@@ -16,6 +16,25 @@ def valid_report():
          "artifact_refs": [f"artifact:{skill}"], "consumed_artifact_refs": [], "timestamp": "2026-12-11T10:00:00Z"}
         for skill in SKILLS
     ]
+    edge_artifacts = {"story|character":["character_motivation_map","scene_breakdown","narrative_constraints"],"story|cinematography":["narrative_outline","scene_breakdown","narrative_constraints"],"character|video-prompt":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|video-prompt":["shot_list","camera_plan","lighting_plan","spatial_continuity_map","shot_spatial_sequence"],"story|audio-engineering":["dialogue_script","narrative_constraints"],"character|audio-engineering":["voice_identity_spec"],"video-prompt|audio-engineering":["timed_shot_instruction","generation_constraints","model_compatibility_report"],"audio-engineering|video-prompt":["dialogue_track_plan","audio_cue_sheet"],"video-prompt|editing":["video_prompt_package","timed_shot_instruction","generation_constraints","cross_shot_continuity_sequence"],"audio-engineering|editing":["dialogue_track_plan","audio_cue_sheet","audio_asset","sync_reference_set","audio_mix_spec"],"editing|validation":["edit_decision_list","edit_timeline","edited_video","sync_report","export_manifest"],"story|validation":["narrative_outline","scene_breakdown","causal_chain"],"character|validation":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|validation":["shot_list","camera_plan","spatial_continuity_map","shot_spatial_sequence"],"video-prompt|validation":["video_prompt_package","timed_shot_instruction","generation_constraints","model_compatibility_report","cross_shot_continuity_sequence"],"audio-engineering|validation":["dialogue_track_plan","audio_cue_sheet","sync_reference_set","audio_mix_spec"]}
+    incoming = {skill: [] for skill in SKILLS}
+    for edge, artifact_types in edge_artifacts.items():
+        producer, consumer = edge.split("|")
+        incoming[consumer].extend(f"artifact:{producer}:{kind}" for kind in artifact_types)
+    for invocation in invocations:
+        skill = invocation["skill"]
+        invocation["artifact_refs"] = sorted({
+            f"artifact:{skill}",
+            *[f"artifact:{skill}:{kind}" for edge, kinds in edge_artifacts.items()
+              if edge.split("|")[0] == skill for kind in kinds]
+        })
+        invocation["consumed_artifact_refs"] = incoming[skill]
+    artifact_records = [
+        {"evidence_id": ref, "evidence_type": "artifact",
+         "uri": f"artifacts/{ref.replace(':', '_')}.json", "sha256": "d" * 64,
+         "captured_at": "2026-12-11T10:00:00Z"}
+        for invocation in invocations for ref in invocation["artifact_refs"]
+    ]
     return {
         "schema_version": "1.0.0",
         "runtime": {"product": "Codex", "version": "test-build"},
@@ -31,9 +50,7 @@ def valid_report():
             {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z"}
         ] + [
             {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
-        ] + [
-            {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
-        ]),
+        ] + artifact_records),
         "condition_decisions": [{"condition_id": "native_audio_generation", "selected": False,
                                  "capability_verified": False, "decision_ref": "trace:audio-decision",
                                  "notes": "Post-produced audio selected; native audio generation not requested."}],
@@ -41,7 +58,7 @@ def valid_report():
             {"producer_skill": producer, "consumer_skill": consumer,
              "artifact_ref": f"artifact:{producer}",
              "consumer_invocation_ref": f"trace:{consumer}", "status": "PASS",
-             "artifacts": [{"artifact_type": kind, "artifact_ref": f"artifact:{producer}"} for kind in {"story|character":["character_motivation_map","scene_breakdown","narrative_constraints"],"story|cinematography":["narrative_outline","scene_breakdown","narrative_constraints"],"character|video-prompt":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|video-prompt":["shot_list","camera_plan","lighting_plan","spatial_continuity_map","shot_spatial_sequence"],"story|audio-engineering":["dialogue_script","narrative_constraints"],"character|audio-engineering":["voice_identity_spec"],"video-prompt|audio-engineering":["timed_shot_instruction","generation_constraints","model_compatibility_report"],"audio-engineering|video-prompt":["dialogue_track_plan","audio_cue_sheet"],"video-prompt|editing":["video_prompt_package","timed_shot_instruction","generation_constraints","cross_shot_continuity_sequence"],"audio-engineering|editing":["dialogue_track_plan","audio_cue_sheet","audio_asset","sync_reference_set","audio_mix_spec"],"editing|validation":["edit_decision_list","edit_timeline","edited_video","sync_report","export_manifest"],"story|validation":["narrative_outline","scene_breakdown","causal_chain"],"character|validation":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|validation":["shot_list","camera_plan","spatial_continuity_map","shot_spatial_sequence"],"video-prompt|validation":["video_prompt_package","timed_shot_instruction","generation_constraints","model_compatibility_report","cross_shot_continuity_sequence"],"audio-engineering|validation":["dialogue_track_plan","audio_cue_sheet","sync_reference_set","audio_mix_spec"]}[f"{producer}|{consumer}"]]}
+             "artifacts": [{"artifact_type": kind, "artifact_ref": f"artifact:{producer}:{kind}"} for kind in edge_artifacts[f"{producer}|{consumer}"]]}
             for producer, consumer in [["story","character"],["story","cinematography"],["character","video-prompt"],["cinematography","video-prompt"],["story","audio-engineering"],["character","audio-engineering"],["video-prompt","audio-engineering"],["video-prompt","editing"],["audio-engineering","editing"],["editing","validation"],["story","validation"],["character","validation"],["cinematography","validation"],["video-prompt","validation"],["audio-engineering","validation"]]
         ],
         "overall_status": "PASS",
