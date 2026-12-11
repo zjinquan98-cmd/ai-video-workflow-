@@ -149,10 +149,27 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"{location} requires evidence_type {expected_type!r}, got {evidence.get('evidence_type')!r}")
         for index, reference in enumerate(discovery.get("evidence_refs", [])):
             require_evidence(reference, "discovery_log", f"discovery.evidence_refs[{index}]")
+            record = evidence_by_id.get(reference, {})
+            if record.get("scanned_paths") != discovery.get("scanned_paths"):
+                errors.append("discovery evidence scanned_paths must match the report")
+            if set(record.get("discovered_skills", [])) != discovered:
+                errors.append("discovery evidence discovered_skills must match the report")
         for index, invocation in enumerate(invocations):
-            require_evidence(invocation.get("invocation_ref", ""), "runtime_trace", f"skill_invocations[{index}].invocation_ref")
+            invocation_ref = invocation.get("invocation_ref", "")
+            require_evidence(invocation_ref, "runtime_trace", f"skill_invocations[{index}].invocation_ref")
+            trace_record = evidence_by_id.get(invocation_ref, {})
+            if trace_record.get("invocation_ref") != invocation_ref or trace_record.get("skill") != invocation.get("skill"):
+                errors.append(f"skill_invocations[{index}] runtime_trace must bind to its exact skill and invocation_ref")
             for artifact_index, reference in enumerate(invocation.get("artifact_refs", [])):
                 require_evidence(reference, "artifact", f"skill_invocations[{index}].artifact_refs[{artifact_index}]")
+                artifact_record = evidence_by_id.get(reference, {})
+                expected_type = reference.split(":", 2)[2] if reference.count(":") >= 2 else "skill_output"
+                if artifact_record.get("producer_skill") != invocation.get("skill"):
+                    errors.append(f"artifact {reference!r} producer_skill must match its invocation")
+                if artifact_record.get("producer_invocation_ref") != invocation_ref:
+                    errors.append(f"artifact {reference!r} producer_invocation_ref must match its invocation")
+                if artifact_record.get("artifact_type") != expected_type:
+                    errors.append(f"artifact {reference!r} artifact_type must be {expected_type!r}")
         for index, handoff in enumerate(data.get("handoffs", [])):
             require_evidence(handoff.get("artifact_ref", ""), "artifact", f"handoffs[{index}].artifact_ref")
             require_evidence(handoff.get("consumer_invocation_ref", ""), "runtime_trace", f"handoffs[{index}].consumer_invocation_ref")
@@ -259,6 +276,13 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(
                         f"handoff {producer}->{consumer} consumption evidence must record artifact_read"
                     )
+                artifact_record = evidence_by_id.get(artifact_ref, {})
+                if artifact_record.get("producer_skill") != producer:
+                    errors.append(f"handoff artifact {artifact_ref!r} evidence producer_skill must match {producer!r}")
+                if artifact_record.get("artifact_type") != item.get("artifact_type"):
+                    errors.append(f"handoff artifact {artifact_ref!r} evidence artifact_type must match the handoff")
+                if consumption_record.get("content_sha256") != artifact_record.get("sha256"):
+                    errors.append(f"handoff {producer}->{consumer} consumption evidence must bind the consumed content SHA-256")
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")
@@ -1259,7 +1283,7 @@ def validate(schema_name: str, data: Any) -> list[str]:
 
 
 def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str]:
-    """Verify declared evidence files beneath root and compare SHA-256 digests."""
+    """Verify evidence files, their digests, and structured handoff-read payloads."""
     root = evidence_root.resolve()
     errors: list[str] = []
     for index, record in enumerate(data.get("evidence_records", [])):
@@ -1282,6 +1306,16 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
         actual = digest.hexdigest()
         if actual != record.get("sha256"):
             errors.append(f"evidence_records[{index}] SHA-256 mismatch for {uri}: expected {record.get('sha256')}, got {actual}")
+            continue
+        if record.get("evidence_type") == "handoff_trace":
+            try:
+                payload = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                errors.append(f"evidence_records[{index}] handoff_trace must be valid JSON: {exc}")
+                continue
+            for field in ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"):
+                if payload.get(field) != record.get(field):
+                    errors.append(f"evidence_records[{index}] handoff_trace payload {field} does not match its declared evidence record")
     return errors
 
 
