@@ -126,7 +126,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
         }
         errors = validate("model_compatibility_report", data)
         self.assertTrue(any("SUPPORTED requires verified evidence_refs" in error for error in errors))
-        self.assertTrue(any("READY requires every required capability" in error for error in errors))
+        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
 
     def test_unsupported_capability_requires_verified_evidence(self):
         data = {
