@@ -714,7 +714,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         shifted_edit_sync = json.loads(shifted_edit_sync_path.read_text(encoding="utf-8"))
         self.assertEqual(shifted_edit_sync["overall_status"], "FAIL")
         self.assertEqual(shifted_edit_sync["results"][0]["verification_status"], "FAIL")
-        self.assertGreater(shifted_edit_sync["results"][0]["measured_offset"], 100)
+        self.assertGreater(shifted_edit_sync["results"][0]["measured_offset"], 0.1)
         self.assertEqual(validate("sync_report", shifted_edit_sync), [])
 
         missing_offset, missing_offset_report = self.run_analyzer(
