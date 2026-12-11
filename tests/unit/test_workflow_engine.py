@@ -1205,8 +1205,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 "--consumer", "M02",
                 "--consumer-envelope", str(consumer_path),
             ]
-            with patch("tools.workflow_engine.WorkflowEngine", return_value=self.engine), \\
-                    patch("sys.argv", argv), redirect_stdout(output):
+            with patch("tools.workflow_engine.WorkflowEngine", return_value=self.engine), patch("sys.argv", argv), redirect_stdout(output):
                 exit_code = main()
             self.assertEqual(exit_code, 0)
             result = json.loads(output.getvalue())
