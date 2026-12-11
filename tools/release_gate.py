@@ -133,12 +133,46 @@ def evaluate_kling_acceptance_bundle(
     video_asset_id: str,
     frame_manifest_path: Path,
     technical_qc_path: Path,
+    task_result_path: Path,
+    download_report_path: Path,
 ) -> tuple[str, str]:
-    """Verify optional Kling provider evidence against the exact release media."""
+    """Verify the bundle, its original provider evidence, and the exact release media."""
     bundle = _read_json(bundle_path, "Kling acceptance bundle")
     errors = validate_artifact("kling_video_acceptance_bundle", bundle)
     if errors:
         raise ReleaseGateError("Kling acceptance bundle contract invalid: " + "; ".join(errors))
+    task_result = _read_json(task_result_path, "Kling task result")
+    download_report = _read_json(download_report_path, "Kling download report")
+    for label, schema_name, payload in (
+        ("Kling task result", "kling_task_result", task_result),
+        ("Kling download report", "kling_video_download", download_report),
+    ):
+        errors = validate_artifact(schema_name, payload)
+        if errors:
+            raise ReleaseGateError(label + " contract invalid: " + "; ".join(errors))
+    evidence = bundle.get("evidence", {})
+    if evidence.get("task_result_sha256") != sha256_file(task_result_path):
+        return "FAIL", "Kling task-result evidence hash does not match the original task-result file."
+    if evidence.get("download_report_sha256") != sha256_file(download_report_path):
+        return "FAIL", "Kling download-report evidence hash does not match the original download-report file."
+    outputs = [
+        item for item in task_result.get("video_outputs", [])
+        if item.get("provider_video_id") == bundle.get("provider_video_id")
+        and item.get("url") == download_report.get("source_url")
+    ]
+    raw_provider_identity_ok = (
+        task_result.get("provider") == "Kling"
+        and task_result.get("task_status") == "succeeded"
+        and task_result.get("generation_status") == "GENERATED"
+        and task_result.get("task_id") == bundle.get("task_id")
+        and download_report.get("provider") == "Kling"
+        and download_report.get("task_id") == bundle.get("task_id")
+        and download_report.get("provider_video_id") == bundle.get("provider_video_id")
+        and download_report.get("download_status") == "DOWNLOADED_AND_PROBED"
+        and len(outputs) == 1
+    )
+    if not raw_provider_identity_ok:
+        return "FAIL", "Original Kling task result and download report do not identify the same succeeded task/output."
     actual_hash = sha256_file(video_path)
     frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest")
     technical_qc = _read_json(technical_qc_path, "technical QC report")
@@ -151,6 +185,9 @@ def evaluate_kling_acceptance_bundle(
         and bundle.get("video_size_bytes") == video_path.stat().st_size
         and bundle.get("frame_sample_count") == frame_manifest.get("sample_count")
         and bundle.get("technical_qc_status") == technical_qc.get("status")
+        and download_report.get("sha256") == actual_hash
+        and download_report.get("local_file_name") == video_path.name
+        and download_report.get("size_bytes") == video_path.stat().st_size
     )
     evidence = bundle.get("evidence", {})
     evidence_ok = (
@@ -194,6 +231,8 @@ def build_release_report(
     sync_report_path: Path,
     technical_qc_path: Path,
     kling_acceptance_bundle_path: Path | None = None,
+    kling_task_result_path: Path | None = None,
+    kling_download_report_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -323,12 +362,19 @@ def build_release_report(
         "technical_qc_report": sha256_file(technical_qc_path),
     }
     if kling_acceptance_bundle_path is not None:
+        if kling_task_result_path is None or kling_download_report_path is None:
+            raise ReleaseGateError(
+                "Kling acceptance requires the original --kling-task-result and --kling-download-report files."
+            )
         kling_status, kling_details = evaluate_kling_acceptance_bundle(
             kling_acceptance_bundle_path, video_path, project_id, video_asset_id,
             frame_manifest_path, technical_qc_path,
+            kling_task_result_path, kling_download_report_path,
         )
         checks.append(_check("provider_output_acceptance", kling_status, kling_details))
         evidence_hashes["kling_acceptance_bundle"] = sha256_file(kling_acceptance_bundle_path)
+        evidence_hashes["kling_task_result"] = sha256_file(kling_task_result_path)
+        evidence_hashes["kling_download_report"] = sha256_file(kling_download_report_path)
     statuses = [item["status"] for item in checks]
     return {
         "report_version": "1.0.0",
@@ -360,6 +406,8 @@ def main() -> int:
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
     parser.add_argument("--kling-acceptance-bundle", type=Path, help="Optional hash-bound Kling provider/task acceptance evidence")
+    parser.add_argument("--kling-task-result", type=Path, help="Original provider task-result JSON; required with --kling-acceptance-bundle")
+    parser.add_argument("--kling-download-report", type=Path, help="Original provider download-report JSON; required with --kling-acceptance-bundle")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -371,7 +419,15 @@ def main() -> int:
             args.technical_qc_report.resolve(),
         ]
         if args.kling_acceptance_bundle is not None:
-            inputs.append(args.kling_acceptance_bundle.resolve())
+            if args.kling_task_result is None or args.kling_download_report is None:
+                raise ValueError("--kling-acceptance-bundle requires both --kling-task-result and --kling-download-report")
+            inputs.extend([
+                args.kling_acceptance_bundle.resolve(),
+                args.kling_task_result.resolve(),
+                args.kling_download_report.resolve(),
+            ])
+        elif args.kling_task_result is not None or args.kling_download_report is not None:
+            raise ValueError("--kling-task-result and --kling-download-report require --kling-acceptance-bundle")
         output = args.output.resolve()
         if output in inputs:
             raise ValueError("release report output must differ from all input files")
@@ -381,7 +437,7 @@ def main() -> int:
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.visual_review_input,
             args.media_sync_report, args.technical_qc_report,
-            args.kling_acceptance_bundle,
+            args.kling_acceptance_bundle, args.kling_task_result, args.kling_download_report,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
