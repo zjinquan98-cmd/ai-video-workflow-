@@ -188,11 +188,10 @@ class M06BundleValidatorTests(unittest.TestCase):
             self.assertTrue(any(expected_error in error for error in errors), (field, errors))
             result[field] = original_value
 
-        original_results = self.sync_report["results"]
-        self.sync_report["results"] = []
+        original_cue_id = result.pop("cue_id")
         errors = self.run_bundle(**kwargs)
         self.assertTrue(any("omits M05 synchronization cues" in error for error in errors), errors)
-        self.sync_report["results"] = original_results
+        result["cue_id"] = original_cue_id
 
         extra_result = dict(result, cue_id="unmapped-cue", event_id="unmapped-event")
         self.sync_report["results"].append(extra_result)
