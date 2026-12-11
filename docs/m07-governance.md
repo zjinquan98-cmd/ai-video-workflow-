@@ -34,7 +34,7 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - Test defect references, defect retest test IDs and statuses, and evidence related-test/defect references resolve to supplied records. Evidence `related_test_ids` and `related_defect_ids` must be reciprocated by the referenced test or defect `evidence_refs`; an ID existing on both sides is not enough if the evidence item itself is not attached. A defect retest status must equal the referenced test report result; the retest test must also reference that defect, and every retest evidence reference must be attached to that test's evidence references.
 - Code-execution evidence source commits match the tested commit.
 - Candidate assets are limited to the supported `edited_video`, `audio_mix`, and `audio_asset` types; each must have matching content-addressed evidence.
-- Every supplied defect has exactly one disposition. VERIFIED defects must be RESOLVED; ACCEPTED_RISK defects must retain their approval reference; an unverified defect cannot be silently marked RESOLVED.
+- Every supplied defect has exactly one disposition. The disposition severity must match the defect record severity. VERIFIED defects must be RESOLVED; ACCEPTED_RISK dispositions are permitted only for defect records formally marked ACCEPTED_RISK and must retain the matching approval reference; an unverified defect cannot be silently marked RESOLVED.
 - APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. Non-required checks may remain REVIEW_REQUIRED or NOT RUN without blocking approval. Accepted risk requires a matching approval record.
 
 ## Exit states
