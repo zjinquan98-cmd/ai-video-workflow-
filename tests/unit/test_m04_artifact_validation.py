@@ -143,6 +143,20 @@ class M04ArtifactValidationTests(unittest.TestCase):
         self.assertTrue(any("UNSUPPORTED requires verified evidence_refs" in error
                             for error in validate("model_compatibility_report", data)))
 
+    def test_verified_unsupported_required_capability_is_a_valid_blocker(self):
+        data = {
+            "project_id": "p", "report_id": "r8",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "keyframes", "capability": "first_last_frame",
+                "status": "UNSUPPORTED", "criticality": "required", "evidence_status": "verified",
+                "evidence_refs": ["https://provider.example/docs/flash-limit"]
+            }],
+            "overall_status": "BLOCKED"
+        }
+        self.assertEqual(validate("model_compatibility_report", data), [])
+
     def test_required_conditional_capability_needs_intent_preserving_adaptation(self):
         data = {
             "project_id": "p", "report_id": "r4",
