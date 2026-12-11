@@ -89,6 +89,73 @@ def _stream_duration(stream: dict[str, Any], probe: dict[str, Any]) -> float:
     raise RenderError("ffprobe did not provide a positive stream or container duration")
 
 
+def _validate_output_probe(
+    probe: dict[str, Any], width: int, height: int, fps: float,
+    sample_rate: int, channels: int, layout: str, duration: float,
+) -> dict[str, Any]:
+    """Fail closed unless FFprobe confirms the complete requested delivery profile."""
+    format_info = probe.get("format", {})
+    format_names = set(str(format_info.get("format_name", "")).split(","))
+    if "mp4" not in format_names:
+        raise RenderError("FFprobe output container is not identified as MP4")
+    streams = probe.get("streams", [])
+    video_streams = [item for item in streams if item.get("codec_type") == "video"]
+    audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+    if len(video_streams) != 1 or len(audio_streams) != 1:
+        raise RenderError("rendered output must contain exactly one video stream and one audio stream")
+    video_stream = video_streams[0]
+    audio_stream = audio_streams[0]
+    try:
+        actual_duration = float(format_info.get("duration"))
+        frame_count = int(video_stream.get("nb_read_frames", 0) or 0)
+        actual_fps = _fraction(video_stream.get("avg_frame_rate", "0/0"))
+        actual_width = int(video_stream.get("width", 0))
+        actual_height = int(video_stream.get("height", 0))
+        actual_sample_rate = int(audio_stream.get("sample_rate", 0))
+        actual_channels = int(audio_stream.get("channels", 0))
+        video_start = float(video_stream["start_time"])
+        audio_start = float(audio_stream["start_time"])
+    except (KeyError, TypeError, ValueError):
+        raise RenderError("FFprobe output is missing required numeric stream or container metadata") from None
+    actual_layout = audio_stream.get("channel_layout") or (
+        "mono" if actual_channels == 1 else "stereo" if actual_channels == 2 else "other"
+    )
+    tolerance = max(1.0 / fps, 0.05)
+    expected_frames = round(duration * fps)
+    if video_stream.get("codec_name") != "h264" or audio_stream.get("codec_name") != "aac":
+        raise RenderError("FFprobe output codec metadata does not match the requested H.264/AAC profile")
+    if (actual_width, actual_height) != (width, height):
+        raise RenderError("FFprobe output resolution does not match the requested profile")
+    if video_stream.get("pix_fmt") != "yuv420p":
+        raise RenderError("FFprobe output pixel format does not match the required yuv420p profile")
+    if abs(actual_fps - fps) > 1e-3:
+        raise RenderError("FFprobe output frame rate does not match the requested profile")
+    if actual_duration <= 0 or abs(actual_duration - duration) > tolerance:
+        raise RenderError("FFprobe output duration does not match the timeline duration")
+    if abs(_stream_duration(video_stream, probe) - duration) > tolerance:
+        raise RenderError("FFprobe video stream duration does not match the timeline duration")
+    if abs(_stream_duration(audio_stream, probe) - duration) > tolerance:
+        raise RenderError("FFprobe audio stream duration does not match the timeline duration")
+    if abs(frame_count - expected_frames) > 1:
+        raise RenderError("FFprobe output frame count does not match the timeline duration and frame rate")
+    if actual_sample_rate != sample_rate or actual_channels != channels or actual_layout != layout:
+        raise RenderError("FFprobe output audio sample rate or channel layout does not match the requested profile")
+    av_start_offset = audio_start - video_start
+    if abs(av_start_offset) > (1.0 / sample_rate) + 1e-6:
+        raise RenderError("FFprobe output audio/video stream start offset exceeds one audio sample")
+    return {
+        "video_stream": video_stream,
+        "audio_stream": audio_stream,
+        "duration_seconds": actual_duration,
+        "frame_count": frame_count,
+        "frame_rate_fps": actual_fps,
+        "channel_layout": actual_layout,
+        "video_start_time_seconds": video_start,
+        "audio_start_time_seconds": audio_start,
+        "av_start_offset_seconds": av_start_offset,
+    }
+
+
 def _resolve_assets(
     asset_map: dict[str, Any], asset_root: Path
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Path], dict[str, dict[str, Any]]]:
@@ -355,16 +422,11 @@ def render_timeline(
         raise RenderError(f"ffmpeg render failed: {result.stderr.strip() or 'output file was not created'}")
 
     output_probe = _probe(output_path)
-    video_streams = [item for item in output_probe["streams"] if item.get("codec_type") == "video"]
-    audio_streams = [item for item in output_probe["streams"] if item.get("codec_type") == "audio"]
-    if len(video_streams) != 1 or len(audio_streams) != 1:
-        raise RenderError("rendered output must contain exactly one video stream and one audio stream")
-    video_stream = video_streams[0]
-    audio_stream = audio_streams[0]
-    actual_duration = float(output_probe.get("format", {}).get("duration", 0.0) or 0.0)
-    frame_count = int(video_stream.get("nb_read_frames", 0) or 0)
-    actual_fps = _fraction(video_stream.get("avg_frame_rate", "0/0"))
-    actual_layout = audio_stream.get("channel_layout") or ("mono" if int(audio_stream.get("channels", 0)) == 1 else "stereo")
+    measured = _validate_output_probe(
+        output_probe, width, height, fps, sample_rate, channels, layout, duration
+    )
+    video_stream = measured["video_stream"]
+    audio_stream = measured["audio_stream"]
     actual = {
         "file_name": output_path.name,
         "content_ref": output_path.name,
@@ -375,23 +437,12 @@ def render_timeline(
         "audio_codec": audio_stream.get("codec_name", ""),
         "width": int(video_stream.get("width", 0)),
         "height": int(video_stream.get("height", 0)),
-        "frame_rate_fps": actual_fps,
-        "duration_seconds": actual_duration,
-        "frame_count": frame_count,
+        "frame_rate_fps": measured["frame_rate_fps"],
+        "duration_seconds": measured["duration_seconds"],
+        "frame_count": measured["frame_count"],
         "audio_sample_rate_hz": int(audio_stream.get("sample_rate", 0)),
-        "channel_layout": actual_layout,
+        "channel_layout": measured["channel_layout"],
     }
-    if actual["video_codec"] != "h264" or actual["audio_codec"] != "aac":
-        raise RenderError("FFprobe output codec metadata does not match the requested H.264/AAC profile")
-    if (actual["width"], actual["height"]) != (width, height):
-        raise RenderError("FFprobe output resolution does not match the requested profile")
-    if abs(actual_fps - fps) > 1e-3:
-        raise RenderError("FFprobe output frame rate does not match the requested profile")
-    if abs(actual_duration - duration) > max(1.0 / fps, 0.05):
-        raise RenderError("FFprobe output duration does not match the timeline duration")
-    if frame_count < 1 or actual["audio_sample_rate_hz"] != sample_rate or actual_layout != layout:
-        raise RenderError("FFprobe output frame/audio metadata is incomplete or does not match the requested profile")
-
     asset_refs = [
         {
             "asset_id": asset_id,
@@ -415,6 +466,11 @@ def render_timeline(
         "asset_map_sha256": asset_map_hash,
         "source_asset_refs": asset_refs,
         "output_probe": output_probe,
+        "output_timeline": {
+            "video_start_time_seconds": measured["video_start_time_seconds"],
+            "audio_start_time_seconds": measured["audio_start_time_seconds"],
+            "av_start_offset_seconds": measured["av_start_offset_seconds"],
+        },
         "output_sha256": actual["sha256"],
         "mixing_scope": "Unity-gain audio overlays only; no per-stem gain, pan, automation, bus processing, crossfades, or loudness normalization.",
         "ffmpeg_stderr": result.stderr,
