@@ -105,6 +105,22 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         self.assertLess(CI_TEST_SOURCE.index(manifest_guard), CI_TEST_SOURCE.index(manifest_read))
         self.assertLess(CI_TEST_SOURCE.index(fixture_guard), CI_TEST_SOURCE.index(manifest_read))
 
+    def test_generated_ci_symlink_path_guard_behavior(self):
+        namespace = {}
+        exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
+        guard = namespace["_assert_no_symlink_path"]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            regular = root / "regular"
+            regular.mkdir()
+            guard(regular, root)
+            outside = root / "outside"
+            outside.mkdir()
+            link = root / "linked"
+            link.symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "Symlinked path component"):
+                guard(link / "fixture.json", root)
+
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary))
