@@ -1179,6 +1179,39 @@ class WorkflowEngineTests(unittest.TestCase):
             )
             self.assertEqual(result["content_validation"]["M01"]["m01_bundle_status"], "PASS")
 
+    def test_readiness_cli_binds_consumer_envelope_to_producer_outputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            producer = producer_envelope()
+            consumer = module_envelope("M02", [])
+            consumer["status"] = "NOT RUN"
+            consumer["validation_results"] = []
+            required_types = {
+                "character_motivation_map", "scene_breakdown", "narrative_constraints"
+            }
+            consumer["input_artifacts"] = [
+                {key: value for key, value in artifact.items() if key != "title"}
+                for artifact in producer["artifacts"]
+                if artifact["artifact_type"] in required_types
+            ]
+            producer_path = root / "producer.json"
+            consumer_path = root / "consumer.json"
+            producer_path.write_text(json.dumps(producer), encoding="utf-8")
+            consumer_path.write_text(json.dumps(consumer), encoding="utf-8")
+            output = StringIO()
+            argv = [
+                "workflow_engine", "check-readiness",
+                "--producer-envelope", str(producer_path),
+                "--consumer", "M02",
+                "--consumer-envelope", str(consumer_path),
+            ]
+            with patch("tools.workflow_engine.WorkflowEngine", return_value=self.engine), \\
+                    patch("sys.argv", argv), redirect_stdout(output):
+                exit_code = main()
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["consumer_input_binding"]["status"], "PASS")
+
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
             self.engine.check_module_readiness([character_envelope()], "M04")
