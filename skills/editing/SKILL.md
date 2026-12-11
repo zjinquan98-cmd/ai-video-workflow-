@@ -199,3 +199,51 @@ Act as an editorial advisor first; do not assume the user wants a software editi
 
 Creator-facing delivery: concise sequence, cut/transition rationale, pacing notes, audio bridge or sound continuity, and continuity risks.
 
+
+
+## Typed M06 payload contracts: EDL, synchronization report, and export manifest
+
+M06 now has three dedicated machine-readable outputs in addition to the existing `edit_timeline`. Validate each with `tools.validate_artifact`. Keep `edited_video` and rendered `audio_mix` as binary media assets with real hashes and resolvable content references.
+
+### A. `edit_decision_list`
+
+Validate against `contracts/edit-decision-list.schema.json`.
+
+- Preserve the approved M04 `cross_shot_continuity_sequence` through the required `continuity_sequence_ref`. If shots are removed, reordered, split, or duplicated, revise the continuity sequence and its state/transition lineage before approving the EDL.
+- Every included clip identifies its source asset ID and version, scene/shot IDs, source in/out, timeline start/end, track, sequence, narrative purpose, and audio behavior.
+- Every source asset reference carries an actual SHA-256. Each decision must resolve to a declared source asset and use its exact version.
+- Declare one timebase; frame-based source/timeline boundaries are integer frame positions and require a positive frame rate.
+- Transition type and duration are explicit. A transition duration cannot exceed its clip duration. Do not use transitions to conceal missing action or continuity defects.
+- Excluded source assets need a reason. An EDL is a decision record, not proof that an edit was rendered.
+
+### B. `sync_report`
+
+Validate against `contracts/edit-sync-report.schema.json`.
+
+- Bind the report to the actual final video and audio asset IDs and SHA-256 hashes.
+- Record the reviewed visual event time and measured audio event time for every executed measurement. The sign convention is `audio_event_time - visual_event_time`.
+- Record expected offset, tolerance, measurement unit, method, and evidence references. `PASS` requires a measured offset equal to the timestamp difference and within the declared tolerance; `FAIL` must reflect an out-of-tolerance result.
+- A BLOCKED or NOT RUN event must not invent a measured offset. Missing audio, missing visual review, or unavailable measurement tooling remains BLOCKED/NOT RUN.
+- Overall PASS requires every listed synchronization result to PASS. Do not average away an individual critical sync failure.
+
+### C. `export_manifest`
+
+Validate against `contracts/export-manifest.schema.json`.
+
+- Separate requested delivery profile from actual output metadata. Record the real output filename, content reference, byte hash, file size, container, codecs, dimensions, frame rate, duration, frame count, audio sample rate, and channel layout.
+- PASS requires an actual output, export job ID, export timestamp, and nonempty validation evidence references.
+- Actual container, codecs, frame rate, audio sample rate, channel layout, and dimensions must match the requested profile. Record any intentional deviation as a new approved profile/revision rather than silently accepting it.
+- Verify file hash and technical metadata from the actual exported file (for example, with ffprobe); do not copy requested values into actual-output fields.
+- A BLOCKED or NOT RUN export must not contain fabricated actual output metadata.
+
+### Cross-artifact M06 acceptance
+
+Before M06 reports ready for M07, verify that:
+1. Every EDL source reference resolves to the actual source asset/version and its recorded hash.
+2. EDL shot order and continuity reference match the approved M04 continuity sequence or document a versioned, approved change.
+3. The edit timeline represents the EDL decisions with consistent clip IDs, source trims, and timeline positions.
+4. The sync report references the actual final video/audio hashes and contains measured evidence for every PASS/FAIL result.
+5. The export manifest references the actual exported bytes and measured metadata, not merely the requested settings.
+6. Binary video and audio outputs remain separate traceable assets; never claim an edit or export was executed based only on a plan.
+
+Schema and semantic checks validate traceability and internal consistency. They do not render the edit, inspect visual quality, or establish audiovisual synchronization unless the actual media-analysis steps have been run.
