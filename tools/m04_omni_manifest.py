@@ -77,7 +77,7 @@ def build_kling_omni_manifest(
     contents: list[dict[str, Any]] = []
     prompt_lines = [prompt, "", "参考素材角色映射（严格按指定用途使用）："]
     seen_ids: set[str] = set()
-    image_count = video_count = element_count = voice_count = 0
+    image_count = video_count = element_count = voice_count = video_element_count = 0
     video_duration_total = 0.0
     base_video_count = 0
     first_frame_positions: list[int] = []
@@ -145,8 +145,17 @@ def build_kling_omni_manifest(
         elif kind == "element":
             element_count += 1
             element_id = item.get("element_id")
+            element_kind = item.get("element_kind")
             if not isinstance(element_id, str) or not element_id.strip():
                 raise ValueError(f"element asset {asset_ref!r} requires an existing element_id")
+            if element_kind not in {"video_character", "multi_image"}:
+                raise ValueError(f"element asset {asset_ref!r} requires element_kind video_character or multi_image")
+            if element_kind == "video_character":
+                video_element_count += 1
+                element_duration = item.get("duration_seconds")
+                if not isinstance(element_duration, (int, float)) or isinstance(element_duration, bool) or not 3 <= element_duration <= 8:
+                    raise ValueError(f"video character Element {asset_ref!r} source duration must be 3–8 seconds")
+                video_duration_total += float(element_duration)
             obj["element_id"] = element_id
         elif kind == "voice":
             voice_count += 1
@@ -161,12 +170,14 @@ def build_kling_omni_manifest(
         raise ValueError("Kling Omni supports at most 15 combined reference assets")
     if image_count > 10:
         raise ValueError("Kling Omni supports at most 10 images")
-    if video_count > 5 or video_duration_total > 30:
-        raise ValueError("Kling Omni supports at most 5 reference/edit videos and 30 seconds combined")
+    if video_count + video_element_count > 5 or video_duration_total > 30:
+        raise ValueError("Kling Omni reference videos and video character Elements share a 5-clip, 30-second quota")
     if base_video_count > 1:
         raise ValueError("Kling Omni supports at most one base_video")
     if element_count > 7:
         raise ValueError("Kling Omni supports at most 7 Elements")
+    if video_element_count > 3:
+        raise ValueError("Kling Omni supports at most 3 video character Elements")
     if voice_count > 3:
         raise ValueError("Kling Omni supports at most 3 voice profiles")
     if len(first_frame_positions) > 1 or len(last_frame_positions) > 1:
