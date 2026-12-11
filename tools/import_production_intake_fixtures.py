@@ -89,6 +89,19 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         actual = {p.relative_to(FIXTURE_ROOT).as_posix() for p in FIXTURE_ROOT.rglob("*.json")}
         self.assertEqual(actual, declared)
 
+    def test_manifest_asset_ids_match_each_record_payload(self):
+        identity_fields = {
+            "media_frame_evidence": "video_asset_id",
+            "frame_sample_plan": "video_asset_id",
+            "kling_asset_preflight": "asset_id",
+            "media_technical_qc_report": "video_asset_id",
+        }
+        for record in self.records:
+            payload = self.payloads[record["archive_path"]]
+            field = identity_fields[record["schema"]]
+            with self.subTest(path=record["archive_path"]):
+                self.assertEqual(record["asset_id"], payload[field])
+
     def test_all_ten_frame_plans_match_their_extracted_evidence(self):
         plans = {p["video_asset_id"]: p for p in self.by_schema["frame_sample_plan"]}
         manifests = {p["video_asset_id"]: p for p in self.by_schema["media_frame_evidence"]}
