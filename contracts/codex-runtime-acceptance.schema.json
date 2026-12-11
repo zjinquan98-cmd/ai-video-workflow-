@@ -380,6 +380,14 @@
           },
           "condition_id": {
             "const": "native_audio_generation"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
           }
         },
         "allOf": [
@@ -447,7 +455,8 @@
                   "then": {
                     "required": [
                       "skill",
-                      "invocation_ref"
+                      "invocation_ref",
+                      "status"
                     ]
                   }
                 },
