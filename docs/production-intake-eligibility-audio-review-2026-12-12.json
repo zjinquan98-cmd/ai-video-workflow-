@@ -514,5 +514,322 @@
         "These observations do not establish lip-sync drift, an audible tail, or a mux defect; no remux or timing correction was applied."
       ]
     }
+  },
+  "voice_activity_diagnostic": {
+    "method": "Local WebRTC VAD, aggressiveness mode 2, mono 16 kHz PCM extracted from source MP4, 30 ms frames. Frame decisions grouped into one-second bins. This is a speech-activity heuristic, not ASR, speaker identification, dialogue intelligibility, or a human listening assessment.",
+    "assets": {
+      "IN-005": {
+        "source_file": "12529.mp4",
+        "duration_seconds": 5.06194,
+        "total_frames": 168,
+        "speech_frames": 54,
+        "speech_frame_ratio": 0.3214,
+        "one_second_speech_frame_ratios": [
+          0.09,
+          0.59,
+          0.24,
+          0.48,
+          0.21
+        ],
+        "candidate_segments_seconds": [
+          [
+            1.41,
+            2.25
+          ],
+          [
+            3.51,
+            4.2
+          ]
+        ],
+        "interpretation": "Speech-like activity is concentrated in two candidate spans, but the detector cannot distinguish dialogue from other speech-like or transient audio."
+      },
+      "IN-008": {
+        "source_file": "lv_0_20261208111553.mp4",
+        "duration_seconds": 60.00038,
+        "total_frames": 2000,
+        "speech_frames": 1425,
+        "speech_frame_ratio": 0.7125,
+        "one_second_speech_frame_ratios": [
+          0.85,
+          1,
+          1,
+          1,
+          1,
+          0.73,
+          0.09,
+          0.41,
+          0.3,
+          0.7,
+          0.88,
+          0.82,
+          1,
+          1,
+          0.94,
+          0.58,
+          0.59,
+          0.88,
+          0.97,
+          1,
+          0.3,
+          0.24,
+          0.24,
+          0.27,
+          0,
+          0.26,
+          0.64,
+          0.61,
+          0.53,
+          0.61,
+          0.97,
+          1,
+          1,
+          0.12,
+          0.79,
+          0.67,
+          0.42,
+          0.94,
+          0.97,
+          0.7,
+          1,
+          1,
+          1,
+          1,
+          0.27,
+          0.52,
+          0.85,
+          1,
+          0.42,
+          0.59,
+          1,
+          0.91,
+          0,
+          0.64,
+          1,
+          0.76,
+          1,
+          0.88,
+          1,
+          0.88
+        ],
+        "candidate_segments_ge_120ms_seconds": [
+          [
+            0.15,
+            5.4
+          ],
+          [
+            5.49,
+            5.82
+          ],
+          [
+            7.02,
+            7.14
+          ],
+          [
+            7.44,
+            7.56
+          ],
+          [
+            8.04,
+            8.16
+          ],
+          [
+            8.76,
+            8.94
+          ],
+          [
+            9.24,
+            9.42
+          ],
+          [
+            9.45,
+            9.69
+          ],
+          [
+            9.72,
+            10.08
+          ],
+          [
+            10.14,
+            10.83
+          ],
+          [
+            10.89,
+            11.07
+          ],
+          [
+            11.16,
+            11.7
+          ],
+          [
+            11.88,
+            14.94
+          ],
+          [
+            15.18,
+            15.3
+          ],
+          [
+            15.39,
+            15.51
+          ],
+          [
+            15.75,
+            15.99
+          ],
+          [
+            16.02,
+            16.17
+          ],
+          [
+            16.38,
+            16.59
+          ],
+          [
+            16.74,
+            16.95
+          ],
+          [
+            17.1,
+            17.91
+          ],
+          [
+            18.03,
+            20.1
+          ],
+          [
+            20.37,
+            20.49
+          ],
+          [
+            21.18,
+            21.3
+          ],
+          [
+            21.87,
+            22.02
+          ],
+          [
+            22.29,
+            22.41
+          ],
+          [
+            22.92,
+            23.07
+          ],
+          [
+            23.7,
+            23.82
+          ],
+          [
+            25.83,
+            26.64
+          ],
+          [
+            27.18,
+            27.3
+          ],
+          [
+            27.39,
+            27.81
+          ],
+          [
+            27.93,
+            28.14
+          ],
+          [
+            28.71,
+            29.49
+          ],
+          [
+            29.82,
+            29.94
+          ],
+          [
+            30,
+            30.24
+          ],
+          [
+            30.27,
+            33.12
+          ],
+          [
+            34.2,
+            35.67
+          ],
+          [
+            36.48,
+            36.6
+          ],
+          [
+            36.69,
+            37.95
+          ],
+          [
+            38.04,
+            39.63
+          ],
+          [
+            39.93,
+            44.1
+          ],
+          [
+            45.21,
+            45.54
+          ],
+          [
+            45.99,
+            46.47
+          ],
+          [
+            46.62,
+            48.12
+          ],
+          [
+            48.39,
+            48.51
+          ],
+          [
+            49.29,
+            49.68
+          ],
+          [
+            49.98,
+            51.69
+          ],
+          [
+            51.72,
+            51.93
+          ],
+          [
+            53.46,
+            55.56
+          ],
+          [
+            55.8,
+            57.63
+          ],
+          [
+            57.75,
+            59.04
+          ],
+          [
+            59.07,
+            59.28
+          ],
+          [
+            59.37,
+            60
+          ]
+        ],
+        "interpretation": "The previously identified 20–27.5667 s low-loudness interval also has sparse VAD activity (1 s ratios 0.30, 0.24, 0.24, 0.27, 0.00, 0.26, then 0.64 in the 26 s bin). This corroborates low speech-like activity near the low-energy passage but does not prove silence or missing dialogue. Activity is detected in the later 30–33 s span and throughout much of 40–44 s despite wide loudness range."
+      }
+    },
+    "limitations": [
+      "VAD may classify music, noise, breaths, or effects as speech and may miss quiet, distant, reverberant, or overlapped dialogue.",
+      "Frame ratios are not word counts, intelligibility scores, or dialogue coverage percentages.",
+      "No transcript, speaker diarization, source separation, listening review, or editorial intent assessment was performed.",
+      "No gain, denoising, gating, or normalization was applied."
+    ],
+    "status": "MACHINE_TRIAGE_ONLY"
   }
 }
