@@ -79,7 +79,8 @@ def validate_m07_bundle(
             if ref not in evidence_lookup:
                 errors.append(f"{owner} references evidence {ref!r} absent from the supplied evidence bundle")
 
-    test_ids = {item["test_id"] for item in test_report["tests"]}
+    test_by_id = {item["test_id"]: item for item in test_report["tests"]}
+    test_ids = set(test_by_id)
     code_execution_types = {"test_log", "workflow_run", "schema_validation"}
     for test in test_report["tests"]:
         require_evidence(test["evidence_refs"], f"test {test['test_id']}")
@@ -112,6 +113,11 @@ def validate_m07_bundle(
             if retest["test_id"] not in test_ids:
                 errors.append(
                     f"defect {defect['defect_id']} retest references unknown test ID {retest['test_id']!r}"
+                )
+            elif test_by_id[retest["test_id"]]["status"] != retest["status"]:
+                errors.append(
+                    f"defect {defect['defect_id']} retest status {retest['status']} "
+                    f"does not match test report status {test_by_id[retest['test_id']]['status']}"
                 )
 
     dispositions = {item["defect_id"]: item for item in release_decision["defect_dispositions"]}
