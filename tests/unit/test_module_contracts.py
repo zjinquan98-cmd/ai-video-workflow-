@@ -72,6 +72,10 @@ class ModuleContractTests(unittest.TestCase):
             "edit_decision_list": ("edit-decision-list.schema.json", {"project_id", "edl_id", "version", "timebase", "total_duration", "source_asset_refs", "continuity_sequence_ref", "decisions"}),
             "sync_report": ("edit-sync-report.schema.json", {"project_id", "report_id", "video_asset_id", "audio_asset_id", "video_sha256", "audio_sha256", "timebase", "measurement_method", "results", "overall_status"}),
             "export_manifest": ("export-manifest.schema.json", {"project_id", "manifest_id", "version", "export_status", "source_asset_refs", "requested_profile", "validation_evidence_refs"}),
+            "test_report": ("test-report.schema.json", {"project_id", "report_id", "version", "tested_commit", "scope", "environment", "tests", "summary"}),
+            "defect_record": ("defect-record.schema.json", {"project_id", "defect_id", "version", "status", "severity", "category", "title", "description", "expected_behavior", "actual_behavior", "affected_refs", "reproduction_steps", "evidence_refs"}),
+            "evidence_bundle": ("evidence-bundle.schema.json", {"project_id", "bundle_id", "version", "tested_commit", "created_at", "items"}),
+            "release_decision": ("release-decision.schema.json", {"project_id", "release_id", "version", "candidate_asset_refs", "evidence_bundle_ref", "test_report_refs", "gate_checks", "defect_dispositions", "decision"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
