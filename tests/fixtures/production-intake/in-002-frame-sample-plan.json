@@ -1,0 +1,10 @@
+{
+  "project_id":"UNASSIGNED_LIBRARY_INTAKE","video_asset_id":"IN-002",
+  "samples":[
+    {"sample_id":"in002_f001","shot_id":"in002_unassigned_shot","timestamp_seconds":0.0,"purpose":"custom","review_note":"Provisional intake sample; actual project and shot mapping not supplied."},
+    {"sample_id":"in002_f002","shot_id":"in002_unassigned_shot","timestamp_seconds":1.0,"purpose":"custom","review_note":"Provisional intake sample; actual project and shot mapping not supplied."},
+    {"sample_id":"in002_f003","shot_id":"in002_unassigned_shot","timestamp_seconds":2.0,"purpose":"custom","review_note":"Provisional intake sample; actual project and shot mapping not supplied."},
+    {"sample_id":"in002_f004","shot_id":"in002_unassigned_shot","timestamp_seconds":3.0,"purpose":"custom","review_note":"Provisional intake sample; actual project and shot mapping not supplied."},
+    {"sample_id":"in002_f005","shot_id":"in002_unassigned_shot","timestamp_seconds":4.0,"purpose":"custom","review_note":"Provisional intake sample; actual project and shot mapping not supplied."}
+  ]
+}
