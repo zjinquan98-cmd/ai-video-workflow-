@@ -121,3 +121,18 @@ Use the exact model/interface shown in the live account. The capability matrix i
 **Failure conditions:** API syntax pasted into the consumer app, ambiguous asset IDs, or one interface's limits assumed for the other.
 
 **Execution:** NOT RUN.
+
+## K09 — Audio input boundary: voice profile versus soundtrack
+
+**Intent:** Produce a Chinese dialogue scene with a supplied speaker voice reference, generated ambience and Foley, and a requested background-music treatment.
+
+**Expected adapter behavior**
+- Allow a voice-profile reference only when the selected Kling 4.0 route exposes it.
+- Do not instruct the user to upload a background-music or sound-effect file as an audio reference; the consumer guide says those audio inputs are not supported.
+- Describe requested music, ambience, and Foley in the prompt's audio section.
+- Keep the exact dialogue and speaker assignment explicit.
+- Inspect the rendered stereo audio; do not infer correct voice identity or lip sync from the prompt.
+
+**Failure conditions:** treating a soundtrack as a supported audio upload, mixing a music file into the voice-profile slot, or claiming a successful mix without output inspection.
+
+**Execution:** NOT RUN.
