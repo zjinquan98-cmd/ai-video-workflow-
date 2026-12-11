@@ -9,8 +9,8 @@ from tools.validate_artifact import validate
 
 
 class KlingLifecycleTests(unittest.TestCase):
-    def test_submission_gate_blocks_draft_with_unconfigured_auth_and_unverified_acceptance(self):
-        manifest = {
+    def _task_manifest(self):
+        return {
             "manifest_version": "1.0.0", "provider": "Kling", "model": "Kling 4.0",
             "interface": "developer_api", "shot_id": "shot-1", "generation_mode": "text_to_video",
             "method": "POST", "endpoint_url": "https://api-singapore.klingai.com/text-to-video/kling-4.0",
@@ -20,12 +20,50 @@ class KlingLifecycleTests(unittest.TestCase):
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0/text-to-video", "https://kling.ai/document-api/api/usage-guide/kling-4-0"],
             "notes": ["Draft only."]
         }
-        report = assess_submission_readiness(manifest, "kling_task_manifest")
+
+    def test_submission_gate_blocks_when_runtime_authentication_is_unverified(self):
+        report = assess_submission_readiness(self._task_manifest(), "kling_task_manifest")
         self.assertEqual(report["gate_status"], "BLOCKED")
         self.assertFalse(report["submission_performed"])
         self.assertFalse(report["credits_spent"])
+        self.assertEqual(report["provider_acceptance_status"], "NOT_RUN")
         self.assertTrue(any("authentication" in item for item in report["blockers"]))
         self.assertEqual(validate("kling_submission_gate", report), [])
+
+    def test_submission_gate_can_be_ready_without_falsely_claiming_provider_acceptance(self):
+        report = assess_submission_readiness(
+            self._task_manifest(), "kling_task_manifest",
+            runtime_evidence={
+                "authentication_status": "VERIFIED",
+                "evidence_refs": ["https://audit.example/auth-check/123"]
+            }
+        )
+        self.assertEqual(report["gate_status"], "READY_FOR_EXPLICIT_USER_AUTHORIZATION")
+        self.assertEqual(report["provider_acceptance_status"], "NOT_RUN")
+        self.assertFalse(report["submission_performed"])
+        self.assertFalse(report["credits_spent"])
+        self.assertEqual(validate("kling_submission_gate", report), [])
+
+    def test_verified_authentication_without_evidence_reference_stays_blocked(self):
+        report = assess_submission_readiness(
+            self._task_manifest(), "kling_task_manifest",
+            runtime_evidence={"authentication_status": "VERIFIED", "evidence_refs": []}
+        )
+        self.assertEqual(report["gate_status"], "BLOCKED")
+        self.assertTrue(any("evidence reference" in item for item in report["blockers"]))
+
+    def test_omni_gate_requires_remote_content_and_upload_availability_evidence(self):
+        manifest = {
+            "submission_status": "NOT_SUBMITTED",
+            "asset_delivery_status": "NOT_VERIFIED"
+        }
+        report = assess_submission_readiness(
+            manifest, "kling_omni_manifest",
+            runtime_evidence={"authentication_status": "VERIFIED", "evidence_refs": ["https://audit.example/auth"], "asset_upload_status": "NOT_RUN"}
+        )
+        self.assertEqual(report["gate_status"], "BLOCKED")
+        self.assertTrue(any("remote-byte" in item for item in report["blockers"]))
+        self.assertTrue(any("upload/availability" in item for item in report["blockers"]))
 
     def test_successful_task_response_requires_video_output_and_preserves_qc_boundary(self):
         response = {

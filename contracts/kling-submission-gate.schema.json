@@ -9,6 +9,11 @@
     "gate_status",
     "submission_performed",
     "credits_spent",
+    "authentication_status",
+    "asset_delivery_status",
+    "asset_upload_status",
+    "provider_acceptance_status",
+    "evidence_refs",
     "blockers",
     "review_boundary"
   ],
@@ -34,6 +39,37 @@
     "credits_spent": {
       "const": false
     },
+    "authentication_status": {
+      "enum": [
+        "NOT_CONFIGURED",
+        "VERIFIED"
+      ]
+    },
+    "asset_delivery_status": {
+      "enum": [
+        "NOT_APPLICABLE",
+        "NOT_VERIFIED",
+        "VERIFIED_CONTENT_MATCH"
+      ]
+    },
+    "asset_upload_status": {
+      "enum": [
+        "NOT_APPLICABLE",
+        "NOT_RUN",
+        "NOT_REQUIRED",
+        "VERIFIED"
+      ]
+    },
+    "provider_acceptance_status": {
+      "const": "NOT_RUN"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
     "blockers": {
       "type": "array",
       "items": {
@@ -44,5 +80,60 @@
       "type": "string",
       "minLength": 1
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "gate_status": {
+            "const": "READY_FOR_EXPLICIT_USER_AUTHORIZATION"
+          }
+        },
+        "required": [
+          "gate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "blockers": {
+            "maxItems": 0
+          },
+          "authentication_status": {
+            "const": "VERIFIED"
+          },
+          "evidence_refs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "manifest_type": {
+            "const": "kling_omni_manifest"
+          }
+        },
+        "required": [
+          "manifest_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "asset_delivery_status": {
+            "enum": [
+              "NOT_APPLICABLE",
+              "VERIFIED_CONTENT_MATCH"
+            ]
+          },
+          "asset_upload_status": {
+            "enum": [
+              "NOT_REQUIRED",
+              "VERIFIED"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

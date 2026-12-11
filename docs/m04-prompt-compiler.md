@@ -192,3 +192,6 @@ python -m tools.m04_video_acceptance \
 ```
 
 The runner verifies the exact Kling task/video output identity, local download path, file size, and SHA-256 before analyzing the bytes. It then creates an FFmpeg technical-QC report and a hash-addressed frame evidence manifest. Its acceptance bundle remains `AWAITING_VISUAL_REVIEW` when technical QC is clean, or `TECHNICAL_REVIEW_REQUIRED` when black/freeze/silence intervals need disposition. Visual review and the final release gate remain `NOT_RUN`; no reviewer judgment is fabricated and no release PASS is possible from this preparation step alone.
+
+
+The pre-submission gate deliberately keeps the draft manifest immutable (`authentication_status=NOT_CONFIGURED`, `media_acceptance_status=NOT_RUN`, and `submission_status=NOT_SUBMITTED`). Runtime authentication proof is supplied separately to `assess_submission_readiness(..., runtime_evidence=...)`; it must include an auditable HTTPS evidence reference. For Omni, remote-byte integrity must be verified and asset availability must be explicitly `NOT_REQUIRED` or `VERIFIED`. The gate's `READY_FOR_EXPLICIT_USER_AUTHORIZATION` means only that the local preflight conditions are met. `provider_acceptance_status` remains `NOT_RUN` because provider acceptance can only be known after an actual API submission response.
