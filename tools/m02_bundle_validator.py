@@ -98,6 +98,10 @@ def validate_m02_bundle(
         event_ids.add(event["event_id"])
         if event["shot_id"] not in known_shots:
             errors.append(f"continuity event {event['event_id']} references unknown shot {event['shot_id']!r}")
+        if event["event_type"] == "scene_transition":
+            # Scene transitions are anchored to scene identity rather than a
+            # character/prop entity; the sequence schema carries no scene catalog.
+            continue
         if event["entity_id"] not in entities:
             errors.append(f"continuity event {event['event_id']} references unknown character/prop entity {event['entity_id']!r}")
         if event["event_type"].startswith("prop_") and event["entity_id"] not in prop_ids:
