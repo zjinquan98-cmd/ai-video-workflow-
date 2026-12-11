@@ -381,7 +381,142 @@
           "condition_id": {
             "const": "native_audio_generation"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "evidence_type": {
+                  "const": "discovery_log"
+                }
+              },
+              "required": [
+                "evidence_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "event",
+                "scanned_paths",
+                "discovered_skills",
+                "raw_output"
+              ],
+              "properties": {
+                "event": {
+                  "const": "skill_discovery"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "evidence_type": {
+                  "const": "runtime_trace"
+                }
+              },
+              "required": [
+                "evidence_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "event",
+                "raw_output"
+              ],
+              "properties": {
+                "event": {
+                  "enum": [
+                    "skill_invocation",
+                    "condition_decision"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "event": {
+                        "const": "skill_invocation"
+                      }
+                    },
+                    "required": [
+                      "event"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "skill",
+                      "invocation_ref"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "event": {
+                        "const": "condition_decision"
+                      }
+                    },
+                    "required": [
+                      "event"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "condition_id"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "evidence_type": {
+                  "const": "artifact"
+                }
+              },
+              "required": [
+                "evidence_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "producer_skill",
+                "producer_invocation_ref",
+                "artifact_type"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "evidence_type": {
+                  "const": "handoff_trace"
+                }
+              },
+              "required": [
+                "evidence_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "event",
+                "artifact_ref",
+                "producer_invocation_ref",
+                "consumer_invocation_ref",
+                "content_sha256"
+              ],
+              "properties": {
+                "event": {
+                  "const": "artifact_read"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "condition_decisions": {
