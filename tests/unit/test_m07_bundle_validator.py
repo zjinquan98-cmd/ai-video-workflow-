@@ -168,6 +168,20 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
         self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
 
+    def test_release_defect_disposition_severity_must_match_defect_record(self):
+        self.release["defect_dispositions"][0]["severity"] = "LOW"
+        self.assertTrue(any(
+            "release disposition severity LOW does not match defect record severity HIGH" in error
+            for error in self.run_bundle()
+        ))
+
+    def test_accepted_risk_disposition_requires_accepted_risk_defect_status(self):
+        self.defect["status"] = "OPEN"
+        self.assertTrue(any(
+            "cannot have ACCEPTED_RISK release disposition unless its defect record status is ACCEPTED_RISK" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_defect_disposition_that_hides_open_defect(self):
         self.release["defect_dispositions"][0]["disposition"] = "RESOLVED"
         self.assertTrue(any("must retain ACCEPTED_RISK" in error for error in self.run_bundle()))
