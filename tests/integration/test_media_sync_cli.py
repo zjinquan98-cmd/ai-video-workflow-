@@ -116,6 +116,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(bundle["status"], "TECHNICAL_REVIEW_REQUIRED")
         self.assertEqual(bundle["technical_qc_status"], "REVIEW_REQUIRED")
+        self.assertEqual(bundle["duration_match_status"], "MATCH")
         self.assertEqual(bundle["visual_review_status"], "NOT_RUN")
         self.assertEqual(bundle["release_gate_status"], "NOT_RUN")
         self.assertEqual(bundle["frame_sample_count"], 2)

@@ -10,6 +10,10 @@
     "task_status",
     "task_message",
     "video_outputs",
+    "billing_status",
+    "billing",
+    "usage_status",
+    "usage",
     "generation_status",
     "media_technical_qc_status",
     "visual_continuity_review_status",
@@ -104,6 +108,32 @@
     "review_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "usage": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    },
+    "usage_status": {
+      "enum": [
+        "AVAILABLE",
+        "NOT_RETURNED"
+      ]
+    },
+    "billing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "billing_status": {
+      "enum": [
+        "AVAILABLE",
+        "NOT_RETURNED"
+      ]
     }
   },
   "allOf": [
@@ -171,6 +201,82 @@
             "const": "FAILED"
           },
           "video_outputs": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "usage_status": {
+            "const": "AVAILABLE"
+          }
+        },
+        "required": [
+          "usage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "usage": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "usage_status": {
+            "const": "NOT_RETURNED"
+          }
+        },
+        "required": [
+          "usage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "usage": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "billing_status": {
+            "const": "AVAILABLE"
+          }
+        },
+        "required": [
+          "billing_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "billing": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "billing_status": {
+            "const": "NOT_RETURNED"
+          }
+        },
+        "required": [
+          "billing_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "billing": {
             "maxItems": 0
           }
         }

@@ -230,3 +230,6 @@ python -m tools.m04_query_task \
 ```
 
 The query client uses the same `KLING_API_KEY` Bearer authentication, performs one GET to `/tasks?task_ids=...`, disables redirects, preserves the raw response, and passes it to the exact-ID task parser. It never retries or submits another generation task. A pending result exits with a pending status; query again later using a new raw-response path. A succeeded result is ready for the download and acceptance-preparation stages.
+
+
+Kling task-query evidence also preserves the provider's optional `usage` and `billing` objects when returned. `outputs[].duration` is the actual video duration; `usage.output_duration` is the billable output duration and is kept separate. The acceptance bundle compares the provider-reported actual duration with the downloaded file's FFprobe duration using a 0.25-second tolerance. A mismatch or unavailable measurement forces `TECHNICAL_REVIEW_REQUIRED`, even if the other technical checks pass.

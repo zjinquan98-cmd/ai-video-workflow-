@@ -60,6 +60,11 @@ def prepare_acceptance_bundle(
     ]
     if len(matching_outputs) != 1:
         raise VideoAcceptanceError("download evidence does not bind to exactly one task video output")
+    provider_duration = None
+    try:
+        provider_duration = float(matching_outputs[0]["duration_seconds"])
+    except (TypeError, ValueError):
+        pass
 
     resolved_video = video_path.expanduser().resolve()
     if not resolved_video.is_file():
@@ -103,6 +108,10 @@ def prepare_acceptance_bundle(
     manifest_path = frames_dir / "frame-evidence-manifest.json"
 
     technical_status = qc["status"]
+    downloaded_duration = download_report.get("duration_seconds")
+    duration_match_status = "NOT_AVAILABLE"
+    if provider_duration is not None and isinstance(downloaded_duration, (int, float)) and not isinstance(downloaded_duration, bool):
+        duration_match_status = "MATCH" if abs(provider_duration - float(downloaded_duration)) <= 0.25 else "MISMATCH"
     bundle = {
         "bundle_version": "1.0.0",
         "provider": "Kling",
@@ -114,8 +123,11 @@ def prepare_acceptance_bundle(
         "video_sha256": actual_hash,
         "video_size_bytes": resolved_video.stat().st_size,
         "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
-        "status": "AWAITING_VISUAL_REVIEW" if technical_status == "PASS" else "TECHNICAL_REVIEW_REQUIRED",
+        "status": "AWAITING_VISUAL_REVIEW" if technical_status == "PASS" and duration_match_status == "MATCH" else "TECHNICAL_REVIEW_REQUIRED",
         "technical_qc_status": technical_status,
+        "provider_duration_seconds": provider_duration,
+        "downloaded_duration_seconds": downloaded_duration,
+        "duration_match_status": duration_match_status,
         "visual_review_status": "NOT_RUN",
         "release_gate_status": "NOT_RUN",
         "frame_sample_count": frame_manifest["sample_count"],

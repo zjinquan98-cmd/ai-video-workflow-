@@ -16,6 +16,9 @@
     "prepared_at_utc",
     "status",
     "technical_qc_status",
+    "provider_duration_seconds",
+    "downloaded_duration_seconds",
+    "duration_match_status",
     "visual_review_status",
     "release_gate_status",
     "frame_sample_count",
@@ -138,6 +141,27 @@
     "acceptance_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "provider_duration_seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "downloaded_duration_seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "duration_match_status": {
+      "enum": [
+        "MATCH",
+        "MISMATCH",
+        "NOT_AVAILABLE"
+      ]
     }
   },
   "allOf": [
@@ -169,6 +193,44 @@
         },
         "required": [
           "technical_qc_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "TECHNICAL_REVIEW_REQUIRED"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "duration_match_status": {
+            "const": "MISMATCH"
+          }
+        },
+        "required": [
+          "duration_match_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "TECHNICAL_REVIEW_REQUIRED"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "duration_match_status": {
+            "const": "NOT_AVAILABLE"
+          }
+        },
+        "required": [
+          "duration_match_status"
         ]
       },
       "then": {

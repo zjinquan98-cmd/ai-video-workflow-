@@ -112,6 +112,8 @@ class KlingLifecycleTests(unittest.TestCase):
         }
         report = parse_task_query_response(response, expected_task_id="task-123")
         self.assertEqual(report["generation_status"], "GENERATED")
+        self.assertEqual(report["usage_status"], "NOT_RETURNED")
+        self.assertEqual(report["billing_status"], "NOT_RETURNED")
         self.assertEqual(report["video_outputs"][0]["provider_video_id"], "video-123")
         self.assertEqual(report["media_technical_qc_status"], "NOT_RUN")
         self.assertEqual(validate("kling_task_result", report), [])

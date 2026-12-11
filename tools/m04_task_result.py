@@ -68,6 +68,10 @@ def parse_task_query_response(response: Mapping[str, Any], *, expected_task_id: 
         "create_time_ms": task.get("create_time"),
         "update_time_ms": task.get("update_time"),
         "video_outputs": normalized_outputs,
+        "usage": None if usage_raw is None else dict(usage_raw),
+        "usage_status": "AVAILABLE" if usage_raw is not None else "NOT_RETURNED",
+        "billing": [dict(item) for item in billing_raw],
+        "billing_status": "AVAILABLE" if billing_raw else "NOT_RETURNED",
         "generation_status": {
             "submitted": "PENDING",
             "processing": "PENDING",
