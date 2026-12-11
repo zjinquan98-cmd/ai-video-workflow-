@@ -43,4 +43,4 @@ Existing reports are not overwritten unless `--overwrite` is supplied. The repor
 - `FAIL`: one or more audio events were not detected or exceeded tolerance.
 - `ERROR` / exit 2: invalid input, unsupported media, missing tools, or processing failure.
 
-This is an audio-onset timing measurement against reviewer timestamps. It does not perform speech recognition, phoneme alignment, automated visual event detection, or full lip-sync verification. A PASS must not be generalized to overall audiovisual quality.
+This is an audio-onset timing measurement against reviewer timestamps. It does not identify whether a detected onset belongs to the named cue: unrelated sounds inside the search window can cross the same RMS threshold. It does not perform speech recognition, phoneme alignment, automated visual event detection, or full lip-sync verification. A PASS must not be generalized to overall audiovisual quality.
