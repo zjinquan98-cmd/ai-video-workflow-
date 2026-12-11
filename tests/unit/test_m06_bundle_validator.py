@@ -278,6 +278,53 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.assertTrue(any("duplicate sync report cue_id" in error for error in errors), errors)
         self.sync_report["results"].pop()
 
+
+    def test_m06_pass_tolerance_converts_milliseconds_to_seconds(self):
+        from test_m05_bundle_validator import M05BundleValidatorTests
+
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        source_audio = {
+            "project_id": "p", "asset_id": "source-audio-1",
+            "version": "1.0.0", "sha256": "d" * 64,
+            "content_ref": "audio/source.wav",
+        }
+        source_ref = {
+            "asset_id": "source-audio-1", "asset_type": "audio_asset",
+            "version": "1.0.0", "sha256": "d" * 64,
+        }
+        self.edl["source_asset_refs"].append(source_ref)
+        self.export_manifest["source_asset_refs"].append(dict(source_ref))
+        audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        self.add_m05_audio_timeline_clip()
+        self.sync_report["results"][0].update({
+            "event_id": "phase-1", "cue_id": "cue-1",
+            "expected_relationship": "simultaneous", "expected_offset": 0,
+            "tolerance": 50, "measurement_unit": "milliseconds",
+            "verification_status": "PASS",
+        })
+        kwargs = {
+            "audio_cue_sheet": {
+                "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": audio.audio_cues,
+            },
+            "sync_reference_set": {
+                "project_id": "p", "reference_set_id": "sync-set-1",
+                "version": "1.0.0", "references": audio.sync_references,
+            },
+            "audio_mix_spec": audio.mix_spec,
+            "source_audio_asset": source_audio,
+        }
+        self.assertEqual(self.run_bundle(**kwargs), [])
+
+        self.sync_report["results"][0]["measured_offset"] = 0.06
+        self.sync_report["results"][0]["audio_event_time"] = 0.06
+        self.assertTrue(
+            any("exceeds its declared milliseconds tolerance" in error
+                for error in self.run_bundle(**kwargs)),
+            self.run_bundle(**kwargs),
+        )
+
     def test_m06_rejects_duplicate_m05_cue_and_sync_reference_ids(self):
         from test_m05_bundle_validator import M05BundleValidatorTests
 
