@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import SCHEMAS, validate
+from tools.m01_bundle_validator import validate_m01_bundle
 from tools.m02_bundle_validator import validate_m02_bundle
 from tools.m03_bundle_validator import validate_m03_bundle
 from tools.m04_bundle_validator import validate_m04_bundle
@@ -139,6 +140,7 @@ class WorkflowEngine:
         structure_only: list[str] = []
         binary_integrity_only: list[str] = []
         text_content_only: list[str] = []
+        m01_payloads: dict[str, dict[str, Any]] = {}
         m02_payloads: dict[str, dict[str, Any]] = {}
         m03_shot_specs: list[dict[str, Any]] = []
         m03_payloads: dict[str, dict[str, Any]] = {}
@@ -233,6 +235,11 @@ class WorkflowEngine:
                         + "; ".join(errors)
                     )
                 schema_results.append(artifact_id)
+                if envelope.get("module_id") == "M01" and artifact["artifact_type"] in {
+                    "story_concept", "narrative_outline", "scene_breakdown",
+                    "character_motivation_map", "dialogue_script", "causal_chain", "narrative_constraints",
+                }:
+                    m01_payloads[artifact["artifact_type"]] = payload
                 if envelope.get("module_id") == "M02" and artifact["artifact_type"] in {
                     "character_bible", "character_continuity_sheet", "prop_state_ledger",
                     "voice_identity_spec", "character_continuity_sequence",
@@ -252,6 +259,30 @@ class WorkflowEngine:
                     m04_payloads[artifact["artifact_type"]] = payload
             else:
                 structure_only.append(artifact_id)
+        m01_bundle_status = None
+        if envelope.get("module_id") == "M01":
+            required_m01 = {
+                "story_concept", "narrative_outline", "scene_breakdown",
+                "character_motivation_map", "dialogue_script", "causal_chain", "narrative_constraints",
+            }
+            missing_m01 = sorted(required_m01 - set(m01_payloads))
+            if missing_m01:
+                raise WorkflowError(
+                    "M01 content verification requires all seven structured payloads: "
+                    + ", ".join(missing_m01)
+                )
+            bundle_errors = validate_m01_bundle(
+                m01_payloads["story_concept"],
+                m01_payloads["narrative_outline"],
+                m01_payloads["scene_breakdown"],
+                m01_payloads["character_motivation_map"],
+                m01_payloads["dialogue_script"],
+                m01_payloads["causal_chain"],
+                m01_payloads["narrative_constraints"],
+            )
+            if bundle_errors:
+                raise WorkflowError("M01 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
+            m01_bundle_status = "PASS"
         m02_bundle_status = None
         if envelope.get("module_id") == "M02":
             required_m02 = {
@@ -319,6 +350,7 @@ class WorkflowEngine:
             m04_bundle_status = "PASS"
         return {
             "schema_validated_artifact_ids": schema_results,
+            "m01_bundle_status": m01_bundle_status,
             "m02_bundle_status": m02_bundle_status,
             "m03_bundle_status": m03_bundle_status,
             "m04_bundle_status": m04_bundle_status,
@@ -435,7 +467,7 @@ class WorkflowEngine:
                 if context.get(condition_id) is True
             },
             "message": "All required upstream producer envelopes and artifacts are present.",
-            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M02, M03 and M04 cross-artifact gates); consumer module execution is not performed.",
+            "scope": "Producer envelope, project identity, explicit conditions, required artifact-type readiness, and optional payload/schema verification (including M01, M02, M03 and M04 cross-artifact gates); consumer module execution is not performed.",
         }
 
     def module_summary(self) -> list[dict[str, Any]]:
