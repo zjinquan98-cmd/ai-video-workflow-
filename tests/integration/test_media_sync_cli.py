@@ -390,6 +390,70 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         tampered_duration_report = json.loads(tampered_duration_report_path.read_text(encoding="utf-8"))
         self.assertEqual(tampered_duration_report["checks"][-1]["status"], "FAIL")
 
+        def run_kling_release(bundle_path, task_path, download_path, output_path):
+            return subprocess.run([
+                sys.executable, "-m", "tools.release_gate",
+                "--video", str(self.video),
+                "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+                "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+                "--visual-review-report", str(review_report),
+                "--visual-review-input", str(review_path),
+                "--media-sync-report", str(self.directory / "release-sync.report.json"),
+                "--technical-qc-report", str(clean_qc_path),
+                "--kling-acceptance-bundle", str(bundle_path),
+                "--kling-task-result", str(task_path),
+                "--kling-download-report", str(download_path),
+                "--output", str(output_path),
+            ], cwd=ROOT, capture_output=True, text=True, check=False)
+
+        # Replacing the raw task-result file without updating the bundle hash is rejected.
+        replaced_task = json.loads(task_result_path.read_text(encoding="utf-8"))
+        replaced_task["task_id"] = "attacker-substituted-task"
+        replaced_task_path = self.directory / "kling-task-result-replaced.json"
+        replaced_task_path.write_text(json.dumps(replaced_task), encoding="utf-8")
+        replaced_task_output = self.directory / "release-replaced-task.json"
+        replaced_task_run = run_kling_release(
+            kling_bundle_path, replaced_task_path, download_report_path, replaced_task_output
+        )
+        self.assertEqual(replaced_task_run.returncode, 1, replaced_task_run.stdout + replaced_task_run.stderr)
+        replaced_task_report = json.loads(replaced_task_output.read_text(encoding="utf-8"))
+        self.assertEqual(replaced_task_report["checks"][-1]["status"], "FAIL")
+        self.assertIn("task-result evidence hash", replaced_task_report["checks"][-1]["details"])
+
+        # Replacing the download receipt is rejected even when the video bytes are untouched.
+        replaced_download = json.loads(download_report_path.read_text(encoding="utf-8"))
+        replaced_download["source_url"] = "https://cdn.example.test/other-task.mp4"
+        replaced_download_path = self.directory / "kling-download-report-replaced.json"
+        replaced_download_path.write_text(json.dumps(replaced_download), encoding="utf-8")
+        replaced_download_output = self.directory / "release-replaced-download.json"
+        replaced_download_run = run_kling_release(
+            kling_bundle_path, task_result_path, replaced_download_path, replaced_download_output
+        )
+        self.assertEqual(replaced_download_run.returncode, 1, replaced_download_run.stdout + replaced_download_run.stderr)
+        replaced_download_report = json.loads(replaced_download_output.read_text(encoding="utf-8"))
+        self.assertEqual(replaced_download_report["checks"][-1]["status"], "FAIL")
+        self.assertIn("download-report evidence hash", replaced_download_report["checks"][-1]["details"])
+
+        # Even with a freshly recomputed task-result hash, cross-task evidence cannot be spliced.
+        cross_task = json.loads(task_result_path.read_text(encoding="utf-8"))
+        cross_task["task_id"] = "different-provider-task"
+        cross_task_path = self.directory / "kling-task-result-cross-task.json"
+        cross_task_path.write_text(json.dumps(cross_task), encoding="utf-8")
+        cross_task_bundle = json.loads(kling_bundle_path.read_text(encoding="utf-8"))
+        cross_task_bundle["evidence"]["task_result_sha256"] = hashlib.sha256(
+            cross_task_path.read_bytes()
+        ).hexdigest()
+        cross_task_bundle_path = self.directory / "kling-bundle-cross-task.json"
+        cross_task_bundle_path.write_text(json.dumps(cross_task_bundle), encoding="utf-8")
+        cross_task_output = self.directory / "release-cross-task.json"
+        cross_task_run = run_kling_release(
+            cross_task_bundle_path, cross_task_path, download_report_path, cross_task_output
+        )
+        self.assertEqual(cross_task_run.returncode, 1, cross_task_run.stdout + cross_task_run.stderr)
+        cross_task_report = json.loads(cross_task_output.read_text(encoding="utf-8"))
+        self.assertEqual(cross_task_report["checks"][-1]["status"], "FAIL")
+        self.assertIn("same succeeded task/output", cross_task_report["checks"][-1]["details"])
+
         # The release gate must independently re-validate the original reviewer
         # input, not trust a report whose input hash or category summary was altered.
         original_review_report = json.loads(review_report.read_text(encoding="utf-8"))
