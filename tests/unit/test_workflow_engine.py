@@ -493,6 +493,8 @@ class WorkflowEngineTests(unittest.TestCase):
             (artifacts_dir / "audio_asset.wav").write_bytes(audio_bytes)
             audio_artifact = next(a for a in envelope["artifacts"] if a["artifact_type"] == "audio_asset")
             audio_artifact["sha256"] = hashlib.sha256(audio_bytes).hexdigest()
+            from tools.validate_artifact import validate
+            self.assertEqual(validate("module_envelope", envelope), [])
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m05_bundle_status"], "PASS")
 
