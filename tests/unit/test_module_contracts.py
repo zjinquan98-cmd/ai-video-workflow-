@@ -250,6 +250,17 @@ class ModuleContractTests(unittest.TestCase):
             self.assertIn(artifact_type, module["produces"])
             self.assertTrue((ROOT / path).is_file())
 
+    def test_m07_governance_schemas_are_registered_and_produced(self):
+        module = next(item for item in self.catalog["modules"] if item["module_id"] == "M07")
+        for artifact_type, filename in (
+            ("test_report", "test-report.schema.json"),
+            ("defect_record", "defect-record.schema.json"),
+            ("evidence_bundle", "evidence-bundle.schema.json"),
+            ("release_decision", "release-decision.schema.json"),
+        ):
+            self.assertIn(artifact_type, module["produces"])
+            self.assertEqual(self.catalog["artifact_schemas"][artifact_type], f"contracts/{filename}")
+
     def test_m06_editing_schemas_are_registered_and_edl_is_handed_to_validation(self):
         module = next(item for item in self.catalog["modules"] if item["module_id"] == "M06")
         self.assertIn("edit_decision_list", module["produces"])
