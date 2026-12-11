@@ -145,7 +145,8 @@ def validate_handoff(bundle: dict[str, Any]) -> list[str]:
         errors.append(f"edit_timeline references unknown sync event {event_id!r}")
     for event_id in sorted(marker_event_ids - timeline_sync_refs):
         errors.append(f"edit_timeline is missing M05 sync event reference {event_id!r}")
-    for _, cue_id in sorted(marker_pairs):
+    marker_cue_ids = {cue_id for _, cue_id in marker_pairs if cue_id}
+    for cue_id in sorted(marker_cue_ids):
         if cue_id not in timeline_cue_refs:
             errors.append(f"edit_timeline is missing M05 audio cue reference {cue_id!r}")
 
