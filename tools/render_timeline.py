@@ -77,6 +77,18 @@ def _fraction(value: Any) -> float:
         raise RenderError(f"ffprobe returned invalid frame rate {value!r}") from None
 
 
+def _stream_duration(stream: dict[str, Any], probe: dict[str, Any]) -> float:
+    """Return a usable stream duration, falling back to the container duration."""
+    for value in (stream.get("duration"), probe.get("format", {}).get("duration")):
+        try:
+            duration = float(value)
+        except (TypeError, ValueError):
+            continue
+        if duration > 0:
+            return duration
+    raise RenderError("ffprobe did not provide a positive stream or container duration")
+
+
 def _resolve_assets(
     asset_map: dict[str, Any], asset_root: Path
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Path], dict[str, dict[str, Any]]]:
@@ -225,8 +237,18 @@ def render_timeline(
             raise RenderError(f"clip {clip['clip_id']} requires {expected_type} media but asset type is {asset['asset_type']!r}")
         streams = media_probes[asset["asset_id"]].get("streams", [])
         required_stream = "video" if expected_type == "video_clip" else "audio"
-        if not any(stream.get("codec_type") == required_stream for stream in streams):
+        matching_streams = [stream for stream in streams if stream.get("codec_type") == required_stream]
+        if not matching_streams:
             raise RenderError(f"asset {asset['asset_id']!r} has no {required_stream} stream")
+        stream_duration = _stream_duration(
+            matching_streams[0], media_probes[asset["asset_id"]]
+        )
+        source_out_seconds = _seconds(clip["source_out"], unit, timebase_fps)
+        if source_out_seconds > stream_duration + 1e-6:
+            raise RenderError(
+                f"clip {clip['clip_id']} source_out {source_out_seconds:.6f}s exceeds "
+                f"the {required_stream} stream duration {stream_duration:.6f}s"
+            )
         if clip in video_clips and clip.get("transition_in") not in (None, "", "cut"):
             raise RenderError(f"video clip {clip['clip_id']} transition is not supported")
 
@@ -261,7 +283,6 @@ def render_timeline(
     filters.append("".join(video_labels) + f"concat=n={len(video_clips)}:v=1:a=0[vout]")
 
     audio_labels: list[str] = []
-    delay_suffix = "|".join(["{delay}"] * channels)
     for index, clip in enumerate(audio_clips):
         input_index = input_index_by_clip[clip["clip_id"]]
         stream = next(
@@ -270,13 +291,13 @@ def render_timeline(
         )
         start_seconds = clip["_source_in_seconds"] + _stream_start(stream)
         end_seconds = clip["_source_out_seconds"] + _stream_start(stream)
-        delay = max(0, int(round(clip["_timeline_start_seconds"] * 1000)))
+        delay_samples = max(0, int(round(clip["_timeline_start_seconds"] * sample_rate)))
         label = f"a{index}"
-        delay_expr = delay_suffix.format(delay=delay)
         filters.append(
             f"[{input_index}:a:0]atrim=start={start_seconds:.9f}:end={end_seconds:.9f},"
             f"asetpts=PTS-STARTPTS,aresample={sample_rate},"
-            f"aformat=sample_fmts=fltp:channel_layouts={layout},adelay={delay_expr}[{label}]"
+            f"aformat=sample_fmts=fltp:channel_layouts={layout},"
+            f"adelay={delay_samples}S:all=1[{label}]"
         )
         audio_labels.append(f"[{label}]")
     if audio_labels:
@@ -294,6 +315,12 @@ def render_timeline(
     output_path = Path(output_path).resolve()
     manifest_path = Path(manifest_path).resolve()
     evidence_path = Path(evidence_path).resolve()
+    destination_paths = (output_path, manifest_path, evidence_path)
+    if len(set(destination_paths)) != len(destination_paths):
+        raise RenderError("output, manifest, and evidence destinations must be three distinct paths")
+    source_paths = set(asset_paths.values())
+    if any(path in source_paths for path in destination_paths):
+        raise RenderError("output, manifest, and evidence destinations must not overwrite source assets")
     if output_path.suffix.lower() != ".mp4":
         raise RenderError("output path must end in .mp4")
     output_path.parent.mkdir(parents=True, exist_ok=True)
