@@ -538,3 +538,14 @@ IN-002, IN-003, IN-004, IN-009 and IN-010 have no reported end-boundary delta at
 IN-001 and IN-005 warrant a small boundary review note; IN-006's 0.328 ms difference is negligible at this inspection precision. These are **stream-duration boundary differences**, not proof of audible sync drift or a defective mux. AAC encoder priming/padding and container timing can affect reported stream endpoints. Packet-level final audible samples, visual presentation endpoint, and subjective sync were not auditioned. No correction was applied.
 
 Structured values and limitations are recorded under `av_stream_boundary_audit` in `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
+
+
+### Packet-level follow-up for the three boundary deltas
+
+To distinguish a simple stream-duration report from packet timestamp behavior, the first and last packets of the audio and video streams were inspected with `ffprobe -show_packets` for IN-001, IN-005 and IN-006.
+
+- **IN-001:** video's final packet spans 10.000000–10.041667 s. The first AAC packet has PTS -0.046440 s and carries `skip_samples=2048`; the final audio packet is only 2.540 ms long and ends at 10.080000 s.
+- **IN-005:** video's final packet spans 5.000000–5.041667 s. Audio starts at PTS 0; its final AAC packet begins at 5.038730 s and has a nominal 23.220 ms duration, ending at 5.061950 s.
+- **IN-006:** video's final packet spans 15.000000–15.041667 s. The first AAC packet has PTS -0.046440 s and carries `skip_samples=2048`; the final audio packet ends at 15.041996 s, about 0.329 ms beyond the video packet endpoint.
+
+This supports interpreting the reported differences as packet/codec timing observations requiring decoded-sample interpretation, rather than treating them as proven audible tails or sync defects. In particular, nominal AAC packet duration is not the same as the final audible decoded sample; priming and discard-padding metadata matter. No decoded-sample endpoint comparison, listening test, remux, or timing correction was performed. Structured packet values are retained in `av_stream_boundary_audit.packet_boundary_cross_check` in the companion JSON report.
