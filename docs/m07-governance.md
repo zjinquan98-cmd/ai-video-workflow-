@@ -22,7 +22,7 @@ python -m tools.m07_bundle_validator \
   --evidence-root path/to/evidence-root
 ```
 
-Repeat `--defect-record` for each defect. Omit it when the release has no defect records. Each evidence bundle `content_ref` must be a safe relative path beneath `--evidence-root`; absolute paths, parent traversal, any symbolic link in the path (including links whose targets remain inside the evidence root), missing files, and SHA-256 mismatches fail validation.
+Repeat `--defect-record` for each defect. Omit it when the release has no defect records. Each evidence bundle `content_ref` must be a safe relative path beneath `--evidence-root`; the evidence-root directory itself must not be a symbolic link. Absolute paths, parent traversal, any symbolic link in the path (including links whose targets remain inside the evidence root), missing files, and SHA-256 mismatches fail validation.
 
 ## Cross-artifact checks
 
