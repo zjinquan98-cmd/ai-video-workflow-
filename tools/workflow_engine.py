@@ -409,6 +409,19 @@ class WorkflowEngine:
                         raise WorkflowError(
                             f"M03 input {artifact_type} must originate from {expected_source}; got {actual_source!r}"
                         )
+            producer_by_type = {
+                artifact_type: module["module_id"]
+                for module in self.catalog["modules"]
+                for artifact_type in module["produces"]
+            }
+            for record in envelope.get("input_artifacts", []):
+                artifact_type = record["artifact_type"]
+                expected_source = producer_by_type.get(artifact_type)
+                if expected_source and record.get("source_module_id") != expected_source:
+                    raise WorkflowError(
+                        f"M03 input {artifact_type} must originate from {expected_source}; "
+                        f"got {record.get('source_module_id')!r}"
+                    )
             bundle_errors = validate_m03_bundle(
                 m03_shot_specs,
                 m03_payloads["camera_plan"],
@@ -505,8 +518,11 @@ class WorkflowEngine:
                 raise WorkflowError("M05 content verification requires dialogue_script input artifact metadata")
             for artifact_type, expected_source in (
                 ("dialogue_script", "M01"),
+                ("narrative_constraints", "M01"),
                 ("voice_identity_spec", "M02"),
                 ("timed_shot_instruction", "M04"),
+                ("generation_constraints", "M04"),
+                ("model_compatibility_report", "M04"),
                 ("dialogue_track_plan", "M05"),
                 ("audio_cue_sheet", "M05"),
                 ("sync_reference_set", "M05"),
@@ -571,7 +587,11 @@ class WorkflowEngine:
                     + ", ".join(sorted(set(missing_m06)))
                 )
             for artifact_type, expected_source in (
+                ("video_prompt_package", "M04"),
+                ("timed_shot_instruction", "M04"),
+                ("generation_constraints", "M04"),
                 ("cross_shot_continuity_sequence", "M04"),
+                ("dialogue_track_plan", "M05"),
                 ("audio_cue_sheet", "M05"),
                 ("sync_reference_set", "M05"),
                 ("audio_mix_spec", "M05"),
