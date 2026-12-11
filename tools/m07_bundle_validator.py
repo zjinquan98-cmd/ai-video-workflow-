@@ -150,6 +150,16 @@ def validate_m07_bundle(
             continue
         status = defect["status"]
         selected = disposition["disposition"]
+        if disposition["severity"] != defect["severity"]:
+            errors.append(
+                f"defect {defect_id} release disposition severity {disposition['severity']} "
+                f"does not match defect record severity {defect['severity']}"
+            )
+        if selected == "ACCEPTED_RISK" and status != "ACCEPTED_RISK":
+            errors.append(
+                f"defect {defect_id} cannot have ACCEPTED_RISK release disposition "
+                "unless its defect record status is ACCEPTED_RISK"
+            )
         if status == "VERIFIED" and selected != "RESOLVED":
             errors.append(f"verified defect {defect_id} must have RESOLVED release disposition")
         if status == "ACCEPTED_RISK":
