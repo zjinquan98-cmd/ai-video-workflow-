@@ -416,9 +416,6 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "audio_cue_sheet": cue_sheet,
                 "sync_reference_set": sync_set,
                 "audio_mix_spec": audio.mix_spec,
-                "audio_asset": {
-                    "project_id": "p", "assets": audio.audio_assets,
-                },
             }
             m05_task = "integration-int005-m05"
             output_records = [
