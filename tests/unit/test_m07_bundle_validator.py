@@ -40,7 +40,7 @@ class M07BundleValidatorTests(unittest.TestCase):
             "items": [
                 {"evidence_id": "ci-1", "evidence_type": "workflow_run", "content_ref": "logs/ci.txt",
                  "media_type": "text/plain", "sha256": "b" * 64, "description": "CI log.",
-                 "source_commit": "a" * 40, "related_test_ids": ["schema-1"], "related_defect_ids": ["defect-1"]},
+                 "source_commit": "a" * 40, "related_test_ids": ["schema-1"]},
                 {"evidence_id": "frame-a", "evidence_type": "media_frame", "content_ref": "frames/shot-1-end.png",
                  "media_type": "image/png", "sha256": "c" * 64, "description": "Shot 1 end frame.",
                  "source_commit": "d" * 40, "source_asset_id": "video-1", "related_defect_ids": ["defect-1"]},
@@ -101,6 +101,20 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.release["test_report_refs"].append("tests-unprovided")
         self.assertTrue(any(
             "test_report_refs must identify exactly the supplied test report" in error
+            for error in self.run_bundle()
+        ))
+
+    def test_evidence_related_test_must_reciprocate_test_evidence_ref(self):
+        self.test_report["tests"][0]["evidence_refs"] = ["ci/contracts.txt"]
+        self.assertTrue(any(
+            "related_test_ids entry 'schema-1' must be reciprocated" in error
+            for error in self.run_bundle()
+        ))
+
+    def test_evidence_related_defect_must_reciprocate_defect_evidence_ref(self):
+        self.defect["evidence_refs"] = ["frames/shot-2-start.png"]
+        self.assertTrue(any(
+            "related_defect_ids entry 'defect-1' must be reciprocated" in error
             for error in self.run_bundle()
         ))
 
