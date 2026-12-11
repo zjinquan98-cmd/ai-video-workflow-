@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tools.validate_artifact import validate
+from tools.validate_artifact import SCHEMAS, validate
 from tools.m04_bundle_validator import validate_m04_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,35 +141,8 @@ class WorkflowEngine:
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
-            "shot-spec.schema.json": "shot_spec",
-            "character-continuity.schema.json": "character_continuity",
-            "continuity-sequence.schema.json": "continuity_sequence",
-            "shot-spatial-sequence.schema.json": "shot_spatial_sequence",
-            "audio-cue.schema.json": "audio_cue",
-            "edit-timeline.schema.json": "edit_timeline",
-            "media-sync-report.schema.json": "media_sync_report",
-            "media-frame-evidence.schema.json": "media_frame_evidence",
-            "media-technical-qc-report.schema.json": "media_technical_qc_report",
-            "visual-review-report.schema.json": "visual_review_report",
-            "release-gate-report.schema.json": "release_gate_report",
-            "causal-chain.schema.json": "causal_chain",
-            "narrative-outline.schema.json": "narrative_outline",
-            "scene-breakdown.schema.json": "scene_breakdown",
-            "character-motivation-map.schema.json": "character_motivation_map",
-            "story-concept.schema.json": "story_concept",
-            "dialogue-script.schema.json": "dialogue_script",
-            "narrative-constraints.schema.json": "narrative_constraints",
-            "character-bible.schema.json": "character_bible",
-            "character-continuity-sheet.schema.json": "character_continuity_sheet",
-            "camera-plan.schema.json": "camera_plan",
-            "lighting-plan.schema.json": "lighting_plan",
-            "spatial-continuity-map.schema.json": "spatial_continuity_map",
-            "voice-identity-spec.schema.json": "voice_identity_spec",
-            "prop-state-ledger.schema.json": "prop_state_ledger",
-            "video-prompt-package.schema.json": "video_prompt_package",
-            "timed-shot-instruction.schema.json": "timed_shot_instruction",
-            "generation-constraints.schema.json": "generation_constraints",
-            "model-compatibility-report.schema.json": "model_compatibility_report",
+            Path(schema_path).name: schema_name
+            for schema_name, schema_path in SCHEMAS.items()
         }
         for artifact in envelope.get("artifacts", []):
             artifact_id = artifact["artifact_id"]
