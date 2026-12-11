@@ -1,0 +1,55 @@
+{
+  "audit": "kling_local_eligibility_and_audio_level_review_v1",
+  "date": "2026-12-12",
+  "provider_constraints": {
+    "min_bytes": 1,
+    "max_bytes": 314572800,
+    "min_side": 700,
+    "max_side": 4553,
+    "max_pixels": 8294400,
+    "min_aspect": 0.4,
+    "max_aspect": 2.5,
+    "min_duration_seconds": 3,
+    "max_duration_seconds": 30,
+    "min_fps": 24,
+    "max_fps": 60
+  },
+  "summary": {
+    "preflight_assets": 8,
+    "eligible_preflight_assets": 8,
+    "source_hash_matches_preflight": 8,
+    "blocked_screening_assets": 2,
+    "blocked_source_files_available": 1,
+    "qc_audio_reports": 9,
+    "low_mean_volume_review_candidates": ["IN-005", "IN-008"]
+  },
+  "blocked_screening": [
+    {
+      "asset_id": "IN-007",
+      "status": "BLOCKED",
+      "reasons": ["dimensions below minimum", "frame rate below minimum"],
+      "source_file_available_for_rehash": false,
+      "source_hash_reverification": "NOT_POSSIBLE"
+    },
+    {
+      "asset_id": "IN-008",
+      "status": "BLOCKED",
+      "reasons": ["duration exceeds 30 seconds"],
+      "source_file_available_for_rehash": true,
+      "source_hash_reverification": "MATCH"
+    }
+  ],
+  "audio_review_candidates": [
+    {"asset_id": "IN-005", "mean_volume_db": -32.6, "sample_peak_db": -1.1},
+    {"asset_id": "IN-008", "mean_volume_db": -30.6, "sample_peak_db": -5.7}
+  ],
+  "limitations": [
+    "Local metadata screening only; no provider upload or account accessibility check.",
+    "Codec/container compatibility is not proven by local dimensions, duration, and frame rate alone.",
+    "Mean volume is not LUFS and sample peak is not true peak.",
+    "IN-005 and IN-008 are listening/loudness review candidates, not automatic failures.",
+    "No speech intelligibility, dialogue balance, music balance, clipping audition, or creative audio acceptance was performed.",
+    "IN-007 source MP4 was not present in the current local source_videos directory; its screening-record hash could not be independently reverified in this turn."
+  ],
+  "status": "PASS_WITH_AUDIO_REVIEW_CANDIDATES"
+}
