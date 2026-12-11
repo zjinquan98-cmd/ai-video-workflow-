@@ -220,3 +220,8 @@ M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and
 ### M07 governance and release acceptance
 
 M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decision` alongside media-specific reports. Test counts must reconcile with individual records; executed PASS/FAIL tests require timestamps and evidence; BLOCKED tests require a blocker. Verified defects require passing retest evidence, and accepted risks require formal approval. Release APPROVE requires at least one mandatory gate, every mandatory gate PASS with evidence, and no unresolved CRITICAL/HIGH defect. Evidence items retain actual hashes and their own source commit/asset lineage.
+
+
+### M07 cross-artifact governance validator
+
+`tools.m07_bundle_validator` joins the M07 test report, evidence bundle, release decision, and all supplied defect records. It checks shared project identity, exact tested commit linkage, report/bundle references, test/defect/evidence references, defect status-to-disposition consistency, candidate media hash representation, and that APPROVE contains only passing tests and mandatory gates. With `--evidence-root`, it resolves evidence content references and re-hashes actual bytes. This is a traceability/hash gate only; it does not execute tests or inspect media.
