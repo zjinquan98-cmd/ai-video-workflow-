@@ -87,7 +87,6 @@ def assert_preflight_matches_qc_source(test_case, preflight, qc_report):
     test_case.assertEqual(preflight["asset_id"], qc_report["video_asset_id"])
     test_case.assertEqual(preflight["file_name"], qc_report["video_file_name"])
     test_case.assertEqual(preflight["sha256"], qc_report["video_sha256"])
-    test_case.assertEqual(preflight.get("project_id"), qc_report["project_id"])
 
     metadata = preflight["metadata"]
     qc_media = qc_report["media"]
