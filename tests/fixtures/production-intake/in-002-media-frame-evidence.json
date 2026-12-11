@@ -1,0 +1,13 @@
+{
+  "manifest_version":"1.0.0","project_id":"UNASSIGNED_LIBRARY_INTAKE","video_asset_id":"IN-002","video_file_name":"12449.mp4","video_sha256":"20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65","generated_at_utc":"2026-12-11T15:13:30.635996+00:00",
+  "media":{"tool_versions":{"ffmpeg":"ffmpeg version 7.1.5-0+deb13u1","ffprobe":"ffprobe version 7.1.5-0+deb13u1"},"container_format":"mov,mp4,m4a,3gp,3g2,mj2","duration_seconds":5.0,"codec":"h264","width":1280,"height":720,"frame_rate":"24/1","time_base":"1/12288"},
+  "sample_count":5,
+  "samples":[
+    {"sample_id":"in002_f001","shot_id":"in002_unassigned_shot","timestamp_seconds":0.0,"purpose":"custom","image_file":"in002_f001.jpg","sha256":"a16a2bd96cab794dbafc10dd1adb665ccecc5c75b155f06a0f95e5c7fd474a96","file_size_bytes":352389,"width":1280,"height":720},
+    {"sample_id":"in002_f002","shot_id":"in002_unassigned_shot","timestamp_seconds":1.0,"purpose":"custom","image_file":"in002_f002.jpg","sha256":"b078230453ac1fa408ab556a25509039c58e23a2bb06a67ac75f8c5c7f86ea2a","file_size_bytes":349321,"width":1280,"height":720},
+    {"sample_id":"in002_f003","shot_id":"in002_unassigned_shot","timestamp_seconds":2.0,"purpose":"custom","image_file":"in002_f003.jpg","sha256":"b77ed4f311c9cb45b3a6503a0bad9bb70a4450df92edfebadb69a66af1efe833","file_size_bytes":345872,"width":1280,"height":720},
+    {"sample_id":"in002_f004","shot_id":"in002_unassigned_shot","timestamp_seconds":3.0,"purpose":"custom","image_file":"in002_f004.jpg","sha256":"3c347b55bfbcd0c9da09083a23a8febc113e8bee01421e10671e12b20c477e98","file_size_bytes":342254,"width":1280,"height":720},
+    {"sample_id":"in002_f005","shot_id":"in002_unassigned_shot","timestamp_seconds":4.0,"purpose":"custom","image_file":"in002_f005.jpg","sha256":"f211d6380aa9d692e6802643f5f0ace31d548de255ec5110ee75378d533849c9","file_size_bytes":334308,"width":1280,"height":720}
+  ],
+  "review_boundary":"Provisional Library intake evidence only. Project/shot mapping is unassigned. Frames sampled on a 1.00s grid; extraction does not assert visual continuity PASS."
+}
