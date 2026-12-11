@@ -241,6 +241,16 @@ M05 emits `dialogue_track_plan` and `audio_mix_spec` in addition to its cue shee
 M06 emits `edit_decision_list`, the existing `edit_timeline`, `sync_report`, and `export_manifest`. The EDL resolves every source asset ID/version/hash and references M04 continuity lineage. Synchronization PASS/FAIL requires actual event timestamps and measured offsets under the declared sign convention and tolerance; BLOCKED/NOT RUN cannot claim measurements. Export PASS requires actual output bytes, hash, job/timestamp, technical metadata, and evidence; actual properties must match the requested delivery profile. Rendered video and audio remain binary assets and are never replaced by metadata-only claims.
 
 
+
+### M05 audio bundle acceptance
+
+`tools.m05_bundle_validator` validates the dialogue track plan, approved dialogue script, voice identity specification, timed shot instructions, audio cue sheet, synchronization reference set, mix specification, and declared audio assets as one bundle. The workflow content gate resolves the upstream M01/M02/M04 input artifact references and M05 outputs, verifies dialogue source hashes, speaker/voice identity, exact dialogue text, shot and action-phase references, cue timing, synchronization cue parity, and mix-stem asset routing. Binary audio is hash-checked; this gate does not listen to or acoustically measure the audio.
+
+### M06 edit and export bundle acceptance
+
+`tools.m06_bundle_validator` joins the EDL, edit timeline, approved cross-shot continuity sequence, measured sync report, export manifest, and actual edited video/audio-mix assets. The workflow gate verifies the EDL continuity reference resolves to the exact upstream artifact, timeline clips match EDL decisions, video shot order matches approved continuity, sync PASS claims are supported by measured offsets within tolerance, export metadata matches the requested profile and duration, source asset hashes are preserved, and actual video/audio bytes match their declared SHA-256 values. Hash verification is not a substitute for visual or listening review.
+
+
 ### M07 governance and release acceptance
 
 M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decision` alongside media-specific reports. Test counts must reconcile with individual records; executed PASS/FAIL tests require timestamps and evidence; BLOCKED tests require a blocker. Verified defects require passing retest evidence, and accepted risks require formal approval. Release APPROVE requires at least one mandatory gate, every mandatory gate PASS with evidence, and no unresolved CRITICAL/HIGH defect. Evidence items retain actual hashes and their own source commit/asset lineage.
