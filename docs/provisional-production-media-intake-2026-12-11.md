@@ -549,3 +549,21 @@ To distinguish a simple stream-duration report from packet timestamp behavior, t
 - **IN-006:** video's final packet spans 15.000000–15.041667 s. The first AAC packet has PTS -0.046440 s and carries `skip_samples=2048`; the final audio packet ends at 15.041996 s, about 0.329 ms beyond the video packet endpoint.
 
 This supports interpreting the reported differences as packet/codec timing observations requiring decoded-sample interpretation, rather than treating them as proven audible tails or sync defects. In particular, nominal AAC packet duration is not the same as the final audible decoded sample; priming and discard-padding metadata matter. No decoded-sample endpoint comparison, listening test, remux, or timing correction was performed. Structured packet values are retained in `av_stream_boundary_audit.packet_boundary_cross_check` in the companion JSON report.
+
+
+## Low-level audio speech-activity triage (IN-005 and IN-008)
+
+A local WebRTC VAD pass was run on mono 16 kHz PCM extracted from the original MP4s, using aggressiveness mode 2 and 30 ms frames. This is a speech-activity heuristic only; it is not ASR, speaker identification, dialogue intelligibility scoring, or human listening.
+
+| Asset | VAD-positive frames | Total frames | Positive-frame ratio | Candidate spans |
+|---|---:|---:|---:|---|
+| IN-005 | 54 | 168 | 32.14% | 1.41–2.25 s; 3.51–4.20 s |
+| IN-008 | 1,425 | 2,000 | 71.25% | Multiple spans across the 60 s clip |
+
+For IN-005, one-second VAD-positive frame ratios from 0–5 s are 0.09, 0.59, 0.24, 0.48 and 0.21. The detector finds speech-like activity in two main candidate spans; it cannot determine whether these are dialogue, breaths, music or other speech-like transients.
+
+For IN-008, the low-loudness scene-aligned interval at 20.000–27.566667 s also shows relatively sparse VAD activity. The one-second ratios at 20–26 s are 0.30, 0.24, 0.24, 0.27, 0.00, 0.26 and 0.64. This independently supports prioritizing that interval for listening, but it does **not** prove silence or missing dialogue. Activity is detected in much of 30–33 s and 40–44 s despite the previously measured wide dynamics in the latter scene.
+
+### Limits
+
+VAD can mark music, noise, breaths and effects as speech, and can miss quiet, distant, reverberant or overlapped dialogue. Ratios are not word counts or intelligibility scores. No transcript, diarization, source separation, listening review, normalization, denoising or gating was performed. Full per-second values, method and candidate segments are in `voice_activity_diagnostic` in the companion JSON report.
