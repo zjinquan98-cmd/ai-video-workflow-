@@ -56,7 +56,16 @@ jobs:
             echo "Using runner-provided FFmpeg:"
             ffmpeg -version | head -n 2
           else
-            echo "FFmpeg is not preinstalled; installing with bounded retries."
+            echo "FFmpeg is not preinstalled; installing from Ubuntu repositories."
+            # The hosted image may include Microsoft's package feed, which can
+            # return 403 in CI. FFmpeg is available from Ubuntu's own archive;
+            # disable only that unrelated feed for this ephemeral runner.
+            for source in /etc/apt/sources.list.d/*microsoft*; do
+              if [ -f "$source" ]; then
+                echo "Temporarily disabling unrelated package source: $source"
+                sudo mv "$source" "$source.disabled"
+              fi
+            done
             timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
             timeout 300s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ffmpeg
           fi
