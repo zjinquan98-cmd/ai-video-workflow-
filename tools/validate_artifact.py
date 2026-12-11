@@ -817,7 +817,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             if any(not item.get("evidence_refs") for item in required):
                 errors.append("APPROVE requires evidence_refs for every required gate check")
         if decision == "REJECT" and not any(item.get("status") == "FAIL" for item in required):
-            errors.append("REJECT requires at least one executed failed required gate check")
+            errors.append("REJECT requires at least one executed failed gate")
         if decision == "BLOCKED" and not any(
             item.get("status") in {"BLOCKED", "NOT RUN", "REVIEW_REQUIRED"} for item in required
         ):

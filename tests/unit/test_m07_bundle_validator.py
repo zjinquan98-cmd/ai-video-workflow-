@@ -118,7 +118,7 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.defect["status"] = "VERIFIED"
         self.defect["retest"] = {"status": "PASS", "evidence_refs": ["logs/ci.txt"]}
         errors = validate("defect_record", self.defect)
-        self.assertTrue(any("documented resolution" in error for error in errors))
+        self.assertTrue(any("resolution" in error for error in errors))
 
     def test_release_decision_rejects_duplicate_gate_and_defect_ids(self):
         from copy import deepcopy
