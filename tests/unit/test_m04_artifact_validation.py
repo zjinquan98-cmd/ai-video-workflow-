@@ -128,6 +128,38 @@ class M04ArtifactValidationTests(unittest.TestCase):
         self.assertTrue(any("SUPPORTED requires verified evidence_refs" in error for error in errors))
         self.assertTrue(any("READY requires every required capability" in error for error in errors))
 
+    def test_unsupported_capability_requires_verified_evidence(self):
+        data = {
+            "project_id": "p", "report_id": "r3",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "user_supplied_evidence",
+            "requirements": [{
+                "requirement_id": "native-audio", "capability": "native_audio",
+                "status": "UNSUPPORTED", "criticality": "required",
+                "evidence_status": "not_verified"
+            }],
+            "overall_status": "BLOCKED"
+        }
+        self.assertTrue(any("UNSUPPORTED requires verified evidence_refs" in error
+                            for error in validate("model_compatibility_report", data)))
+
+    def test_required_conditional_capability_needs_intent_preserving_adaptation(self):
+        data = {
+            "project_id": "p", "report_id": "r4",
+            "target_route": {"provider": "P", "model_id": "M", "interface": "consumer_app", "model_version_status": "unknown"},
+            "checked_at": "2026-12-11T00:00:00Z", "verification_scope": "official_documentation",
+            "requirements": [{
+                "requirement_id": "lip-sync", "capability": "lip_sync",
+                "status": "CONDITIONAL", "criticality": "required",
+                "evidence_status": "verified", "evidence_refs": ["https://provider.example/docs"],
+                "conditions": "Only supported for one speaker."
+            }],
+            "adaptations": [], "overall_status": "READY_WITH_ADAPTATIONS"
+        }
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("requires at least one explicit adaptation" in error for error in errors))
+        self.assertTrue(any("needs an intent-preserving adaptation" in error for error in errors))
+
     def test_unknown_required_capability_is_not_ready(self):
         data = {
             "project_id": "p", "report_id": "r2",
