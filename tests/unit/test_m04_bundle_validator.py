@@ -485,6 +485,54 @@ class M04BundleValidatorTests(unittest.TestCase):
         from tools.validate_artifact import validate
         self.assertEqual(validate("kling_omni_manifest", manifest), [])
 
+    def test_kling_omni_manifest_binds_remote_delivery_report_to_exact_url_and_hash(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
+            route["interface"] = "developer_api"
+        self.compatibility["requirements"].append({
+            "requirement_id": "omni", "capability": "reference_to_video",
+            "status": "SUPPORTED", "criticality": "required",
+            "evidence_status": "verified",
+            "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
+        })
+        compiled = compile_m04_prompts(self.package, self.timed, self.constraints, self.compatibility)
+        from tools.m04_omni_manifest import build_kling_omni_manifest
+        from datetime import datetime, timezone
+        metadata = {"width": 1024, "height": 1024, "size_bytes": 1200, "container_format": "jpeg_pipe", "codec": "mjpeg"}
+        url = "https://assets.example/character.jpg"
+        digest = "a" * 64
+        preflight = {
+            "preflight_version": "1.0.0", "asset_id": "character-ref-01", "asset_kind": "image",
+            "file_name": "character.jpg", "file_extension": ".jpg", "mime_type": "image/jpeg",
+            "sha256": digest, "metadata": metadata,
+            "inspected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "provider_upload_status": "NOT_RUN", "provider_accessibility_status": "NOT_VERIFIED",
+            "review_boundary": "Local file inspection only."
+        }
+        delivery = {
+            "delivery_version": "1.0.0", "asset_id": "character-ref-01", "asset_kind": "image",
+            "source_sha256": digest, "remote_url": url, "remote_sha256": digest,
+            "remote_size_bytes": 1200, "remote_content_type": "image/jpeg", "http_status": 200,
+            "verified_at_utc": datetime.now(timezone.utc).isoformat(),
+            "verification_method": "HTTPS_GET_SHA256_PINNED_PUBLIC_DNS",
+            "provider_acceptance_status": "NOT_VERIFIED",
+            "review_boundary": "Downloaded bytes match local source."
+        }
+        manifest = build_kling_omni_manifest(
+            compiled, self.compatibility, shot_id="shot-1",
+            settings={"duration": 8, "resolution": "1080p"},
+            asset_map={"character-ref-01": {
+                "type": "refer_image", "provider_reference_id": "character_1", "url": url,
+                "role": "identity", "purpose": "Preserve identity.", "metadata": metadata,
+                "sha256": digest, "preflight_report": preflight, "delivery_report": delivery
+            }}
+        )
+        evidence = manifest["asset_evidence"][0]["delivery_evidence"]
+        self.assertEqual(evidence["remote_sha256"], digest)
+        self.assertEqual(evidence["provider_acceptance_status"], "NOT_VERIFIED")
+        from tools.validate_artifact import validate
+        self.assertEqual(validate("kling_omni_manifest", manifest), [])
+
     def test_kling_omni_manifest_blocks_metadata_drift_from_preflight(self):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):

@@ -124,7 +124,7 @@ def build_kling_omni_manifest(
                     raise ValueError(f"asset {asset_ref!r} metadata must exactly match its local preflight report")
                 if item.get("sha256") != preflight.get("sha256"):
                     raise ValueError(f"asset {asset_ref!r} sha256 must match its local preflight report")
-                asset_evidence.append({
+                evidence = {
                     "asset_ref": asset_ref,
                     "asset_kind": expected_kind,
                     "sha256": preflight["sha256"],
@@ -133,7 +133,33 @@ def build_kling_omni_manifest(
                     "preflight_version": preflight["preflight_version"],
                     "local_preflight_status": "VERIFIED",
                     "provider_accessibility_status": "NOT_VERIFIED",
-                })
+                }
+                delivery = item.get("delivery_report")
+                if delivery is not None:
+                    delivery_errors = validate_artifact("kling_asset_delivery", delivery)
+                    if delivery_errors:
+                        raise ValueError(f"asset {asset_ref!r} delivery report is invalid: " + "; ".join(delivery_errors))
+                    if delivery.get("asset_id") != asset_ref or delivery.get("asset_kind") != expected_kind:
+                        raise ValueError(f"asset {asset_ref!r} delivery identity/type does not match this mapping")
+                    if delivery.get("source_sha256") != preflight.get("sha256") or delivery.get("remote_sha256") != preflight.get("sha256"):
+                        raise ValueError(f"asset {asset_ref!r} remote bytes do not match the locally preflighted SHA-256")
+                    if delivery.get("remote_url") != item.get("url"):
+                        raise ValueError(f"asset {asset_ref!r} delivery URL does not match the Omni request URL")
+                    if delivery.get("remote_size_bytes") != measured.get("size_bytes"):
+                        raise ValueError(f"asset {asset_ref!r} remote byte length does not match local preflight")
+                    if delivery.get("remote_content_type") != preflight.get("mime_type"):
+                        raise ValueError(f"asset {asset_ref!r} remote Content-Type does not match local MIME type")
+                    evidence["delivery_evidence"] = {
+                        "delivery_version": delivery["delivery_version"],
+                        "remote_sha256": delivery["remote_sha256"],
+                        "remote_size_bytes": delivery["remote_size_bytes"],
+                        "remote_content_type": delivery["remote_content_type"],
+                        "http_status": delivery["http_status"],
+                        "verified_at_utc": delivery["verified_at_utc"],
+                        "verification_method": delivery["verification_method"],
+                        "provider_acceptance_status": delivery["provider_acceptance_status"],
+                    }
+                asset_evidence.append(evidence)
         if kind in IMAGE_TYPES:
             image_count += 1
             url = _https_url(item.get("url"), f"image asset {asset_ref}")

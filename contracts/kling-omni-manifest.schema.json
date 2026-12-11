@@ -286,6 +286,50 @@
           },
           "provider_accessibility_status": {
             "const": "NOT_VERIFIED"
+          },
+          "delivery_evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "delivery_version",
+              "remote_sha256",
+              "remote_size_bytes",
+              "remote_content_type",
+              "http_status",
+              "verified_at_utc",
+              "verification_method",
+              "provider_acceptance_status"
+            ],
+            "properties": {
+              "delivery_version": {
+                "const": "1.0.0"
+              },
+              "remote_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "remote_size_bytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "remote_content_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "http_status": {
+                "const": 200
+              },
+              "verified_at_utc": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "verification_method": {
+                "const": "HTTPS_GET_SHA256_PINNED_PUBLIC_DNS"
+              },
+              "provider_acceptance_status": {
+                "const": "NOT_VERIFIED"
+              }
+            }
           }
         }
       }
