@@ -36,7 +36,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_analyzer(self, visual_time, name):
+    def run_analyzer(self, visual_time, name, video_path=None):
         marker_path = self.directory / f"{name}.markers.json"
         output_path = self.directory / f"{name}.report.json"
         marker_path.write_text(json.dumps({
@@ -57,7 +57,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         }), encoding="utf-8")
         result = subprocess.run([
             sys.executable, "-m", "tools.media_sync_analyzer",
-            "--video", str(self.video),
+            "--video", str(video_path or self.video),
             "--markers", str(marker_path),
             "--output", str(output_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
@@ -542,6 +542,35 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(timeline["audio"]["first_packet_dts"])
         self.assertAlmostEqual(timeline["av_start_offset_seconds"], 0.0, delta=0.05)
         self.assertIsNotNone(timeline["av_duration_delta_seconds"])
+
+
+    def test_audio_stream_start_offset_is_preserved_after_wav_extraction(self):
+        offset_video = self.directory / "audio-starts-late.mp4"
+        command = [
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x120:r=25:d=3",
+            "-itsoffset", "1.0", "-f", "lavfi", "-i",
+            "sine=frequency=880:sample_rate=48000:duration=1.0",
+            "-map", "0:v:0", "-map", "1:a:0", "-t", "3",
+            "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac",
+            str(offset_video),
+        ]
+        created = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+
+        result, report = self.run_analyzer(1.0, "late-audio-stream-start", offset_video)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        timeline = report["media"]["timeline"]
+        self.assertGreater(timeline["av_start_offset_seconds"], 0.8)
+        self.assertAlmostEqual(
+            timeline["audio_to_video_timeline_offset_seconds"],
+            timeline["av_start_offset_seconds"],
+            delta=0.02,
+        )
+        detection = report["results"][0]["detection"]
+        self.assertTrue(detection["detected"])
+        self.assertAlmostEqual(detection["audio_onset_seconds"], 1.0, delta=0.08)
+        self.assertEqual(report["status"], "PASS")
 
     def test_actual_ffmpeg_extraction_flags_event_outside_declared_tolerance(self):
         # The synthetic audio begins at 1.0s, while this marker places the visual
