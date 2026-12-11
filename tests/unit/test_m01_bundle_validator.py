@@ -73,7 +73,7 @@ class M01BundleValidatorTests(unittest.TestCase):
         self.causal = {
             "project_id": "p", "chain_id": "causal-1",
             "events": [
-                {"event_id": "event-1", "sequence": 1, "event_type": "inciting_event",
+                {"event_id": "event-1", "sequence": 1, "event_type": "initial_state",
                  "description": "The recording is discovered to be damaged.", "actor_ids": ["character-1"],
                  "cause_event_ids": [], "resulting_change": "She investigates the original.", "evidence_ref": "causal/event-1.md"},
                 {"event_id": "event-2", "sequence": 2, "event_type": "decision",
