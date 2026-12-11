@@ -631,6 +631,25 @@ class WorkflowEngineTests(unittest.TestCase):
             fixture.edl["source_asset_refs"].append(source_audio_ref)
             fixture.export_manifest["source_asset_refs"].append(dict(source_audio_ref))
             audio_fixture.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+            fixture.edl["decisions"].append({
+                "decision_id": "decision-audio-1", "sequence": 2, "clip_id": "audio-clip-1",
+                "source_asset_id": "source-audio-1", "source_asset_version": "1.0.0",
+                "scene_id": "scene-1", "shot_id": "shot-1", "track_id": "dialogue-main",
+                "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+                "narrative_purpose": "Place the synchronized dialogue cue.", "audio_behavior": "carry",
+                "transition_in": {"type": "cut", "duration": 0},
+                "transition_out": {"type": "cut", "duration": 0},
+                "continuity_review_status": "PASS",
+            })
+            fixture.edit_timeline["tracks"].append({
+                "track_id": "dialogue-main", "track_type": "dialogue",
+                "clips": [{
+                    "clip_id": "audio-clip-1", "source_asset_id": "source-audio-1",
+                    "source_asset_version": "1.0.0", "source_in": 0, "source_out": 5,
+                    "timeline_start": 0, "timeline_end": 5,
+                    "audio_cue_refs": ["cue-1"], "sync_event_refs": [],
+                }],
+            })
             payloads = {
                 "edit_decision_list": fixture.edl,
                 "edit_timeline": fixture.edit_timeline,
