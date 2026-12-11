@@ -19,7 +19,7 @@ def validate_m03_bundle(
 ) -> list[str]:
     errors: list[str] = []
     for index, shot in enumerate(shot_specs):
-        for error in validate("shot_list", shot):
+        for error in validate("shot_spec", shot):
             errors.append(f"shot_specs[{index}]: {error}")
     for name, payload in (
         ("camera_plan", camera_plan),
