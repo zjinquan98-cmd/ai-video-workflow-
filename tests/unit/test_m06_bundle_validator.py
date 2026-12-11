@@ -391,6 +391,24 @@ class M06BundleValidatorTests(unittest.TestCase):
             source_audio_asset=source_audio,
         ), [])
 
+        extra_media_report = dict(media_report)
+        extra_media_report["results"] = list(media_report["results"]) + [{
+            "event_id": "orphan-event", "cue_id": "orphan-cue", "status": "PASS",
+            "measured_offset_seconds": 0.0,
+            "detection": {"detected": True, "audio_onset_seconds": 1.0},
+        }]
+        with self.assertRaisesRegex(ValueError, "extra measurements"):
+            build_edit_sync_report(
+                extra_media_report, marker_payload, reference_payload,
+                "media-sync.json", "markers.json", "sync-references.json",
+            )
+        mismatched_media_report = dict(media_report, project_id="other-project")
+        with self.assertRaisesRegex(ValueError, "project_id does not match"):
+            build_edit_sync_report(
+                mismatched_media_report, marker_payload, reference_payload,
+                "media-sync.json", "markers.json", "sync-references.json",
+            )
+
     def test_m06_rejects_duplicate_m05_cue_and_sync_reference_ids(self):
         from test_m05_bundle_validator import M05BundleValidatorTests
 
