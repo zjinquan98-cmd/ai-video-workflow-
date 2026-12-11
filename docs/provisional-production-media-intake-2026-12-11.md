@@ -444,3 +444,35 @@ This follow-up remains local eligibility evidence only. Provider upload and acco
 A follow-up FFmpeg `loudnorm` first-pass measurement was run against all nine available audio-bearing source MP4s (no normalized output was rendered). Integrated loudness / true peak / LRA measurements were: IN-001 -18.98 LUFS / -1.36 dBTP / 10.9 LU; IN-002 -16.51 / -3.29 / 5.9; IN-003 -18.49 / -3.17 / 3.7; IN-004 -17.51 / -6.15 / 5.9; IN-005 -27.34 / -1.02 / 3.3; IN-006 -19.26 / -2.06 / 7.9; IN-008 -24.54 / -5.67 / 20.6; IN-009 -18.52 / -6.16 / 3.7; IN-010 -16.54 / -6.32 / 5.9.
 
 IN-005 and IN-008 remain the strongest audio-review candidates: IN-005 is substantially quieter by integrated loudness and has a measured true peak near -1 dBTP; IN-008 is quieter and has a wide measured LRA. These are first-pass analysis results on short clips, not normalized deliverables or an approved delivery specification. The analyzer's -16 LUFS / -1.5 dBTP settings are measurement parameters only; no delivery target was authorized, and no listening, dialogue intelligibility, mix balance, or platform-compliance decision was made.
+
+
+## Windowed audio loudness localization — IN-005 and IN-008 (2026-12-12)
+
+A follow-up local FFmpeg EBU R128 pass measured short windows from the original source audio streams using `ebur128=peak=true`. IN-005 was measured in 2.5-second windows; IN-008 in 5-second windows. This local measurement is descriptive and is not a delivery loudness specification.
+
+| Asset | Window | Integrated loudness | LRA | Window peak |
+|---|---:|---:|---:|---:|
+| IN-005 | 0.0–2.5 s | -26.0 LUFS | 0.0 LU | -1.0 dBFS |
+| IN-005 | 2.5–5.0 s | -26.3 LUFS | 0.0 LU | -1.9 dBFS |
+| IN-008 | 0–5 s | -29.5 LUFS | 1.6 LU | -14.9 dBFS |
+| IN-008 | 5–10 s | -37.3 LUFS | 2.6 LU | -17.2 dBFS |
+| IN-008 | 10–15 s | -36.1 LUFS | 1.5 LU | -12.8 dBFS |
+| IN-008 | 15–20 s | -34.8 LUFS | 3.8 LU | -16.4 dBFS |
+| IN-008 | 20–25 s | -44.3 LUFS | 2.3 LU | -24.1 dBFS |
+| IN-008 | 25–30 s | -30.4 LUFS | 10.3 LU | -14.7 dBFS |
+| IN-008 | 30–35 s | -26.1 LUFS | 6.6 LU | -13.1 dBFS |
+| IN-008 | 35–40 s | -22.4 LUFS | 1.8 LU | -11.6 dBFS |
+| IN-008 | 40–45 s | -40.6 LUFS | 1.0 LU | -21.6 dBFS |
+| IN-008 | 45–50 s | -21.6 LUFS | 1.4 LU | -8.2 dBFS |
+| IN-008 | 50–55 s | -25.0 LUFS | 2.6 LU | -6.5 dBFS |
+| IN-008 | 55–60 s | -19.9 LUFS | 3.2 LU | -5.7 dBFS |
+
+### Findings and disposition
+
+- **IN-005:** both representative 2.5-second windows are consistently quiet (-26.0 and -26.3 LUFS), while their window peaks are much higher (-1.0 and -1.9 dBFS). This indicates a relatively high peak-to-average relationship in the measured material, but does not identify whether the peaks are dialogue, transient handling noise, or another sound. The final ~0.062-second fragment measures -70 LUFS and is too short to interpret.
+- **IN-008:** the audio is not uniformly quiet. The 20–25 s and 40–45 s windows are markedly quieter (-44.3 and -40.6 LUFS), while 45–60 s is substantially louder (-21.6 to -19.9 LUFS). The highest window LRA values occur at 25–30 s (10.3 LU) and 30–35 s (6.6 LU), indicating that this region contributes to the clip's broad dynamic variation.
+- These windows are clock-aligned, not verified narrative scene boundaries. IN-008's established cut map should guide any listening pass; the low-level windows may represent intentional pauses, ambience, or under-recorded dialogue and cannot be classified from loudness alone.
+
+This is local source-file analysis only. No listening, speech recognition, dialogue/music separation, intelligibility judgment, clipping audition, normalization, or platform compliance check was performed. The EBU R128 window peak shown above is a filter measurement in dBFS, not a certified delivery true-peak compliance result. No normalization target has been approved.
+
+Machine-readable window results are recorded in `docs/production-intake-eligibility-audio-review-2026-12-12.json` under `segmented_audio_analysis`.
