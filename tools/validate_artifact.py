@@ -150,16 +150,24 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for index, reference in enumerate(discovery.get("evidence_refs", [])):
             require_evidence(reference, "discovery_log", f"discovery.evidence_refs[{index}]")
             record = evidence_by_id.get(reference, {})
+            if record.get("event") != "skill_discovery":
+                errors.append("discovery evidence must declare event skill_discovery")
             if record.get("scanned_paths") != discovery.get("scanned_paths"):
                 errors.append("discovery evidence scanned_paths must match the report")
             if set(record.get("discovered_skills", [])) != discovered:
                 errors.append("discovery evidence discovered_skills must match the report")
+            if not isinstance(record.get("raw_output"), str) or not record.get("raw_output").strip():
+                errors.append("discovery evidence must preserve non-empty raw_output")
         for index, invocation in enumerate(invocations):
             invocation_ref = invocation.get("invocation_ref", "")
             require_evidence(invocation_ref, "runtime_trace", f"skill_invocations[{index}].invocation_ref")
             trace_record = evidence_by_id.get(invocation_ref, {})
             if trace_record.get("invocation_ref") != invocation_ref or trace_record.get("skill") != invocation.get("skill"):
                 errors.append(f"skill_invocations[{index}] runtime_trace must bind to its exact skill and invocation_ref")
+            if trace_record.get("event") != "skill_invocation":
+                errors.append(f"skill_invocations[{index}] runtime_trace must declare event skill_invocation")
+            if not isinstance(trace_record.get("raw_output"), str) or not trace_record.get("raw_output").strip():
+                errors.append(f"skill_invocations[{index}] runtime_trace must preserve non-empty raw_output")
             for artifact_index, reference in enumerate(invocation.get("artifact_refs", [])):
                 require_evidence(reference, "artifact", f"skill_invocations[{index}].artifact_refs[{artifact_index}]")
                 artifact_record = evidence_by_id.get(reference, {})
@@ -201,6 +209,11 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             errors.append("overall PASS requires an explicit native_audio_generation decision")
         if native_audio:
             require_evidence(native_audio.get("decision_ref", ""), "runtime_trace", "condition_decisions.native_audio_generation.decision_ref")
+            decision_evidence = evidence_by_id.get(native_audio.get("decision_ref", ""), {})
+            if decision_evidence.get("event") != "condition_decision" or decision_evidence.get("condition_id") != "native_audio_generation":
+                errors.append("native_audio_generation decision evidence must be a matching condition_decision runtime trace")
+            if not isinstance(decision_evidence.get("raw_output"), str) or not decision_evidence.get("raw_output").strip():
+                errors.append("native_audio_generation decision evidence must preserve non-empty raw_output")
             if native_audio.get("selected") and not native_audio.get("capability_verified"):
                 errors.append("native_audio_generation selected requires verified model/interface capability")
         expected_edges = {
@@ -1307,18 +1320,26 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
         if actual != record.get("sha256"):
             errors.append(f"evidence_records[{index}] SHA-256 mismatch for {uri}: expected {record.get('sha256')}, got {actual}")
             continue
-        if record.get("evidence_type") == "handoff_trace":
+        evidence_type = record.get("evidence_type")
+        if evidence_type in {"discovery_log", "runtime_trace", "handoff_trace"}:
             try:
                 payload = json.loads(candidate.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                errors.append(f"evidence_records[{index}] handoff_trace must be valid JSON: {exc}")
+                errors.append(f"evidence_records[{index}] {evidence_type} must be valid JSON: {exc}")
                 continue
             if not isinstance(payload, dict):
-                errors.append(f"evidence_records[{index}] handoff_trace payload must be a JSON object")
+                errors.append(f"evidence_records[{index}] {evidence_type} payload must be a JSON object")
                 continue
-            for field in ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"):
-                if payload.get(field) != record.get(field):
-                    errors.append(f"evidence_records[{index}] handoff_trace payload {field} does not match its declared evidence record")
+            fields = {
+                "discovery_log": ("event", "scanned_paths", "discovered_skills", "raw_output"),
+                "runtime_trace": ("event", "skill", "invocation_ref", "condition_id", "raw_output"),
+                "handoff_trace": ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"),
+            }[evidence_type]
+            for field in fields:
+                if field in record and payload.get(field) != record.get(field):
+                    errors.append(f"evidence_records[{index}] {evidence_type} payload {field} does not match its declared evidence record")
+                elif field in record and field not in payload:
+                    errors.append(f"evidence_records[{index}] {evidence_type} payload is missing {field}")
     return errors
 
 
