@@ -751,3 +751,19 @@ python -m tools.validate_artifact --schema character_continuity_sheet --input pa
 
 Keep canonical appearance and baseline wardrobe separate from shot-specific state. Each character's state timeline records scene and shot IDs, appearance deltas, wardrobe/accessory state, physical condition, action, and evidence. State IDs and sequence numbers must be unique and contiguous; each later state must point to the immediately preceding state. This is a structured continuity ledger, not visual proof: compare the actual generated frames at every state change and shot boundary.
 
+
+
+## Cross-artifact M02 character continuity validator
+
+After preparing the character bible, continuity sheet, prop state ledger, voice identity specification, and combined continuity sequence, run:
+
+```bash
+python -m tools.m02_bundle_validator \
+  --character-bible path/to/character-bible.json \
+  --continuity-sheet path/to/character-continuity-sheet.json \
+  --prop-ledger path/to/prop-state-ledger.json \
+  --voice-identity path/to/voice-identity-spec.json \
+  --continuity-sequence path/to/continuity-sequence.json
+```
+
+The validator checks that every bible character has a continuity sheet, every voice maps to a known character, prop custodians and transfer recipients resolve, character state shot references exist in the ordered continuity sequence, and every continuity event references a valid character/prop entity and shot. This verifies identity and state-reference integrity; it does not inspect generated faces, clothing, voices, or prop appearances in rendered media.
