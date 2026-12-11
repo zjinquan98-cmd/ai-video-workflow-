@@ -235,3 +235,8 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 ### M06 cross-artifact edit validator
 
 `tools.m06_bundle_validator` links the EDL, edit timeline, approved continuity sequence, measured synchronization report, export manifest, and actual video/audio asset records. It checks clip/track/source trim/timeline consistency, video-track shot order, exact final media IDs and hashes, export-to-video byte identity, and optional actual-file SHA-256 verification via `--asset-root`. It does not render or visually/audio-inspect the media.
+
+
+### M03 cross-artifact cinematography validator
+
+`tools.m03_bundle_validator` links the shot-spec list, camera plan, lighting setups, spatial continuity map, and ordered shot-spatial sequence. It checks exact shot identity/order, scene coverage, lighting/spatial coverage, valid zone adjacency and movement routes, and camera axis/side consistency. It validates authored plans only; it does not inspect rendered frames.
