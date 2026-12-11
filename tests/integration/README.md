@@ -1,7 +1,7 @@
 # Integration Test Plan
 
 **Contract baseline:** 1.0.0  
-**Execution status:** PARTIAL — media-tool integration suite and INT-001 through INT-006 implemented with schema-valid fixture payloads; INT-006 CI verification pending and INT-007 remains NOT RUN
+**Execution status:** PARTIAL — media-tool integration suite and INT-001 through INT-007 implemented with schema-valid fixture payloads; INT-007 CI verification pending
 
 Integration tests must execute actual module handoffs rather than merely describe them. The required artifact types and producer/consumer pairs are defined in `contracts/module-catalog.json`; the common exchange envelope is defined in `contracts/module-envelope.schema.json`.
 
@@ -21,7 +21,7 @@ This proves the local media inspection tools can execute on real encoded audiovi
 | INT-004 | M03 Cinematography → M04 Video Prompt | shot_list, camera_plan, lighting_plan, spatial_continuity_map | M03 shot/design artifacts are schema- and bundle-validated, then bound by exact ID, version, and SHA-256 into M04 prompt source refs | IMPLEMENTED — CI pending |
 | INT-005 | M01/M02/M04 → M05 Audio | dialogue_script, voice_identity_spec, timed_shot_instruction, generation_constraints, model_compatibility_report | M05 readiness requires all three producers; dialogue bytes/hash, voice identity, timed shots, cues, sync refs and audio asset are reconciled | IMPLEMENTED — CI pending |
 | INT-006 | M04/M05 → M06 Editing | video_prompt_package, timed_shot_instruction, cross_shot_continuity_sequence, audio_cue_sheet, audio_asset, sync_reference_set, audio_mix_spec | M06 readiness checks both producers; EDL/timeline, cue and sync IDs, source audio hash, final media hashes, and export manifest reconcile | IMPLEMENTED — CI pending |
-| INT-007 | M01–M06 → M07 Validation | Each producer's declared validation evidence artifacts | Source versions, evidence refs, defects and status remain traceable | NOT RUN |
+| INT-007 | M01–M06 → M07 Validation | Catalog-required outputs from all six production modules | All six producer envelopes satisfy M07 readiness; M07 release evidence is byte-hash verified; missing producer artifacts and tampered evidence block acceptance | IMPLEMENTED — CI pending |
 
 ## Execution record requirements
 
