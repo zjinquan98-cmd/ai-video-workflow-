@@ -196,12 +196,31 @@ python -m tools.release_gate \
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \
   --visual-review-report path/to/visual-review-report.json \
+  --visual-review-input path/to/visual-review-input.json \
   --media-sync-report path/to/media-sync-report.json \
   --technical-qc-report path/to/media-technical-qc-report.json \
+  --kling-acceptance-bundle path/to/kling-acceptance/acceptance-bundle.json \
+  --kling-task-result path/to/kling-task-result.json \
+  --kling-download-report path/to/kling-download-report.json \
   --output path/to/release-gate-report.json
 ```
 
-A PASS is possible only when every required check passes. Technical QC findings produce REVIEW_REQUIRED until editorially dispositioned; they are not automatically defects. The gate does not replace automated semantic vision or full end-to-end production testing.
+A PASS is possible only when every required check passes. Technical QC findings produce REVIEW_REQUIRED until editorially dispositioned; they are not automatically defects. For non-Kling media, omit the three Kling flags; for Kling media, supply the acceptance bundle and original task/download evidence together. The gate binds provider identity, exact video bytes, container metadata, QC/frame-manifest hashes, and provider/download/FFprobe duration agreement. The gate does not replace automated semantic vision or full end-to-end production testing.
+
+## M07 governance bundle
+
+After the release gate, validate the test report, evidence bundle, release decision, and defect dispositions as one traceable graph. Supplying an evidence root re-hashes every referenced file:
+
+```bash
+python -m tools.m07_bundle_validator \
+  --test-report path/to/test-report.json \
+  --evidence-bundle path/to/evidence-bundle.json \
+  --release-decision path/to/release-decision.json \
+  --defect-record path/to/defect-record.json \
+  --evidence-root path/to/evidence-root
+```
+
+Repeat `--defect-record` for additional defects; omit it when there are none. The validator does not run tests or inspect media. See [M07 Governance Bundle Validation](docs/m07-governance.md) for the evidence graph, approval rules, and exit states.
 
 ## Testing
 
@@ -219,7 +238,7 @@ python -m unittest discover -s tests/integration -v
 python tests/stress/test_continuity_scale.py
 ```
 
-The latest verified CI run is [Run #247](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48459210817): **142 unit tests and 4 ffmpeg/ffprobe integration tests passed**. The integration tests generated a synthetic MP4 and verified aligned audio onset, missing-event detection, and hash-addressed frame extraction, hash-verified visual review, and black/freeze/silence technical QC, and an evidence-aggregated release gate that exercises both PASS and REVIEW_REQUIRED outcomes. The scale test validated 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 event-backed transitions in **1.036 seconds**.
+The latest verified CI run is [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196): **62 workflow/handoff tests, 559 unit/artifact tests, and 42 ffmpeg/ffprobe integration tests passed**, and the continuity scale stress test passed. Integration coverage includes M06 separate-audio synchronization and M07 release-gate plus governance-bundle end-to-end tests using synthetic media and provider evidence. The release-gate integration verifies actual FFmpeg/FFprobe measurements, frame-hash-bound human review, technical QC, Kling task/download identity, evidence hashes, duration/container checks, and the M07 governance validator's byte rehashing.
 
 The scale test uses synthetic structured data. It is not a live creative-module integration test or generated-media acceptance test.
 
