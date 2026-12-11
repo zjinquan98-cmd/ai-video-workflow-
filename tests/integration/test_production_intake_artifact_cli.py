@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,46 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                 (ROOT / relative_path).is_file(),
                 f"Declared CLI fixture is missing: {relative_path}",
             )
+
+    def test_cli_reports_invalid_json_and_schema_errors_without_tracebacks(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_root = Path(temporary_directory)
+            invalid_json = temporary_root / "invalid.json"
+            invalid_json.write_text("{not valid JSON", encoding="utf-8")
+            invalid_root = temporary_root / "invalid-root.json"
+            invalid_root.write_text("[]", encoding="utf-8")
+            missing_file = temporary_root / "missing.json"
+
+            cases = (
+                (invalid_json, 2, "ERROR:"),
+                (invalid_root, 1, "FAIL:"),
+                (missing_file, 2, "ERROR:"),
+            )
+            for input_path, expected_returncode, expected_output in cases:
+                with self.subTest(input=input_path.name):
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            "-m",
+                            "tools.validate_artifact",
+                            "--schema",
+                            "frame_sample_plan",
+                            "--input",
+                            str(input_path),
+                        ],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        result.returncode,
+                        expected_returncode,
+                        msg=f"stdout:\\n{result.stdout}\\nstderr:\\n{result.stderr}",
+                    )
+                    combined_output = result.stdout + result.stderr
+                    self.assertIn(expected_output, combined_output)
+                    self.assertNotIn("Traceback", combined_output)
 
     def test_real_intake_records_pass_official_validate_artifact_cli(self):
         for schema, relative_path in FIXTURES:
