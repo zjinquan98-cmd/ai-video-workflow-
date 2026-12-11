@@ -292,6 +292,38 @@ class M04BundleValidatorTests(unittest.TestCase):
                 self.package, self.timed, self.constraints, self.compatibility
             )
 
+    def test_compiler_preserves_explicitly_mapped_audio_events(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        self.timed["shots"][0]["audio_event_refs"] = ["audio-dialogue-1"]
+        audio_map = {
+            "audio-dialogue-1": {
+                "kind": "dialogue",
+                "timing": "2.0–3.5 秒",
+                "description": "A quiet spoken line, synchronized to the character's mouth movement.",
+                "speaker_id": "character-1",
+                "dialogue_text": "我回来了。",
+                "spatial_position": "画面左侧近景",
+                "mix_notes": "对白清晰，环境声压低。",
+            }
+        }
+        result = compile_m04_prompts(
+            self.package, self.timed, self.constraints, self.compatibility,
+            audio_event_map=audio_map,
+        )
+        prompt = result["shots"][0]["provider_prompt"]
+        self.assertIn("声音设计与同步", prompt)
+        self.assertIn("我回来了。", prompt)
+        self.assertIn("画面左侧近景", prompt)
+        self.assertIn("对白清晰", prompt)
+
+    def test_compiler_blocks_audio_event_reference_without_explicit_mapping(self):
+        self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
+        self.timed["shots"][0]["audio_event_refs"] = ["audio-event-missing"]
+        with self.assertRaisesRegex(ValueError, "no explicit audio_event_map"):
+            compile_m04_prompts(
+                self.package, self.timed, self.constraints, self.compatibility
+            )
+
     def test_compiler_blocks_unrecognized_provider_route(self):
         with self.assertRaisesRegex(ValueError, "no evidence-scoped prompt profile"):
             compile_m04_prompts(
