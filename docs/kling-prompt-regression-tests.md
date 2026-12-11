@@ -136,3 +136,19 @@ Use the exact model/interface shown in the live account. The capability matrix i
 **Failure conditions:** treating a soundtrack as a supported audio upload, mixing a music file into the voice-profile slot, or claiming a successful mix without output inspection.
 
 **Execution:** NOT RUN.
+
+## K10 — Voice-profile quota and shared reference budget
+
+**Intent:** Generate a multi-character dialogue scene using several distinct speaker identities plus image, video, and element references.
+
+**Expected adapter behavior**
+- Count voice profiles separately and reject more than 3 voice profiles on the documented Kling 4.0 route.
+- Enforce the 15-item combined reference-asset ceiling across images, videos, elements, and voice profiles.
+- Apply the shared video quota: reference videos, editing clips, and video elements must not exceed 5 total, with combined video duration no greater than 30 seconds.
+- Do not treat a video element as a free extra slot outside the video budget.
+- If limits are exceeded, ask for prioritization or split the work into separate tasks only when the creative intent remains valid.
+
+**Failure conditions:** more than 3 voice profiles, more than 15 combined references, or video assets counted in separate independent buckets when the route shares their quota.
+
+**Execution:** NOT RUN.
+
