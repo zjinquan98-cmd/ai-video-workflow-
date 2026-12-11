@@ -72,6 +72,32 @@ class M03BundleValidatorTests(unittest.TestCase):
     def test_valid_m03_bundle_passes(self):
         self.assertEqual(self.run_bundle(), [])
 
+    def test_shot_scenes_must_resolve_to_m01_scene_breakdown(self):
+        from test_m01_bundle_validator import M01BundleValidatorTests
+
+        story = M01BundleValidatorTests()
+        story.setUp()
+        story.scenes["project_id"] = "p"
+        story.scenes["scenes"][0]["scene_id"] = "different-scene"
+        errors = validate_m03_bundle(
+            self.shot_specs, self.camera_plan, self.lighting_plan, self.spatial_map,
+            self.sequence, scene_breakdown=story.scenes,
+        )
+        self.assertTrue(any("scenes absent from M01 scene breakdown" in error for error in errors))
+
+    def test_blocking_subjects_must_resolve_to_m02_character_bible(self):
+        from test_m02_bundle_validator import M02BundleValidatorTests
+
+        character = M02BundleValidatorTests()
+        character.setUp()
+        character.bible["project_id"] = "p"
+        character.bible["characters"][0]["character_id"] = "different-character"
+        errors = validate_m03_bundle(
+            self.shot_specs, self.camera_plan, self.lighting_plan, self.spatial_map,
+            self.sequence, character_bible=character.bible,
+        )
+        self.assertTrue(any("absent from M02 character bible" in error for error in errors))
+
     def test_camera_plan_order_must_match_shot_specs(self):
         self.camera_plan["shots"][0]["shot_id"] = "other-shot"
         self.assertTrue(any("camera_plan shot IDs and order" in error for error in self.run_bundle()))
