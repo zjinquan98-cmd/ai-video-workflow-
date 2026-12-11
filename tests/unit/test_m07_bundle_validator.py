@@ -102,11 +102,16 @@ class M07BundleValidatorTests(unittest.TestCase):
     def test_optional_evidence_root_rehashes_actual_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "logs").mkdir()
-            payload = b"real CI evidence"
-            (root / "logs" / "ci.txt").write_bytes(payload)
-            self.evidence_bundle["items"][0]["sha256"] = hashlib.sha256(payload).hexdigest()
-            self.assertFalse(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
+            for index, item in enumerate(self.evidence_bundle["items"]):
+                path = root / item["content_ref"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                payload = f"evidence-{index}".encode()
+                path.write_bytes(payload)
+                item["sha256"] = hashlib.sha256(payload).hexdigest()
+            self.release["candidate_asset_refs"][0]["sha256"] = next(
+                item["sha256"] for item in self.evidence_bundle["items"] if item["evidence_type"] == "video"
+            )
+            self.assertEqual(self.run_bundle(root), [])
             (root / "logs" / "ci.txt").write_bytes(b"tampered")
             self.assertTrue(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
 
