@@ -28,22 +28,27 @@ def assert_fixture_directory_inventory(test_case, fixture_directory, declared_pa
         fixture_directory.is_symlink(),
         "The production-intake fixture directory must not be a symlink.",
     )
-    actual_paths = set(fixture_directory.glob("*.json"))
-    for path in declared_paths | actual_paths:
+    actual_entries = set(fixture_directory.iterdir())
+    for path in declared_paths | actual_entries:
         test_case.assertFalse(
             path.is_symlink(),
             f"Production-intake fixture paths must not be symlinks: {path}",
         )
-    for path in actual_paths:
+    for path in actual_entries:
         test_case.assertTrue(
             path.is_file(),
-            f"Production-intake JSON entries must be regular files: {path}",
+            f"Production-intake fixture entries must be regular files: {path}",
+        )
+        test_case.assertEqual(
+            path.suffix,
+            ".json",
+            f"Production-intake fixture entries must be JSON files: {path}",
         )
     test_case.assertEqual(
-        actual_paths,
+        actual_entries,
         declared_paths,
-        "Every JSON record in the production-intake fixture directory "
-        "must be declared in FIXTURES, and every declared record must exist.",
+        "The production-intake fixture directory must contain exactly the "
+        "declared JSON files and no unlisted entries.",
     )
 
 
@@ -97,6 +102,19 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                     self, fixture_directory, set()
                 )
             directory_entry.rmdir()
+            nested_directory = fixture_directory / "nested"
+            nested_directory.mkdir()
+            (nested_directory / "hidden.json").write_text(
+                "{}", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                AssertionError, "must be regular files"
+            ):
+                assert_fixture_directory_inventory(
+                    self, fixture_directory, set()
+                )
+            (nested_directory / "hidden.json").unlink()
+            nested_directory.rmdir()
             missing = fixture_directory / "missing.json"
             with self.assertRaisesRegex(AssertionError, "Every JSON record"):
                 assert_fixture_directory_inventory(
