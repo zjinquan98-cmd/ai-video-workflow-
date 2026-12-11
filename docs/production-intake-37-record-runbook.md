@@ -35,7 +35,7 @@ The ten frame-plan/evidence pairs must reconcile all sample identities and order
 
 1. Preserve the received outer ZIPs unchanged. Record their exact filenames and byte counts.
 2. Inspect candidate outer ZIPs without extracting over existing repository content. Identify the inner archive and manifest.
-3. Verify the inner archive byte count and SHA-256 against the values above. Verify the manifest SHA-256 independently.
+3. Verify the inner archive byte count and SHA-256 against the values above. Verify the manifest SHA-256 independently. The importer also pins the expected Manifest SHA-256 in code and checks it before parsing JSON; do not remove or bypass this trust anchor.
 4. Confirm that the manifest declares exactly 37 records, the exact 10/10/8/9 schema distribution, and 37 ZIP entries.
 5. Run the repository importer from the repository root:
 
@@ -68,3 +68,8 @@ The ten frame-plan/evidence pairs must reconcile all sample identities and order
 ## Current status
 
 At the time this runbook was added, the external 37-record package had not been identified and imported in CI. Its 37 official CLI checks and real cross-record comparisons remain pending.
+
+
+## Pinned manifest trust anchor
+
+The importer constant `EXPECTED_MANIFEST_SHA256` is pinned to the expected handoff manifest digest `0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111`. `verify_package` hashes the manifest bytes and rejects a mismatch before JSON parsing. Synthetic unit tests pass an explicit test digest; the production CLI path uses the pinned default.
