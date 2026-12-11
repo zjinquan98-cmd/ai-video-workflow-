@@ -281,7 +281,7 @@ Every supplied M03 input artifact is checked against the catalog's producing mod
 
 ### M07 release input and candidate binding
 
-A production M07 envelope must include every catalog-required input artifact from M01–M06. Content verification reads and schema-validates those upstream payloads, rejects duplicate artifact types and incorrect producer-module declarations, and checks that the release decision's candidate asset ID, version, and SHA-256 match the actual bytes of the supplied M06 `edited_video` artifact. The M07 evidence bundle is then independently checked against its on-disk evidence bytes. An isolated evidence-only validator test may omit the `input_artifacts` key, but a schema-valid production envelope cannot omit or empty it.
+A production M07 envelope must include every catalog-required input artifact from M01–M06. Content verification reads and schema-validates those upstream payloads, rejects duplicate artifact types and incorrect producer-module declarations, and checks that the release decision's candidate asset type is `edited_video` and its asset ID, version, and SHA-256 match the actual bytes of the supplied M06 `edited_video` artifact. The M07 evidence bundle is then independently checked against its on-disk evidence bytes. An isolated evidence-only validator test may omit the `input_artifacts` key, but a schema-valid production envelope cannot omit or empty it.
 
 
 ### M05 audio bundle acceptance
