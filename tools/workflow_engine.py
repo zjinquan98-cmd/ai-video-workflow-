@@ -167,7 +167,7 @@ class WorkflowEngine:
         }
         artifact_records = list(envelope.get("artifacts", []))
         if envelope.get("module_id") in {"M02", "M03", "M04", "M05", "M06"}:
-            # M02/M04/M05/M06 acceptance is cross-module: include immutable upstream
+            # M02-M06 acceptance is cross-module: include immutable upstream
             # input references as well as this module's outputs.
             artifact_records = list(envelope.get("input_artifacts", [])) + artifact_records
         for artifact in artifact_records:
