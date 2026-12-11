@@ -60,6 +60,7 @@ SCHEMAS = {
     "kling_submission_gate": ROOT / "contracts/kling-submission-gate.schema.json",
     "kling_task_result": ROOT / "contracts/kling-task-result.schema.json",
     "kling_video_download": ROOT / "contracts/kling-video-download.schema.json",
+    "kling_video_acceptance_bundle": ROOT / "contracts/kling-video-acceptance-bundle.schema.json",
     "dialogue_track_plan": ROOT / "contracts/dialogue-track-plan.schema.json",
     "audio_mix_spec": ROOT / "contracts/audio-mix-spec.schema.json",
     "edit_decision_list": ROOT / "contracts/edit-decision-list.schema.json",

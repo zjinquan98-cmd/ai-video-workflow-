@@ -174,3 +174,21 @@ python -m tools.m04_result_download \
 ```
 
 The downloader rejects pending/failed tasks, non-HTTPS or non-public destinations, redirects, non-200 responses, non-MP4 content types, empty downloads, and files without a video stream. It refuses to overwrite an existing output. The resulting report binds the local file name, byte count, SHA-256, provider video ID, task ID, and FFprobe container/duration evidence. The file is then ready to be passed to `tools.media_qc_analyzer`, `tools.media_frame_sampler`, and the existing release gate. Download success is not technical QC or visual acceptance.
+
+
+## One-command post-download acceptance preparation
+
+After `m04_result_download` creates a real download report, prepare the technical-QC and visual-review evidence package:
+
+```bash
+python -m tools.m04_video_acceptance \
+  --task-result ./build/kling-task-result.json \
+  --download-report ./build/final-shot.download.json \
+  --video ./build/final-shot.mp4 \
+  --frame-plan ./build/frame-sample-plan.json \
+  --project-id "your-project-id" \
+  --video-asset-id "your-video-asset-id" \
+  --output-dir ./build/final-shot-acceptance
+```
+
+The runner verifies the exact Kling task/video output identity, local download path, file size, and SHA-256 before analyzing the bytes. It then creates an FFmpeg technical-QC report and a hash-addressed frame evidence manifest. Its acceptance bundle remains `AWAITING_VISUAL_REVIEW` when technical QC is clean, or `TECHNICAL_REVIEW_REQUIRED` when black/freeze/silence intervals need disposition. Visual review and the final release gate remain `NOT_RUN`; no reviewer judgment is fabricated and no release PASS is possible from this preparation step alone.
