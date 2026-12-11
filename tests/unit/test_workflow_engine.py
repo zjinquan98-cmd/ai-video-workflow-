@@ -426,26 +426,69 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["structure_only_artifact_ids"], [])
             self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
 
-    def test_content_verification_applies_registered_continuity_schema(self):
+    def test_content_verification_runs_m02_character_bundle_gate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = character_envelope(["character_continuity_sequence"])
-            payload = {
-                "project_id": "test-project",
-                "shot_order": ["shot-001"],
-                "states": [{"state_id": "state-001"}],
-                "events": [],
+            envelope = character_envelope()
+            payloads = {
+                "character_bible": {
+                    "project_id": "test-project", "bible_id": "bible-1", "version": "1.0.0",
+                    "characters": [{
+                        "character_id": "character-1", "canonical_name": "Mina", "role": "protagonist",
+                        "age_range": "adult",
+                        "physical_profile": {"height_build": "average", "face": "oval", "hair": "dark", "skin_tone": "warm", "posture": "upright"},
+                        "distinctive_features": ["eyebrow scar"],
+                        "voice_profile": {"pitch": "mid", "timbre": "warm", "accent": "Mandarin", "speech_rhythm": "measured", "vocal_mannerisms": []},
+                        "personality_traits": ["observant"], "behavioral_patterns": ["checks exits"],
+                        "relationships": [], "identity_anchors": ["eyebrow scar"], "evidence_ref": "character/mina.md"
+                    }]
+                },
+                "character_continuity_sheet": {
+                    "project_id": "test-project", "sheet_id": "sheet-1", "version": "1.0.0",
+                    "characters": [{
+                        "character_id": "character-1", "identity_ref": "character/mina.md",
+                        "canonical_appearance": "Dark hair and eyebrow scar.",
+                        "baseline_wardrobe": [{"garment_id": "coat-1", "description": "Navy coat", "color": "navy", "continuity_anchor": "Two buttons"}],
+                        "states": [{
+                            "state_id": "state-1", "sequence": 1, "scene_id": "scene-1", "shot_ids": ["shot-1"],
+                            "appearance_delta": "Baseline", "wardrobe_state": ["Navy coat"], "accessory_state": ["Brass key"],
+                            "physical_condition": "Uninjured", "action": "Standing by the door.", "evidence_ref": "states/1"
+                        }]
+                    }]
+                },
+                "prop_state_ledger": {
+                    "project_id": "test-project", "ledger_id": "props-1", "version": "1.0.0",
+                    "props": [{
+                        "prop_id": "key-1", "canonical_name": "Brass key", "description": "Worn brass key.",
+                        "initial_state": "On counter", "initial_location": "Kitchen counter",
+                        "custodian_character_ids": ["character-1"], "state_transitions": [],
+                        "continuity_anchors": ["Blue thread"], "evidence_ref": "props/key-1"
+                    }]
+                },
+                "voice_identity_spec": {
+                    "project_id": "test-project", "spec_id": "voice-1", "version": "1.0.0",
+                    "voices": [{
+                        "voice_id": "voice-1", "character_id": "character-1", "language": "zh-CN",
+                        "accent": "Mandarin", "perceived_age": "Adult", "pitch_range": "Mid",
+                        "timbre": "Warm", "resonance": "Balanced", "articulation": "Clear",
+                        "speech_rhythm": "Measured", "emotional_baseline": "Restrained",
+                        "pronunciation_rules": [], "consistency_anchors": ["Warm mid-register"],
+                        "avoidance_rules": [], "reference_basis": "Approved voice brief."
+                    }]
+                },
+                "character_continuity_sequence": {
+                    "project_id": "test-project", "shot_order": ["shot-1"],
+                    "states": [{"state_id": "state-1"}], "events": []
+                }
             }
-            (artifacts_dir / "character_continuity_sequence.json").write_text(
-                json.dumps(payload), encoding="utf-8"
-            )
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
-            self.assertEqual(
-                result["schema_validated_artifact_ids"], ["character-artifact-0"]
-            )
+            self.assertEqual(result["m02_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 5)
 
     def test_content_verification_uses_dedicated_m05_collection_schema(self):
         with tempfile.TemporaryDirectory() as directory:
