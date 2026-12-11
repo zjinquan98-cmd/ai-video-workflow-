@@ -99,6 +99,42 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.test_report["summary"] = {"total": 1, "PASS": 0, "FAIL": 0, "BLOCKED": 1, "NOT RUN": 0}
         self.assertTrue(any("every test in the supplied test report to PASS" in error for error in self.run_bundle()))
 
+    def test_test_report_rejects_executed_fail_without_timestamp_or_evidence(self):
+        from tools.validate_artifact import validate
+        test = self.test_report["tests"][0]
+        test["status"] = "FAIL"
+        test["actual_result"] = "Observed incorrect behavior."
+        test["evidence_refs"] = []
+        test.pop("executed_at")
+        self.test_report["summary"] = {
+            "total": 1, "PASS": 0, "FAIL": 1, "BLOCKED": 0, "NOT RUN": 0
+        }
+        errors = validate("test_report", self.test_report)
+        self.assertTrue(any("executed FAIL requires executed_at" in error for error in errors))
+        self.assertTrue(any("executed FAIL requires evidence_refs" in error for error in errors))
+
+    def test_verified_defect_requires_documented_resolution(self):
+        from tools.validate_artifact import validate
+        self.defect["status"] = "VERIFIED"
+        self.defect["retest"] = {"status": "PASS", "evidence_refs": ["logs/ci.txt"]}
+        errors = validate("defect_record", self.defect)
+        self.assertTrue(any("documented resolution" in error for error in errors))
+
+    def test_release_decision_rejects_duplicate_gate_and_defect_ids(self):
+        from copy import deepcopy
+        from tools.validate_artifact import validate
+        self.release["gate_checks"].append(deepcopy(self.release["gate_checks"][0]))
+        self.release["defect_dispositions"].append(deepcopy(self.release["defect_dispositions"][0]))
+        errors = validate("release_decision", self.release)
+        self.assertTrue(any("gate check IDs must be unique" in error for error in errors))
+        self.assertTrue(any("defect disposition IDs must be unique" in error for error in errors))
+
+    def test_release_decision_rejects_pass_gate_without_evidence(self):
+        from tools.validate_artifact import validate
+        self.release["gate_checks"][0]["evidence_refs"] = []
+        errors = validate("release_decision", self.release)
+        self.assertTrue(any("gate_checks[0] PASS requires evidence_refs" in error for error in errors))
+
     def test_optional_evidence_root_rehashes_actual_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
