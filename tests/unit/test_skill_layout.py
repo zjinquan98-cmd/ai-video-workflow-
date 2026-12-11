@@ -89,7 +89,10 @@ class SkillLayoutTests(unittest.TestCase):
         self.assertIn("Kling Prompt Regression Pack", source)
         for required in ("Omni Reference", "Keyframes", "Kling 4.0 Flash", "Coming soon", "NOT RUN"):
             self.assertIn(required, adapter)
-        for case in ("K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08"):
+        for case in (
+            "K01", "K02", "K03", "K04", "K05",
+            "K06", "K07", "K08", "K09", "K10",
+        ):
             self.assertIn(f"## {case}", regression)
         self.assertIn("All generation cases are **NOT RUN**", regression)
 
