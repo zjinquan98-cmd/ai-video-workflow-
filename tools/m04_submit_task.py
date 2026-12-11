@@ -103,17 +103,17 @@ def submit_kling_task(
     marker = attempt_marker.expanduser().resolve()
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker_payload = {
-            "manifest_sha256": _canonical_sha256(manifest),
-            "endpoint_url": endpoint,
-            "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
-            "warning": "One-shot submission attempt marker. Do not delete or retry until the prior attempt is reconciled with Kling."
-        }
-        try:
-            with marker.open("x", encoding="utf-8") as handle:
-                json.dump(marker_payload, handle, ensure_ascii=False, indent=2)
-                handle.write("\n")
-        except FileExistsError as exc:
-            raise KlingSubmissionError("a submission attempt marker already exists for this exact manifest; reconcile the prior attempt before any retry") from exc
+        "manifest_sha256": _canonical_sha256(manifest),
+        "endpoint_url": endpoint,
+        "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
+        "warning": "One-shot submission attempt marker. Do not delete or retry until the prior attempt is reconciled with Kling."
+    }
+    try:
+        with marker.open("x", encoding="utf-8") as handle:
+            json.dump(marker_payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except FileExistsError as exc:
+        raise KlingSubmissionError("a submission attempt marker already exists for this exact manifest; reconcile the prior attempt before any retry") from exc
 
     request = urllib.request.Request(
         endpoint,

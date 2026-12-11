@@ -133,8 +133,8 @@ class KlingSubmitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "attempt.json"
             with patch("tools.m04_submit_task.urllib.request.build_opener", return_value=opener):
-            report, raw = submit_kling_task(
-                manifest, "kling_task_manifest", gate, "secret",
+                report, raw = submit_kling_task(
+                    manifest, "kling_task_manifest", gate, "secret",
                     confirm_submit=True, acknowledge_billing=True, attempt_marker=marker
                 )
             self.assertTrue(marker.is_file())
