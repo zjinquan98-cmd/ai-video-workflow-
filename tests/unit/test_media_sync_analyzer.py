@@ -102,7 +102,7 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
                 "timeline": {
                     "video": {"time_base":"1/12800","stream_start_pts":0,"stream_start_time_seconds":0.0,"first_packet_pts":0,"first_packet_pts_seconds":0.0,"first_packet_dts":-1024,"first_packet_dts_seconds":-0.08,"first_packet_duration_ts":512,"first_packet_duration_seconds":0.04,"stream_duration_ts":25600,"stream_duration_seconds":2.0},
                     "audio": {"time_base":"1/48000","stream_start_pts":0,"stream_start_time_seconds":0.0,"first_packet_pts":0,"first_packet_pts_seconds":0.0,"first_packet_dts":-1024,"first_packet_dts_seconds":-0.021333333,"first_packet_duration_ts":1024,"first_packet_duration_seconds":0.021333333,"stream_duration_ts":96000,"stream_duration_seconds":2.0},
-                    "av_start_offset_seconds":0.0,"av_duration_delta_seconds":0.0
+                    "av_start_offset_seconds":0.0,"av_duration_delta_seconds":0.0,"audio_to_video_timeline_offset_seconds":0.0
                 }
             },
             "analysis_parameters": {
@@ -137,7 +137,7 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
                       "audio":{"codec":"aac","sample_rate_hz":48000,"channel_count":2,"time_base":"1/1"},
                       "timeline":{"video":{"time_base":"1/1","stream_start_pts":0,"stream_start_time_seconds":0.0,"first_packet_pts":0,"first_packet_pts_seconds":0.0,"first_packet_dts":0,"first_packet_dts_seconds":0.0,"first_packet_duration_ts":1,"first_packet_duration_seconds":1.0,"stream_duration_ts":2,"stream_duration_seconds":2.0},
                                  "audio":{"time_base":"1/1","stream_start_pts":0,"stream_start_time_seconds":0.0,"first_packet_pts":0,"first_packet_pts_seconds":0.0,"first_packet_dts":0,"first_packet_dts_seconds":0.0,"first_packet_duration_ts":1,"first_packet_duration_seconds":1.0,"stream_duration_ts":2,"stream_duration_seconds":2.0},
-                                 "av_start_offset_seconds":0.0,"av_duration_delta_seconds":0.0}},
+                                 "av_start_offset_seconds":0.0,"av_duration_delta_seconds":0.0,"audio_to_video_timeline_offset_seconds":0.0}},
             "analysis_parameters":{"extracted_sample_rate_hz":16000,"analysis_window_ms":10,
                                    "visual_timestamp_source":"reviewer_supplied_frame_review_markers","limitations":[]},
             "status":"PASS","event_count":2,"pass_count":2,"fail_count":0,
