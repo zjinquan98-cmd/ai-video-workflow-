@@ -6,9 +6,10 @@ import unittest
 import wave
 from array import array
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.media_sync_analyzer import (
-    MediaToolError, _fraction_seconds, _stream_timeline, detect_audio_onset, evaluate_marker, validate_markers,
+    MediaToolError, _fraction_seconds, _stream_timeline, analyze, detect_audio_onset, evaluate_marker, validate_markers,
 )
 from tools.validate_artifact import semantic_errors, validate
 
@@ -63,6 +64,21 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         self.assertTrue(result["detected"])
         self.assertAlmostEqual(result["audio_onset_seconds"], 1.12, delta=0.011)
 
+
+
+    def test_analyzer_fails_closed_when_stream_timeline_origin_is_unknown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            video = Path(directory) / "placeholder.mp4"
+            video.write_bytes(b"synthetic placeholder")
+            media = {
+                "timeline": {
+                    "video": {"stream_start_time_seconds": None},
+                    "audio": {"stream_start_time_seconds": 0.0},
+                }
+            }
+            with patch("tools.media_sync_analyzer.probe_media", return_value=media):
+                with self.assertRaisesRegex(MediaToolError, "cannot map extracted WAV samples"):
+                    analyze(video, {"project_id": "p", "video_asset_id": "v", "markers": [BASE_MARKER]})
 
     def test_audio_origin_before_video_is_mapped_back_to_video_clock(self):
         marker = dict(BASE_MARKER)
