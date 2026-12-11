@@ -289,7 +289,7 @@ def analyze(video_path: Path, marker_payload: dict[str, Any]) -> dict[str, Any]:
             "analysis_window_ms": WINDOW_MS,
             "visual_timestamp_source": "reviewer_supplied_frame_review_markers",
             "limitations": [
-                "Audio onset is detected by a configured RMS threshold; threshold choice affects onset time.",
+                "Audio onset is detected by a configured RMS threshold; threshold choice affects onset time, and unrelated sounds can trigger the same threshold.",
                 "Visual event timestamps are supplied by a reviewer and are not inferred from video frames.",
                 "This tool does not perform speech recognition, phoneme alignment, or automated lip-sync analysis.",
             ],
