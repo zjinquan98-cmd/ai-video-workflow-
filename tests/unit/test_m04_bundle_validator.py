@@ -482,6 +482,8 @@ class M04BundleValidatorTests(unittest.TestCase):
         )
         self.assertEqual(manifest["asset_evidence"][0]["sha256"], "a" * 64)
         self.assertEqual(manifest["asset_evidence"][0]["provider_accessibility_status"], "NOT_VERIFIED")
+        from tools.validate_artifact import validate
+        self.assertEqual(validate("kling_omni_manifest", manifest), [])
 
     def test_kling_omni_manifest_blocks_metadata_drift_from_preflight(self):
         self._set_compiler_route("Kling", "kling-4.0", "Kling 4.0")
