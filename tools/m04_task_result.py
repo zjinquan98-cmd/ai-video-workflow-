@@ -1,6 +1,9 @@
 """Parse a real Kling async task query response into a strict evidence report."""
 from __future__ import annotations
 
+import argparse
+import json
+from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlparse
 
@@ -24,7 +27,7 @@ def parse_task_query_response(response: Mapping[str, Any], *, expected_task_id: 
         raise TaskResultError(f"expected exactly one task matching {expected_task_id!r}; found {len(matches)}")
     task = matches[0]
     status = task.get("status")
-    if status not in {"submitted", "processing", "succeeded", "failed"}:
+    if not isinstance(status, str) or status not in {"submitted", "processing", "succeeded", "failed"}:
         raise TaskResultError(f"unknown Kling task status: {status!r}")
     message = task.get("message", "")
     if not isinstance(message, str):
@@ -79,3 +82,39 @@ def parse_task_query_response(response: Mapping[str, Any], *, expected_task_id: 
     if errors:
         raise TaskResultError("task result schema validation failed: " + "; ".join(errors))
     return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--response", required=True, type=Path, help="Saved raw JSON response from Kling GET /tasks")
+    parser.add_argument("--task-id", required=True, help="Exact provider data.id returned when the task was created")
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        response = json.loads(args.response.read_text(encoding="utf-8"))
+        if not isinstance(response, dict):
+            raise TaskResultError("Kling query response root must be an object")
+        report = parse_task_query_response(response, expected_task_id=args.task_id)
+        errors = validate("kling_task_result", report)
+        if errors:
+            raise TaskResultError("task result report validation failed: " + "; ".join(errors))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.output.with_name(args.output.name + ".tmp")
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary.replace(args.output)
+    except (OSError, json.JSONDecodeError, TaskResultError) as exc:
+        print(json.dumps({"status": "BLOCKED", "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2
+    print(json.dumps({
+        "status": report["generation_status"],
+        "task_id": report["task_id"],
+        "video_output_count": len(report["video_outputs"]),
+        "technical_qc": report["media_technical_qc_status"],
+        "visual_continuity_review": report["visual_continuity_review_status"],
+        "output": str(args.output),
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

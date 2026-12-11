@@ -141,3 +141,21 @@ The official Kling 4.0 task API is asynchronous. After a real create-task respon
 
 Official lifecycle reference: https://kling.ai/document-api/api/usage-guide/kling-4-0
 Official Omni response/query reference: https://kling.ai/document-api/api/video/4-0
+
+
+Save the raw task query response and parse it without another network request:
+
+```bash
+curl --silent --show-error --request GET \
+  "https://api-singapore.klingai.com/tasks?task_ids=${KLING_TASK_ID}" \
+  --header "Authorization: Bearer ${KLING_API_KEY}" \
+  --header "Content-Type: application/json" \
+  --output ./build/kling-task-query.json
+
+python -m tools.m04_task_result \
+  --response ./build/kling-task-query.json \
+  --task-id "${KLING_TASK_ID}" \
+  --output ./build/kling-task-result.json
+```
+
+Keep the raw response as immutable evidence. The parser matches the exact provider task ID and never creates or retries a task.
