@@ -39,7 +39,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 - Technical media QC: requires no unresolved black/freeze/silence findings. Any detected interval yields REVIEW_REQUIRED until reviewed and dispositioned outside this gate.
 - Optional Kling provider output acceptance: requires the acceptance bundle, original task result, and original download report together. It revalidates provider/output identity, exact video bytes and size, probed container identity, QC/frame-manifest hashes, and provider/download/FFprobe durations. A mismatch is FAIL; unresolved technical findings remain REVIEW_REQUIRED. Omit all three Kling flags for non-Kling media.
 
-Overall status precedence is FAIL, BLOCKED, NOT RUN, REVIEW_REQUIRED, then PASS. The gate writes a report even when a check does not pass, so unresolved work remains visible.
+Overall status precedence is FAIL, BLOCKED, NOT RUN, REVIEW_REQUIRED, then PASS. For non-Kling media, omit all three Kling flags; when a Kling bundle is supplied, the original task result and download report are mandatory inputs. The gate writes a report even when a check does not pass, so unresolved work remains visible.
 
 ## Acceptance boundary
 
