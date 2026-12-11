@@ -185,7 +185,7 @@ class M06BundleValidatorTests(unittest.TestCase):
 
     def test_edl_decisions_must_resolve_to_declared_source_assets(self):
         self.edl["decisions"][0]["source_asset_id"] = "missing-source"
-        self.assertTrue(any("references unknown EDL source asset" in error for error in self.run_bundle()))
+        self.assertTrue(any("references undeclared source_asset_id" in error for error in self.run_bundle()))
 
     def test_edl_clip_ranges_and_timeline_duration_must_be_valid(self):
         self.edl["decisions"][0]["source_in"] = 1
