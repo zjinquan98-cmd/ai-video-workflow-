@@ -71,32 +71,47 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 
 ## Registered schema-backed types
 
-- `shot_list` → `contracts/shot-spec.schema.json`
-- `camera_plan` → `contracts/shot-spec.schema.json`
-- `spatial_continuity_map` → `contracts/shot-spec.schema.json`
-- `character_continuity_sheet` → `contracts/character-continuity.schema.json`
-- `prop_state_ledger` → `contracts/character-continuity.schema.json`
-- `audio_cue_sheet` → `contracts/audio-cue.schema.json`
-- `sync_reference_set` → `contracts/audio-cue.schema.json`
-- `edit_timeline` → `contracts/edit-timeline.schema.json`
-- `character_continuity_sequence` → `contracts/continuity-sequence.schema.json`
-- `shot_spatial_sequence` → `contracts/shot-spatial-sequence.schema.json`
-- `cross_shot_continuity_sequence` → `contracts/continuity-sequence.schema.json`
-- `media_sync_report` → `contracts/media-sync-report.schema.json`
-- `media_frame_evidence` → `contracts/media-frame-evidence.schema.json`
-- `media_technical_qc_report` → `contracts/media-technical-qc-report.schema.json`
-- `visual_review_report` → `contracts/visual-review-report.schema.json`
-- `release_gate_report` → `contracts/release-gate-report.schema.json`
-- `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`
-- `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`
-- `edit_decision_list` → `contracts/edit-decision-list.schema.json`
-- `sync_report` → `contracts/edit-sync-report.schema.json`
-- `export_manifest` → `contracts/export-manifest.schema.json`
+The following mappings are read directly from the module catalog; the inventory is intentionally kept aligned with the validator registry.
 
-- `video_prompt_package` → `contracts/video-prompt-package.schema.json`
-- `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`
+- `audio_cue_sheet` → `contracts/audio-cue-sheet.schema.json`
+- `audio_mix_spec` → `contracts/audio-mix-spec.schema.json`
+- `camera_plan` → `contracts/camera-plan.schema.json`
+- `causal_chain` → `contracts/causal-chain.schema.json`
+- `character_bible` → `contracts/character-bible.schema.json`
+- `character_continuity_sequence` → `contracts/continuity-sequence.schema.json`
+- `character_continuity_sheet` → `contracts/character-continuity-sheet.schema.json`
+- `character_motivation_map` → `contracts/character-motivation-map.schema.json`
+- `cross_shot_continuity_sequence` → `contracts/continuity-sequence.schema.json`
+- `defect_record` → `contracts/defect-record.schema.json`
+- `dialogue_script` → `contracts/dialogue-script.schema.json`
+- `dialogue_track_plan` → `contracts/dialogue-track-plan.schema.json`
+- `edit_decision_list` → `contracts/edit-decision-list.schema.json`
+- `edit_timeline` → `contracts/edit-timeline.schema.json`
+- `evidence_bundle` → `contracts/evidence-bundle.schema.json`
+- `export_manifest` → `contracts/export-manifest.schema.json`
 - `generation_constraints` → `contracts/generation-constraints.schema.json`
+- `lighting_plan` → `contracts/lighting-plan.schema.json`
+- `media_frame_evidence` → `contracts/media-frame-evidence.schema.json`
+- `media_sync_report` → `contracts/media-sync-report.schema.json`
+- `media_technical_qc_report` → `contracts/media-technical-qc-report.schema.json`
 - `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`
+- `narrative_constraints` → `contracts/narrative-constraints.schema.json`
+- `narrative_outline` → `contracts/narrative-outline.schema.json`
+- `prop_state_ledger` → `contracts/prop-state-ledger.schema.json`
+- `release_decision` → `contracts/release-decision.schema.json`
+- `release_gate_report` → `contracts/release-gate-report.schema.json`
+- `scene_breakdown` → `contracts/scene-breakdown.schema.json`
+- `shot_list` → `contracts/shot-spec.schema.json`
+- `shot_spatial_sequence` → `contracts/shot-spatial-sequence.schema.json`
+- `spatial_continuity_map` → `contracts/spatial-continuity-map.schema.json`
+- `story_concept` → `contracts/story-concept.schema.json`
+- `sync_reference_set` → `contracts/sync-reference-set.schema.json`
+- `sync_report` → `contracts/edit-sync-report.schema.json`
+- `test_report` → `contracts/test-report.schema.json`
+- `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`
+- `video_prompt_package` → `contracts/video-prompt-package.schema.json`
+- `visual_review_report` → `contracts/visual-review-report.schema.json`
+- `voice_identity_spec` → `contracts/voice-identity-spec.schema.json`
 
 ## Next schema-engineering priorities
 
