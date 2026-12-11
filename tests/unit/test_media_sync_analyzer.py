@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.media_sync_analyzer import (
-    MediaToolError, _fraction_seconds, _stream_timeline, analyze, detect_audio_onset, evaluate_marker, validate_marker_cue_sheet, validate_markers,
+    MediaToolError, _fraction_seconds, _stream_timeline, analyze, detect_audio_onset, evaluate_marker, validate_marker_cue_sheet, validate_marker_sync_reference_set, validate_markers,
 )
 from tools.validate_artifact import semantic_errors, validate
 
@@ -271,6 +271,50 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         marker_payload["markers"][0]["expected_offset_seconds"] = 0.02
         with self.assertRaisesRegex(ValueError, "tolerance_ms"):
             validate_marker_cue_sheet(marker_payload, self._audio_cue_sheet())
+
+
+    def test_m05_sync_reference_set_handoff_maps_frame_offsets_and_visual_event_ids(self):
+        reference = {
+            "project_id": "p1", "scene_id": "sc01", "shot_id": "sh01",
+            "cue_id": "SFX-001", "cue_type": "sound_effect", "source_ref": "asset-sfx-01",
+            "timebase": {"unit": "frames", "frame_rate_fps": 25},
+            "start_time": 25, "end_time": 35, "visual_event_id": "VIS-001",
+            "synchronization": {
+                "offset_convention": "audio_event_time - visual_event_time",
+                "expected_relationship": "audio_leads", "expected_offset": -1,
+                "tolerance": 1, "measurement_unit": "frames"
+            }
+        }
+        marker = dict(BASE_MARKER, expected_offset_seconds=-0.04, tolerance_ms=40)
+        result = validate_marker_sync_reference_set(
+            {"project_id": "p1", "video_asset_id": "v1", "markers": [marker]},
+            {"project_id": "p1", "reference_set_id": "refs01", "version": "1.0.0", "references": [reference]},
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["reference_set_id"], "refs01")
+
+    def test_m05_sync_reference_set_handoff_rejects_cue_event_and_offset_drift(self):
+        reference = {
+            "project_id": "p1", "scene_id": "sc01", "shot_id": "sh01",
+            "cue_id": "SFX-001", "cue_type": "sound_effect", "source_ref": "asset-sfx-01",
+            "timebase": {"unit": "milliseconds"}, "start_time": 1000, "end_time": 1400,
+            "visual_event_id": "VIS-001",
+            "synchronization": {
+                "offset_convention": "audio_event_time - visual_event_time",
+                "expected_relationship": "audio_follows", "expected_offset": 20,
+                "tolerance": 40, "measurement_unit": "milliseconds"
+            }
+        }
+        refs = {"project_id": "p1", "reference_set_id": "refs01", "version": "1.0.0", "references": [reference]}
+        marker = dict(BASE_MARKER, expected_offset_seconds=0.02, tolerance_ms=40)
+        marker_payload = {"project_id": "p1", "video_asset_id": "v1", "markers": [marker]}
+        marker["event_id"] = "VIS-OTHER"
+        with self.assertRaisesRegex(ValueError, "visual_event_id"):
+            validate_marker_sync_reference_set(marker_payload, refs)
+        marker["event_id"] = "VIS-001"
+        marker["expected_offset_seconds"] = 0.03
+        with self.assertRaisesRegex(ValueError, "expected_offset_seconds"):
+            validate_marker_sync_reference_set(marker_payload, refs)
 
     def test_marker_ids_must_be_unique(self):
         payload = {"project_id": "p1", "video_asset_id": "v1",
