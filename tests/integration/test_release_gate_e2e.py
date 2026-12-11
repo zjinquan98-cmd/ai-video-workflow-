@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -199,6 +200,168 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         cli_report = json.loads(cli_output_path.read_text(encoding="utf-8"))
         self.assertEqual(cli_report["status"], "PASS")
         self.assertEqual(cli_report["pass_count"], 6)
+
+        from tools.m07_bundle_validator import validate_m07_bundle
+
+        evidence_root = self.root / "m07-evidence-root"
+        tested_commit = os.environ.get("GITHUB_SHA", "a" * 40)
+        evidence_items = []
+
+        def add_evidence(evidence_id, evidence_type, source_path, content_ref, media_type, source_asset_id=None):
+            destination = evidence_root / content_ref
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source_path, destination)
+            item = {
+                "evidence_id": evidence_id,
+                "evidence_type": evidence_type,
+                "content_ref": content_ref,
+                "media_type": media_type,
+                "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+                "description": f"Integration evidence: {evidence_id}.",
+                "source_commit": tested_commit,
+                "related_test_ids": ["release-gate-e2e"],
+            }
+            if source_asset_id:
+                item["source_asset_id"] = source_asset_id
+            evidence_items.append(item)
+            return content_ref
+
+        log_source = self.root / "synthetic-ci.log"
+        log_source.write_text("M07 end-to-end release gate integration passed.\\n", encoding="utf-8")
+        ci_ref = add_evidence("ci-log", "test_log", log_source, "logs/ci.txt", "text/plain")
+        release_ref = add_evidence(
+            "release-report", "measurement_report", cli_output_path,
+            "reports/release-gate-report.json", "application/json",
+        )
+        continuity_ref = add_evidence(
+            "continuity-sequence", "other", self.continuity_path,
+            "inputs/continuity-sequence.json", "application/json",
+        )
+        video_ref = add_evidence(
+            "video-asset", "video", self.video,
+            "exports/release-fixture.mp4", "video/mp4", "video-release-v1",
+        )
+        frame_ref = add_evidence(
+            "frame-manifest", "media_frame", self.manifest_path,
+            "frames/frame-evidence-manifest.json", "application/json", "video-release-v1",
+        )
+        review_input_ref = add_evidence(
+            "visual-review-input", "inspection_note", self.review_input_path,
+            "review/visual-review-input.json", "application/json",
+        )
+        review_report_ref = add_evidence(
+            "visual-review-report", "inspection_note", self.visual_report_path,
+            "review/visual-review-report.json", "application/json",
+        )
+        sync_ref = add_evidence(
+            "media-sync-report", "measurement_report", self.sync_path,
+            "reports/media-sync-report.json", "application/json", "video-release-v1",
+        )
+        qc_ref = add_evidence(
+            "technical-qc-report", "measurement_report", self.qc_path,
+            "reports/technical-qc-report.json", "application/json", "video-release-v1",
+        )
+        kling_bundle_ref = add_evidence(
+            "kling-acceptance", "inspection_note",
+            self.acceptance_dir / "acceptance-bundle.json",
+            "kling/acceptance-bundle.json", "application/json",
+        )
+        task_result_ref = add_evidence(
+            "kling-task-result", "inspection_note", self.task_result_path,
+            "kling/task-result.json", "application/json",
+        )
+        download_report_ref = add_evidence(
+            "kling-download-report", "inspection_note", self.download_report_path,
+            "kling/download-report.json", "application/json",
+        )
+
+        governance_test_report = {
+            "project_id": "continuity-demo", "report_id": "m07-tests-001",
+            "version": "1.0.0", "tested_commit": tested_commit,
+            "scope": "M07 release-gate and provider-evidence end-to-end acceptance.",
+            "environment": {
+                "platform": sys.platform, "python_version": sys.version.split()[0],
+                "tool_versions": {"ffmpeg": "CI-installed", "ffprobe": "CI-installed"},
+            },
+            "tests": [{
+                "test_id": "release-gate-e2e", "category": "end_to_end",
+                "objective": "Verify exact media, review, synchronization, QC and provider evidence binding.",
+                "method": "automated_test",
+                "expected_result": "All required release gates pass and all referenced evidence bytes rehash.",
+                "actual_result": "M07 release gate and provider acceptance passed on the synthetic FFmpeg fixture.",
+                "status": "PASS", "executed_at": "2026-12-11T00:00:00Z",
+                "evidence_refs": [ci_ref, release_ref], "defect_refs": [],
+            }],
+            "summary": {"total": 1, "PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0},
+        }
+        governance_evidence_bundle = {
+            "project_id": "continuity-demo", "bundle_id": "m07-evidence-001",
+            "version": "1.0.0", "tested_commit": tested_commit,
+            "created_at": "2026-12-11T00:00:00Z", "items": evidence_items,
+        }
+        governance_release_decision = {
+            "project_id": "continuity-demo", "release_id": "m07-release-001",
+            "version": "1.0.0",
+            "candidate_asset_refs": [{
+                "asset_id": "video-release-v1", "asset_type": "edited_video",
+                "version": "1.0.0",
+                "sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
+            }],
+            "evidence_bundle_ref": "m07-evidence-001",
+            "test_report_refs": ["m07-tests-001"],
+            "gate_checks": [
+                {"check_id": "source-media", "required": True, "status": "PASS",
+                 "summary": "Exact candidate video bytes are bound.", "evidence_refs": [video_ref, release_ref]},
+                {"check_id": "continuity", "required": True, "status": "PASS",
+                 "summary": "Structured continuity evidence is complete.", "evidence_refs": [continuity_ref]},
+                {"check_id": "visual-review", "required": True, "status": "PASS",
+                 "summary": "Human review covers all sampled frames.", "evidence_refs": [review_input_ref, review_report_ref, frame_ref]},
+                {"check_id": "audio-video-sync", "required": True, "status": "PASS",
+                 "summary": "Measured audio event is within tolerance.", "evidence_refs": [sync_ref]},
+                {"check_id": "technical-qc", "required": True, "status": "PASS",
+                 "summary": "Technical media QC passed.", "evidence_refs": [qc_ref]},
+                {"check_id": "provider-acceptance", "required": True, "status": "PASS",
+                 "summary": "Kling task, download, and acceptance evidence match.", "evidence_refs": [kling_bundle_ref, task_result_ref, download_report_ref]},
+            ],
+            "defect_dispositions": [], "decision": "APPROVE",
+            "decision_rationale": "All required evidence and release checks passed.",
+            "decided_by": "integration-test", "decided_at": "2026-12-11T00:00:00Z",
+        }
+        self.assertEqual(
+            validate_m07_bundle(
+                governance_test_report, governance_evidence_bundle,
+                governance_release_decision, [], evidence_root,
+            ), [],
+        )
+
+        governance_dir = self.root / "m07-governance"
+        governance_dir.mkdir()
+        governance_test_path = governance_dir / "test-report.json"
+        governance_evidence_path = governance_dir / "evidence-bundle.json"
+        governance_release_path = governance_dir / "release-decision.json"
+        governance_test_path.write_text(json.dumps(governance_test_report), encoding="utf-8")
+        governance_evidence_path.write_text(json.dumps(governance_evidence_bundle), encoding="utf-8")
+        governance_release_path.write_text(json.dumps(governance_release_decision), encoding="utf-8")
+        governance_cli = subprocess.run([
+            sys.executable, "-m", "tools.m07_bundle_validator",
+            "--test-report", str(governance_test_path),
+            "--evidence-bundle", str(governance_evidence_path),
+            "--release-decision", str(governance_release_path),
+            "--evidence-root", str(evidence_root),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(governance_cli.returncode, 0, governance_cli.stdout + governance_cli.stderr)
+        self.assertEqual(json.loads(governance_cli.stdout)["status"], "PASS")
+
+        (evidence_root / "logs" / "ci.txt").write_text("tampered\\n", encoding="utf-8")
+        tampered_governance_cli = subprocess.run([
+            sys.executable, "-m", "tools.m07_bundle_validator",
+            "--test-report", str(governance_test_path),
+            "--evidence-bundle", str(governance_evidence_path),
+            "--release-decision", str(governance_release_path),
+            "--evidence-root", str(evidence_root),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(tampered_governance_cli.returncode, 1, tampered_governance_cli.stdout + tampered_governance_cli.stderr)
+        self.assertEqual(json.loads(tampered_governance_cli.stdout)["status"], "FAIL")
 
         duration_task = json.loads(self.task_result_path.read_text(encoding="utf-8"))
         duration_task["video_outputs"][0]["duration_seconds"] = "7.0"
