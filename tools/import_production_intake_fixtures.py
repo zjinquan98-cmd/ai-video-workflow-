@@ -197,6 +197,12 @@ def verify_package(archive: Path, manifest_path: Path):
     records = records_metadata.get("files")
     if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
         raise ValueError("Manifest records.files must be an array of JSON objects")
+    archive_bytes = archive_metadata.get("bytes")
+    if isinstance(archive_bytes, bool) or not isinstance(archive_bytes, int) or archive_bytes < 1:
+        raise ValueError("Manifest archive.bytes must be a positive integer")
+    actual_bytes = archive.stat().st_size
+    if actual_bytes != archive_bytes:
+        raise ValueError(f"Archive byte count mismatch: {actual_bytes} != {archive_bytes}")
     actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
     expected_hash = archive_metadata.get("sha256")
     if actual_hash != expected_hash:
