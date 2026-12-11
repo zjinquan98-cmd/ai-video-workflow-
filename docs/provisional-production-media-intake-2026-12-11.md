@@ -294,7 +294,7 @@ The source video was rechecked at five confirmed shot boundaries. For each bound
 
 The dense contact sheets are retained as in008-dense-boundary-review-2026-12-12.zip outside the repository. ZIP SHA-256: 0af349de1d77382824ab085440bdca32d8f51585842cade03509b20b985e9db8. It contains five JPEG sheets (10/20/30/40/50 s), each showing ten 0.2-second-spaced samples. The source MP4 identity remains SHA-256 7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c.
 
-A separate audio-only threshold scan with silencedetect=noise=-50dB:d=0.25 found no silence interval meeting that threshold. Whole-file audio statistics reported peak -33.57 dB and RMS -43.51 dB for the filter's reported aggregate. This does not establish dialogue intelligibility, loudness compliance, audio-event synchronization or lip-sync; no speech recognition or phoneme-to-mouth alignment was run.
+A separate audio-only threshold scan with silencedetect=noise=-50dB:d=0.25 found no silence interval meeting that threshold. A whole-file FFmpeg astats pass (reset=0) reported overall sample peak -5.67 dBFS and RMS level -30.64 dBFS. These are sample-peak/RMS measurements, not true-peak or loudness-standard measurements. This does not establish dialogue intelligibility, loudness compliance, audio-event synchronization or lip-sync; no speech recognition or phoneme-to-mouth alignment was run.
 
 All findings above are AI-assisted triage and focused sampling only. The eight-category human visual-review worksheet remains unfilled. Status remains REVIEW_REQUIRED; no production or release gate is passed by this review.
 
