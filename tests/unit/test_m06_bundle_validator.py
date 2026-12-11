@@ -199,6 +199,12 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.assertTrue(any("cues absent from M05 synchronization references" in error for error in errors), errors)
         self.sync_report["results"].pop()
 
+        duplicate_result = dict(result, event_id="phase-1-duplicate")
+        self.sync_report["results"].append(duplicate_result)
+        errors = self.run_bundle(**kwargs)
+        self.assertTrue(any("duplicate sync report cue_id" in error for error in errors), errors)
+        self.sync_report["results"].pop()
+
     def test_m06_rejects_duplicate_m05_cue_and_sync_reference_ids(self):
         from test_m05_bundle_validator import M05BundleValidatorTests
 
