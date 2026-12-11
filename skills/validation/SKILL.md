@@ -457,3 +457,21 @@ python -m tools.m02_bundle_validator \
 ```
 
 The validator checks canonical character coverage, voice-to-character identity, character state shot references, prop custodians and transfer actors, and continuity event entity/shot references. It is a structured-data gate; generated character appearance and voice consistency still require actual image/video/audio review.
+
+
+## M01 story bundle acceptance
+
+Before handing M01 outputs to downstream modules, validate all seven story artifacts together:
+
+```bash
+python -m tools.m01_bundle_validator \
+  --story-concept path/to/story-concept.json \
+  --narrative-outline path/to/narrative-outline.json \
+  --scene-breakdown path/to/scene-breakdown.json \
+  --character-motivation-map path/to/character-motivation-map.json \
+  --dialogue-script path/to/dialogue-script.json \
+  --causal-chain path/to/causal-chain.json \
+  --narrative-constraints path/to/narrative-constraints.json
+```
+
+The gate checks dramatic-question consistency, scene/beat sequence, causal predecessor order, character references, dialogue scene/speaker/response links, and scoped constraint targets. It validates structural story coherence, not creative merit, emotional effectiveness, or originality; those require editorial review.
