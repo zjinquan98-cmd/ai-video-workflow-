@@ -29,7 +29,7 @@ class RenderPromptPackageTests(unittest.TestCase):
                 "canonical_prompt": "人物走进厨房。",
                 "prompt_character_count": 7,
                 "provider_prompt": "镜头保持稳定。人物走进厨房。",
-                "provider_prompt_character_count": 15,
+                "provider_prompt_character_count": 14,
                 "reference_asset_ids": ["image-1"],
             }],
         }
