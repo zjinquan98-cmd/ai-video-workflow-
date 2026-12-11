@@ -97,7 +97,8 @@
               "structured_continuity",
               "visual_review",
               "audio_video_sync",
-              "technical_media_qc"
+              "technical_media_qc",
+              "provider_output_acceptance"
             ]
           },
           "status": {
@@ -152,6 +153,10 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "technical_qc_report": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kling_acceptance_bundle": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         }

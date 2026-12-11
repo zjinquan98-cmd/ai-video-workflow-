@@ -126,6 +126,50 @@ def _check(check_id: str, status: str, details: str) -> dict[str, str]:
     return {"check_id": check_id, "status": status, "details": details}
 
 
+def evaluate_kling_acceptance_bundle(
+    bundle_path: Path,
+    video_path: Path,
+    project_id: str,
+    video_asset_id: str,
+    frame_manifest_path: Path,
+    technical_qc_path: Path,
+) -> tuple[str, str]:
+    """Verify optional Kling provider evidence against the exact release media."""
+    bundle = _read_json(bundle_path, "Kling acceptance bundle")
+    errors = validate_artifact("kling_video_acceptance_bundle", bundle)
+    if errors:
+        raise ReleaseGateError("Kling acceptance bundle contract invalid: " + "; ".join(errors))
+    actual_hash = sha256_file(video_path)
+    identity_ok = (
+        bundle.get("provider") == "Kling"
+        and bundle.get("project_id") == project_id
+        and bundle.get("video_asset_id") == video_asset_id
+        and bundle.get("video_file_name") == video_path.name
+        and bundle.get("video_sha256") == actual_hash
+        and bundle.get("video_size_bytes") == video_path.stat().st_size
+    )
+    evidence = bundle.get("evidence", {})
+    evidence_ok = (
+        evidence.get("technical_qc_report_sha256") == sha256_file(technical_qc_path)
+        and evidence.get("frame_manifest_sha256") == sha256_file(frame_manifest_path)
+    )
+    duration_states = (
+        bundle.get("provider_duration_match_status"),
+        bundle.get("download_report_duration_status"),
+        bundle.get("duration_match_status"),
+    )
+    duration_ok = all(value == "MATCH" for value in duration_states)
+    if not identity_ok:
+        return "FAIL", "Kling acceptance bundle does not identify the exact release video, project, asset, or bytes."
+    if not evidence_ok:
+        return "FAIL", "Kling acceptance bundle technical-QC or frame-manifest hashes do not match the release inputs."
+    if not duration_ok:
+        return "FAIL", "Kling provider, download receipt, and FFprobe duration evidence do not all match."
+    if bundle.get("technical_qc_status") != "PASS" or bundle.get("status") != "AWAITING_VISUAL_REVIEW":
+        return "REVIEW_REQUIRED", "Kling provider evidence is bound to this video, but its technical acceptance remains unresolved."
+    return "PASS", "Kling task/output identity, video bytes, QC/frame evidence hashes, and all duration measurements match."
+
+
 def build_release_report(
     video_path: Path,
     continuity_path: Path,
@@ -134,6 +178,7 @@ def build_release_report(
     visual_review_input_path: Path,
     sync_report_path: Path,
     technical_qc_path: Path,
+    kling_acceptance_bundle_path: Path | None = None,
 ) -> dict[str, Any]:
     paths = {
         "video": video_path,
@@ -254,6 +299,21 @@ def build_release_report(
             f"{technical_qc['finding_count']} black/freeze/silence intervals detected; review required for intentional intervals.",
         ),
     ]
+    evidence_hashes = {
+        "continuity_sequence": sha256_file(continuity_path),
+        "frame_manifest": sha256_file(frame_manifest_path),
+        "visual_review_input": sha256_file(visual_review_input_path),
+        "visual_review_report": sha256_file(visual_review_path),
+        "media_sync_report": sha256_file(sync_report_path),
+        "technical_qc_report": sha256_file(technical_qc_path),
+    }
+    if kling_acceptance_bundle_path is not None:
+        kling_status, kling_details = evaluate_kling_acceptance_bundle(
+            kling_acceptance_bundle_path, video_path, project_id, video_asset_id,
+            frame_manifest_path, technical_qc_path,
+        )
+        checks.append(_check("provider_output_acceptance", kling_status, kling_details))
+        evidence_hashes["kling_acceptance_bundle"] = sha256_file(kling_acceptance_bundle_path)
     statuses = [item["status"] for item in checks]
     return {
         "report_version": "1.0.0",
@@ -261,14 +321,7 @@ def build_release_report(
         "video_asset_id": video_asset_id,
         "video_file_name": video_path.name,
         "video_sha256": actual_video_hash,
-        "evidence_hashes": {
-            "continuity_sequence": sha256_file(continuity_path),
-            "frame_manifest": sha256_file(frame_manifest_path),
-            "visual_review_input": sha256_file(visual_review_input_path),
-            "visual_review_report": sha256_file(visual_review_path),
-            "media_sync_report": sha256_file(sync_report_path),
-            "technical_qc_report": sha256_file(technical_qc_path),
-        },
+        "evidence_hashes": evidence_hashes,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "status": aggregate_status(checks),
         "check_count": len(checks),
@@ -291,6 +344,7 @@ def main() -> int:
     parser.add_argument("--visual-review-input", required=True, type=Path)
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
+    parser.add_argument("--kling-acceptance-bundle", type=Path, help="Optional hash-bound Kling provider/task acceptance evidence")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -301,6 +355,8 @@ def main() -> int:
             args.visual_review_input.resolve(), args.media_sync_report.resolve(),
             args.technical_qc_report.resolve(),
         ]
+        if args.kling_acceptance_bundle is not None:
+            inputs.append(args.kling_acceptance_bundle.resolve())
         output = args.output.resolve()
         if output in inputs:
             raise ValueError("release report output must differ from all input files")
@@ -310,6 +366,7 @@ def main() -> int:
             args.video, args.continuity_sequence, args.frame_manifest,
             args.visual_review_report, args.visual_review_input,
             args.media_sync_report, args.technical_qc_report,
+            args.kling_acceptance_bundle,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:
