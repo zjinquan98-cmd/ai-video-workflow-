@@ -276,7 +276,9 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "evidence_type": "runtime_trace",
             "uri": "evidence/orphan.trace",
             "sha256": "e" * 64,
-            "captured_at": "2026-12-11T10:00:00Z"
+            "captured_at": "2026-12-11T10:00:00Z",
+            "event": "skill_invocation", "skill": "story",
+            "invocation_ref": "trace:orphan", "raw_output": "Orphan trace fixture."
         })
         self.assertTrue(any("unreferenced evidence_id 'trace:orphan'" in e
                             for e in validate("codex_runtime_acceptance", report)))
@@ -312,7 +314,10 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "evidence_type": "artifact",
                 "uri": "artifacts/audio-dialogue-track-plan.json",
                 "sha256": "d" * 64,
-                "captured_at": "2026-12-11T10:00:00Z"
+                "captured_at": "2026-12-11T10:00:00Z",
+                "producer_skill": "audio-engineering",
+                "producer_invocation_ref": "trace:audio-engineering",
+                "artifact_type": "dialogue_track_plan"
             },
             {
                 "evidence_id": "read:audio-engineering:video-prompt:dialogue_track_plan",
@@ -323,7 +328,8 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "consumer_invocation_ref": "trace:video-prompt",
                 "producer_invocation_ref": "trace:audio-engineering",
                 "artifact_ref": "artifact:audio-engineering:dialogue_track_plan",
-                "event": "artifact_read"
+                "event": "artifact_read",
+                "content_sha256": "d" * 64
             }
         ])
         report["handoffs"].append(conditional)
