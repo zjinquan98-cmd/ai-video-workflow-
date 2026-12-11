@@ -80,6 +80,7 @@ Maintain a universal creative specification first, then adapt its expression to 
 - Record the exact model and version when the user provides it.
 - Use current, verified capability information when model-specific behavior materially affects the prompt.
 - Do not invent parameter names, duration limits, reference-image behavior, audio support, camera controls, or guaranteed outcomes.
+- For Kling 4.0, keep voice-profile references separate from soundtrack assets: the documented route accepts voice profiles (up to three) but not uploaded background-music or sound-effect tracks. Describe generated sound in M04 prompt audio instructions; use M05 cue/mix artifacts and post-production when exact external tracks or stems are required.
 - If a capability is uncertain, label it as uncertain and provide a broadly compatible alternative.
 - Model adaptation may simplify or rephrase execution instructions, but may not silently change story events, character identity, dialogue, or continuity.
 - Keep model-specific notes separate from the copy-ready prompt when they are not meant to be pasted into the generator.
