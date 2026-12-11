@@ -394,7 +394,7 @@ class M04BundleValidatorTests(unittest.TestCase):
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
             route["interface"] = "developer_api"
         self.compatibility["requirements"].append({
-            "requirement_id": "omni", "capability": "omni_video",
+            "requirement_id": "omni", "capability": "reference_to_video",
             "status": "SUPPORTED", "criticality": "required",
             "evidence_status": "verified",
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
@@ -431,7 +431,7 @@ class M04BundleValidatorTests(unittest.TestCase):
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
             route["interface"] = "developer_api"
         self.compatibility["requirements"].append({
-            "requirement_id": "omni", "capability": "omni_video",
+            "requirement_id": "omni", "capability": "reference_to_video",
             "status": "SUPPORTED", "criticality": "required",
             "evidence_status": "verified",
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]
@@ -453,7 +453,7 @@ class M04BundleValidatorTests(unittest.TestCase):
         for route in (self.package["target"], self.constraints["target_route"], self.compatibility["target_route"]):
             route["interface"] = "developer_api"
         self.compatibility["requirements"].append({
-            "requirement_id": "omni", "capability": "omni_video",
+            "requirement_id": "omni", "capability": "reference_to_video",
             "status": "SUPPORTED", "criticality": "required",
             "evidence_status": "verified",
             "evidence_refs": ["https://kling.ai/document-api/api/video/4-0"]

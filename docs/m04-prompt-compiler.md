@@ -90,7 +90,7 @@ Official task references: https://kling.ai/document-api/api/video/4-0/text-to-vi
 
 ## Kling 4.0 Omni manifest (draft only)
 
-`tools.m04_omni_manifest.build_kling_omni_manifest` creates a reviewable `/omni-video/kling-4.0` payload draft. It requires a verified `omni_video` capability and an explicit mapping from each internal asset reference to a provider reference ID, input type, role, purpose, and already-hosted URL or provider Element/voice ID. The builder adds each `@provider_id` role instruction to the prompt and rejects duplicate IDs, missing roles, unsupported types, missing media metadata, and documented per-type/count/duration limits.
+`tools.m04_omni_manifest.build_kling_omni_manifest` creates a reviewable `/omni-video/kling-4.0` payload draft. It requires a verified `reference_to_video` capability and an explicit mapping from each internal asset reference to a provider reference ID, input type, role, purpose, and already-hosted URL or provider Element/voice ID. The builder adds each `@provider_id` role instruction to the prompt and rejects duplicate IDs, missing roles, unsupported types, missing media metadata, and documented per-type/count/duration limits.
 
 The manifest does not upload media or verify caller-supplied metadata against remote bytes. URLs and Element/voice IDs must already be provider-accessible. Image/video metadata must be independently measured before it is supplied. The result remains `NOT_SUBMITTED`, `asset_upload_status=NOT_RUN`, and `media_acceptance_status=NOT_RUN`. Background music and sound effects are not uploadable Omni audio inputs; only voice profiles are accepted as audio-related reference assets.
 

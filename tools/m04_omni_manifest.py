@@ -47,9 +47,9 @@ def build_kling_omni_manifest(
     shots = [s for s in compiled_package.get("shots", []) if s.get("shot_id") == shot_id]
     if len(shots) != 1 or not isinstance(shots[0].get("provider_prompt"), str) or not shots[0]["provider_prompt"].strip():
         raise ValueError("shot_id must identify exactly one shot with a non-empty provider_prompt")
-    capability = next((r for r in compatibility_report.get("requirements", []) if r.get("capability") == "omni_video"), None)
+    capability = next((r for r in compatibility_report.get("requirements", []) if r.get("capability") == "reference_to_video"), None)
     if not capability or capability.get("status") != "SUPPORTED" or capability.get("evidence_status") != "verified":
-        raise ValueError("omni_video must be verified SUPPORTED in the compatibility report")
+        raise ValueError("reference_to_video must be verified SUPPORTED in the compatibility report")
     if not isinstance(settings, Mapping):
         raise ValueError("settings must be explicit")
     duration, resolution = settings.get("duration"), settings.get("resolution")
@@ -205,7 +205,7 @@ def build_kling_omni_manifest(
         "model": "Kling 4.0",
         "interface": "developer_api",
         "shot_id": shot_id,
-        "generation_mode": "omni_video",
+        "generation_mode": "reference_to_video",
         "method": "POST",
         "endpoint_url": API_BASE + "/omni-video/kling-4.0",
         "request_body": {"contents": contents, "settings": provider_settings},
