@@ -724,60 +724,23 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = producer_envelope()
+            from test_m01_bundle_validator import M01BundleValidatorTests
+            fixture = M01BundleValidatorTests()
+            fixture.setUp()
+            artifact_types = [
+                "story_concept", "narrative_outline", "scene_breakdown",
+                "character_motivation_map", "dialogue_script", "causal_chain", "narrative_constraints",
+            ]
+            envelope = producer_envelope(artifact_types=artifact_types)
+            envelope["project_id"] = "p"
             payloads = {
-                "character_motivation_map": {
-                    "project_id": "test-project", "map_id": "map-1",
-                    "characters": [{
-                        "character_id": "character-1", "dramatic_role": "protagonist",
-                        "external_objective": "Protect the family",
-                        "internal_need": "Learn to trust others",
-                        "conscious_motivation": "Keep a sibling safe", "fear": "Failure",
-                        "beliefs": ["Preparation matters"], "stakes": ["Family safety"],
-                        "constraints": ["The exit is blocked"],
-                        "knowledge_state": [{"fact": "The storm is near", "source_ref": "scene-1", "known_from_sequence": 1}],
-                        "decision_logic": [{
-                            "trigger": "The exit is blocked", "perceived_options": ["Wait", "Find another exit"],
-                            "chosen_action": "Find another exit", "rationale": "Waiting is unsafe",
-                            "expected_consequence": "Reach a safer room",
-                        }],
-                        "conflicts": [{
-                            "conflict_type": "internal", "opposing_force": "Fear",
-                            "description": "The character must act despite fear",
-                        }],
-                        "arc_start_state": "Acts alone", "arc_target_state": "Accepts help",
-                        "evidence_ref": "story/motivations.md",
-                    }],
-                },
-                "scene_breakdown": {
-                    "project_id": "test-project", "breakdown_id": "breakdown-1",
-                    "scenes": [{
-                        "scene_id": "scene-1", "sequence": 1, "location": "Kitchen",
-                        "time_context": "Night", "character_ids": ["character-1"],
-                        "objectives": ["Prepare for the storm"], "conflict": "The power fails",
-                        "key_actions": ["The character reaches for a flashlight"],
-                        "emotional_progression": "Calm turns to concern",
-                        "beginning_state": "The room is lit", "ending_state": "The room is dark",
-                        "causal_predecessor_scene_ids": [], "narrative_function": "inciting_incident",
-                        "evidence_ref": "story/scenes.md#scene-1",
-                    }],
-                },
-                "narrative_constraints": {
-                    "project_id": "test-project", "register_id": "constraints-1",
-                    "global_constraints": {
-                        "point_of_view": "Third-person limited", "tone": ["grounded"],
-                        "continuity_policy": "Track states across shots",
-                        "physical_realism_policy": "Actions obey ordinary physical laws"
-                    },
-                    "constraints": [{
-                        "constraint_id": "constraint-1", "category": "spatial_continuity",
-                        "scope": "sequence", "rule": "Keep the kitchen layout fixed",
-                        "severity": "critical", "rationale": "Prevent geography drift",
-                        "enforcement_method": "Use a fixed spatial reference map",
-                        "validation_method": "Compare every shot against the spatial map",
-                        "applies_to_ids": ["scene-1"], "evidence_ref": "story/constraints.md#1"
-                    }],
-                },
+                "story_concept": fixture.story,
+                "narrative_outline": fixture.outline,
+                "scene_breakdown": fixture.scenes,
+                "character_motivation_map": fixture.motivation,
+                "dialogue_script": fixture.dialogue,
+                "causal_chain": fixture.causal,
+                "narrative_constraints": fixture.constraints,
             }
             for artifact in envelope["artifacts"]:
                 (root / artifact["content_ref"]).write_text(
@@ -803,8 +766,9 @@ class WorkflowEngineTests(unittest.TestCase):
             )
             self.assertEqual(
                 result["content_validation"]["M01"]["schema_validated_artifact_ids"],
-                ["artifact-0", "artifact-1", "artifact-2"],
+                [f"artifact-{index}" for index in range(7)],
             )
+            self.assertEqual(result["content_validation"]["M01"]["m01_bundle_status"], "PASS")
 
     def test_module_readiness_requires_all_character_and_cinematography_inputs(self):
         with self.assertRaisesRegex(WorkflowError, "missing producer envelope.*M03"):
