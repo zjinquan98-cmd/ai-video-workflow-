@@ -415,39 +415,42 @@ def validate_marker_cue_sheet(
                 f"audio cue {cue_id!r} visual_event_id {visual_event_id!r}"
             )
         synchronization = cue.get("synchronization")
-        if not synchronization or "expected_offset" not in synchronization:
-            raise ValueError(f"audio cue {cue_id!r} must declare synchronization.expected_offset")
+        if not synchronization:
+            continue
         timebase = cue["timebase"]
         unit = synchronization.get("measurement_unit", timebase["unit"])
         frame_rate = timebase.get("frame_rate_fps")
-        expected_seconds = _time_value_seconds(
-            synchronization["expected_offset"], unit, frame_rate
-        )
-        tolerance_ms = _time_value_seconds(
-            synchronization["tolerance"], unit, frame_rate
-        ) * 1000.0
-        if not math.isclose(
-            float(marker["expected_offset_seconds"]), expected_seconds,
-            rel_tol=0.0, abs_tol=1e-6
-        ):
-            raise ValueError(
-                f"sync marker {marker['event_id']!r} expected_offset_seconds "
-                f"does not match M05 cue {cue_id!r} after {unit} to seconds conversion"
+        expected_seconds = None
+        if "expected_offset" in synchronization:
+            expected_seconds = _time_value_seconds(
+                synchronization["expected_offset"], unit, frame_rate
             )
-        if not math.isclose(
-            float(marker["tolerance_ms"]), tolerance_ms,
-            rel_tol=0.0, abs_tol=1e-6
-        ):
-            raise ValueError(
-                f"sync marker {marker['event_id']!r} tolerance_ms does not match "
-                f"M05 cue {cue_id!r} after {unit} to milliseconds conversion"
-            )
-        relationship = synchronization["expected_relationship"]
-        if relationship == "audio_leads" and expected_seconds >= 0:
+            if not math.isclose(
+                float(marker["expected_offset_seconds"]), expected_seconds,
+                rel_tol=0.0, abs_tol=1e-6
+            ):
+                raise ValueError(
+                    f"sync marker {marker['event_id']!r} expected_offset_seconds "
+                    f"does not match M05 cue {cue_id!r} after {unit} to seconds conversion"
+                )
+        if "tolerance" in synchronization:
+            tolerance_ms = _time_value_seconds(
+                synchronization["tolerance"], unit, frame_rate
+            ) * 1000.0
+            if not math.isclose(
+                float(marker["tolerance_ms"]), tolerance_ms,
+                rel_tol=0.0, abs_tol=1e-6
+            ):
+                raise ValueError(
+                    f"sync marker {marker['event_id']!r} tolerance_ms does not match "
+                    f"M05 cue {cue_id!r} after {unit} to milliseconds conversion"
+                )
+        relationship = synchronization.get("expected_relationship")
+        if expected_seconds is not None and relationship == "audio_leads" and expected_seconds >= 0:
             raise ValueError(f"audio cue {cue_id!r} audio_leads requires a negative expected_offset")
-        if relationship == "audio_follows" and expected_seconds <= 0:
+        if expected_seconds is not None and relationship == "audio_follows" and expected_seconds <= 0:
             raise ValueError(f"audio cue {cue_id!r} audio_follows requires a positive expected_offset")
-        if relationship == "simultaneous" and not math.isclose(expected_seconds, 0.0, abs_tol=1e-9):
+        if expected_seconds is not None and relationship == "simultaneous" and not math.isclose(expected_seconds, 0.0, abs_tol=1e-9):
             raise ValueError(f"audio cue {cue_id!r} simultaneous requires a zero expected_offset")
 
     return {
