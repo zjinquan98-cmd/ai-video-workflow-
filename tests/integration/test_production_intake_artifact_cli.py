@@ -55,6 +55,7 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                 (invalid_json, 2, "ERROR:"),
                 (invalid_root, 1, "FAIL:"),
                 (missing_file, 2, "ERROR:"),
+                (temporary_root, 2, "ERROR:"),  # Directory passed as an input file.
             )
             for input_path, expected_returncode, expected_output in cases:
                 with self.subTest(input=input_path.name):
