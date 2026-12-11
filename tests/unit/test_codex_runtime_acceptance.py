@@ -151,6 +151,21 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         self.assertTrue(any("discovery evidence discovered_skills must match" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
+    def test_handoff_trace_file_payload_must_be_object(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = b"[]"
+            (root / "handoff.json").write_bytes(raw)
+            record = {"evidence_type": "handoff_trace", "uri": "handoff.json",
+                      "sha256": hashlib.sha256(raw).hexdigest()}
+            self.assertTrue(any("payload must be a JSON object" in e
+                                for e in verify_evidence_files({"evidence_records": [record]}, root)))
+
     def test_handoff_trace_file_payload_is_checked_against_declared_event(self):
         import hashlib
         import json
