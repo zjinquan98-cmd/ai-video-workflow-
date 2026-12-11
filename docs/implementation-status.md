@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351)  
-**Verified commit:** `85a8652ae5b32c1c4471fd7054ced7f4aa54259f`
+**Latest verified CI run:** [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395)  
+**Verified commit:** `ebe892ed610a02d7f1337d066ad3b610c5b534b2`
 
 ## Implemented
 
@@ -57,15 +57,15 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351) |
-| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | Run #1455 |
-| Continuity engine, merger, and routing tests | PASS | Run #1455 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1455 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351) |
-| Complete unit/artifact suite | PASS — 389 tests | [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351) |
-| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1455 |
-| Continuity scale test | PASS — synthetic structured-data scale test | Run #1455 |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395) |
+| Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | Run #1456 |
+| Continuity engine, merger, and routing tests | PASS | Run #1456 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1456 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395) |
+| Complete unit/artifact suite | PASS — 389 tests | [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395) |
+| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1456 |
+| Continuity scale test | PASS — synthetic structured-data scale test | Run #1456 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. INT-001–INT-007 use schema-valid fixture payloads written to disk and exercise real router/validator code, but do not execute the AI creative skills. The continuity scale test uses synthetic structured JSON.
 
