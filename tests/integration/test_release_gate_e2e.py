@@ -225,7 +225,6 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
                 "description": f"Integration evidence: {evidence_id}.",
                 "source_commit": tested_commit,
-                "related_test_ids": ["release-gate-e2e"],
             }
             if source_asset_id:
                 item["source_asset_id"] = source_asset_id
