@@ -460,12 +460,12 @@ class WorkflowEngineTests(unittest.TestCase):
             engine = self._engine_with_artifact_root(root)
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
-            envelope = module_envelope("M04", ["video_prompt_package"])
+            envelope = module_envelope("M05", ["dialogue_track_plan"])
             envelope["artifacts"][0]["media_type"] = "text/markdown"
-            envelope["artifacts"][0]["content_ref"] = "artifacts/prompt.md"
-            (artifacts_dir / "prompt.md").write_text("# Prompt\nA continuous shot.", encoding="utf-8")
+            envelope["artifacts"][0]["content_ref"] = "artifacts/audio-plan.md"
+            (artifacts_dir / "audio-plan.md").write_text("# Audio Plan\nA continuous ambience cue.", encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
-            self.assertEqual(result["text_content_only_artifact_ids"], ["m04-artifact-0"])
+            self.assertEqual(result["text_content_only_artifact_ids"], ["m05-artifact-0"])
             self.assertEqual(result["binary_integrity_only_artifact_ids"], [])
 
     def test_content_verification_treats_binary_media_as_integrity_only(self):
