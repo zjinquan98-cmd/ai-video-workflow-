@@ -356,3 +356,15 @@ The 20 samples show the same train-approach scene and are also near-identical to
 All three are AI-assisted fixed-interval visual triage, not full-frame human review. Sampling can miss brief defects between frames. No speech transcription, lip-sync, physical realism, or creative approval was performed. Keep IN-003, IN-009 and IN-010 as separate hash-addressed intake records until provenance is established. Their formal status remains `REVIEW_REQUIRED`, not production-approved.
 
 Contact sheets are retained outside the repository in `continuity-review-IN003-IN009-IN010-2026-12-12.zip` (SHA-256 `57576b952fd2f99a3eb2eef934a1a47025988e87a4cc46488d4ca9a058fd5c35`).
+
+
+## Official artifact CLI spot-check — IN-001 (2026-12-12)
+
+A repository integration test now invokes the actual CLI entry point, `python -m tools.validate_artifact`, in the GitHub Actions checkout rather than substituting an independent schema implementation. Two IN-001 intake-derived records were committed as small hash-bound fixtures:
+
+- `tests/fixtures/production-intake/in-001-kling-asset-preflight.json` — schema `kling_asset_preflight`.
+- `tests/fixtures/production-intake/in-001-media-technical-qc-report.json` — schema `media_technical_qc_report`.
+
+The test is `tests/integration/test_production_intake_artifact_cli.py`. It executes the official CLI as a subprocess for each fixture and asserts exit code 0 plus the CLI's PASS output. Both checks passed in GitHub Actions Run #1802 (run ID `48823118164`), commit `f9ace1221415083599f01ef5c2a0a58ed22c88e1`. That run completed successfully with 62 workflow/handoff tests, 577 unit/artifact tests, 51 integration tests (including this new CLI invocation), and the 200-shot/20-character/12,000-prop-snapshot stress test (0 errors).
+
+**Scope boundary:** this is a real official-CLI execution against two IN-001 records, not yet a batch CLI validation of every JSON file in the 10-asset intake package. Frame manifests, sample plans, the remaining seven canonical preflight records, and the remaining QC reports have not yet been run through this new test. The CLI validates JSON contract and semantic rules; it does not verify the referenced video bytes, image files, provider upload, visual continuity, or A/V synchronization.
