@@ -329,6 +329,68 @@ class M06BundleValidatorTests(unittest.TestCase):
             self.run_bundle(**kwargs),
         )
 
+
+    def test_generated_media_sync_report_passes_full_m06_bundle_handoff(self):
+        from test_m05_bundle_validator import M05BundleValidatorTests
+        from tools.media_sync_analyzer import build_edit_sync_report
+        from tools.validate_artifact import validate
+
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        source_audio = {
+            "project_id": "p", "asset_id": "source-audio-1",
+            "version": "1.0.0", "sha256": "d" * 64,
+            "content_ref": "audio/source.wav",
+        }
+        source_ref = {
+            "asset_id": "source-audio-1", "asset_type": "audio_asset",
+            "version": "1.0.0", "sha256": "d" * 64,
+        }
+        self.edl["source_asset_refs"].append(source_ref)
+        self.export_manifest["source_asset_refs"].append(dict(source_ref))
+        audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        self.add_m05_audio_timeline_clip()
+        self.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = ["phase-1"]
+
+        marker_payload = {
+            "project_id": "p", "video_asset_id": "video-1",
+            "markers": [{
+                "event_id": "phase-1", "cue_id": "cue-1",
+                "visual_event_time_seconds": 1.0, "expected_offset_seconds": 0.0,
+                "tolerance_ms": 50, "review_note": "Frame-reviewed door close.",
+            }],
+        }
+        reference_payload = {
+            "project_id": "p", "reference_set_id": "sync-set-1",
+            "version": "1.0.0", "references": audio.sync_references,
+        }
+        media_report = {
+            "project_id": "p", "video_asset_id": "video-1",
+            "video_sha256": "b" * 64, "audio_asset_id": "audio-1",
+            "audio_sha256": "c" * 64,
+            "measured_at_utc": "2026-12-11T00:00:00+00:00",
+            "analysis_parameters": {"limitations": ["Synthetic unit-test measurement only."]},
+            "results": [{
+                "event_id": "phase-1", "cue_id": "cue-1", "status": "PASS",
+                "measured_offset_seconds": 0.02,
+                "detection": {"detected": True, "audio_onset_seconds": 1.02},
+            }],
+        }
+        self.sync_report = build_edit_sync_report(
+            media_report, marker_payload, reference_payload,
+            "media-sync.json", "markers.json", "sync-references.json",
+        )
+        self.assertEqual(validate("sync_report", self.sync_report), [])
+        self.assertEqual(self.run_bundle(
+            audio_cue_sheet={
+                "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": audio.audio_cues,
+            },
+            sync_reference_set=reference_payload,
+            audio_mix_spec=audio.mix_spec,
+            source_audio_asset=source_audio,
+        ), [])
+
     def test_m06_rejects_duplicate_m05_cue_and_sync_reference_ids(self):
         from test_m05_bundle_validator import M05BundleValidatorTests
 
