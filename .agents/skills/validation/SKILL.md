@@ -365,3 +365,21 @@ Before issuing a release decision, verify that:
 7. Every mandatory gate passes and no unresolved CRITICAL/HIGH defect remains before APPROVE.
 
 JSON Schema and semantic validation check the governance records. They do not execute tests, inspect video/audio, validate a hash against unavailable bytes, or authorize a release on behalf of the responsible owner. Those actions must be performed and evidenced separately.
+
+
+## Cross-artifact M07 governance validation
+
+After creating the test report, defect records, evidence bundle, and release decision, run the cross-artifact validator:
+
+```bash
+python -m tools.m07_bundle_validator \
+  --test-report path/to/test-report.json \
+  --evidence-bundle path/to/evidence-bundle.json \
+  --release-decision path/to/release-decision.json \
+  --defect-record path/to/defect-record-1.json \
+  --evidence-root path/to/evidence-root
+```
+
+Repeat `--defect-record` for each defect in the release disposition. The validator checks shared project identity, tested commit lineage, report/bundle references, test/defect/evidence links, defect status-to-release disposition consistency, candidate media hashes represented in the bundle, and the rule that APPROVE requires every supplied test to PASS. When `--evidence-root` is supplied, it resolves each content reference safely and re-hashes the actual bytes against the recorded SHA-256.
+
+A PASS from this validator establishes cross-artifact traceability and (when enabled) file-hash integrity only. It does not rerun tests, re-inspect media, perform new synchronization measurements, or replace the media-specific `tools.release_gate`. The responsible release owner still reviews the evidence and owns the final approval.
