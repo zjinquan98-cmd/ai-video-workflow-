@@ -13,7 +13,7 @@ SKILLS = [
 def valid_report():
     invocations = [
         {"skill": skill, "status": "PASS", "invocation_ref": f"trace:{skill}",
-         "artifact_refs": [f"artifact:{skill}"], "timestamp": "2026-12-11T10:00:00Z"}
+         "artifact_refs": [f"artifact:{skill}"], "consumed_artifact_refs": [], "timestamp": "2026-12-11T10:00:00Z"}
         for skill in SKILLS
     ]
     return {
@@ -40,7 +40,8 @@ def valid_report():
         "handoffs": [
             {"producer_skill": producer, "consumer_skill": consumer,
              "artifact_ref": f"artifact:{producer}",
-             "consumer_invocation_ref": f"trace:{consumer}", "status": "PASS"}
+             "consumer_invocation_ref": f"trace:{consumer}", "status": "PASS",
+             "artifacts": [{"artifact_type": kind, "artifact_ref": f"artifact:{producer}"} for kind in {"story|character":["character_motivation_map","scene_breakdown","narrative_constraints"],"story|cinematography":["narrative_outline","scene_breakdown","narrative_constraints"],"character|video-prompt":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|video-prompt":["shot_list","camera_plan","lighting_plan","spatial_continuity_map","shot_spatial_sequence"],"story|audio-engineering":["dialogue_script","narrative_constraints"],"character|audio-engineering":["voice_identity_spec"],"video-prompt|audio-engineering":["timed_shot_instruction","generation_constraints","model_compatibility_report"],"audio-engineering|video-prompt":["dialogue_track_plan","audio_cue_sheet"],"video-prompt|editing":["video_prompt_package","timed_shot_instruction","generation_constraints","cross_shot_continuity_sequence"],"audio-engineering|editing":["dialogue_track_plan","audio_cue_sheet","audio_asset","sync_reference_set","audio_mix_spec"],"editing|validation":["edit_decision_list","edit_timeline","edited_video","sync_report","export_manifest"],"story|validation":["narrative_outline","scene_breakdown","causal_chain"],"character|validation":["character_bible","character_continuity_sheet","prop_state_ledger","character_continuity_sequence"],"cinematography|validation":["shot_list","camera_plan","spatial_continuity_map","shot_spatial_sequence"],"video-prompt|validation":["video_prompt_package","timed_shot_instruction","generation_constraints","model_compatibility_report","cross_shot_continuity_sequence"],"audio-engineering|validation":["dialogue_track_plan","audio_cue_sheet","sync_reference_set","audio_mix_spec"]}[f"{producer}|{consumer}"]]}
             for producer, consumer in [["story","character"],["story","cinematography"],["character","video-prompt"],["cinematography","video-prompt"],["story","audio-engineering"],["character","audio-engineering"],["video-prompt","audio-engineering"],["video-prompt","editing"],["audio-engineering","editing"],["editing","validation"],["story","validation"],["character","validation"],["cinematography","validation"],["video-prompt","validation"],["audio-engineering","validation"]]
         ],
         "overall_status": "PASS",
@@ -147,6 +148,22 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report.pop("condition_decisions")
         self.assertTrue(any("requires an explicit native_audio_generation decision" in e
                             for e in validate("codex_runtime_acceptance", report)))
+
+    def test_handoff_must_cover_each_required_artifact_type(self):
+        report = valid_report()
+        report["handoffs"][0]["artifacts"].pop()
+        self.assertTrue(any("must exactly cover required types" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_consumer_must_record_each_artifact_read(self):
+        report = valid_report()
+        report["handoffs"][0]["artifacts"][0]["artifact_ref"] = "artifact:story"
+        report["skill_invocations"][1]["consumed_artifact_refs"] = []
+        self.assertTrue(any("did not record reading artifact" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_producer_must_declare_each_handoff_artifact(self):
+        report = valid_report()
+        report["handoffs"][0]["artifacts"][0]["artifact_ref"] = "artifact:character"
+        self.assertTrue(any("not declared by producer" in e for e in validate("codex_runtime_acceptance", report)))
 
     def test_overall_pass_requires_every_unconditional_catalog_handoff(self):
         report = valid_report()

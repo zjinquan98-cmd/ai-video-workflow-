@@ -142,7 +142,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for decision in condition_decisions:
             referenced_evidence_ids.add(decision.get("decision_ref"))
         for handoff in data.get("handoffs", []):
-            referenced_evidence_ids.add(handoff.get("artifact_ref"))
+            for item in handoff.get("artifacts", []):
+                referenced_evidence_ids.add(item.get("artifact_ref"))
             referenced_evidence_ids.add(handoff.get("consumer_invocation_ref"))
         referenced_evidence_ids.discard(None)
         for evidence_id in evidence_by_id:
@@ -185,6 +186,36 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"handoff {producer!r} -> {consumer!r} is not a catalog edge")
         if len(actual_edges) != len(actual_edge_set):
             errors.append("handoffs contains duplicate producer_skill/consumer_skill edge")
+        invocation_by_skill = {item.get("skill"): item for item in data.get("skill_invocations", [])}
+        for handoff in data.get("handoffs", []):
+            producer = handoff.get("producer_skill")
+            consumer = handoff.get("consumer_skill")
+            edge = next((item for item in catalog["handoffs"]
+                         if module_to_skill[item["from"]] == producer
+                         and module_to_skill[item["to"]] == consumer), None)
+            if not edge:
+                continue
+            declared = set(edge.get("required_artifact_types", []))
+            items = handoff.get("artifacts", [])
+            types = [item.get("artifact_type") for item in items]
+            if len(types) != len(set(types)):
+                errors.append(f"handoff {producer!r} -> {consumer!r} contains duplicate artifact_type")
+            if set(types) != declared:
+                errors.append(
+                    f"handoff {producer!r} -> {consumer!r} artifacts must exactly cover required types; "
+                    f"missing={sorted(declared - set(types))}, extra={sorted(set(types) - declared)}"
+                )
+            producer_invocation = invocation_by_skill.get(producer, {})
+            consumer_invocation = invocation_by_skill.get(consumer, {})
+            producer_refs = set(producer_invocation.get("artifact_refs", []))
+            consumer_refs = set(consumer_invocation.get("consumed_artifact_refs", []))
+            for item in items:
+                artifact_ref = item.get("artifact_ref")
+                if artifact_ref not in producer_refs:
+                    errors.append(f"handoff artifact {artifact_ref!r} is not declared by producer {producer!r}")
+                require_evidence(artifact_ref, "artifact", f"handoff {producer}->{consumer} artifact_ref")
+                if artifact_ref not in consumer_refs:
+                    errors.append(f"consumer {consumer!r} did not record reading artifact {artifact_ref!r}")
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")

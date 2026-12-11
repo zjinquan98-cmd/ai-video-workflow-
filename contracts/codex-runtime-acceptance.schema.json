@@ -151,6 +151,13 @@
           },
           "notes": {
             "type": "string"
+          },
+          "consumed_artifact_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -165,7 +172,8 @@
           "consumer_skill",
           "artifact_ref",
           "consumer_invocation_ref",
-          "status"
+          "status",
+          "artifacts"
         ],
         "properties": {
           "producer_skill": {
@@ -205,6 +213,28 @@
               "BLOCKED",
               "NOT RUN"
             ]
+          },
+          "artifacts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "artifact_type",
+                "artifact_ref"
+              ],
+              "properties": {
+                "artifact_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "artifact_ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }
@@ -299,4 +329,4 @@
       }
     }
   }
-}
+}\n
