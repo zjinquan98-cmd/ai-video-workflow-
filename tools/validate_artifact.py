@@ -385,10 +385,11 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             if not isinstance(shot, dict):
                 continue
             prompt = shot.get("canonical_prompt", "")
+            provider_prompt = shot.get("provider_prompt", prompt)
             if shot.get("prompt_character_count") is not None and shot["prompt_character_count"] != len(prompt):
                 errors.append(f"shots[{index}].prompt_character_count must equal the canonical_prompt character count")
-            if shot.get("provider_prompt_character_count") is not None and shot["provider_prompt_character_count"] < 1:
-                errors.append(f"shots[{index}].provider_prompt_character_count must be positive")
+            if shot.get("provider_prompt_character_count") is not None and shot["provider_prompt_character_count"] != len(provider_prompt):
+                errors.append(f"shots[{index}].provider_prompt_character_count must equal the exact provider prompt character count")
 
     elif schema_name == "timed_shot_instruction":
         shots = data.get("shots", [])
