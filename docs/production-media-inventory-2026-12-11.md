@@ -11,8 +11,8 @@ SHA-256 values were computed from the exact materialized file bytes. Media prope
 | Intake ID | Library filename(s) | Duration | Video | Audio | SHA-256 |
 |---|---|---:|---|---|---|
 | IN-001 | `11796.mp4` | 10.080 s | H.264, 834×1112, 24 fps | AAC, 44.1 kHz, stereo | `3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194` |
-| IN-002 | `12449.mp4`, `12449(1).mp4`, `12449_2.mp4` | 5.000 s | H.264, 1280×720, 24 fps | AAC, 24 kHz, mono | `20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65` |
-| IN-003 | `12450.mp4`, `12450(1).mp4`, `12450(2).mp4`, `12450_2.mp4` | 10.000 s | H.264, 1280×720, 24 fps | AAC, 24 kHz, mono | `6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a` |
+| IN-002 | `12449.mp4`, `12449(1).mp4` | 5.000 s | H.264, 1280×720, 24 fps | AAC, 24 kHz, mono | `20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65` |
+| IN-003 | `12450.mp4`, `12450(1).mp4`, `12450(2).mp4` | 10.000 s | H.264, 1280×720, 24 fps | AAC, 24 kHz, mono | `6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a` |
 | IN-004 | `12473.mp4` | 15.000 s | HEVC, 1280×720, 30 fps | AAC, 44.1 kHz, stereo | `71840eb77c0a13661005ab99589def7528b1a82c15c5a0454e76bf272b8eadff` |
 | IN-005 | `12529.mp4` | 5.062 s | H.264, 1080×1916, 24 fps | AAC, 44.1 kHz, stereo | `84b6e9646a2368c60de9eebbb012078cbb6ccf1a6b9cfe998a9e27d29e14b48a` |
 | IN-006 | `12551.mp4` | 15.042 s | H.264, 1280×720, 24 fps | AAC, 44.1 kHz, stereo | `f2c411d2404da7fecaa5a171a73059caf809ffa081c63415f302a83de9ea6338` |
@@ -41,9 +41,9 @@ All ten FFmpeg invocations exited successfully. No black or silence intervals we
 
 ## Duplicate upload reconciliation
 
-- The three Library entries for IN-002 have identical byte length and SHA-256.
-- The four Library entries for IN-003 have identical byte length and SHA-256.
-- The two materialized copies of IN-006 have identical byte length and SHA-256.
+- The two Library entries for IN-002 have identical byte length and SHA-256.
+- The three Library entries for IN-003 have identical byte length and SHA-256.
+- IN-006 has one Library entry; its two materialized working copies have identical byte length and SHA-256.
 - Duplicate uploads are not separate candidate assets.
 
 ## Acceptance status
