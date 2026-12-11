@@ -61,7 +61,7 @@ These intervals may be intentional for a lighting/blockout visualization; a revi
 
 ## What this does and does not establish
 
-The nine A/V technical scans report no black/freeze/silence intervals at the stated thresholds. This does **not** establish creative continuity, dialogue intelligibility, lip-sync, true-peak/loudness-standard compliance, or release readiness. In particular, the known train reset in IN-004 and moving-bus/open-door concern in IN-006 remain visual/story issues despite clean technical QC.
+The nine A/V technical scans report no black/freeze/silence intervals at the stated thresholds. This does **not** establish creative continuity, dialogue intelligibility, lip-sync, true-peak/loudness-standard compliance, or release readiness. In particular, IN-004 shows a train pass followed by an empty-track interval and a similar train re-entering from the far side; this is a continuity concern only if the intended edit is one uninterrupted pass, and requires the intended shot/edit structure before defect classification. A second contact-sheet review of IN-006 shows the bus arriving, stopping with its doors open, then departing; the earlier moving-bus/open-door concern is not substantiated by the sampled frames and is downgraded to a frame-accurate review item rather than a confirmed defect.
 
 ## Next required gates
 
