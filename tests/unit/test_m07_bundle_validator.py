@@ -113,6 +113,18 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.test_report["summary"] = {"total": 1, "PASS": 0, "FAIL": 0, "BLOCKED": 1, "NOT RUN": 0}
         self.assertTrue(any("every test in the supplied test report to PASS" in error for error in self.run_bundle()))
 
+    def test_approval_rejects_required_gate_not_pass(self):
+        self.release["gate_checks"][0]["status"] = "REVIEW_REQUIRED"
+        self.assertTrue(any(
+            "APPROVE requires every required release gate check to PASS: contracts" in error
+            for error in self.run_bundle()
+        ))
+
+    def test_approval_allows_non_required_gate_review(self):
+        self.release["gate_checks"][0]["required"] = False
+        self.release["gate_checks"][0]["status"] = "REVIEW_REQUIRED"
+        self.assertEqual(self.run_bundle(), [])
+
     def test_test_report_rejects_executed_fail_without_timestamp_or_evidence(self):
         from tools.validate_artifact import validate
         test = self.test_report["tests"][0]
