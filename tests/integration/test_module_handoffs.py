@@ -609,6 +609,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "expected_relationship": "simultaneous", "expected_offset": 0,
                 "tolerance": 0.05, "measurement_unit": "seconds",
             })
+            edit.edit_timeline["tracks"][0]["clips"][0]["sync_event_refs"] = ["phase-1"]
             edit.export_manifest["actual_output"].update({
                 "sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"
             })
