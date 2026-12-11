@@ -77,8 +77,22 @@ def validate_m07_bundle(
                 errors.append(f"{owner} references evidence {ref!r} absent from the supplied evidence bundle")
 
     test_ids = {item["test_id"] for item in test_report["tests"]}
+    code_execution_types = {"test_log", "workflow_run", "schema_validation"}
     for test in test_report["tests"]:
         require_evidence(test["evidence_refs"], f"test {test['test_id']}")
+        if test["status"] in {"PASS", "FAIL"} and test["method"] in {
+            "automated_test", "cli_tool", "static_analysis"
+        }:
+            referenced_items = [
+                item for item in evidence_bundle["items"]
+                if item["evidence_id"] in test["evidence_refs"]
+                or item["content_ref"] in test["evidence_refs"]
+            ]
+            if not any(item["evidence_type"] in code_execution_types for item in referenced_items):
+                errors.append(
+                    f"test {test['test_id']} method {test['method']} requires at least one "
+                    "test_log, workflow_run, or schema_validation evidence item"
+                )
         unknown_defects = set(test["defect_refs"]) - set(defect_by_id)
         if unknown_defects:
             errors.append(f"test {test['test_id']} references unknown defects: {', '.join(sorted(unknown_defects))}")
