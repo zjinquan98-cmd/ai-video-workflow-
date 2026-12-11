@@ -32,7 +32,7 @@ class KlingResultDownloadTests(unittest.TestCase):
             def fake_run(command, **kwargs):
                 if command[0] == "curl":
                     Path(command[command.index("--output") + 1]).write_bytes(content)
-                    Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\\r\\ncontent-type: video/mp4\\r\\n\\r\\n")
+                    Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\r\ncontent-type: video/mp4\r\n\r\n")
                     return subprocess.CompletedProcess(command, 0, "200", "")
                 return subprocess.CompletedProcess(command, 0, json.dumps({
                     "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720}],
@@ -70,7 +70,7 @@ class KlingResultDownloadTests(unittest.TestCase):
             def fake_run(command, **kwargs):
                 if command[0] == "curl":
                     Path(command[command.index("--output") + 1]).write_bytes(b"video")
-                    Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\\r\\ncontent-type: text/html\\r\\n\\r\\n")
+                    Path(command[command.index("--dump-header") + 1]).write_text("HTTP/2 200\r\ncontent-type: text/html\r\n\r\n")
                     return subprocess.CompletedProcess(command, 0, "200", "")
                 raise AssertionError("ffprobe must not run for non-video content")
             with patch("tools.m04_result_download._public_ip", return_value="93.184.216.34"), patch("tools.m04_result_download.subprocess.run", side_effect=fake_run):
