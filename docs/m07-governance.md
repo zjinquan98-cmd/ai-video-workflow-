@@ -33,7 +33,7 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - Test and gate evidence references resolve to the supplied evidence bundle. PASS/FAIL tests run by automated tests, CLI tools, or static analysis must reference at least one `test_log`, `workflow_run`, or `schema_validation` evidence item; code-execution evidence must identify the tested commit.
 - Test defect references, defect retest test IDs, and evidence related-test/defect references resolve to supplied records.
 - Code-execution evidence source commits match the tested commit.
-- Candidate edited-video/audio assets have matching content-addressed evidence.
+- Candidate assets are limited to the supported `edited_video`, `audio_mix`, and `audio_asset` types; each must have matching content-addressed evidence.
 - Every supplied defect has exactly one disposition. VERIFIED defects must be RESOLVED; ACCEPTED_RISK defects must retain their approval reference; an unverified defect cannot be silently marked RESOLVED.
 - APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. Non-required checks may remain REVIEW_REQUIRED or NOT RUN without blocking approval. Accepted risk requires a matching approval record.
 
