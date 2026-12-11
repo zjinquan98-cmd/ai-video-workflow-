@@ -226,16 +226,6 @@ Validate against `contracts/edit-sync-report.schema.json`.
 - A BLOCKED or NOT RUN event must not invent a measured offset. Missing audio, missing visual review, or unavailable measurement tooling remains BLOCKED/NOT RUN.
 - Overall PASS requires every listed synchronization result to PASS. Do not average away an individual critical sync failure.
 
-### D. `clip_prefix_similarity_report`
-
-Validate against `contracts/clip-prefix-similarity-report.schema.json`.
-
-- Compare the aligned opening portions of two candidate clips before concatenating alternate generations or variants of the same shot.
-- Run `python -m tools.clip_prefix_similarity --clip-a ... --clip-b ... --output ...` when two clips may share a repeated opening.
-- A `REVIEW_REQUIRED` result means the clips have a highly similar prefix and must be visually reviewed before both are placed in the edit.
-- The analyzer compares frames at matching timestamps after normalization; it does not detect arbitrary time-offset overlaps, semantic duplicates, or all repeated scenes.
-- Never auto-delete or auto-trim a clip based only on similarity. Record the human edit decision in the EDL. See `docs/clip-prefix-similarity.md`.
-
 ### C. `export_manifest`
 
 Validate against `contracts/export-manifest.schema.json`.
@@ -245,6 +235,16 @@ Validate against `contracts/export-manifest.schema.json`.
 - Actual container, codecs, frame rate, audio sample rate, channel layout, and dimensions must match the requested profile. Record any intentional deviation as a new approved profile/revision rather than silently accepting it.
 - Verify file hash and technical metadata from the actual exported file (for example, with ffprobe); do not copy requested values into actual-output fields.
 - A BLOCKED or NOT RUN export must not contain fabricated actual output metadata.
+
+### D. `clip_prefix_similarity_report`
+
+Validate against `contracts/clip-prefix-similarity-report.schema.json`.
+
+- Compare the aligned opening portions of two candidate clips before concatenating alternate generations or variants of the same shot.
+- Run `python -m tools.clip_prefix_similarity --clip-a ... --clip-b ... --output ...` when two clips may share a repeated opening.
+- A `REVIEW_REQUIRED` result means the clips have a highly similar prefix and must be visually reviewed before both are placed in the edit.
+- The analyzer compares frames at matching timestamps after normalization; it does not detect arbitrary time-offset overlaps, semantic duplicates, or all repeated scenes.
+- Never auto-delete or auto-trim a clip based only on similarity. Record the human edit decision in the EDL. See `docs/clip-prefix-similarity.md`.
 
 ### Cross-artifact M06 acceptance
 

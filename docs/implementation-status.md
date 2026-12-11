@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439)  
-**Verified commit:** `ceb1e2deb35b4ccebe94fb54ac3615767d9b8151`
+**Latest verified CI run:** [Run #1431](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723693820)  
+**Verified commit:** `8f05042a19919ec57cf1ee071adf014455129436`
 
 ## Implemented
 
@@ -30,6 +30,11 @@
 - `tools/release_gate.py` aggregates structured continuity, visual review, measured A/V onset, technical QC, and source-media identity. It produces PASS only when every required check passes and returns REVIEW_REQUIRED for unresolved technical QC intervals. It requires matching source-video SHA-256 across frame, sync, and QC evidence, and verifies the visual review references the exact frame manifest. It also independently reruns the visual-review validator against the original reviewer-authored input, re-hashes the extracted frames, and reconciles reviewer identity, input hash, frame-manifest hash, sample counts, all eight category totals, overall status, and failed-assessment details with the submitted report.
 - M07 catalog outputs include `media_frame_evidence`, `visual_review_report`, `media_sync_report`, `media_technical_qc_report`, and `release_gate_report`.
 
+### M06 edit diagnostics
+- Optional `tools/clip_prefix_similarity.py` compares aligned opening frames from two candidate clips, hashes both inputs, and emits a schema-validated `clip_prefix_similarity_report`.
+- High-similarity aligned prefixes return REVIEW_REQUIRED so M06 can inspect possible repeated openings before assembling variants.
+- This is deliberately advisory: it does not detect arbitrary time-offset overlaps, semantic duplicates, or audio-only duplication, and it never auto-deletes or trims clips.
+
 ### Model-specific prompt adaptation
 - Seedance model adapter and prompt regression pack separate universal creative intent from model-specific task modes.
 - Kling 4.0 / Kling 4.0 Flash adapter and eight-case prompt regression pack document official route capabilities, Omni Reference vs Keyframes, reference budgets, Flash constraints, and the current video-extension release boundary.
@@ -52,15 +57,15 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
-| Module catalog, schemas, typed handoffs, and skill prerequisite declarations | PASS | Run #1428 |
-| Continuity engine, merger, and routing tests | PASS | Run #1428 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1428 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
-| Complete unit/artifact suite | PASS — 367 tests | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
-| Integration suite | PASS — 27 tests, including FFmpeg/FFprobe media-tool tests and INT-001–INT-007 | [Run #1428](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723223439) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, release gate PASS and REVIEW_REQUIRED paths | Run #1428 |
-| Continuity scale test | PASS — synthetic structured-data scale test | Run #1428 |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1431](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723693820) |
+| Module catalog, schemas, typed handoffs, and skill prerequisite declarations | PASS | Run #1431 |
+| Continuity engine, merger, and routing tests | PASS | Run #1431 |
+| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1431 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1431](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723693820) |
+| Complete unit/artifact suite | PASS — 369 tests | [Run #1431](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723693820) |
+| Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1431](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48723693820) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1431 |
+| Continuity scale test | PASS — synthetic structured-data scale test | Run #1431 |
 
 **Important test boundary:** the media integration suite generates a synthetic MP4 and runs real ffprobe/ffmpeg against it. It verifies the tooling pipeline, not a user-produced video. INT-001–INT-007 use schema-valid fixture payloads written to disk and exercise real router/validator code, but do not execute the AI creative skills. The continuity scale test uses synthetic structured JSON.
 
@@ -71,6 +76,7 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 | A/V synchronization | Actual audio onset measured against reviewer-authored visual timestamps using configurable RMS threshold | Automatic visual event detection, dialogue recognition, phoneme alignment, lip-sync measurement, long-form drift analysis |
 | Visual continuity review | Real frames extracted and SHA-256 bound to human review records; release gate checks completeness and provenance | Automated vision-based semantic review; reviewer judgment is not machine-verified |
 | Technical media QC | Actual black/freeze/silence interval detection and sample-level volume metrics | True-peak, integrated loudness compliance, codec artifact/perceptual quality checks |
+| Clip-prefix similarity | Aligned opening-frame SSIM comparison with SHA-256-bound inputs and REVIEW_REQUIRED advisory | Arbitrary offset overlap, later repeated segments, semantic and audio-only duplicate detection |
 | Release aggregation | Evidence identity, continuity, visual review, sync, and technical QC are combined into a single gate | Actual production video run and human disposition of intentional QC findings |
 
 ## Not implemented or not run
@@ -87,6 +93,7 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 | Video generation/rendering and audio mixing/export pipeline | NOT IMPLEMENTED |
 | Automated semantic inspection of identity, wardrobe, props, eyelines, screen direction, and camera continuity | NOT IMPLEMENTED |
 | Automated speech/phoneme/lip-sync analysis | NOT IMPLEMENTED |
+| Full duplicate-media detection across arbitrary offsets and semantic/audio similarity | NOT IMPLEMENTED |
 | End-to-end generated-media acceptance using a real production video | NOT RUN |
 
 ## Run locally
