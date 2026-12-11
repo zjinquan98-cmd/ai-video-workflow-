@@ -51,6 +51,9 @@ SCHEMAS = {
     "model_compatibility_report": ROOT / "contracts/model-compatibility-report.schema.json",
     "dialogue_track_plan": ROOT / "contracts/dialogue-track-plan.schema.json",
     "audio_mix_spec": ROOT / "contracts/audio-mix-spec.schema.json",
+    "edit_decision_list": ROOT / "contracts/edit-decision-list.schema.json",
+    "sync_report": ROOT / "contracts/edit-sync-report.schema.json",
+    "export_manifest": ROOT / "contracts/export-manifest.schema.json",
 }
 
 
@@ -581,6 +584,105 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"stems[{index}].automation[{point_index}] frame time must be an integer")
         if data.get("timebase") == "frames" and not data.get("frame_rate_fps"):
             errors.append("frame-based mix spec requires frame_rate_fps")
+
+    elif schema_name == "edit_decision_list":
+        decisions = data.get("decisions", [])
+        ids = [item.get("decision_id") for item in decisions if isinstance(item, dict)]
+        clips = [item.get("clip_id") for item in decisions if isinstance(item, dict)]
+        sequences = [item.get("sequence") for item in decisions if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("decision_id values must be unique")
+        if len(clips) != len(set(clips)):
+            errors.append("clip_id values must be unique in the edit decision list")
+        if len(sequences) != len(set(sequences)) or sequences != list(range(1, len(sequences) + 1)):
+            errors.append("decision sequence values must be unique, ordered, and contiguous from 1")
+        source_refs = {item.get("asset_id"): item for item in data.get("source_asset_refs", []) if isinstance(item, dict)}
+        previous_by_track = {}
+        for index, item in enumerate(decisions):
+            if not isinstance(item, dict):
+                continue
+            prefix = f"decisions[{index}]"
+            source = source_refs.get(item.get("source_asset_id"))
+            if source is None:
+                errors.append(f"{prefix} references undeclared source_asset_id")
+            elif source.get("version") != item.get("source_asset_version"):
+                errors.append(f"{prefix} source asset version does not match source_asset_refs")
+            source_in, source_out = item.get("source_in"), item.get("source_out")
+            timeline_start, timeline_end = item.get("timeline_start"), item.get("timeline_end")
+            if isinstance(source_in, (int, float)) and isinstance(source_out, (int, float)) and source_out <= source_in:
+                errors.append(f"{prefix}.source_out must be greater than source_in")
+            if isinstance(timeline_start, (int, float)) and isinstance(timeline_end, (int, float)):
+                if timeline_end <= timeline_start:
+                    errors.append(f"{prefix}.timeline_end must be greater than timeline_start")
+                if timeline_end > data.get("total_duration", timeline_end):
+                    errors.append(f"{prefix} exceeds total_duration")
+                prior = previous_by_track.get(item.get("track_id"))
+                if prior and timeline_start < prior:
+                    errors.append(f"{prefix} is not ordered on its timeline track")
+                previous_by_track[item.get("track_id")] = timeline_start
+                if data.get("timebase", {}).get("unit") == "frames" and (not float(timeline_start).is_integer() or not float(timeline_end).is_integer()):
+                    errors.append(f"{prefix} frame boundaries must be integers")
+            if data.get("timebase", {}).get("unit") == "frames" and isinstance(source_in, (int, float)) and isinstance(source_out, (int, float)) and (not float(source_in).is_integer() or not float(source_out).is_integer()):
+                errors.append(f"{prefix} source frame boundaries must be integers")
+            for transition_key in ("transition_in", "transition_out"):
+                transition = item.get(transition_key)
+                if isinstance(transition, dict) and isinstance(timeline_start, (int, float)) and isinstance(timeline_end, (int, float)) and transition.get("duration", 0) > timeline_end - timeline_start:
+                    errors.append(f"{prefix}.{transition_key} duration exceeds clip duration")
+
+    elif schema_name == "sync_report":
+        results = data.get("results", [])
+        ids = [item.get("event_id") for item in results if isinstance(item, dict)]
+        if len(ids) != len(set(ids)):
+            errors.append("sync event_id values must be unique")
+        statuses = []
+        for index, item in enumerate(results):
+            if not isinstance(item, dict):
+                continue
+            status = item.get("verification_status")
+            statuses.append(status)
+            if status in {"PASS", "FAIL"}:
+                visual, audio, measured = item.get("visual_event_time"), item.get("audio_event_time"), item.get("measured_offset")
+                if all(isinstance(value, (int, float)) for value in (visual, audio, measured)):
+                    calculated = audio - visual
+                    if abs(calculated - measured) > 1e-6:
+                        errors.append(f"results[{index}].measured_offset must equal audio_event_time - visual_event_time")
+                    within = abs(measured - item.get("expected_offset", 0)) <= item.get("tolerance", 0)
+                    if status == "PASS" and not within:
+                        errors.append(f"results[{index}] cannot PASS outside its declared tolerance")
+                    if status == "FAIL" and within:
+                        errors.append(f"results[{index}] cannot FAIL when measured offset is within tolerance")
+            elif status in {"BLOCKED", "NOT RUN"}:
+                if "measured_offset" in item:
+                    errors.append(f"results[{index}] BLOCKED/NOT RUN must not claim a measured_offset")
+        if data.get("overall_status") == "PASS" and (not statuses or any(status != "PASS" for status in statuses)):
+            errors.append("overall_status PASS requires every synchronization result to PASS")
+        if data.get("overall_status") == "FAIL" and "FAIL" not in statuses:
+            errors.append("overall_status FAIL requires at least one failed synchronization result")
+        if data.get("overall_status") == "BLOCKED" and not any(status in {"BLOCKED", "NOT RUN"} for status in statuses):
+            errors.append("overall_status BLOCKED requires a blocked or unrun result")
+        if data.get("overall_status") == "NOT RUN" and any(status != "NOT RUN" for status in statuses):
+            errors.append("overall_status NOT RUN requires every result to be NOT RUN")
+
+    elif schema_name == "export_manifest":
+        if data.get("export_status") == "PASS":
+            actual = data.get("actual_output", {})
+            requested = data.get("requested_profile", {})
+            pairs = [
+                ("container", "container"), ("video_codec", "video_codec"),
+                ("audio_codec", "audio_codec"), ("frame_rate_fps", "frame_rate_fps"),
+                ("audio_sample_rate_hz", "audio_sample_rate_hz"), ("channel_layout", "channel_layout")
+            ]
+            for requested_key, actual_key in pairs:
+                if requested.get(requested_key) != actual.get(actual_key):
+                    errors.append(f"actual_output.{actual_key} does not match requested_profile.{requested_key}")
+            resolution = requested.get("resolution", "")
+            if "x" in resolution:
+                width, height = resolution.split("x", 1)
+                if str(actual.get("width")) != width or str(actual.get("height")) != height:
+                    errors.append("actual_output dimensions do not match requested_profile resolution")
+            expected_frames = actual.get("duration_seconds", 0) * actual.get("frame_rate_fps", 0)
+            if abs(actual.get("frame_count", 0) - expected_frames) > max(1.0, actual.get("frame_rate_fps", 0) * 0.05):
+                errors.append("actual_output frame_count is inconsistent with duration_seconds and frame_rate_fps")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
