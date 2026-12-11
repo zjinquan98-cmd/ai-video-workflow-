@@ -1025,3 +1025,8 @@ A failed gate blocks the structured M04 handoff. Do not bypass it by changing a 
 
 
 For downstream readiness, always run `check-readiness --verify-content` with the actual M04 producer envelope. When M04 is among the supplied producers, the workflow engine automatically requires all four JSON payloads and executes the cross-artifact bundle gate. A missing payload, schema error, route mismatch, shot-set mismatch, unsupported generation mode, or unresolved compatibility state blocks the downstream handoff. Do not rely on envelope artifact-type presence alone.
+
+
+### Exact upstream prompt-source provenance
+
+For every M04 prompt package, populate `source_artifact_refs` from the actual M02/M03 records in the envelope's `input_artifacts`. Each reference must preserve the exact upstream `artifact_id`, `artifact_type`, and `version`, plus the SHA-256 of the referenced file bytes. Do not invent IDs, copy a hash from a different version, or declare a source that is not present in the task inputs. The content-verification gate checks these references against the supplied files and blocks missing, stale, or altered inputs. This verifies provenance, not provider generation or rendered-media quality.
