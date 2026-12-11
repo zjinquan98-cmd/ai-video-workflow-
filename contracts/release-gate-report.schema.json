@@ -10,6 +10,7 @@
     "video_asset_id",
     "video_file_name",
     "video_sha256",
+    "evidence_hashes",
     "generated_at_utc",
     "status",
     "check_count",
@@ -117,6 +118,44 @@
     "scope_boundary": {
       "type": "string",
       "minLength": 1
+    },
+    "evidence_hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "continuity_sequence",
+        "frame_manifest",
+        "visual_review_input",
+        "visual_review_report",
+        "media_sync_report",
+        "technical_qc_report"
+      ],
+      "properties": {
+        "continuity_sequence": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "frame_manifest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "visual_review_input": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "visual_review_report": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "media_sync_report": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "technical_qc_report": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
     }
   }
 }

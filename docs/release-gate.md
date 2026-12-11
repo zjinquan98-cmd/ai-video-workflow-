@@ -28,6 +28,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 ## Gate checks
 
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
+- Evidence provenance: the release report records SHA-256 hashes for the continuity sequence, frame manifest, original review input, validated review report, media sync report, and technical QC report, in addition to the video hash.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
 - Visual review: independently reruns the reviewer-input validator and requires the supplied report's reviewer identity, input SHA-256, frame-manifest SHA-256, sample coverage, eight category summaries, failed-assessment list, and status to match the validated input.
 - A/V sync: requires the media sync report's measured events to pass declared tolerances.

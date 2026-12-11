@@ -1,4 +1,5 @@
 """Real ffmpeg/ffprobe integration test using a generated audiovisual fixture."""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -149,6 +150,20 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
         self.assertEqual(release_report["pass_count"], 5)
+        evidence_hashes = release_report["evidence_hashes"]
+        for key, path in {
+            "continuity_sequence": ROOT / "examples" / "continuity-sequence.example.json",
+            "frame_manifest": output_dir / "frame-evidence-manifest.json",
+            "visual_review_input": review_path,
+            "visual_review_report": review_report,
+            "media_sync_report": self.directory / "release-sync.report.json",
+            "technical_qc_report": clean_qc_path,
+        }.items():
+            self.assertEqual(
+                evidence_hashes[key],
+                hashlib.sha256(path.read_bytes()).hexdigest(),
+                f"release report must bind {key} to exact input bytes",
+            )
 
         # The release gate must independently re-validate the original reviewer
         # input, not trust a report whose input hash or category summary was altered.
