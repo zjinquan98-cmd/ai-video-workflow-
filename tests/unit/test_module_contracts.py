@@ -63,6 +63,10 @@ class ModuleContractTests(unittest.TestCase):
             "camera_plan": ("camera-plan.schema.json", {"project_id", "plan_id", "version", "shots"}),
             "lighting_plan": ("lighting-plan.schema.json", {"project_id", "plan_id", "version", "setups"}),
             "spatial_continuity_map": ("spatial-continuity-map.schema.json", {"project_id", "map_id", "version", "spaces"}),
+            "video_prompt_package": ("video-prompt-package.schema.json", {"project_id", "package_id", "version", "language", "generation_mode", "universal_intent", "target", "shots", "source_artifact_refs", "compatibility_report_ref"}),
+            "timed_shot_instruction": ("timed-shot-instruction.schema.json", {"project_id", "sequence_id", "timebase", "total_duration", "shots"}),
+            "generation_constraints": ("generation-constraints.schema.json", {"project_id", "constraint_set_id", "version", "target_route", "shot_ids", "constraints"}),
+            "model_compatibility_report": ("model-compatibility-report.schema.json", {"project_id", "report_id", "target_route", "checked_at", "verification_scope", "requirements", "overall_status"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
