@@ -33,11 +33,12 @@ def valid_report():
         ] + [
             {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
         ]),
-        "handoffs": [{
-            "producer_skill": "story", "consumer_skill": "character",
-            "artifact_ref": "artifact:story",
-            "consumer_invocation_ref": "trace:character", "status": "PASS"
-        }],
+        "handoffs": [
+            {"producer_skill": producer, "consumer_skill": consumer,
+             "artifact_ref": f"artifact:{producer}",
+             "consumer_invocation_ref": f"trace:{consumer}", "status": "PASS"}
+            for producer, consumer in [["story","character"],["story","cinematography"],["character","video-prompt"],["cinematography","video-prompt"],["story","audio-engineering"],["character","audio-engineering"],["video-prompt","audio-engineering"],["video-prompt","editing"],["audio-engineering","editing"],["editing","validation"],["story","validation"],["character","validation"],["cinematography","validation"],["video-prompt","validation"],["audio-engineering","validation"]]
+        ],
         "overall_status": "PASS",
         "created_at": "2026-12-11T10:00:00Z"
     }
@@ -112,6 +113,28 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "captured_at": "2026-12-11T10:00:00Z"
         })
         self.assertTrue(any("unreferenced evidence_id 'trace:orphan'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_overall_pass_requires_every_unconditional_catalog_handoff(self):
+        report = valid_report()
+        report["handoffs"] = report["handoffs"][:-1]
+        errors = validate("codex_runtime_acceptance", report)
+        self.assertTrue(any("overall PASS requires catalog handoff" in e for e in errors))
+
+    def test_duplicate_handoff_edge_is_rejected(self):
+        report = valid_report()
+        report["handoffs"].append(dict(report["handoffs"][0]))
+        self.assertTrue(any("duplicate producer_skill/consumer_skill edge" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_unknown_handoff_edge_is_rejected(self):
+        report = valid_report()
+        report["handoffs"].append({
+            "producer_skill": "editing", "consumer_skill": "story",
+            "artifact_ref": "artifact:editing",
+            "consumer_invocation_ref": "trace:story", "status": "PASS"
+        })
+        self.assertTrue(any("is not an unconditional catalog edge" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
     def test_overall_pass_requires_all_seven_discoveries(self):

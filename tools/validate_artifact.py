@@ -145,6 +145,27 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for evidence_id in evidence_by_id:
             if evidence_id not in referenced_evidence_ids:
                 errors.append(f"evidence_records contains unreferenced evidence_id {evidence_id!r}")
+        catalog_path = Path(__file__).resolve().parents[1] / "contracts" / "module-catalog.json"
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        module_to_skill = {module["module_id"]: module["slug"] for module in catalog["modules"]}
+        expected_edges = {
+            (module_to_skill[edge["from"]], module_to_skill[edge["to"]])
+            for edge in catalog["handoffs"]
+            if edge.get("condition_id") != "native_audio_generation"
+        }
+        actual_edges = [
+            (handoff.get("producer_skill"), handoff.get("consumer_skill"))
+            for handoff in data.get("handoffs", [])
+        ]
+        actual_edge_set = set(actual_edges)
+        for producer, consumer in sorted(expected_edges - actual_edge_set):
+            if data.get("overall_status") == "PASS":
+                errors.append(f"overall PASS requires catalog handoff {producer!r} -> {consumer!r}")
+        for producer, consumer in sorted(actual_edge_set - expected_edges):
+            if (producer, consumer) != ("audio-engineering", "video-prompt"):
+                errors.append(f"handoff {producer!r} -> {consumer!r} is not an unconditional catalog edge")
+        if len(actual_edges) != len(actual_edge_set):
+            errors.append("handoffs contains duplicate producer_skill/consumer_skill edge")
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")
