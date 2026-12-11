@@ -44,15 +44,24 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
 
     def test_fixture_directory_contains_only_declared_json_records(self):
         fixture_directory = ROOT / "tests/fixtures/production-intake"
+        self.assertFalse(
+            fixture_directory.is_symlink(),
+            "The production-intake fixture directory must not be a symlink.",
+        )
         declared_paths = {
-            Path(relative_path).resolve()
+            ROOT / relative_path
             for _, relative_path in FIXTURES
         }
         actual_paths = {
-            path.resolve()
+            path
             for path in fixture_directory.glob("*.json")
-            if path.is_file()
+            if path.is_file() or path.is_symlink()
         }
+        for path in declared_paths | actual_paths:
+            self.assertFalse(
+                path.is_symlink(),
+                f"Production-intake fixture paths must not be symlinks: {path}",
+            )
         self.assertEqual(
             actual_paths,
             declared_paths,
