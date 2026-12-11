@@ -95,3 +95,12 @@ Official task references: https://kling.ai/document-api/api/video/4-0/text-to-vi
 The manifest does not upload media or verify caller-supplied metadata against remote bytes. URLs and Element/voice IDs must already be provider-accessible. Image/video metadata must be independently measured before it is supplied. The result remains `NOT_SUBMITTED`, `asset_upload_status=NOT_RUN`, and `media_acceptance_status=NOT_RUN`. Background music and sound effects are not uploadable Omni audio inputs; only voice profiles are accepted as audio-related reference assets.
 
 Official references: https://kling.ai/document-api/api/video/4-0 and https://kling.ai/document-api/api/usage-guide/kling-4-0.
+
+
+## Local asset preflight (real file inspection; no upload)
+
+Inspect a local image with `python -m tools.m04_asset_preflight --file ./assets/character.jpg --asset-id character-ref-01 --kind image --output ./build/character-ref-01.preflight.json`; use `--kind video` for an MP4/MOV reference clip. The tool runs FFprobe against the actual file, checks supported format, dimensions, aspect ratio, file size, duration and frame rate, computes SHA-256 from the file bytes, and validates the evidence report against `kling_asset_preflight`.
+
+Supported local inputs are JPG/JPEG/PNG images and MP4/MOV videos. Images require at least 300px per side, 2:5–5:2 aspect ratio and no more than 30MB. Videos require 700–4553px per side, at most 8,294,400 pixels, 2:5–5:2 aspect ratio, 24–60fps, 3–30 seconds and no more than 300MB. Reports explicitly record `provider_upload_status=NOT_RUN` and `provider_accessibility_status=NOT_VERIFIED`. Local preflight is not an upload receipt, remote URL check, or provider acceptance result.
+
+For Kling Omni, video character Elements require an existing Element ID, a declared `element_kind=video_character`, and source footage duration from 3–8 seconds. Video character Elements share the five-clip / 30-second quota with reference videos and base videos. The first-frame image must be the first image in `contents`; the last-frame image must be the last image. `audio=original` requires at least one input video and cannot be combined with voice reference assets.

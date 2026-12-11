@@ -38,7 +38,7 @@
       "minLength": 1
     },
     "generation_mode": {
-      "const": "omni_video"
+      "const": "reference_to_video"
     },
     "method": {
       "const": "POST"
@@ -48,6 +48,7 @@
     },
     "request_body": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "contents",
         "settings"
@@ -57,12 +58,116 @@
           "type": "array",
           "minItems": 1,
           "maxItems": 16,
+          "contains": {
+            "properties": {
+              "type": {
+                "const": "prompt"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1,
           "items": {
-            "type": "object"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "url",
+                  "id"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "first_frame",
+                      "middle_frame",
+                      "last_frame",
+                      "refer_image",
+                      "feature_video",
+                      "base_video"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "element_id",
+                  "id"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "element"
+                  },
+                  "element_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "voice_id",
+                  "id"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "voice"
+                  },
+                  "voice_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
           }
         },
         "settings": {
           "type": "object",
+          "additionalProperties": false,
           "required": [
             "duration",
             "resolution"
@@ -95,12 +200,16 @@
                 "4:3",
                 "3:4"
               ]
+            },
+            "audio": {
+              "enum": [
+                "native",
+                "original"
+              ]
             }
-          },
-          "additionalProperties": false
+          }
         }
-      },
-      "additionalProperties": false
+      }
     },
     "submission_status": {
       "const": "NOT_SUBMITTED"
