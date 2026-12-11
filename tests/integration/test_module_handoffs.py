@@ -202,6 +202,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
 
             self.story.motivation["project_id"] = "project-1"
             self.story.scenes["project_id"] = "project-1"
+            self.character.voices["project_id"] = "project-1"
             from tools.m02_bundle_validator import validate_m02_bundle
             from tools.m03_bundle_validator import validate_m03_bundle
             self.assertEqual(
