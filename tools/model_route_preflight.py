@@ -59,6 +59,23 @@ def validate_reference_assets(
         if isinstance(item, Mapping) and isinstance(item.get("capability"), str):
             by_capability[item["capability"]].append(item)
 
+    def require_supported(capability: str) -> None:
+        entries = by_capability.get(capability, [])
+        if len(entries) != 1:
+            errors.append(
+                f"required capability {capability!r} must appear exactly once in compatibility report"
+            )
+            return
+        entry = entries[0]
+        if (
+            entry.get("status") != "SUPPORTED"
+            or entry.get("evidence_status") != "verified"
+            or not isinstance(entry.get("evidence_refs"), list)
+            or not entry.get("evidence_refs")
+            or not all(isinstance(ref, str) and ref.strip() for ref in entry.get("evidence_refs", []))
+        ):
+            errors.append(f"capability {capability!r} must be verified SUPPORTED for asset preflight")
+
     def verified_limit(capability: str, unit: str) -> float | None:
         entries = by_capability.get(capability, [])
         if len(entries) != 1:
@@ -108,6 +125,17 @@ def validate_reference_assets(
             errors.append(f"assets[{index}].asset_type {asset_type!r} is unsupported or unknown")
             continue
         normalized.append(asset)
+        required_capability = {
+            "image": "image_to_video",
+            "video": "reference_to_video",
+            "element": "reference_asset_roles",
+            "video_element": "reference_asset_roles",
+            "video_edit_clip": "video_edit",
+            "voice_profile": "voice_profile_reference",
+            "background_music": "background_music_upload",
+            "sound_effect": "sound_effect_upload",
+        }[asset_type]
+        require_supported(required_capability)
         if asset_type in VIDEO_ASSET_TYPES:
             duration = asset.get("duration_seconds")
             if (
@@ -169,14 +197,6 @@ if __name__ == "__main__":
         voice_limit = verified_limit("voice_profile_reference", "voice profiles per task")
         if voice_limit is not None and voice_count > voice_limit:
             errors.append(f"voice profile count {voice_count} exceeds route limit {voice_limit:g}")
-
-    music_count = sum(a.get("asset_type") == "background_music" for a in normalized)
-    if music_count:
-        verified_limit("background_music_upload", "music tracks per task")
-
-    effect_count = sum(a.get("asset_type") == "sound_effect" for a in normalized)
-    if effect_count:
-        verified_limit("sound_effect_upload", "sound-effect tracks per task")
 
     video_assets = [a for a in normalized if a.get("asset_type") in VIDEO_ASSET_TYPES]
     if video_assets:
