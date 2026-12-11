@@ -538,6 +538,35 @@ def validate_marker_sync_reference_set(
         "matched_marker_count": len(marker_payload["markers"]),
     }
 
+
+def validate_m05_audio_artifact_pair(
+    cue_sheet_payload: dict[str, Any], reference_payload: dict[str, Any]
+) -> None:
+    """Ensure M05 cue and sync-reference artifacts describe the same event set."""
+    if cue_sheet_payload["project_id"] != reference_payload["project_id"]:
+        raise ValueError("M05 audio cue sheet and sync reference set project_id values differ")
+    cue_ids = [cue["cue_id"] for cue in cue_sheet_payload["cues"]]
+    reference_ids = [item["cue_id"] for item in reference_payload["references"]]
+    if len(cue_ids) != len(set(cue_ids)):
+        raise ValueError("M05 audio cue sheet contains duplicate cue_id values")
+    if len(reference_ids) != len(set(reference_ids)):
+        raise ValueError("M05 sync reference set contains duplicate cue_id values")
+    if set(cue_ids) != set(reference_ids):
+        missing = sorted(set(cue_ids) - set(reference_ids))
+        extra = sorted(set(reference_ids) - set(cue_ids))
+        raise ValueError(
+            "M05 audio cue sheet and sync reference set cue IDs differ "
+            f"(missing references: {missing}; extra references: {extra})"
+        )
+    references_by_cue = {item["cue_id"]: item for item in reference_payload["references"]}
+    for cue in cue_sheet_payload["cues"]:
+        cue_event_id = cue.get("visual_event_id")
+        reference_event_id = references_by_cue[cue["cue_id"]]["visual_event_id"]
+        if cue_event_id and cue_event_id != reference_event_id:
+            raise ValueError(
+                f"M05 cue {cue['cue_id']!r} visual_event_id differs between cue sheet and sync reference set"
+            )
+
 def analyze(
     video_path: Path,
     marker_payload: dict[str, Any],
@@ -561,6 +590,8 @@ def analyze(
             "version": None, "matched_marker_count": 0,
         }
     )
+    if audio_cue_sheet_payload is not None and sync_reference_set_payload is not None:
+        validate_m05_audio_artifact_pair(audio_cue_sheet_payload, sync_reference_set_payload)
     if not video_path.is_file():
         raise MediaToolError(f"video file does not exist: {video_path}")
     media = probe_media(video_path)
