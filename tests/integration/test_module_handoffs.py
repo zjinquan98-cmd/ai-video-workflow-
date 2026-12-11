@@ -709,6 +709,14 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "export_manifest": edit.export_manifest,
             }
 
+            video_bytes = b"INT-007 fixture-backed edited video bytes"
+            video_hash = hashlib.sha256(video_bytes).hexdigest()
+            edit.export_manifest["actual_output"].update({
+                "content_ref": "artifacts/edited_video.mp4",
+                "sha256": video_hash,
+            })
+            edit.sync_report["video_sha256"] = video_hash
+
             all_payload_groups = [
                 ("M01", "integration-int007-m01", m01_payloads),
                 ("M02", "integration-int007-m02", m02_payloads),
@@ -731,25 +739,23 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                         else f"int007-{module_id.lower()}-{kind}"
                     )
                     record = artifact_record(module_id, task_id, kind, artifact_id)
-                    if kind == "edited_video":
-                        video_bytes = b"INT-007 fixture-backed edited video bytes"
-                        record.update({
-                            "content_ref": "artifacts/edited_video.mp4",
-                            "media_type": "video/mp4",
-                            "sha256": hashlib.sha256(video_bytes).hexdigest(),
-                        })
-                        video_path = root / record["content_ref"]
-                        video_path.parent.mkdir(parents=True, exist_ok=True)
-                        video_path.write_bytes(video_bytes)
-                        edit.export_manifest["actual_output"].update({
-                            "content_ref": record["content_ref"],
-                            "sha256": record["sha256"],
-                        })
-                        edit.sync_report["video_sha256"] = record["sha256"]
-                    else:
-                        write_payload(root, record, payload)
+                    write_payload(root, record, payload)
                     records.append(record)
                     all_input_records.append(record)
+                if module_id == "M06":
+                    video_record = artifact_record(
+                        "M06", task_id, "edited_video", "video-1"
+                    )
+                    video_record.update({
+                        "content_ref": "artifacts/edited_video.mp4",
+                        "media_type": "video/mp4",
+                        "sha256": video_hash,
+                    })
+                    video_path = root / video_record["content_ref"]
+                    video_path.parent.mkdir(parents=True, exist_ok=True)
+                    video_path.write_bytes(video_bytes)
+                    records.append(video_record)
+                    all_input_records.append(video_record)
                 producer_envelopes.append({
                     "schema_version": "1.0.0", "project_id": "p",
                     "task_id": task_id, "module_id": module_id, "status": "PASS",
