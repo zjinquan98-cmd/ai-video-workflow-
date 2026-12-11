@@ -483,4 +483,4 @@ Run the integrated workflow content gate with the M01 dialogue script, M02 voice
 
 ## M06 edit and export bundle acceptance
 
-Run the integrated workflow content gate with the EDL, edit timeline, exact M04 continuity sequence, sync report, export manifest, edited video, and final audio mix. It checks clip-level EDL/timeline parity, approved shot order, measured sync tolerance, export profile/duration/evidence, source asset hashes, and actual media byte hashes. A PASS on structural/hash checks does not claim that the video has passed visual review or that audio has passed listening review.
+Run the integrated workflow content gate with the EDL, edit timeline, exact M04 continuity sequence, sync report, export manifest, edited video, and final audio mix. It checks clip-level EDL/timeline parity, approved shot order, M05 source-audio and cue references, M05-to-M06 measured sync parity, export profile/duration/evidence, source asset hashes, and actual media byte hashes. A PASS on structural/hash checks does not claim that the video has passed visual review or that audio has passed listening review.
