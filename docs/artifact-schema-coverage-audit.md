@@ -16,7 +16,7 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 | M01 — Story Design | — |
 | M02 — Character Design | — |
 | M03 — Cinematography Design | — |
-| M04 — Video Prompt Engineering | `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, `model_compatibility_report` |
+| M04 — Video Prompt Engineering | — |
 | M05 — Audio Design | `dialogue_track_plan`, `audio_asset`, `audio_mix_spec` |
 | M06 — Editing and Assembly | `edit_decision_list`, `edited_video`, `audio_mix`, `sync_report`, `export_manifest` |
 | M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
@@ -40,6 +40,11 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 - `narrative_outline` → `contracts/narrative-outline.schema.json`: ordered dramatic beats, scene/character references, state changes, and causal predecessors restricted to earlier beats.
 
 Both have cross-field semantic checks and positive/negative unit tests. They validate structural consistency, not subjective narrative quality.
+
+- `video_prompt_package` → `contracts/video-prompt-package.schema.json`: universal creative intent separated from provider-specific prompt adaptation, exact route identity, generation mode, ordered shots, source artifact hashes, and compatibility-report reference.
+- `timed_shot_instruction` → `contracts/timed-shot-instruction.schema.json`: explicit seconds/frames timebase, frame-rate requirement for frame timelines, ordered shot boundaries, action phases with resulting states, and bounded camera timing.
+- `generation_constraints` → `contracts/generation-constraints.schema.json`: shot-scoped hard/soft requirements, enforcement methods, explicit failure behavior, fallback instructions, and declared shot-ID set.
+- `model_compatibility_report` → `contracts/model-compatibility-report.schema.json`: exact provider/model/interface/version route, per-capability status, evidence scope, verified evidence references, conditional requirements, adaptations, and readiness status.
 
 ## Registered schema-backed types
 
@@ -65,9 +70,13 @@ Both have cross-field semantic checks and positive/negative unit tests. They val
 1. Define canonical payload schemas for story causality and dialogue artifacts before adding mappings for M01.
 2. Define a versioned character bible and voice-identity model for M02; retain the existing state/sequence schemas for continuity.
 3. Define lighting-plan semantics for M03 rather than treating a shot-spec schema as an assumed substitute.
-4. Define prompt-package, timed-shot, generation-constraint, and model-capability report structures for M04. The model compatibility report must distinguish verified provider capability from unverified claims.
+4. M04 now has dedicated prompt-package, timed-shot, generation-constraint, and model-capability report schemas. Future M04 work should focus on cross-artifact semantic validation and live provider-route evidence, not adding generic fields.
 5. Define dialogue-track and mix specifications for M05; keep actual audio files as binary assets with provenance and hashes, not JSON payloads.
 6. Define edit decision lists, audio/video assembly manifests, and measured synchronization reports for M06. Keep rendered media binary.
 7. Define evidence-bundle indexing, defect records, test reports, and release decisions for M07. Do not let a report schema turn an unperformed inspection into a PASS.
 
 Do not create placeholder schemas that merely require a generic `content` string and then call them semantic validation. Each schema should encode the actual domain fields, required evidence, units/timebase, provenance, and cross-field invariants used by its skill and validators.
+
+## M04 semantic validation boundary
+
+The M04 validator now checks unique and ordered shot identities, prompt character-count integrity when supplied, frame-timebase requirements, non-overlapping shot intervals, action-phase and camera interval containment, declared constraint shot IDs, hard-constraint fail-closed behavior, and evidence requirements for SUPPORTED model capabilities. It does not query providers, verify live account entitlements, submit generation jobs, or judge rendered media.
