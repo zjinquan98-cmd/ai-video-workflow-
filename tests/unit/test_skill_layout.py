@@ -79,6 +79,32 @@ class SkillLayoutTests(unittest.TestCase):
                 self.assertIn(f"`skills/{name}/SKILL.md`", module_map)
                 self.assertIn(f"`.agents/skills/{name}/SKILL.md`", module_map)
 
+    def test_skill_readiness_producers_match_module_dependencies(self) -> None:
+        expected = {
+            "story": [],
+            "character": ["M01"],
+            "cinematography": ["M01", "M02"],
+            "video-prompt": ["M02", "M03"],
+            "audio-engineering": ["M01", "M02", "M04"],
+            "editing": ["M04", "M05"],
+            "validation": ["M01", "M02", "M03", "M04", "M05", "M06"],
+        }
+        import re
+        for name, producers in expected.items():
+            with self.subTest(skill=name):
+                source = read_skill(ROOT / "skills" / name / "SKILL.md")
+                copy = read_skill(ROOT / ".agents" / "skills" / name / "SKILL.md")
+                self.assertEqual(source, copy)
+                actual = re.findall(
+                    r"--producer-envelope\\s+path/to/(M\\d+)-envelope\\.json",
+                    source,
+                )
+                self.assertEqual(actual, producers)
+                if producers:
+                    self.assertIn("--consumer M", source)
+                else:
+                    self.assertNotIn("check-readiness", source)
+
     def test_module_map_has_no_obsolete_audio_directory(self) -> None:
         module_map = (ROOT / "docs" / "module-map.md").read_text(encoding="utf-8")
         self.assertNotIn("skills/audio/", module_map)

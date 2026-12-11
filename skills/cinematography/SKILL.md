@@ -28,7 +28,10 @@ The primary objective is to ensure that camera instructions are precise, visuall
 Before starting structured M03 work, run:
 
 ```bash
-python -m tools.workflow_engine check-readiness --producer-envelope path/to/M01-envelope.json --consumer M03 --verify-content
+python -m tools.workflow_engine check-readiness \
+  --producer-envelope path/to/M01-envelope.json \
+  --producer-envelope path/to/M02-envelope.json \
+  --consumer M03 --verify-content
 ```
 
 Do not begin structured cinematography design until the story envelope is PASS and all M03 inputs are present. With --verify-content, the gate reads repository-relative content_refs, checks optional SHA-256, validates catalog-registered JSON Schemas, checks project identity in JSON payloads, requires nonempty UTF-8 for plain text, and reports unregistered JSON and binary media separately. It does not establish full domain semantics or media quality. Continue with the domain-specific validators and manual/tool checks required by this skill.
