@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.validate_artifact import validate
+from tools.m04_bundle_validator import validate_m04_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -130,12 +131,13 @@ class WorkflowEngine:
 
     def _validate_artifact_contents(
         self, envelope: dict[str, Any]
-    ) -> dict[str, list[str]]:
+    ) -> dict[str, Any]:
         """Read repository-relative JSON payloads and validate known schemas."""
         schema_results: list[str] = []
         structure_only: list[str] = []
         binary_integrity_only: list[str] = []
         text_content_only: list[str] = []
+        m04_payloads: dict[str, dict[str, Any]] = {}
         root = self.root.resolve()
         schema_paths = self.catalog.get("artifact_schemas", {})
         schema_names = {
@@ -164,6 +166,10 @@ class WorkflowEngine:
             "spatial-continuity-map.schema.json": "spatial_continuity_map",
             "voice-identity-spec.schema.json": "voice_identity_spec",
             "prop-state-ledger.schema.json": "prop_state_ledger",
+            "video-prompt-package.schema.json": "video_prompt_package",
+            "timed-shot-instruction.schema.json": "timed_shot_instruction",
+            "generation-constraints.schema.json": "generation_constraints",
+            "model-compatibility-report.schema.json": "model_compatibility_report",
         }
         for artifact in envelope.get("artifacts", []):
             artifact_id = artifact["artifact_id"]
@@ -235,10 +241,37 @@ class WorkflowEngine:
                         + "; ".join(errors)
                     )
                 schema_results.append(artifact_id)
+                if envelope.get("module_id") == "M04" and artifact["artifact_type"] in {
+                    "video_prompt_package", "timed_shot_instruction",
+                    "generation_constraints", "model_compatibility_report",
+                }:
+                    m04_payloads[artifact["artifact_type"]] = payload
             else:
                 structure_only.append(artifact_id)
+        m04_bundle_status = None
+        if envelope.get("module_id") == "M04":
+            required_m04 = {
+                "video_prompt_package", "timed_shot_instruction",
+                "generation_constraints", "model_compatibility_report",
+            }
+            missing_m04 = sorted(required_m04 - set(m04_payloads))
+            if missing_m04:
+                raise WorkflowError(
+                    "M04 content verification requires all four structured payloads: "
+                    + ", ".join(missing_m04)
+                )
+            bundle_errors = validate_m04_bundle(
+                m04_payloads["video_prompt_package"],
+                m04_payloads["timed_shot_instruction"],
+                m04_payloads["generation_constraints"],
+                m04_payloads["model_compatibility_report"],
+            )
+            if bundle_errors:
+                raise WorkflowError("M04 cross-artifact acceptance failed: " + "; ".join(bundle_errors))
+            m04_bundle_status = "PASS"
         return {
             "schema_validated_artifact_ids": schema_results,
+            "m04_bundle_status": m04_bundle_status,
             "structure_only_artifact_ids": structure_only,
             "binary_integrity_only_artifact_ids": binary_integrity_only,
             "text_content_only_artifact_ids": text_content_only,
