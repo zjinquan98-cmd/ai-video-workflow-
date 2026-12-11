@@ -27,8 +27,43 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
     "target_route": {
-      "type": "string",
-      "minLength": 1
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model_id",
+        "interface",
+        "model_version_status"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interface": {
+          "enum": [
+            "consumer_app",
+            "developer_api",
+            "web_app",
+            "unknown"
+          ]
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_version_status": {
+          "enum": [
+            "verified",
+            "user_declared",
+            "unknown"
+          ]
+        }
+      }
     },
     "constraints": {
       "type": "array",
