@@ -625,7 +625,9 @@ class WorkflowEngine:
                     "M07 content verification requires test_report, evidence_bundle and release_decision: "
                     + ", ".join(missing_m07)
                 )
-            if envelope.get("input_artifacts"):
+            # A schema-valid production envelope always declares input_artifacts.
+            # Only isolated evidence-gate unit tests may omit the key entirely.
+            if "input_artifacts" in envelope:
                 required_by_type = {
                     artifact_type: edge["from"]
                     for edge in self.catalog["handoffs"]
