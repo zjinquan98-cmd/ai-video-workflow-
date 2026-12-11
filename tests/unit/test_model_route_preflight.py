@@ -107,6 +107,17 @@ class ModelRoutePreflightTests(unittest.TestCase):
         self.assertTrue(any("duplicates asset_id 'same'" in e
                             for e in validate_reference_assets(self.report, assets)))
 
+    def test_malformed_asset_type_is_reported_without_crashing(self):
+        errors = validate_reference_assets(
+            self.report, [{"asset_id": "bad", "asset_type": ["video"]}]
+        )
+        self.assertTrue(any("unsupported or unknown" in e for e in errors))
+
+    def test_malformed_overall_status_is_reported_without_crashing(self):
+        report = dict(self.report, overall_status=["READY"])
+        errors = validate_reference_assets(report, [{"asset_id": "img-1", "asset_type": "image"}])
+        self.assertTrue(any("must be READY" in e for e in errors))
+
     def test_missing_quota_evidence_fails_closed(self):
         report = dict(self.report, requirements=[
             item for item in self.report["requirements"]
