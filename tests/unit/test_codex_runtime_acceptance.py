@@ -99,6 +99,23 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report["discovery"]["evidence_refs"] = ["artifact:story"]
         self.assertTrue(any("requires evidence_type 'discovery_log'" in e for e in validate("codex_runtime_acceptance", report)))
 
+    def test_evidence_type_requires_its_complete_schema_envelope(self):
+        cases = [
+            ("trace:discovery", "scanned_paths"),
+            ("trace:story", "raw_output"),
+            ("artifact:story", "producer_invocation_ref"),
+            ("read:story:character:character_motivation_map", "content_sha256"),
+        ]
+        for evidence_id, field in cases:
+            with self.subTest(evidence_id=evidence_id, field=field):
+                report = valid_report()
+                record = next(item for item in report["evidence_records"]
+                              if item["evidence_id"] == evidence_id)
+                record.pop(field)
+                errors = validate("codex_runtime_acceptance", report)
+                self.assertTrue(any(field in error and "required property" in error
+                                    for error in errors), errors)
+
     def test_duplicate_evidence_ids_are_rejected(self):
         report = valid_report()
         report["evidence_records"].append(dict(report["evidence_records"][0]))
