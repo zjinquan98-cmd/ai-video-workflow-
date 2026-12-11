@@ -10,6 +10,7 @@ from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
 from tools.media_hash import sha256_file
+from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
 
 
@@ -128,6 +129,7 @@ def build_release_report(
     continuity_path: Path,
     frame_manifest_path: Path,
     visual_review_path: Path,
+    visual_review_input_path: Path,
     sync_report_path: Path,
     technical_qc_path: Path,
 ) -> dict[str, Any]:
@@ -136,6 +138,7 @@ def build_release_report(
         "continuity": continuity_path,
         "frame_manifest": frame_manifest_path,
         "visual_review": visual_review_path,
+        "visual_review_input": visual_review_input_path,
         "sync_report": sync_report_path,
         "technical_qc": technical_qc_path,
     }
@@ -158,6 +161,25 @@ def build_release_report(
         errors = validate_artifact(artifact_type, payload)
         if errors:
             raise ReleaseGateError(f"{label} contract invalid: " + "; ".join(errors))
+
+    independently_validated_review = validate_visual_review(
+        frame_manifest_path, visual_review_input_path
+    )
+    review_fields = (
+        "report_version", "project_id", "video_asset_id", "reviewer_ref",
+        "reviewed_at_utc", "frame_manifest_sha256", "review_input_sha256",
+        "sample_count", "assessment_count", "category_summary",
+        "failed_assessments", "status", "acceptance_boundary",
+    )
+    mismatched_review_fields = [
+        field for field in review_fields
+        if visual_review.get(field) != independently_validated_review.get(field)
+    ]
+    if mismatched_review_fields:
+        raise ReleaseGateError(
+            "visual review report does not match independently validated review input: "
+            + ", ".join(mismatched_review_fields)
+        )
 
     project_id = continuity.get("project_id")
     video_asset_id = frame_manifest.get("video_asset_id")
@@ -256,6 +278,7 @@ def main() -> int:
     parser.add_argument("--continuity-sequence", required=True, type=Path)
     parser.add_argument("--frame-manifest", required=True, type=Path)
     parser.add_argument("--visual-review-report", required=True, type=Path)
+    parser.add_argument("--visual-review-input", required=True, type=Path)
     parser.add_argument("--media-sync-report", required=True, type=Path)
     parser.add_argument("--technical-qc-report", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
@@ -265,7 +288,8 @@ def main() -> int:
         inputs = [
             args.video.resolve(), args.continuity_sequence.resolve(),
             args.frame_manifest.resolve(), args.visual_review_report.resolve(),
-            args.media_sync_report.resolve(), args.technical_qc_report.resolve(),
+            args.visual_review_input.resolve(), args.media_sync_report.resolve(),
+            args.technical_qc_report.resolve(),
         ]
         output = args.output.resolve()
         if output in inputs:
@@ -274,7 +298,8 @@ def main() -> int:
             raise ValueError(f"output already exists (use --overwrite): {output}")
         report = build_release_report(
             args.video, args.continuity_sequence, args.frame_manifest,
-            args.visual_review_report, args.media_sync_report, args.technical_qc_report,
+            args.visual_review_report, args.visual_review_input,
+            args.media_sync_report, args.technical_qc_report,
         )
         errors = validate_artifact("release_gate_report", report)
         if errors:

@@ -140,6 +140,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
             "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
             "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--output", str(release_path),
@@ -148,6 +149,28 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         release_report = json.loads(release_path.read_text(encoding="utf-8"))
         self.assertEqual(release_report["status"], "PASS")
         self.assertEqual(release_report["pass_count"], 5)
+
+        # The release gate must independently re-validate the original reviewer
+        # input, not trust a report whose input hash or category summary was altered.
+        original_review_report = json.loads(review_report.read_text(encoding="utf-8"))
+        tampered_review_report = dict(original_review_report)
+        tampered_review_report["review_input_sha256"] = "0" * 64
+        review_report.write_text(json.dumps(tampered_review_report), encoding="utf-8")
+        tampered_release_path = self.directory / "release-tampered-review.json"
+        tampered_release = subprocess.run([
+            sys.executable, "-m", "tools.release_gate",
+            "--video", str(self.video),
+            "--continuity-sequence", str(ROOT / "examples" / "continuity-sequence.example.json"),
+            "--frame-manifest", str(output_dir / "frame-evidence-manifest.json"),
+            "--visual-review-report", str(review_report),
+            "--visual-review-input", str(review_path),
+            "--media-sync-report", str(self.directory / "release-sync.report.json"),
+            "--technical-qc-report", str(clean_qc_path),
+            "--output", str(tampered_release_path),
+        ], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(tampered_release.returncode, 2, tampered_release.stdout + tampered_release.stderr)
+        self.assertIn("does not match independently validated review input", tampered_release.stdout)
+        review_report.write_text(json.dumps(original_review_report), encoding="utf-8")
 
         review_qc_path = self.directory / "release-qc-review.json"
         review_qc = subprocess.run([

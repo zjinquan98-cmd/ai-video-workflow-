@@ -6,7 +6,7 @@ The release gate requires:
 
 1. M04 complete structured continuity sequence.
 2. M07 frame evidence manifest extracted from the target video.
-3. M07 visual review report bound to the exact frame manifest and on-disk frame hashes.
+3. Original reviewer-authored visual review input and its validated report, independently reconciled against the exact frame manifest and on-disk frame hashes.
 4. M07 media sync report measured from the target video's audio track.
 5. M07 technical QC report from the same target video.
 
@@ -18,6 +18,7 @@ python -m tools.release_gate \\
   --continuity-sequence path/to/cross-shot-continuity-sequence.json \\
   --frame-manifest path/to/frame-evidence/frame-evidence-manifest.json \\
   --visual-review-report path/to/visual-review-report.json \\
+  --visual-review-input path/to/visual-review-input.json \\
   --media-sync-report path/to/media-sync-report.json \\
   --technical-qc-report path/to/media-technical-qc-report.json \\
   --output path/to/release-gate-report.json
@@ -28,7 +29,7 @@ python -m tools.validate_artifact --schema release_gate_report --input path/to/r
 
 - Source media identity: computes the current video SHA-256 and compares it with frame, sync, and QC reports; verifies project/video asset IDs and the exact frame-manifest hash referenced by visual review.
 - Structured continuity: executes the continuity engine and requires complete shot-spec and spatial coverage.
-- Visual review: requires a schema-valid reviewer report tied to the exact extracted frames.
+- Visual review: independently reruns the reviewer-input validator and requires the supplied report's reviewer identity, input SHA-256, frame-manifest SHA-256, sample coverage, eight category summaries, failed-assessment list, and status to match the validated input.
 - A/V sync: requires the media sync report's measured events to pass declared tolerances.
 - Technical media QC: requires no unresolved black/freeze/silence findings. Any detected interval yields REVIEW_REQUIRED until reviewed and dispositioned outside this gate.
 
