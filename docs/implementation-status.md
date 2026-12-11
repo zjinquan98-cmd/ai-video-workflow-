@@ -29,10 +29,11 @@
 - `tools/media_frame_sampler.py` extracts reviewer-selected frames from actual video with ffmpeg, probes dimensions, hashes image bytes, and writes a validated evidence manifest bound to the source video's SHA-256.
 - `model_compatibility_report` now derives one exact readiness status from required capability evidence: verified unsupported requirements block; unknown or unverified required capabilities remain UNKNOWN; conditional requirements need intent-preserving adaptations; adaptations must reference declared requirements.\n- `tools/visual_review_validator.py` binds reviewer-authored assessments to exact frame hashes, re-hashes on-disk evidence, requires one assessment per frame, and blocks PASS if any category is FAIL, BLOCKED, or NOT RUN. A category may be marked NOT APPLICABLE only with a nonblank rationale; this status is neutral, and an all-N/A review is BLOCKED rather than a vacuous PASS.
 - Visual review categories: character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity, and camera continuity.
-- `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to extract the actual audio track, measures sustained RMS onset, and computes signed audio-minus-reviewer-visual-event offsets against declared tolerance. Reports include the source video's SHA-256.
+- `tools/media_sync_analyzer.py` uses ffprobe/ffmpeg to measure sustained RMS audio onset against reviewer-authored visual timestamps. It supports either the video's embedded audio stream or a separately identified final audio asset with an explicit audio-to-video timeline offset; reports bind video/audio SHA-256, stream start and packet timestamps, time bases, and duration evidence. It can also emit a schema-validated M06 edit-sync report bound to the M05 authoritative synchronization reference set. Expected tolerances retain their M05 units while measured timestamps and offsets are normalized to seconds.
 - `tools/media_qc_analyzer.py` runs FFmpeg blackdetect, freezedetect, silencedetect, and volumedetect on actual media; reports are bound to project ID, asset ID, and source-video SHA-256. Detected intervals produce REVIEW_REQUIRED rather than automatic defects because black, freeze, and silence may be intentional.
-- `tools/release_gate.py` aggregates structured continuity, visual review, measured A/V onset, technical QC, and source-media identity. It produces PASS only when every required check passes and returns REVIEW_REQUIRED for unresolved technical QC intervals. It requires matching source-video SHA-256 across frame, sync, and QC evidence, and verifies the visual review references the exact frame manifest. It also independently reruns the visual-review validator against the original reviewer-authored input, re-hashes the extracted frames, and reconciles reviewer identity, input hash, frame-manifest hash, sample counts, all eight category totals (including NOT APPLICABLE), overall status, and failed-assessment details with the submitted report.
+- `tools/release_gate.py` aggregates structured continuity, original reviewer input/report, measured A/V onset, technical QC, and source-media identity. It produces PASS only when every required check passes and returns REVIEW_REQUIRED for unresolved technical QC intervals. It requires matching source-video SHA-256 across frame, sync, and QC evidence, and verifies the visual review references the exact frame manifest. It independently reruns the visual-review validator, re-hashes extracted frames, and reconciles reviewer identity, input hash, frame-manifest hash, sample counts, all eight category totals, overall status, and failed-assessment details. For Kling media, it additionally binds the original task result, download receipt, provider output, exact video bytes, probed container, QC/frame-manifest hashes, and provider/download/FFprobe duration agreement.
 - M07 catalog outputs include `media_frame_evidence`, `visual_review_report`, `media_sync_report`, `media_technical_qc_report`, and `release_gate_report`.
+- `tools/m07_bundle_validator.py` validates the final test report, evidence bundle, release decision, defect records, candidate-asset evidence, and cross-artifact references. With `--evidence-root`, it resolves safe relative paths and re-hashes the actual evidence bytes. APPROVE requires every test and required gate to PASS, with no unresolved CRITICAL/HIGH defects.
 
 ### M06 edit diagnostics
 - Optional `tools/clip_prefix_similarity.py` compares aligned opening frames from two candidate clips, hashes both inputs, and emits a schema-validated `clip_prefix_similarity_report`. The artifact validator reconciles the reported mean/min/max SSIM, threshold-derived status, and comparison window against both clip durations.
@@ -47,9 +48,9 @@
 ### Evidence contracts
 - Frame plans and manifests: `contracts/frame-sample-plan.schema.json`, `contracts/media-frame-evidence.schema.json`.
 - Human visual review: `contracts/visual-review-input.schema.json`, `contracts/visual-review-report.schema.json`.
-- Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`.
+- Audio synchronization: `contracts/sync-marker-set.schema.json`, `contracts/media-sync-report.schema.json`, and `contracts/edit-sync-report.schema.json`.
 - Technical media QC: `contracts/media-technical-qc-report.schema.json`.
-- Release aggregation: `contracts/release-gate-report.schema.json`.
+- Release aggregation and governance: `contracts/release-gate-report.schema.json`, `contracts/test-report.schema.json`, `contracts/evidence-bundle.schema.json`, `contracts/release-decision.schema.json`, and `contracts/defect-record.schema.json`.
 - Runnable examples: `examples/frame-sample-plan.example.json`, `examples/sync-marker-set.example.json`, and M02/M03 continuity examples.
 
 ## Executed verification
@@ -73,12 +74,12 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 | Kling async task parsing, secure result download, and post-download acceptance bundle | PASS — task/download identity and byte-hash binding; synthetic FFmpeg/FFprobe integration exercises technical QC plus extracted review frames; live Kling API submission/download remains NOT RUN | [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) |
 | Kling pre-submission gate CLI and evidence semantics | PASS — immutable draft manifest is kept separate from runtime authentication proof; provider acceptance remains NOT_RUN until a real submission response; CLI output is parseable JSON and fail-closed | [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) |
 | Continuity engine, merger, and routing tests | PASS | Run #1583 |
-| Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1583 |
-| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) |
-| Complete unit/artifact suite | PASS — 524 tests | [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) |
-| Integration suite | PASS — 33 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) |
-| Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1583 |
-| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; 1.415 seconds; synthetic structured data | Run #1583 |
+| Media sync, frame sampler, technical QC, visual review, release-gate, and M07 governance unit tests | PASS | Run #1711 |
+| Targeted workflow/handoff suite | PASS — 62 tests | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
+| Complete unit/artifact suite | PASS — 559 tests | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
+| Integration suite | PASS — 42 tests, including FFmpeg/FFprobe media-tool tests, M06 external-audio sync, M07 release-gate/Kling acceptance, and M07 governance CLI/evidence-root checks | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
+| Integration coverage | PASS — M01–M07 fixture-backed handoffs, embedded and separate-audio onset alignment, signed offsets, BLOCKED missing/pre-zero events, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, complete M07 release-gate PASS and evidence-tamper FAIL paths, Kling task/download/container/duration checks, and M07 governance approval plus byte-rehash failure | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
+| Continuity scale test | PASS — 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 event-backed transitions; synthetic structured data | [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) |
 
 Detailed evidence: [Acceptance Record — Run 1531](acceptance-record-2026-12-11-run-1531.md).
 
@@ -86,11 +87,11 @@ Detailed evidence: [Acceptance Record — Run 1531](acceptance-record-2026-12-11
 
 | Capability | Current scope | Remaining work |
 |---|---|---|
-| A/V synchronization | Actual audio onset measured against reviewer-authored visual timestamps using configurable RMS threshold | Automatic visual event detection, dialogue recognition, phoneme alignment, lip-sync measurement, long-form drift analysis |
+| A/V synchronization | Actual embedded or separate final-audio onset measured against reviewer-authored visual timestamps, explicit timeline offset, M05 sync references, and seconds-normalized measured offsets | Automatic visual event detection, dialogue recognition, phoneme alignment, lip-sync measurement, long-form drift analysis |
 | Visual continuity review | Real frames extracted and SHA-256 bound to human review records; release gate checks completeness and provenance | Automated vision-based semantic review; reviewer judgment is not machine-verified |
 | Technical media QC | Actual black/freeze/silence interval detection and sample-level volume metrics | True-peak, integrated loudness compliance, codec artifact/perceptual quality checks |
 | Clip-prefix similarity | Aligned opening-frame SSIM comparison with SHA-256-bound inputs and REVIEW_REQUIRED advisory | Arbitrary offset overlap, later repeated segments, semantic and audio-only duplicate detection |
-| Release aggregation | Evidence identity, continuity, visual review, sync, and technical QC are combined into a single gate | Actual production video run and human disposition of intentional QC findings |
+| Release aggregation | Evidence identity, continuity, original-input visual review, sync, technical QC, optional Kling task/download acceptance, and duration/container checks are combined into a single gate; M07 governance validator checks test/evidence/release/defect graph and optional evidence-root byte hashes | Actual production video run and human disposition of intentional QC findings |
 
 ## Not implemented or not run
 
