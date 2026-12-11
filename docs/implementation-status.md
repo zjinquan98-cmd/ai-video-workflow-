@@ -160,3 +160,13 @@ Frame extraction proves which frame bytes were captured. The release gate indepe
 - Commit `e7fafab8e9db05928cfc6473212893469831c3ef` adds a negative regression test proving that an untrusted Manifest digest is rejected. Synthetic fixture tests explicitly pass their generated Manifest digest and do not weaken the production default.
 - Run #1866 (ID `48862272504`) completed **SUCCESS** on commit `e7fafab8e9db05928cfc6473212893469831c3ef`. Raw logs confirm 62 targeted workflow/handoff tests, 579 unit/artifact tests, and 72 FFmpeg/FFprobe integration tests passed; the continuity scale stress-test step also passed.
 - This run verifies the pinned trust-anchor behavior using synthetic test packages. It does **not** establish that the external 37-record production archive has been identified, imported, or officially validated. Real 37/37 CLI and real cross-record acceptance remain pending.
+
+### Run #1871 — imported Manifest identity pin and symlink-guard regression (2026-12-12)
+
+- Run [#1871](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48863643923) completed **SUCCESS** on commit `8bfcd2950f2d0829f2c10a2f66c70c2215150f17`.
+- Raw job logs confirm **62** targeted workflow/handoff tests, **579** unit/artifact tests, and **74** FFmpeg/FFprobe integration tests passed. The continuity scale stress test passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events (synthetic structured data).
+- The new generated-verifier Manifest SHA-256 pinning and pre-JSON tampering test passed. The symlink-root ordering regression test now correctly asserts that symlink checks precede the raw-byte Manifest read; it passed.
+- Run #1869 failed because the test imported a generated-source placeholder that was not exposed at importer module scope. Run #1870 then exposed a stale test assertion that still expected `MANIFEST.read_text()` after the verifier had switched to `MANIFEST.read_bytes()`. Both failures were retained in the audit trail; the corrections are covered by Run #1871. Neither failure is counted as a pass.
+- This run validates importer/verifier code paths and synthetic tests only. The external 37-record production archive remains **not imported**; its 37 official CLI validations and real 10-pair/8-pair cross-record checks remain pending. No live Codex runtime or provider-generated media execution is implied.
+
+PR remains Draft/Open/Unmerged; `main` remains untouched.
