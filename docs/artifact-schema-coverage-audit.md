@@ -5,23 +5,23 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 ## Summary
 
 - Unique declared output artifact types: **42**
-- Types with catalog schema mappings: **27**
-- Types without a catalog schema mapping: **15**
+- Types with catalog schema mappings: **30**
+- Types without a catalog schema mapping: **12**
 - Current `--verify-content` behavior for unmapped types is intentionally limited: JSON object/path/hash/project checks, nonempty UTF-8 for text, or path/hash for binary. It does not claim domain-specific semantic validation.
 
 ## Unmapped output types by module
 
 | Module | Types without registered schemas |
 |---|---|
-| M01 — Story Design | `story_concept`, `narrative_outline`, `scene_breakdown`, `character_motivation_map`, `dialogue_script`, `causal_chain`, `narrative_constraints` |
-| M02 — Character Design | `character_bible`, `voice_identity_spec` |
-| M03 — Cinematography Design | `lighting_plan` |
+| M01 — Story Design | — |
+| M02 — Character Design | — |
+| M03 — Cinematography Design | — |
 | M04 — Video Prompt Engineering | `video_prompt_package`, `timed_shot_instruction`, `generation_constraints`, `model_compatibility_report` |
 | M05 — Audio Design | `dialogue_track_plan`, `audio_asset`, `audio_mix_spec` |
 | M06 — Editing and Assembly | `edit_decision_list`, `edited_video`, `audio_mix`, `sync_report`, `export_manifest` |
 | M07 — Quality Validation | `test_report`, `defect_record`, `evidence_bundle`, `release_decision` |
 
-## Newly registered story schemas
+## Newly registered story and character schemas
 
 - `scene_breakdown` → `contracts/scene-breakdown.schema.json`: ordered scenes with objectives, conflict, action, emotional progression, state transitions, and causal predecessor references constrained to earlier scenes.
 - `character_motivation_map` → `contracts/character-motivation-map.schema.json`: character objectives, internal needs, fears, beliefs, stakes, constraints, chronological knowledge, decision logic, conflicts, and arc states.
@@ -32,6 +32,9 @@ Audit scope: current module catalog and the JSON Schema registry used by `tools.
 - `voice_identity_spec` → `contracts/voice-identity-spec.schema.json`: stable voice-generation parameters, pronunciation and consistency anchors, avoidance rules, and reference basis.
 - `prop_state_ledger` → `contracts/prop-state-ledger.schema.json`: canonical prop identity, initial state/location, custodians, causal state transitions, transfer/location changes, and continuity anchors.
 - `character_continuity_sheet` → `contracts/character-continuity-sheet.schema.json`: immutable appearance and baseline wardrobe separated from chronological scene/shot-specific state changes.
+- `camera_plan` → `contracts/camera-plan.schema.json`: shot-by-shot story purpose, framing, lens intent, focus, movement path, start/end framing, and screen direction.
+- `lighting_plan` → `contracts/lighting-plan.schema.json`: scene lighting sources, direction, quality, color temperature, exposure intention, and continuity anchors.
+- `spatial_continuity_map` → `contracts/spatial-continuity-map.schema.json`: spatial zones, orientation anchors, character positions, and movement paths.
 
 - `causal_chain` → `contracts/causal-chain.schema.json`: unique ordered events, explicit actors, cause references restricted to earlier events, resulting state changes, and evidence references.
 - `narrative_outline` → `contracts/narrative-outline.schema.json`: ordered dramatic beats, scene/character references, state changes, and causal predecessors restricted to earlier beats.
