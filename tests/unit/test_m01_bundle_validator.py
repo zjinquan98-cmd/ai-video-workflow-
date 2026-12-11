@@ -129,7 +129,7 @@ class M01BundleValidatorTests(unittest.TestCase):
         # event-2 already exists later in the valid fixture; event-1 must not
         # cite it as a cause because the causal direction would run backwards.
         self.causal["events"][0]["cause_event_ids"] = ["event-2"]
-        self.assertTrue(any("do not occur earlier" in error for error in self.run_bundle()))
+        self.assertTrue(any("must precede its consequence" in error for error in self.run_bundle()))
 
     def test_narrative_constraints_must_resolve_scene_targets(self):
         self.constraints["constraints"][0]["applies_to_ids"] = ["missing-scene"]
