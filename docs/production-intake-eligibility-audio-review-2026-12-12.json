@@ -405,5 +405,51 @@
       "No dialogue/music separation, listening, speech intelligibility, or subjective mix acceptance was performed.",
       "No normalized media output or delivery loudness compliance was produced."
     ]
+  },
+  "av_stream_boundary_audit": {
+    "method": "Independent local ffprobe inspection of all source MP4s available in /mnt/data/source_videos; compared first video/audio stream start_time and duration. SHA-256 was recomputed for each available preflight source before stream inspection.",
+    "available_preflight_sources": 8,
+    "source_sha256_matches": 8,
+    "missing_source_asset_ids": [
+      "IN-007"
+    ],
+    "start_offset_findings": "All eight available preflight sources have audio and video stream start_time 0.000000 seconds; no nonzero stream-start offset was observed.",
+    "end_boundary_findings": [
+      {
+        "asset_id": "IN-001",
+        "video_stream_duration_seconds": 10.041667,
+        "audio_stream_duration_seconds": 10.08,
+        "audio_end_minus_video_end_seconds": 0.038333,
+        "interpretation": "Audio stream duration extends 38.333 ms beyond video stream duration."
+      },
+      {
+        "asset_id": "IN-005",
+        "video_stream_duration_seconds": 5.041667,
+        "audio_stream_duration_seconds": 5.06195,
+        "audio_end_minus_video_end_seconds": 0.020283,
+        "interpretation": "Audio stream duration extends 20.283 ms beyond video stream duration."
+      },
+      {
+        "asset_id": "IN-006",
+        "video_stream_duration_seconds": 15.041667,
+        "audio_stream_duration_seconds": 15.041995,
+        "audio_end_minus_video_end_seconds": 0.000328,
+        "interpretation": "Audio stream duration extends 0.328 ms beyond video stream duration; effectively negligible at this inspection precision."
+      }
+    ],
+    "no_observed_end_delta_asset_ids": [
+      "IN-002",
+      "IN-003",
+      "IN-004",
+      "IN-009",
+      "IN-010"
+    ],
+    "limitations": [
+      "Stream duration differences do not by themselves establish audible sync drift or a defective mux; AAC encoder priming/padding and container timing can affect reported boundaries.",
+      "Packet-level last audible sample and video presentation endpoint were not manually auditioned.",
+      "No content-level lip-sync assessment or correction was performed.",
+      "IN-007 source MP4 remains unavailable locally and is excluded."
+    ],
+    "status": "REVIEW_NOTE_ONLY"
   }
 }
