@@ -46,7 +46,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
             "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
         )
         report = {
-            "sample_count": 2, "assessment_count": 8, "status": "PASS",
+            "sample_count": 2, "assessment_count": 2, "status": "PASS",
             "category_summary": {
                 category: {"PASS": 1, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 0}
                 for category in categories
@@ -55,7 +55,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         }
         manifest = {"sample_count": 2, "samples": [{"sample_id": "s1"}, {"sample_id": "s2"}]}
         errors = validate_visual_review_semantics(report, manifest)
-        self.assertTrue(any("assessment_count" in error for error in errors))
+        self.assertTrue(any("category character_identity counts must sum" in error for error in errors))
 
     def test_all_pass_is_release_pass(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}] * 5), "PASS")

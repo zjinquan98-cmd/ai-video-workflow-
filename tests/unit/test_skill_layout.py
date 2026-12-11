@@ -96,7 +96,7 @@ class SkillLayoutTests(unittest.TestCase):
                 copy = read_skill(ROOT / ".agents" / "skills" / name / "SKILL.md")
                 self.assertEqual(source, copy)
                 actual = re.findall(
-                    r"--producer-envelope\\s+path/to/(M\\d+)-envelope\\.json",
+                    r"--producer-envelope\s+path/to/(M\d+)-envelope\.json",
                     source,
                 )
                 self.assertEqual(actual, producers)

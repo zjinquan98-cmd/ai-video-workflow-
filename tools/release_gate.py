@@ -58,8 +58,8 @@ def validate_visual_review_semantics(
     if not isinstance(sample_count, int) or sample_count < 1:
         return errors + ["visual review sample_count must be a positive integer"]
 
-    if report.get("assessment_count") != sample_count * len(VISUAL_REVIEW_CATEGORIES):
-        errors.append("visual review assessment_count must equal sample_count times all required categories")
+    if report.get("assessment_count") != sample_count:
+        errors.append("visual review assessment_count must equal the number of reviewed frames")
 
     summary = report.get("category_summary", {})
     observed_statuses: list[str] = []
@@ -108,8 +108,14 @@ def validate_visual_review_semantics(
         for category in VISUAL_REVIEW_CATEGORIES
         if isinstance(summary.get(category, {}).get("FAIL", 0), int)
     )
+    failed_counts: dict[str, int] = {}
+    for _, category in failed_pairs:
+        failed_counts[category] = failed_counts.get(category, 0) + 1
     if len(failed_pairs) != expected_fail_total or len(set(failed_pairs)) != len(failed_pairs):
         errors.append("visual review failed_assessments must uniquely enumerate every FAIL category assessment")
+    for category in VISUAL_REVIEW_CATEGORIES:
+        if failed_counts.get(category, 0) != summary.get(category, {}).get("FAIL", 0):
+            errors.append(f"visual review failed_assessments do not reconcile with {category} FAIL count")
     return errors
 
 
