@@ -25,6 +25,7 @@ EXPECTED_COUNTS = {
     "media_technical_qc_report": 9,
 }
 EXPECTED_MANIFEST_SHA256 = "0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111"
+EXPECTED_IMPORTED_MANIFEST_SHA256 = "__EXPECTED_IMPORTED_MANIFEST_SHA256__"
 FIXTURE_REL = Path("tests/fixtures/production-intake/full-inventory")
 MANIFEST_REL = Path("tests/fixtures/production-intake/full-inventory-manifest.json")
 TEST_REL = Path("tests/integration/test_full_production_intake_inventory.py")
