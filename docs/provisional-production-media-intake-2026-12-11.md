@@ -278,3 +278,32 @@ Disposition: `REVIEW_REQUIRED` for prop identity/hand-contact tracking, not a co
 ### Scope and limits
 
 The dense review sheets cover selected detector candidates and neighboring frames, not every frame in each source. IN-002 and IN-005 were re-materialized and hash-verified in this session but were not given a new dense continuity disposition here. No speech transcription, phoneme-to-mouth alignment, acoustic event alignment, or human eight-category visual review was performed. These observations are AI-assisted triage only; the formal reviewer worksheet remains unfilled. They do not constitute artifact CLI validation, production acceptance, or release approval.
+
+
+## IN-008 dense boundary continuity review (2026-12-12)
+
+The source video was rechecked at five confirmed shot boundaries. For each boundary (10, 20, 30, 40 and 50 seconds), frames were extracted at 5 fps over the two-second interval beginning one second before the boundary: 10 samples per boundary, 50 samples total. This is a focused boundary review, not a full-frame review of the 60-second source.
+
+| Boundary | Dense-frame observation | Continuity disposition |
+|---|---|---|
+| 10.000 s | At 9.8 s the younger woman is still carrying the package at the doorway. At 10.0 s the interior close-up shows the package still present in her hands. | No obvious package disappearance/reappearance at the cut. Hand grip/orientation and the remainder of S02 still require reviewer assessment. |
+| 20.000 s | Kitchen-sink view cuts to a wider kitchen composition; the older woman remains in the kitchen and the younger woman is visible in the foreground/room. | Coverage/composition change corroborated; no identity or spatial error established from this boundary sample alone. |
+| 30.000 s | Close view of the younger woman by the framed photographs cuts to a wider interior view; the older woman is visible in the doorway and the younger woman faces into the room. | New shot confirmed. The photo insert/reaction relationship and the older woman's approach remain semantic continuity review items. |
+| 40.000 s | Front/close embrace coverage cuts to a rear two-person composition. | Coverage change confirmed. The sampled frames do not establish a broken embrace, but exact arm/hand contact at the cut requires reviewer inspection. |
+| 50.000 s | Close two-person interaction cuts to the cake/candle composition. Across the following samples the older woman closes her eyes, brings her hands together and blows toward the candles. | Event sequence is legible in sampled frames. Candle count, flame extinction/smoke and cake/hand state after the blow remain to be checked. |
+
+The dense contact sheets are retained as in008-dense-boundary-review-2026-12-12.zip outside the repository. ZIP SHA-256: 0af349de1d77382824ab085440bdca32d8f51585842cade03509b20b985e9db8. It contains five JPEG sheets (10/20/30/40/50 s), each showing ten 0.2-second-spaced samples. The source MP4 identity remains SHA-256 7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c.
+
+A separate audio-only threshold scan with silencedetect=noise=-50dB:d=0.25 found no silence interval meeting that threshold. Whole-file audio statistics reported peak -33.57 dB and RMS -43.51 dB for the filter's reported aggregate. This does not establish dialogue intelligibility, loudness compliance, audio-event synchronization or lip-sync; no speech recognition or phoneme-to-mouth alignment was run.
+
+All findings above are AI-assisted triage and focused sampling only. The eight-category human visual-review worksheet remains unfilled. Status remains REVIEW_REQUIRED; no production or release gate is passed by this review.
+
+## CI verification — Run 1795
+
+GitHub Actions Run 1795 (48819138418) completed with SUCCESS on branch creator-first-refactor, head commit 52a04f6736bfac9f2b553a143bd17cdc74c9635d. The job log confirms:
+- workflow/handoff tests: 62 passed;
+- unit/artifact tests: 577 passed;
+- FFmpeg/FFprobe media integration tests: 50 passed;
+- continuity scale stress test: 200 shots, 20 characters, 12,000 prop snapshots, zero errors.
+
+This CI run validates repository code and test fixtures at commit 52a04f6. It does not execute the official artifact CLI against the locally assembled intake package, validate the real source videos as production assets, or replace human visual review. PR #1 remains Draft, Open and unmerged.
