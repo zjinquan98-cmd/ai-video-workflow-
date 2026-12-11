@@ -49,6 +49,8 @@ SCHEMAS = {
     "timed_shot_instruction": ROOT / "contracts/timed-shot-instruction.schema.json",
     "generation_constraints": ROOT / "contracts/generation-constraints.schema.json",
     "model_compatibility_report": ROOT / "contracts/model-compatibility-report.schema.json",
+    "dialogue_track_plan": ROOT / "contracts/dialogue-track-plan.schema.json",
+    "audio_mix_spec": ROOT / "contracts/audio-mix-spec.schema.json",
 }
 
 
@@ -515,6 +517,62 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         route = data.get("target_route", {})
         if route.get("model_version_status") == "verified" and not route.get("model_version"):
             errors.append("verified target model_version_status requires an exact model_version")
+
+    elif schema_name == "dialogue_track_plan":
+        tracks = data.get("tracks", [])
+        track_ids = [track.get("track_id") for track in tracks if isinstance(track, dict)]
+        if len(track_ids) != len(set(track_ids)):
+            errors.append("track_id values must be unique")
+        line_ids = []
+        for track_index, track in enumerate(tracks):
+            if not isinstance(track, dict):
+                continue
+            lines = track.get("lines", [])
+            ids = [line.get("line_id") for line in lines if isinstance(line, dict)]
+            if len(ids) != len(set(ids)):
+                errors.append(f"tracks[{track_index}] line_id values must be unique")
+            line_ids.extend(ids)
+            previous_start = -1.0
+            for line_index, line in enumerate(lines):
+                if not isinstance(line, dict):
+                    continue
+                start, end = line.get("start"), line.get("end")
+                if isinstance(start, (int, float)) and isinstance(end, (int, float)):
+                    if end <= start:
+                        errors.append(f"tracks[{track_index}].lines[{line_index}] end must be greater than start")
+                    if start < previous_start:
+                        errors.append(f"tracks[{track_index}].lines must be ordered by start time")
+                    previous_start = start
+                    if data.get("duration") is not None and end > data["duration"]:
+                        errors.append(f"tracks[{track_index}].lines[{line_index}] exceeds declared duration")
+                    if data.get("timebase", {}).get("unit") == "frames" and (not float(start).is_integer() or not float(end).is_integer()):
+                        errors.append(f"tracks[{track_index}].lines[{line_index}] frame boundaries must be integers")
+                if not line.get("exact_text", "").strip() and not line.get("is_nonverbal"):
+                    errors.append(f"tracks[{track_index}].lines[{line_index}] empty text must be explicitly nonverbal")
+        if len(line_ids) != len(set(line_ids)):
+            errors.append("line_id values must be unique across all tracks")
+        if data.get("timebase", {}).get("unit") == "frames" and not data.get("timebase", {}).get("frame_rate_fps"):
+            errors.append("frame-based dialogue plan requires timebase.frame_rate_fps")
+
+    elif schema_name == "audio_mix_spec":
+        stems = data.get("stems", [])
+        stem_ids = [stem.get("stem_id") for stem in stems if isinstance(stem, dict)]
+        if len(stem_ids) != len(set(stem_ids)):
+            errors.append("stem_id values must be unique")
+        known_stems = set(stem_ids)
+        routed = data.get("master_bus", {}).get("routing_stem_ids", [])
+        if set(routed) != known_stems:
+            errors.append("master_bus routing_stem_ids must include every declared stem exactly once")
+        for index, stem in enumerate(stems):
+            if not isinstance(stem, dict):
+                continue
+            if stem.get("bus_id") != data.get("master_bus", {}).get("bus_id"):
+                errors.append(f"stems[{index}].bus_id must reference the declared master bus")
+            for point_index, point in enumerate(stem.get("automation", [])):
+                if isinstance(point, dict) and data.get("timebase") == "frames" and not float(point.get("time", 0)).is_integer():
+                    errors.append(f"stems[{index}].automation[{point_index}] frame time must be an integer")
+        if data.get("timebase") == "frames" and not data.get("frame_rate_fps"):
+            errors.append("frame-based mix spec requires frame_rate_fps")
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
