@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/sync-reference-set.schema.json",
+  "title": "M05 Audiovisual Sync Reference Set",
+  "description": "Reviewer-authored visual/audio event markers, keyed to M05 audio cue IDs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "reference_set_id",
+    "video_asset_id",
+    "markers"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_set_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "video_asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "markers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "cue_id",
+          "visual_event_time_seconds",
+          "expected_offset_seconds",
+          "tolerance_ms",
+          "threshold_dbfs",
+          "min_duration_ms",
+          "search_before_ms",
+          "search_after_ms"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "visual_event_time_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expected_offset_seconds": {
+            "type": "number"
+          },
+          "tolerance_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "threshold_dbfs": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 0
+          },
+          "min_duration_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "search_before_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "search_after_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "review_note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
