@@ -24,6 +24,7 @@ EXPECTED_COUNTS = {
     "kling_asset_preflight": 8,
     "media_technical_qc_report": 9,
 }
+EXPECTED_MANIFEST_SHA256 = "0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111"
 FIXTURE_REL = Path("tests/fixtures/production-intake/full-inventory")
 MANIFEST_REL = Path("tests/fixtures/production-intake/full-inventory-manifest.json")
 TEST_REL = Path("tests/integration/test_full_production_intake_inventory.py")
@@ -226,9 +227,15 @@ def _safe_relative_path(name: str) -> PurePosixPath:
     return rel
 
 
-def verify_package(archive: Path, manifest_path: Path):
-    """Verify archive hash, exact inventory, ZIP safety, bytes, hashes and JSON roots."""
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha256: str = EXPECTED_MANIFEST_SHA256):
+    """Verify the pinned manifest, archive hash, exact inventory, ZIP safety and record bytes."""
+    manifest_raw = manifest_path.read_bytes()
+    actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
+    if actual_manifest_hash != expected_manifest_sha256:
+        raise ValueError(
+            f"Manifest SHA-256 mismatch: {actual_manifest_hash} != {expected_manifest_sha256}"
+        )
+    manifest = json.loads(manifest_raw)
     if not isinstance(manifest, dict):
         raise ValueError("Manifest root must be a JSON object")
     archive_metadata = manifest.get("archive")
