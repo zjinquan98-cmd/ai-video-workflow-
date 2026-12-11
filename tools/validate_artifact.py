@@ -817,8 +817,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if len(ids) != len(set(ids)):
             errors.append("evidence_id values must be unique")
         for index, item in enumerate(items):
-            if isinstance(item, dict) and item.get("source_commit") != data.get("tested_commit"):
-                errors.append(f"items[{index}].source_commit must match the bundle tested_commit")
+            if isinstance(item, dict) and item.get("evidence_type") in {"test_log", "workflow_run", "schema_validation"} and item.get("source_commit") != data.get("tested_commit"):
+                errors.append(f"items[{index}].source_commit must match the bundle tested_commit for code-execution evidence")
 
     elif schema_name == "release_decision":
         checks = data.get("gate_checks", [])
