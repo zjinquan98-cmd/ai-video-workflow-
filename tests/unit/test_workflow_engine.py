@@ -427,6 +427,137 @@ class WorkflowEngineTests(unittest.TestCase):
             self.assertEqual(result["structure_only_artifact_ids"], [])
             self.assertEqual(result["schema_validated_artifact_ids"], ["artifact-0"])
 
+    def test_content_verification_runs_m05_cross_module_audio_gate(self):
+        import hashlib
+        from test_m05_bundle_validator import M05BundleValidatorTests
+
+        fixture = M05BundleValidatorTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            dialogue_path = artifacts_dir / "dialogue_script.json"
+            dialogue_path.write_text(json.dumps(fixture.dialogue_script), encoding="utf-8")
+            fixture.dialogue_plan["source_dialogue_refs"][0]["sha256"] = hashlib.sha256(
+                dialogue_path.read_bytes()
+            ).hexdigest()
+            payloads = {
+                "dialogue_track_plan": fixture.dialogue_plan,
+                "audio_cue_sheet": {
+                    "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                    "version": "1.0.0", "cues": fixture.audio_cues,
+                },
+                "sync_reference_set": {
+                    "project_id": "p", "reference_set_id": "sync-set-1",
+                    "version": "1.0.0", "references": fixture.sync_references,
+                },
+                "audio_mix_spec": fixture.mix_spec,
+                "dialogue_script": fixture.dialogue_script,
+                "voice_identity_spec": fixture.voice_identity,
+                "timed_shot_instruction": fixture.timed_shots,
+            }
+            envelope = module_envelope("M05", [
+                "dialogue_track_plan", "audio_cue_sheet", "sync_reference_set",
+                "audio_mix_spec", "audio_asset",
+            ])
+            envelope["project_id"] = "p"
+            envelope["input_artifacts"] = [
+                {
+                    "artifact_id": artifact_id, "artifact_type": artifact_type,
+                    "version": "1.0.0", "source_module_id": source_module,
+                    "source_task_id": f"{source_module.lower()}-task",
+                    "content_ref": f"artifacts/{artifact_type}.json",
+                    "media_type": "application/json",
+                }
+                for artifact_id, artifact_type, source_module in [
+                    ("script-1", "dialogue_script", "M01"),
+                    ("voice-spec-1", "voice_identity_spec", "M02"),
+                    ("timed-shots-1", "timed_shot_instruction", "M04"),
+                ]
+            ]
+            for artifact in envelope["artifacts"]:
+                artifact["content_ref"] = (
+                    "artifacts/audio_asset.wav" if artifact["artifact_type"] == "audio_asset"
+                    else f"artifacts/{artifact['artifact_type']}.json"
+                )
+                if artifact["artifact_type"] == "audio_asset":
+                    artifact["artifact_id"] = "audio-1"
+                    artifact["media_type"] = "audio/wav"
+                else:
+                    artifact["media_type"] = "application/json"
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            audio_bytes = b"fixture audio bytes"
+            (artifacts_dir / "audio_asset.wav").write_bytes(audio_bytes)
+            audio_artifact = next(a for a in envelope["artifacts"] if a["artifact_type"] == "audio_asset")
+            audio_artifact["sha256"] = hashlib.sha256(audio_bytes).hexdigest()
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m05_bundle_status"], "PASS")
+
+    def test_content_verification_runs_m06_edit_export_gate(self):
+        import hashlib
+        from test_m06_bundle_validator import M06BundleValidatorTests
+
+        fixture = M06BundleValidatorTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engine = self._engine_with_artifact_root(root)
+            artifacts_dir = root / "artifacts"
+            artifacts_dir.mkdir()
+            video_bytes, audio_bytes = b"edited video bytes", b"mixed audio bytes"
+            video_path = artifacts_dir / "edited_video.mp4"
+            audio_path = artifacts_dir / "audio_mix.wav"
+            video_path.write_bytes(video_bytes)
+            audio_path.write_bytes(audio_bytes)
+            video_hash = hashlib.sha256(video_bytes).hexdigest()
+            audio_hash = hashlib.sha256(audio_bytes).hexdigest()
+            fixture.video_asset.update({"sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"})
+            fixture.audio_asset.update({"sha256": audio_hash, "content_ref": "artifacts/audio_mix.wav"})
+            fixture.sync_report.update({"video_sha256": video_hash, "audio_sha256": audio_hash})
+            fixture.export_manifest["actual_output"].update({
+                "sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"
+            })
+            payloads = {
+                "edit_decision_list": fixture.edl,
+                "edit_timeline": fixture.edit_timeline,
+                "cross_shot_continuity_sequence": fixture.continuity,
+                "sync_report": fixture.sync_report,
+                "export_manifest": fixture.export_manifest,
+            }
+            envelope = module_envelope("M06", [
+                "edit_decision_list", "edit_timeline", "sync_report",
+                "export_manifest", "edited_video", "audio_mix",
+            ])
+            envelope["project_id"] = "p"
+            envelope["input_artifacts"] = [{
+                "artifact_id": "continuity-sequence-ref-1",
+                "artifact_type": "cross_shot_continuity_sequence",
+                "version": "1.0.0", "source_module_id": "M04",
+                "source_task_id": "m04-task",
+                "content_ref": "artifacts/cross_shot_continuity_sequence.json",
+                "media_type": "application/json",
+            }]
+            for artifact in envelope["artifacts"]:
+                if artifact["artifact_type"] == "edited_video":
+                    artifact.update({
+                        "artifact_id": "video-1", "content_ref": "artifacts/edited_video.mp4",
+                        "media_type": "video/mp4", "sha256": video_hash,
+                    })
+                elif artifact["artifact_type"] == "audio_mix":
+                    artifact.update({
+                        "artifact_id": "audio-1", "content_ref": "artifacts/audio_mix.wav",
+                        "media_type": "audio/wav", "sha256": audio_hash,
+                    })
+                else:
+                    artifact["media_type"] = "application/json"
+            for artifact_type, payload in payloads.items():
+                (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            result = engine._validate_artifact_contents(envelope)
+            self.assertEqual(result["m06_bundle_status"], "PASS")
+
     def test_content_verification_runs_m07_evidence_graph_gate(self):
         import hashlib
         from test_m07_bundle_validator import M07BundleValidatorTests
