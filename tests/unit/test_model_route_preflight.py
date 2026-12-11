@@ -21,6 +21,14 @@ class ModelRoutePreflightTests(unittest.TestCase):
             "adaptations": [],
             "overall_status": "READY",
             "requirements": [
+                {"capability": "image_to_video", "status": "SUPPORTED",
+                 "criticality": "required", "evidence_status": "verified", "evidence_refs": ["official-guide"]},
+                {"capability": "reference_to_video", "status": "SUPPORTED",
+                 "criticality": "required", "evidence_status": "verified", "evidence_refs": ["official-guide"]},
+                {"capability": "reference_asset_roles", "status": "SUPPORTED",
+                 "criticality": "required", "evidence_status": "verified", "evidence_refs": ["official-guide"]},
+                {"capability": "video_edit", "status": "SUPPORTED",
+                 "criticality": "required", "evidence_status": "verified", "evidence_refs": ["official-guide"]},
                 {"capability": "reference_asset_count_limit", "status": "SUPPORTED",
                  "evidence_status": "verified", "evidence_refs": ["official-guide"],
                  "limit_value": 15, "limit_unit": "assets per task"},
@@ -99,6 +107,26 @@ class ModelRoutePreflightTests(unittest.TestCase):
             {"asset_id": "element-1", "asset_type": "element"}
         ]
         self.assertEqual(validate_reference_assets(self.report, assets), [])
+
+    def test_image_reference_requires_verified_image_capability(self):
+        report = dict(self.report, requirements=[
+            dict(item, status="UNSUPPORTED") if item["capability"] == "image_to_video" else item
+            for item in self.report["requirements"]
+        ])
+        errors = validate_reference_assets(
+            report, [{"asset_id": "img-1", "asset_type": "image"}]
+        )
+        self.assertTrue(any("image_to_video" in e and "verified SUPPORTED" in e for e in errors))
+
+    def test_video_edit_clip_requires_verified_edit_capability(self):
+        report = dict(self.report, requirements=[
+            dict(item, status="UNKNOWN") if item["capability"] == "video_edit" else item
+            for item in self.report["requirements"]
+        ])
+        errors = validate_reference_assets(
+            report, [{"asset_id": "edit-1", "asset_type": "video_edit_clip", "duration_seconds": 8}]
+        )
+        self.assertTrue(any("video_edit" in e and "verified SUPPORTED" in e for e in errors))
 
     def test_background_music_upload_is_blocked(self):
         errors = validate_reference_assets(
