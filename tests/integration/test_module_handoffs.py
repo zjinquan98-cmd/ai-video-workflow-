@@ -50,6 +50,89 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
         self.character = M02BundleValidatorTests()
         self.character.setUp()
 
+    def test_int_002_real_m01_scene_output_is_consumed_by_m03(self):
+        from test_m03_bundle_validator import M03BundleValidatorTests
+
+        cinematography = M03BundleValidatorTests()
+        cinematography.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contracts = root / "contracts"
+            contracts.mkdir()
+            (contracts / "module-catalog.json").write_text(
+                (ROOT / "contracts/module-catalog.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            engine = WorkflowEngine(root=root)
+
+            story_payloads = {
+                "story_concept": self.story.story,
+                "narrative_outline": self.story.outline,
+                "scene_breakdown": self.story.scenes,
+                "character_motivation_map": self.story.motivation,
+                "dialogue_script": self.story.dialogue,
+                "causal_chain": self.story.causal,
+                "narrative_constraints": self.story.constraints,
+            }
+            story_task = "integration-int002-m01"
+            story_records = [
+                artifact_record("M01", story_task, kind, f"int002-m01-{kind}")
+                for kind in story_payloads
+            ]
+            for record, payload in zip(story_records, story_payloads.values()):
+                write_payload(root, record, payload)
+            story_envelope = {
+                "schema_version": "1.0.0", "project_id": "p",
+                "task_id": story_task, "module_id": "M01", "status": "PASS",
+                "contract_version": "1.0.0", "module_version": "1.0.0",
+                "input_artifacts": [], "artifacts": story_records,
+                "decisions": [], "warnings": [], "errors": [],
+                "validation_results": [{
+                    "check_id": "INT-002-M01", "status": "PASS",
+                    "method": "TOOL_EXECUTION",
+                    "summary": "M01 story bundle validated before cinematography handoff.",
+                    "evidence_refs": ["test-output://INT-002/M01"],
+                }],
+            }
+            self.assertEqual(
+                engine._validate_artifact_contents(story_envelope)["m01_bundle_status"],
+                "PASS",
+            )
+            readiness = engine.check_module_readiness([story_envelope], "M03")
+            self.assertEqual(readiness["status"], "PASS")
+
+            m03_payloads = {
+                "shot_list": cinematography.shot_specs[0],
+                "camera_plan": cinematography.camera_plan,
+                "lighting_plan": cinematography.lighting_plan,
+                "spatial_continuity_map": cinematography.spatial_map,
+                "shot_spatial_sequence": cinematography.sequence,
+            }
+            m03_task = "integration-int002-m03"
+            m03_records = [
+                artifact_record("M03", m03_task, kind, f"int002-m03-{kind}")
+                for kind in m03_payloads
+            ]
+            for record, payload in zip(m03_records, m03_payloads.values()):
+                write_payload(root, record, payload)
+            scene_record = next(
+                record for record in story_records
+                if record["artifact_type"] == "scene_breakdown"
+            )
+            m03_envelope = {
+                "project_id": "p", "task_id": m03_task, "module_id": "M03",
+                "input_artifacts": [dict(scene_record)],
+                "artifacts": m03_records,
+            }
+            result = engine._validate_artifact_contents(m03_envelope)
+            self.assertEqual(result["m03_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 6)
+
+            tampered = json.loads(json.dumps(m03_envelope))
+            tampered["input_artifacts"][0]["source_module_id"] = "M02"
+            with self.assertRaisesRegex(ValueError, "must originate from M01"):
+                engine._validate_artifact_contents(tampered)
+
     def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
