@@ -110,3 +110,8 @@ A skill counts as invoked only when the runtime actually routes the task to that
 ## 9. Conditional handoff decisions
 
 The runtime acceptance report records every catalog condition in `condition_decisions`. For `native_audio_generation`, record an explicit decision, a runtime-trace evidence reference, and a concise rationale. Set `selected` to true only when native audio generation was explicitly selected; set `capability_verified` to true only after the exact model and interface capability were verified. A selected native-audio route requires the conditional `audio-engineering → video-prompt` handoff. If it was not selected (including post-produced audio), omit that handoff. An overall PASS cannot omit the decision record.
+
+
+## 10. Per-artifact consumption evidence
+
+Each `handoffs[].artifacts[]` entry must include `consumption_evidence_ref` pointing to a `handoff_trace` evidence record. The record must bind its `consumer_invocation_ref` to the consumer invocation named by the handoff. The trace payload should capture the actual read/open event and identify the exact artifact reference and resolved content digest. `consumed_artifact_refs` remains a report-level cross-check, not independent proof of a read. Synthetic fixtures test validator behavior only; they cannot establish real runtime consumption.

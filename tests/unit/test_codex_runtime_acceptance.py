@@ -50,7 +50,18 @@ def valid_report():
             {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z"}
         ] + [
             {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
-        ] + artifact_records),
+        ] + artifact_records + [
+            {"evidence_id": f"read:{producer}:{consumer}:{kind}",
+             "evidence_type": "handoff_trace",
+             "uri": f"evidence/handoffs/{producer}-{consumer}-{kind}.trace",
+             "sha256": "a" * 64,
+             "captured_at": "2026-12-11T10:00:00Z",
+             "consumer_invocation_ref": f"trace:{consumer}"}
+            for edge, kinds in edge_artifacts.items()
+            if edge != "audio-engineering|video-prompt"
+            for producer, consumer in [edge.split("|")]
+            for kind in kinds
+        ]),
         "condition_decisions": [{"condition_id": "native_audio_generation", "selected": False,
                                  "capability_verified": False, "decision_ref": "trace:audio-decision",
                                  "notes": "Post-produced audio selected; native audio generation not requested."}],
@@ -58,7 +69,9 @@ def valid_report():
             {"producer_skill": producer, "consumer_skill": consumer,
              "artifact_ref": f"artifact:{producer}",
              "consumer_invocation_ref": f"trace:{consumer}", "status": "PASS",
-             "artifacts": [{"artifact_type": kind, "artifact_ref": f"artifact:{producer}:{kind}"} for kind in edge_artifacts[f"{producer}|{consumer}"]]}
+             "artifacts": [{"artifact_type": kind, "artifact_ref": f"artifact:{producer}:{kind}",
+                            "consumption_evidence_ref": f"read:{producer}:{consumer}:{kind}"}
+                           for kind in edge_artifacts[f"{producer}|{consumer}"]]}
             for producer, consumer in [["story","character"],["story","cinematography"],["character","video-prompt"],["cinematography","video-prompt"],["story","audio-engineering"],["character","audio-engineering"],["video-prompt","audio-engineering"],["video-prompt","editing"],["audio-engineering","editing"],["editing","validation"],["story","validation"],["character","validation"],["cinematography","validation"],["video-prompt","validation"],["audio-engineering","validation"]]
         ],
         "overall_status": "PASS",
@@ -180,6 +193,20 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report["handoffs"][0]["artifacts"][0]["artifact_ref"] = "artifact:story"
         report["skill_invocations"][1]["consumed_artifact_refs"] = []
         self.assertTrue(any("did not record reading artifact" in e for e in validate("codex_runtime_acceptance", report)))
+
+    def test_consumption_evidence_must_bind_to_consumer_invocation(self):
+        report = valid_report()
+        read = next(item for item in report["evidence_records"]
+                    if item["evidence_type"] == "handoff_trace")
+        read["consumer_invocation_ref"] = "trace:story"
+        self.assertTrue(any("must bind to the consumer invocation" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_consumption_evidence_must_be_handoff_trace(self):
+        report = valid_report()
+        report["handoffs"][0]["artifacts"][0]["consumption_evidence_ref"] = "trace:story"
+        self.assertTrue(any("requires evidence_type 'handoff_trace'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
 
     def test_producer_must_declare_each_handoff_artifact(self):
         report = valid_report()

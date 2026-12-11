@@ -144,6 +144,7 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for handoff in data.get("handoffs", []):
             for item in handoff.get("artifacts", []):
                 referenced_evidence_ids.add(item.get("artifact_ref"))
+                referenced_evidence_ids.add(item.get("consumption_evidence_ref"))
             referenced_evidence_ids.add(handoff.get("consumer_invocation_ref"))
         referenced_evidence_ids.discard(None)
         for evidence_id in evidence_by_id:
@@ -216,6 +217,14 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 require_evidence(artifact_ref, "artifact", f"handoff {producer}->{consumer} artifact_ref")
                 if artifact_ref not in consumer_refs:
                     errors.append(f"consumer {consumer!r} did not record reading artifact {artifact_ref!r}")
+                consumption_ref = item.get("consumption_evidence_ref", "")
+                require_evidence(consumption_ref, "handoff_trace",
+                                 f"handoff {producer}->{consumer} consumption_evidence_ref")
+                consumption_record = evidence_by_id.get(consumption_ref, {})
+                if consumption_record.get("consumer_invocation_ref") != consumer_invocation.get("invocation_ref"):
+                    errors.append(
+                        f"handoff {producer}->{consumer} consumption evidence must bind to the consumer invocation"
+                    )
         invocation_by_ref = {
             item.get("invocation_ref"): item
             for item in invocations if item.get("invocation_ref")

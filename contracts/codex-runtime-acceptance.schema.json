@@ -222,7 +222,8 @@
               "additionalProperties": false,
               "required": [
                 "artifact_type",
-                "artifact_ref"
+                "artifact_ref",
+                "consumption_evidence_ref"
               ],
               "properties": {
                 "artifact_type": {
@@ -230,6 +231,10 @@
                   "minLength": 1
                 },
                 "artifact_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "consumption_evidence_ref": {
                   "type": "string",
                   "minLength": 1
                 }
@@ -291,6 +296,10 @@
           "captured_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "consumer_invocation_ref": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
