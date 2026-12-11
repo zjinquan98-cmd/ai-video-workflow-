@@ -261,6 +261,43 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "next_action": "Synthetic integration fixture only.",
             "acceptance_boundary": "Synthetic provider-shaped evidence; no live Kling task was created.",
         }
+        task_result_path = self.directory / "kling-task-result.json"
+        task_result = {
+            "result_version": "1.0.0", "provider": "Kling",
+            "task_id": "synthetic-task", "task_status": "succeeded",
+            "task_message": "Synthetic fixture only.", "request_id": None,
+            "create_time_ms": None, "update_time_ms": None,
+            "video_outputs": [{
+                "provider_video_id": "synthetic-video",
+                "url": "https://cdn.example.test/synthetic-video.mp4",
+                "duration_seconds": "2.0"
+            }],
+            "billing_status": "NOT_RETURNED", "billing": [],
+            "usage_status": "NOT_RETURNED", "usage": None,
+            "generation_status": "GENERATED",
+            "media_technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic integration fixture only; no live Kling task."
+        }
+        task_result_path.write_text(json.dumps(task_result), encoding="utf-8")
+        download_report_path = self.directory / "kling-download-report.json"
+        download_report = {
+            "download_version": "1.0.0", "provider": "Kling",
+            "task_id": "synthetic-task", "provider_video_id": "synthetic-video",
+            "source_url": "https://cdn.example.test/synthetic-video.mp4",
+            "local_file_name": self.video.name, "local_path": str(self.video),
+            "sha256": hashlib.sha256(self.video.read_bytes()).hexdigest(),
+            "size_bytes": self.video.stat().st_size, "content_type": "video/mp4",
+            "container_format": "mp4", "duration_seconds": 2.0,
+            "video_stream_count": 1, "downloaded_at_utc": "2026-12-11T00:00:00+00:00",
+            "download_status": "DOWNLOADED_AND_PROBED",
+            "technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic integration fixture only; no live CDN download."
+        }
+        download_report_path.write_text(json.dumps(download_report), encoding="utf-8")
+        kling_bundle["evidence"]["task_result_sha256"] = hashlib.sha256(task_result_path.read_bytes()).hexdigest()
+        kling_bundle["evidence"]["download_report_sha256"] = hashlib.sha256(download_report_path.read_bytes()).hexdigest()
         kling_bundle_path = self.directory / "kling-acceptance-bundle.json"
         kling_bundle_path.write_text(json.dumps(kling_bundle), encoding="utf-8")
 
@@ -275,6 +312,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--kling-acceptance-bundle", str(kling_bundle_path),
+            "--kling-task-result", str(task_result_path),
+            "--kling-download-report", str(download_report_path),
             "--output", str(release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
@@ -293,6 +332,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "media_sync_report": self.directory / "release-sync.report.json",
             "technical_qc_report": clean_qc_path,
             "kling_acceptance_bundle": kling_bundle_path,
+            "kling_task_result": task_result_path,
+            "kling_download_report": download_report_path,
         }.items():
             self.assertEqual(
                 evidence_hashes[key],
@@ -316,6 +357,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--kling-acceptance-bundle", str(tampered_kling_path),
+            "--kling-task-result", str(task_result_path),
+            "--kling-download-report", str(download_report_path),
             "--output", str(tampered_kling_release_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(tampered_kling_release.returncode, 1, tampered_kling_release.stdout + tampered_kling_release.stderr)
@@ -339,6 +382,8 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
             "--media-sync-report", str(self.directory / "release-sync.report.json"),
             "--technical-qc-report", str(clean_qc_path),
             "--kling-acceptance-bundle", str(tampered_duration_path),
+            "--kling-task-result", str(task_result_path),
+            "--kling-download-report", str(download_report_path),
             "--output", str(tampered_duration_report_path),
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(tampered_duration_release.returncode, 1, tampered_duration_release.stdout + tampered_duration_release.stderr)
