@@ -497,8 +497,6 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"requirements[{index}] unverified/user-reported evidence must remain UNKNOWN")
             if status == "CONDITIONAL" and not item.get("conditions"):
                 errors.append(f"requirements[{index}] CONDITIONAL requires explicit conditions")
-            if item.get("criticality") == "required" and status == "UNSUPPORTED":
-                errors.append(f"required capability {item.get('requirement_id')!r} is unsupported")
         required = [item for item in requirements if isinstance(item, dict) and item.get("criticality") == "required"]
         adaptations = data.get("adaptations", [])
         adaptation_ids = [item.get("requirement_id") for item in adaptations if isinstance(item, dict)]
