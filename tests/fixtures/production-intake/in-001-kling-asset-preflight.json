@@ -1,0 +1,14 @@
+{
+  "preflight_version": "1.0.0",
+  "asset_id": "IN-001",
+  "asset_kind": "video",
+  "file_name": "11796.mp4",
+  "file_extension": ".mp4",
+  "mime_type": "video/mp4",
+  "sha256": "3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194",
+  "metadata": {"width":834,"height":1112,"size_bytes":1383132,"container_format":"mov,mp4,m4a,3gp,3g2,mj2","codec":"h264","duration_seconds":10.041667,"frame_rate":24.0},
+  "inspected_at_utc": "2026-12-11T15:18:54.691289+00:00",
+  "provider_upload_status": "NOT_RUN",
+  "provider_accessibility_status": "NOT_VERIFIED",
+  "review_boundary": "Local byte inspection only. No upload, remote URL check, API request, or provider acceptance test was performed."
+}
