@@ -29,6 +29,14 @@ class ModelAdapterDocumentationTests(unittest.TestCase):
         self.assertIn("actual account controls remain to be checked in the live UI", text)
         self.assertIn("model_version_status=unknown", text)
 
+    def test_seedance_adapter_guards_modelark_face_and_draft_constraints(self):
+        text = (DOCS / "seedance-model-adapter.md").read_text(encoding="utf-8")
+        self.assertIn("does not support directly uploading reference images or reference videos containing real human faces", text)
+        self.assertIn("Draft mode", text)
+        self.assertIn("not Seedance 2.5 Flash", text)
+        self.assertIn("BytePlus ModelArk", text)
+        self.assertIn("consumer UI", text)
+
     def test_seedance_regression_pack_does_not_claim_generation(self):
         text = (DOCS / "seedance-prompt-regression-tests.md").read_text(encoding="utf-8")
         for case_id in ("S01", "S02", "S03"):
