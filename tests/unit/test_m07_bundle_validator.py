@@ -163,6 +163,13 @@ class M07BundleValidatorTests(unittest.TestCase):
         errors = validate("defect_record", self.defect)
         self.assertTrue(any("resolution" in error for error in errors))
 
+    def test_candidate_asset_rejects_unsupported_asset_type(self):
+        self.release["candidate_asset_refs"][0]["asset_type"] = "untyped_payload"
+        self.assertTrue(any(
+            "unsupported asset_type 'untyped_payload'" in error
+            for error in self.run_bundle()
+        ))
+
     def test_release_decision_rejects_duplicate_gate_and_defect_ids(self):
         from copy import deepcopy
         from tools.validate_artifact import validate
