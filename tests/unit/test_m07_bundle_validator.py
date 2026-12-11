@@ -114,6 +114,27 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_defect_retest_test_must_reference_the_defect(self):
+        self.defect["retest"] = {
+            "test_id": "schema-1", "status": "PASS",
+            "evidence_refs": ["logs/ci.txt"],
+        }
+        self.test_report["tests"][0]["defect_refs"] = []
+        self.assertTrue(any(
+            "must reference the defect in test_report.defect_refs" in error
+            for error in self.run_bundle()
+        ))
+
+    def test_defect_retest_evidence_must_be_attached_to_retest_test(self):
+        self.defect["retest"] = {
+            "test_id": "schema-1", "status": "PASS",
+            "evidence_refs": ["frames/shot-1-end.png"],
+        }
+        self.assertTrue(any(
+            "retest evidence must be attached to test 'schema-1'" in error
+            for error in self.run_bundle()
+        ))
+
     def test_defect_retest_status_must_match_test_report(self):
         self.defect["retest"] = {
             "test_id": "schema-1", "status": "PASS",
