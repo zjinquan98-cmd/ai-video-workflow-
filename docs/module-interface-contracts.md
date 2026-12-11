@@ -269,6 +269,12 @@ During `check-readiness --verify-content`, M04 input artifacts from M02/M03 are 
 
 
 
+
+### Exact consumer-input binding
+
+`check-readiness` can receive a consumer envelope through `--consumer-envelope`. In this mode, each consumer `input_artifacts` reference must resolve to exactly one artifact in the supplied producer envelopes and match its artifact ID, type, version, producer module, producer task, content reference, and media type when declared. An optional SHA-256 on an input reference must match the producer output declaration. Every catalog-required artifact type must be referenced; stale paths, wrong versions, missing inputs, duplicate IDs, and producer relabeling block readiness. This binds the declared consumer inputs to producer outputs; it does not execute the consumer module.
+
+
 ### M03 input producer provenance
 
 Every supplied M03 input artifact is checked against the catalog's producing module. Story outline, scene breakdown, and narrative constraints must originate from M01; an optional character bible must originate from M02. Scene IDs are reconciled against the supplied M01 scene breakdown, and blocking subject IDs are reconciled against the supplied M02 character bible when that input is provided.
