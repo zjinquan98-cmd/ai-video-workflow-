@@ -114,6 +114,21 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_defect_retest_status_must_match_test_report(self):
+        self.defect["retest"] = {
+            "test_id": "schema-1", "status": "PASS",
+            "evidence_refs": ["logs/ci.txt"],
+        }
+        self.test_report["tests"][0]["status"] = "FAIL"
+        self.test_report["tests"][0]["actual_result"] = "A contract assertion failed."
+        self.test_report["summary"] = {
+            "total": 1, "PASS": 0, "FAIL": 1, "BLOCKED": 0, "NOT RUN": 0,
+        }
+        self.assertTrue(any(
+            "retest status PASS does not match test report status FAIL" in error
+            for error in self.run_bundle()
+        ))
+
     def test_bundle_rejects_missing_evidence_reference(self):
         self.release["gate_checks"][0]["evidence_refs"] = ["missing/ci.txt"]
         self.assertTrue(any("absent from the supplied evidence bundle" in error for error in self.run_bundle()))
