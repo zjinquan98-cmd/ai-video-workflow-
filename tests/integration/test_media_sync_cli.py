@@ -680,6 +680,24 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(shifted_report["status"], "FAIL")
         self.assertGreater(shifted_report["results"][0]["measured_offset_seconds"], 0.1)
 
+        missing_offset, missing_offset_report = self.run_analyzer(
+            1.0, "external-audio-missing-offset",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1",
+        )
+        self.assertEqual(missing_offset.returncode, 2, missing_offset.stdout + missing_offset.stderr)
+        self.assertIsNone(missing_offset_report)
+        self.assertIn("requires a finite --audio-offset-seconds", missing_offset.stdout)
+
+        missing_asset_id, missing_asset_report = self.run_analyzer(
+            1.0, "external-audio-missing-asset-id",
+            video_path=video_only, audio_path=audio_asset,
+            audio_offset_seconds=0.0,
+        )
+        self.assertEqual(missing_asset_id.returncode, 2, missing_asset_id.stdout + missing_asset_id.stderr)
+        self.assertIsNone(missing_asset_report)
+        self.assertIn("requires a non-empty --audio-asset-id", missing_asset_id.stdout)
+
     def test_actual_ffmpeg_extraction_and_offset_measurement_pass(self):
         result, report = self.run_analyzer(1.0, "aligned")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
