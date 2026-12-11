@@ -380,7 +380,7 @@ python -m tools.m07_bundle_validator \
   --evidence-root path/to/evidence-root
 ```
 
-Repeat `--defect-record` for each defect in the release disposition. The validator checks shared project identity, tested commit lineage, report/bundle references, test/defect/evidence links, defect status-to-release disposition consistency, candidate media hashes represented in the bundle, and the rule that APPROVE requires every supplied test to PASS. When `--evidence-root` is supplied, it resolves each content reference safely and re-hashes the actual bytes against the recorded SHA-256.
+Repeat `--defect-record` for each defect in the release disposition. The validator checks shared project identity, tested commit lineage, report/bundle references, test/defect/evidence links, defect status-to-release disposition consistency, candidate media hashes represented in the bundle, and the rule that APPROVE requires every supplied test to PASS. When `--evidence-root` is supplied, it resolves each content reference safely and re-hashes the actual bytes against the recorded SHA-256. The workflow engine also runs this cross-artifact gate automatically for M07 when `check-readiness --verify-content` is enabled, using the repository root to verify referenced evidence bytes.
 
 A PASS from this validator establishes cross-artifact traceability and (when enabled) file-hash integrity only. It does not rerun tests, re-inspect media, perform new synchronization measurements, or replace the media-specific `tools.release_gate`. The responsible release owner still reviews the evidence and owns the final approval.
 
