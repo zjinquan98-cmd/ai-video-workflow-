@@ -260,6 +260,29 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             self.assertTrue(any("payload artifact_ref does not match" in e
                                 for e in verify_evidence_files({"evidence_records": [record]}, root)))
 
+    def test_evidence_symlink_loop_returns_validation_error(self):
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            root.mkdir()
+            first = root / "first"
+            second = root / "second"
+            try:
+                first.symlink_to(second)
+                second.symlink_to(first)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symlinks unavailable in this environment: {exc}")
+
+            report = {"evidence_records": [{
+                "uri": "first",
+                "sha256": "0" * 64,
+            }]}
+            errors = verify_evidence_files(report, root)
+            self.assertTrue(any("cannot be resolved safely" in error for error in errors), errors)
+
     def test_evidence_files_cannot_escape_root(self):
         import tempfile
         from pathlib import Path
