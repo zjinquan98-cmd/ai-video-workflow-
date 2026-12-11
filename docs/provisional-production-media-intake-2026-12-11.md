@@ -368,3 +368,26 @@ A repository integration test now invokes the actual CLI entry point, `python -m
 The test is `tests/integration/test_production_intake_artifact_cli.py`. It executes the official CLI as a subprocess for each fixture and asserts exit code 0 plus the CLI's PASS output. Both checks passed in GitHub Actions Run #1802 (run ID `48823118164`), commit `f9ace1221415083599f01ef5c2a0a58ed22c88e1`. That run completed successfully with 62 workflow/handoff tests, 577 unit/artifact tests, 51 integration tests (including this new CLI invocation), and the 200-shot/20-character/12,000-prop-snapshot stress test (0 errors).
 
 **Scope boundary:** this is a real official-CLI execution against two IN-001 records, not yet a batch CLI validation of every JSON file in the 10-asset intake package. Frame manifests, sample plans, the remaining seven canonical preflight records, and the remaining QC reports have not yet been run through this new test. The CLI validates JSON contract and semantic rules; it does not verify the referenced video bytes, image files, provider upload, visual continuity, or A/V synchronization.
+
+
+## Intake cross-file integrity audit and expanded official CLI coverage — 2026-12-12
+
+A fresh local audit traversed all ten frame-evidence manifests, all ten sample plans, all 209 extracted JPEGs, the eight canonical local preflight records, and the nine audio-bearing technical QC reports.
+
+Results:
+- 10/10 manifest-to-plan pairs found; asset IDs and each paired sample's `sample_id`, `shot_id`, `timestamp_seconds`, and `purpose` matched.
+- 209/209 extracted frame files existed at the manifest-relative locations and matched their declared SHA-256 digests.
+- 8/8 canonical preflight records and 9/9 technical QC reports carried the same source-video SHA-256 as their corresponding frame manifest.
+- 0 cross-file integrity errors.
+
+The audit deliberately does not assert that frame imagery is visually correct, that project/shot mapping is known, or that the source video is provider-accessible. The manifest's `image_file` is relative to its per-asset directory; the plan is a separate record and does not itself contain the frame-image digest. Cross-checking those structures by assuming identical path fields would be incorrect.
+
+The repository's official CLI integration test now exercises four intake-derived artifacts across four registered schema types:
+- IN-001 `kling_asset_preflight`.
+- IN-001 `media_technical_qc_report`.
+- IN-002 `media_frame_evidence`.
+- IN-002 `frame_sample_plan`.
+
+The two additional IN-002 records are committed under `tests/fixtures/production-intake/`; the test invokes `python -m tools.validate_artifact` separately for every fixture and requires both a zero exit code and the CLI's PASS output. GitHub Actions Run #1806 (run ID `48824286281`), commit `e25341f343d40642ce017851eec3e7adca10f80b`, completed SUCCESS: 62 workflow/handoff tests, 577 unit/artifact tests, 51 integration tests (including all four CLI cases), and the 200-shot continuity scale test with zero errors.
+
+**Remaining scope:** official CLI execution is now proven for four representative records, not yet every JSON record in the complete intake package. The 10 manifests, 10 plans, 8 preflight records and 9 QC reports have all passed the independent cross-file integrity audit, but the remaining records have not all been invoked through the official CLI. No CLI check hashes the external JPEG bytes or source MP4 unless a dedicated evidence-root/file verification path is explicitly provided; no such file-evidence mode was used in these four CLI invocations.
