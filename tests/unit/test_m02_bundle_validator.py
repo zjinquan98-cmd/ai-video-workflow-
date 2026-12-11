@@ -100,6 +100,38 @@ class M02BundleValidatorTests(unittest.TestCase):
         self.assertTrue(any("references unknown shot" in e for e in errors))
         self.assertTrue(any("prop event but entity_id is not a known prop" in e for e in errors))
 
+    def test_m02_characters_and_scenes_must_resolve_to_m01_story(self):
+        from test_m01_bundle_validator import M01BundleValidatorTests
+
+        story = M01BundleValidatorTests()
+        story.setUp()
+        errors = validate_m02_bundle(
+            self.bible, self.sheet, self.props, self.voices, self.sequence,
+            character_motivation_map=story.motivation,
+            scene_breakdown=story.scenes,
+        )
+        self.assertEqual(errors, [])
+        story.motivation["characters"][0]["character_id"] = "story-only-character"
+        errors = validate_m02_bundle(
+            self.bible, self.sheet, self.props, self.voices, self.sequence,
+            character_motivation_map=story.motivation,
+            scene_breakdown=story.scenes,
+        )
+        self.assertTrue(any("character bible omits M01 story characters" in error for error in errors))
+
+    def test_m02_character_states_must_reference_m01_scenes(self):
+        from test_m01_bundle_validator import M01BundleValidatorTests
+
+        story = M01BundleValidatorTests()
+        story.setUp()
+        self.sheet["characters"][0]["states"][0]["scene_id"] = "scene-not-in-story"
+        errors = validate_m02_bundle(
+            self.bible, self.sheet, self.props, self.voices, self.sequence,
+            character_motivation_map=story.motivation,
+            scene_breakdown=story.scenes,
+        )
+        self.assertTrue(any("scene absent from M01 scene breakdown" in error for error in errors))
+
     def test_all_m02_artifacts_must_share_project_identity(self):
         self.props["project_id"] = "other"
         self.assertTrue(any("share one project_id" in e for e in self.run_bundle()))
