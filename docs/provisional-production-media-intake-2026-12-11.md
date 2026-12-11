@@ -517,3 +517,24 @@ Audio was then measured in intervals aligned to those candidate boundaries:
 The 27.566667–30 s interval is only about 2.43 seconds, so its integrated loudness and LRA are less stable than longer programme segments. No dialogue/music separation, listening, speech intelligibility review, or subjective mix approval was performed. No normalization or delivery loudness compliance is claimed. The cut candidates require visual/editorial confirmation before being treated as authoritative edit boundaries.
 
 Structured results are stored under `scene_aligned_audio_analysis` in `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
+
+
+## Source-level audio/video stream boundary cross-check
+
+A separate local `ffprobe` pass inspected the first video and audio stream boundaries for all eight canonical preflight source MP4s present in the working source directory. SHA-256 was recomputed and matched the corresponding preflight record for **8/8 available files**. IN-007 remains unavailable locally and was excluded.
+
+All eight inspected files report video and audio stream start times of 0.000000 seconds. Three files have audio stream durations that extend beyond the video stream duration:
+
+| Asset | Video stream duration | Audio stream duration | Audio end beyond video |
+|---|---:|---:|---:|
+| IN-001 | 10.041667 s | 10.080000 s | 38.333 ms |
+| IN-005 | 5.041667 s | 5.061950 s | 20.283 ms |
+| IN-006 | 15.041667 s | 15.041995 s | 0.328 ms |
+
+IN-002, IN-003, IN-004, IN-009 and IN-010 have no reported end-boundary delta at the displayed precision.
+
+### Interpretation and limits
+
+IN-001 and IN-005 warrant a small boundary review note; IN-006's 0.328 ms difference is negligible at this inspection precision. These are **stream-duration boundary differences**, not proof of audible sync drift or a defective mux. AAC encoder priming/padding and container timing can affect reported stream endpoints. Packet-level final audible samples, visual presentation endpoint, and subjective sync were not auditioned. No correction was applied.
+
+Structured values and limitations are recorded under `av_stream_boundary_audit` in `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
