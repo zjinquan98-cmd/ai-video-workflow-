@@ -84,11 +84,11 @@ class M06BundleValidatorTests(unittest.TestCase):
             "validation_evidence_refs": ["export/ffprobe.json"]
         }
 
-    def run_bundle(self, root=None):
+    def run_bundle(self, root=None, **kwargs):
         return validate_m06_bundle(
             self.edl, self.edit_timeline, self.continuity,
             self.sync_report, self.export_manifest,
-            self.video_asset, self.audio_asset, root
+            self.video_asset, self.audio_asset, root, **kwargs
         )
 
     def test_valid_m06_bundle_passes(self):
@@ -135,6 +135,44 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.export_manifest["actual_output"]["video_codec"] = "prores"
         errors = self.run_bundle()
         self.assertTrue(any("actual_output.video_codec does not match requested_profile.video_codec" in error for error in errors))
+
+    def test_m06_sync_results_must_reconcile_with_m05_audio_cues(self):
+        from test_m05_bundle_validator import M05BundleValidatorTests
+
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        source_audio = {
+            "project_id": "p", "asset_id": "source-audio-1",
+            "version": "1.0.0", "sha256": "d" * 64,
+            "content_ref": "audio/source.wav",
+        }
+        source_ref = {
+            "asset_id": "source-audio-1", "asset_type": "audio_asset",
+            "version": "1.0.0", "sha256": "d" * 64,
+        }
+        self.edl["source_asset_refs"].append(source_ref)
+        self.export_manifest["source_asset_refs"].append(dict(source_ref))
+        audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+        self.sync_report["results"][0].update({
+            "event_id": "phase-1", "cue_id": "cue-1",
+            "expected_relationship": "simultaneous", "expected_offset": 0,
+            "tolerance": 0.05, "measurement_unit": "seconds",
+        })
+        kwargs = {
+            "audio_cue_sheet": {
+                "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": audio.audio_cues,
+            },
+            "sync_reference_set": {
+                "project_id": "p", "reference_set_id": "sync-set-1",
+                "version": "1.0.0", "references": audio.sync_references,
+            },
+            "audio_mix_spec": audio.mix_spec,
+            "source_audio_asset": source_audio,
+        }
+        self.assertEqual(self.run_bundle(**kwargs), [])
+        self.sync_report["results"][0]["event_id"] = "different-visual-event"
+        self.assertTrue(any("event_id differs from M05 visual_event_id" in error for error in self.run_bundle(**kwargs)))
 
     def test_edl_decisions_must_have_unique_contiguous_order(self):
         second = dict(self.edl["decisions"][0])
