@@ -439,3 +439,8 @@ The nine audio QC reports expose descriptive FFmpeg mean-volume and sample-peak 
 Machine-readable details: `docs/production-intake-eligibility-audio-review-2026-12-12.json`.
 
 This follow-up remains local eligibility evidence only. Provider upload and account accessibility are still NOT RUN / NOT VERIFIED. The eight locally eligible records must not be described as provider-accepted.
+
+
+A follow-up FFmpeg `loudnorm` first-pass measurement was run against all nine available audio-bearing source MP4s (no normalized output was rendered). Integrated loudness / true peak / LRA measurements were: IN-001 -18.98 LUFS / -1.36 dBTP / 10.9 LU; IN-002 -16.51 / -3.29 / 5.9; IN-003 -18.49 / -3.17 / 3.7; IN-004 -17.51 / -6.15 / 5.9; IN-005 -27.34 / -1.02 / 3.3; IN-006 -19.26 / -2.06 / 7.9; IN-008 -24.54 / -5.67 / 20.6; IN-009 -18.52 / -6.16 / 3.7; IN-010 -16.54 / -6.32 / 5.9.
+
+IN-005 and IN-008 remain the strongest audio-review candidates: IN-005 is substantially quieter by integrated loudness and has a measured true peak near -1 dBTP; IN-008 is quieter and has a wide measured LRA. These are first-pass analysis results on short clips, not normalized deliverables or an approved delivery specification. The analyzer's -16 LUFS / -1.5 dBTP settings are measurement parameters only; no delivery target was authorized, and no listening, dialogue intelligibility, mix balance, or platform-compliance decision was made.
