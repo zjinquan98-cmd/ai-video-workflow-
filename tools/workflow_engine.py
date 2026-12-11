@@ -649,11 +649,17 @@ class WorkflowEngine:
             # Only isolated evidence-gate unit tests may omit the key entirely.
             if "input_artifacts" in envelope:
                 required_by_type = {
-                    artifact_type: edge["from"]
-                    for edge in self.catalog["handoffs"]
-                    if edge["to"] == "M07"
-                    for artifact_type in edge["required_artifact_types"]
+                    artifact_type: group["source_module_id"]
+                    for group in self.catalog.get("release_required_inputs", [])
+                    for artifact_type in group["artifact_types"]
                 }
+                if not required_by_type:
+                    required_by_type = {
+                        artifact_type: edge["from"]
+                        for edge in self.catalog["handoffs"]
+                        if edge["to"] == "M07"
+                        for artifact_type in edge["required_artifact_types"]
+                    }
                 missing_inputs = sorted(set(required_by_type) - set(m07_input_records))
                 if missing_inputs:
                     raise WorkflowError(

@@ -416,6 +416,9 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "audio_cue_sheet": cue_sheet,
                 "sync_reference_set": sync_set,
                 "audio_mix_spec": audio.mix_spec,
+                "audio_asset": {
+                    "project_id": "p", "assets": audio.audio_assets,
+                },
             }
             m05_task = "integration-int005-m05"
             output_records = [
@@ -622,6 +625,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             m06_payloads = {
                 "edit_decision_list": edit.edl,
                 "edit_timeline": edit.edit_timeline,
+                "audio_mix": edit.audio_asset,
                 "sync_report": edit.sync_report,
                 "export_manifest": edit.export_manifest,
             }
@@ -732,19 +736,25 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             engine = WorkflowEngine(root=root)
 
             m01_payloads = {
+                "story_concept": self.story.story,
                 "narrative_outline": self.story.outline,
                 "scene_breakdown": self.story.scenes,
+                "character_motivation_map": self.story.motivation,
+                "dialogue_script": self.story.dialogue,
                 "causal_chain": self.story.causal,
+                "narrative_constraints": self.story.constraints,
             }
             m02_payloads = {
                 "character_bible": self.character.bible,
                 "character_continuity_sheet": self.character.sheet,
                 "prop_state_ledger": self.character.props,
+                "voice_identity_spec": self.character.voices,
                 "character_continuity_sequence": self.character.sequence,
             }
             m03_payloads = {
                 "shot_list": cinematography.shot_specs[0],
                 "camera_plan": cinematography.camera_plan,
+                "lighting_plan": cinematography.lighting_plan,
                 "spatial_continuity_map": cinematography.spatial_map,
                 "shot_spatial_sequence": cinematography.sequence,
             }
