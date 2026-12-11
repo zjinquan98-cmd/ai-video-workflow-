@@ -97,7 +97,16 @@ python -m tools.media_frame_sampler \
   --output-dir production/<project>/<release>/evidence/frames
 ```
 
-The resulting frame manifest must identify the same candidate SHA-256. A reviewer must inspect the extracted frames and complete the visual-review input/report. The eight required categories are character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity and camera continuity. Mark NOT APPLICABLE only with a reason. Frame extraction is not a visual review.
+The resulting frame manifest must identify the same candidate SHA-256. A reviewer must inspect the extracted frames and author `visual-review-input.json`, covering every sample ID and exact frame SHA-256. The eight required categories are character identity, wardrobe, prop continuity, screen direction, eyeline, spatial continuity, lighting continuity and camera continuity. Mark NOT APPLICABLE only with a reason. Then validate the review input:
+
+```bash
+python -m tools.visual_review_validator \
+  --manifest production/<project>/<release>/evidence/frames/frame-evidence-manifest.json \
+  --review production/<project>/<release>/review/visual-review-input.json \
+  --output production/<project>/<release>/review/visual-review-report.json
+```
+
+Frame extraction is not a visual review. The validator checks the reviewer-authored input's structure, identity, sample coverage and consistency; it does not independently decide whether the reviewer judged the frames correctly.
 
 ### D. Measure audiovisual synchronization
 
