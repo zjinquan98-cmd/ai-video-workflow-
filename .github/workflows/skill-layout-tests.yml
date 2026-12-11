@@ -15,6 +15,8 @@ on:
       - "requirements-dev.txt"
       - "docs/module-interface-contracts.md"
       - "docs/module-map.md"
+      - "docs/implementation-status.md"
+      - "docs/skill-installation.md"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -27,6 +29,8 @@ on:
       - "requirements-dev.txt"
       - "docs/module-interface-contracts.md"
       - "docs/module-map.md"
+      - "docs/implementation-status.md"
+      - "docs/skill-installation.md"
       - ".github/workflows/**"
   workflow_dispatch:
 
