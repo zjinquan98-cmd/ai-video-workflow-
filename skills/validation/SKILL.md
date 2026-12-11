@@ -254,7 +254,7 @@ python -m tools.visual_review_validator \
 python -m tools.validate_artifact --schema visual_review_report --input path/to/visual-review-report.json
 ```
 
-The validator checks exact frame IDs and SHA-256 values, re-hashes the actual frame files, requires one review per extracted frame, and blocks a PASS if any category is FAIL, BLOCKED, or NOT RUN. It validates reviewer-authored findings; it does not itself recognize visual content.
+The validator checks exact frame IDs and SHA-256 values, re-hashes the actual frame files, requires one review per extracted frame, and blocks a PASS if any category is FAIL, BLOCKED, or NOT RUN. A category may be marked NOT APPLICABLE only with a specific nonblank rationale; this is neutral, while an all-N/A review is BLOCKED (not a vacuous PASS). It validates reviewer-authored findings; it does not itself recognize visual content.
 
 ## Final Evidence-aggregated Release Gate
 
