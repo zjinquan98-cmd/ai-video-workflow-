@@ -776,7 +776,6 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             m06_payloads = {
                 "edit_decision_list": edit.edl,
                 "edit_timeline": edit.edit_timeline,
-                "audio_mix": edit.audio_asset,
                 "sync_report": edit.sync_report,
                 "export_manifest": edit.export_manifest,
             }
