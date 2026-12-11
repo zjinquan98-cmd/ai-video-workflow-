@@ -46,6 +46,7 @@ from pathlib import PurePosixPath
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_ROOT = ROOT / "tests/fixtures/production-intake/full-inventory"
 MANIFEST = ROOT / "tests/fixtures/production-intake/full-inventory-manifest.json"
+EXPECTED_IMPORTED_MANIFEST_SHA256 = "__EXPECTED_IMPORTED_MANIFEST_SHA256__"
 EXPECTED = {
     "media_frame_evidence": 10,
     "frame_sample_plan": 10,
@@ -78,7 +79,14 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         _assert_no_symlink_path(FIXTURE_ROOT, ROOT)
         if not FIXTURE_ROOT.is_dir():
             raise ValueError(f"Fixture root is not a directory: {FIXTURE_ROOT}")
-        cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        manifest_raw = MANIFEST.read_bytes()
+        actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
+        if actual_manifest_hash != EXPECTED_IMPORTED_MANIFEST_SHA256:
+            raise ValueError(
+                f"Imported manifest SHA-256 mismatch: {actual_manifest_hash} != "
+                f"{EXPECTED_IMPORTED_MANIFEST_SHA256}"
+            )
+        cls.manifest = json.loads(manifest_raw)
         cls.records = cls.manifest["records"]["files"]
         cls.payloads = {}
         cls.by_schema = {name: [] for name in EXPECTED}
@@ -216,6 +224,14 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 '''
+
+
+def _render_ci_test_source(manifest_bytes: bytes) -> str:
+    """Bind the generated CI verifier to the exact staged Manifest bytes."""
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if CI_TEST_SOURCE.count(EXPECTED_IMPORTED_MANIFEST_SHA256) != 1:
+        raise ValueError("Generated CI verifier must contain exactly one Manifest digest placeholder")
+    return CI_TEST_SOURCE.replace(EXPECTED_IMPORTED_MANIFEST_SHA256, digest)
 
 
 def _safe_relative_path(name: str) -> PurePosixPath:
@@ -396,9 +412,10 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
                 raise ValueError(f"Staging verification failed: {rel}")
         staged_manifest = stage / "full-inventory-manifest.json"
-        staged_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        staged_manifest.write_bytes(staged_manifest_bytes)
         staged_test = stage / "test_full_production_intake_inventory.py"
-        staged_test.write_text(CI_TEST_SOURCE, encoding="utf-8")
+        staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
         publish_staged_outputs(staged_fixture, staged_manifest, staged_test,
                                target_fixture, target_manifest, target_test, failpoint)
     return target_fixture, target_manifest, target_test
