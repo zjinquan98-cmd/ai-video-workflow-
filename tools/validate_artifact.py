@@ -175,6 +175,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 errors.append(f"skill_invocations[{index}] runtime_trace must bind to its exact skill and invocation_ref")
             if trace_record.get("event") != "skill_invocation":
                 errors.append(f"skill_invocations[{index}] runtime_trace must declare event skill_invocation")
+            if trace_record.get("status") != invocation.get("status"):
+                errors.append(f"skill_invocations[{index}] runtime_trace status must match skill_invocations status")
             if not isinstance(trace_record.get("raw_output"), str) or not trace_record.get("raw_output").strip():
                 errors.append(f"skill_invocations[{index}] runtime_trace must preserve non-empty raw_output")
             for artifact_index, reference in enumerate(invocation.get("artifact_refs", [])):
@@ -1388,7 +1390,7 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
                 continue
             fields = {
                 "discovery_log": ("event", "scanned_paths", "discovered_skills", "raw_output"),
-                "runtime_trace": ("event", "skill", "invocation_ref", "condition_id", "raw_output"),
+                "runtime_trace": ("event", "skill", "invocation_ref", "condition_id", "status", "raw_output"),
                 "handoff_trace": ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"),
             }[evidence_type]
             for field in fields:
