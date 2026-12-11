@@ -15,6 +15,8 @@ def validate_m02_bundle(
     prop_ledger: dict[str, Any],
     voice_identity: dict[str, Any],
     continuity_sequence: dict[str, Any],
+    character_motivation_map: dict[str, Any] | None = None,
+    scene_breakdown: dict[str, Any] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     for name, payload in (
@@ -26,6 +28,18 @@ def validate_m02_bundle(
     ):
         for error in validate(name, payload):
             errors.append(f"{name}: {error}")
+    if character_motivation_map is not None:
+        errors.extend(
+            f"character_motivation_map: {error}"
+            for error in validate("character_motivation_map", character_motivation_map)
+        )
+    if scene_breakdown is not None:
+        errors.extend(
+            f"scene_breakdown: {error}"
+            for error in validate("scene_breakdown", scene_breakdown)
+        )
+    if (character_motivation_map is None) != (scene_breakdown is None):
+        errors.append("M02 story cross-check requires character_motivation_map and scene_breakdown together")
     if errors:
         return errors
 
@@ -34,8 +48,31 @@ def validate_m02_bundle(
         prop_ledger["project_id"], voice_identity["project_id"],
         continuity_sequence["project_id"],
     }
+    if character_motivation_map is not None:
+        project_ids.update({
+            character_motivation_map["project_id"],
+            scene_breakdown["project_id"],
+        })
     if len(project_ids) != 1:
         errors.append("all M02 character, voice, prop and continuity artifacts must share one project_id")
+
+    if character_motivation_map is not None and scene_breakdown is not None:
+        bible_ids = {item["character_id"] for item in character_bible["characters"]}
+        story_character_ids = {item["character_id"] for item in character_motivation_map["characters"]}
+        if bible_ids != story_character_ids:
+            missing_bible = sorted(story_character_ids - bible_ids)
+            extra_bible = sorted(bible_ids - story_character_ids)
+            if missing_bible:
+                errors.append("character bible omits M01 story characters: " + ", ".join(missing_bible))
+            if extra_bible:
+                errors.append("character bible introduces characters absent from M01 motivation map: " + ", ".join(extra_bible))
+        known_scenes = {item["scene_id"] for item in scene_breakdown["scenes"]}
+        for character in continuity_sheet["characters"]:
+            for state in character["states"]:
+                if state["scene_id"] not in known_scenes:
+                    errors.append(
+                        f"character {character['character_id']} state {state['state_id']} references scene absent from M01 scene breakdown: {state['scene_id']}"
+                    )
 
     characters = {item["character_id"]: item for item in character_bible["characters"]}
     sheet_characters = {item["character_id"]: item for item in continuity_sheet["characters"]}
