@@ -1,0 +1,130 @@
+"""Cross-artifact M06 EDL, timeline, continuity, sync and export tests."""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.m06_bundle_validator import validate_m06_bundle
+
+
+class M06BundleValidatorTests(unittest.TestCase):
+    def setUp(self):
+        self.edl = {
+            "project_id": "p", "edl_id": "edl-1", "version": "1.0.0",
+            "timebase": {"unit": "seconds"}, "total_duration": 5,
+            "source_asset_refs": [{"asset_id": "source-1", "asset_type": "video_clip", "version": "1.0.0", "sha256": "a" * 64}],
+            "continuity_sequence_ref": "continuity-sequence-ref-1",
+            "decisions": [{
+                "decision_id": "decision-1", "sequence": 1, "clip_id": "clip-1",
+                "source_asset_id": "source-1", "source_asset_version": "1.0.0",
+                "scene_id": "scene-1", "shot_id": "shot-1", "track_id": "video-main",
+                "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+                "narrative_purpose": "Establish the scene.", "audio_behavior": "carry",
+                "transition_in": {"type": "cut", "duration": 0},
+                "transition_out": {"type": "cut", "duration": 0},
+                "continuity_review_status": "PASS"
+            }]
+        }
+        self.edit_timeline = {
+            "project_id": "p", "timeline_id": "timeline-1", "timeline_version": "1.0.0",
+            "timebase": {"unit": "seconds"},
+            "tracks": [{
+                "track_id": "video-main", "track_type": "video",
+                "clips": [{
+                    "clip_id": "clip-1", "source_asset_id": "source-1", "source_asset_version": "1.0.0",
+                    "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+                    "transition_in": "cut", "transition_out": "cut", "continuity_review_status": "PASS"
+                }]
+            }]
+        }
+        self.continuity = {
+            "project_id": "p", "shot_order": ["shot-1"], "states": [{"state_id": "state-1"}], "events": []
+        }
+        self.video_asset = {
+            "project_id": "p", "asset_id": "video-1", "version": "1.0.0",
+            "sha256": "b" * 64, "content_ref": "exports/final.mp4"
+        }
+        self.audio_asset = {
+            "project_id": "p", "asset_id": "audio-1", "version": "1.0.0",
+            "sha256": "c" * 64, "content_ref": "exports/final.wav"
+        }
+        self.sync_report = {
+            "project_id": "p", "report_id": "sync-1",
+            "video_asset_id": "video-1", "audio_asset_id": "audio-1",
+            "video_sha256": "b" * 64, "audio_sha256": "c" * 64,
+            "timebase": {"unit": "seconds"}, "measurement_method": "waveform_analysis",
+            "results": [{
+                "event_id": "event-1", "description": "Door closes.",
+                "visual_event_time": 1.0, "audio_event_time": 1.02,
+                "expected_relationship": "simultaneous", "expected_offset": 0,
+                "measured_offset": 0.02, "tolerance": 0.05, "measurement_unit": "seconds",
+                "measurement_method": "waveform_analysis", "verification_status": "PASS",
+                "evidence_refs": ["sync/frame.png", "sync/waveform.png"]
+            }],
+            "overall_status": "PASS"
+        }
+        self.export_manifest = {
+            "project_id": "p", "manifest_id": "export-1", "version": "1.0.0",
+            "export_status": "PASS", "export_job_id": "job-1", "exported_at": "2026-12-11T02:00:00Z",
+            "source_asset_refs": [{"asset_id": "source-1", "asset_type": "video_clip", "version": "1.0.0", "sha256": "a" * 64}],
+            "requested_profile": {
+                "container": "mp4", "video_codec": "h264", "audio_codec": "aac",
+                "resolution": "1920x1080", "frame_rate_fps": 24,
+                "audio_sample_rate_hz": 48000, "channel_layout": "stereo"
+            },
+            "actual_output": {
+                "file_name": "final.mp4", "content_ref": "exports/final.mp4", "sha256": "b" * 64,
+                "file_size_bytes": 1000000, "container": "mp4", "video_codec": "h264", "audio_codec": "aac",
+                "width": 1920, "height": 1080, "frame_rate_fps": 24,
+                "duration_seconds": 5, "frame_count": 120,
+                "audio_sample_rate_hz": 48000, "channel_layout": "stereo"
+            },
+            "validation_evidence_refs": ["export/ffprobe.json"]
+        }
+
+    def run_bundle(self, root=None):
+        return validate_m06_bundle(
+            self.edl, self.edit_timeline, self.continuity,
+            self.sync_report, self.export_manifest,
+            self.video_asset, self.audio_asset, root
+        )
+
+    def test_valid_m06_bundle_passes(self):
+        self.assertEqual(self.run_bundle(), [])
+
+    def test_edl_and_timeline_clip_positions_must_match(self):
+        self.edit_timeline["tracks"][0]["clips"][0]["timeline_start"] = 1
+        self.assertTrue(any("timeline_start differs" in error for error in self.run_bundle()))
+
+    def test_edl_shot_order_must_match_approved_continuity(self):
+        self.continuity["shot_order"] = ["shot-2"]
+        self.assertTrue(any("must match the approved continuity_sequence.shot_order" in error for error in self.run_bundle()))
+
+    def test_sync_report_must_identify_exact_actual_media_hashes(self):
+        self.sync_report["video_sha256"] = "f" * 64
+        self.assertTrue(any("video_sha256 does not match" in error for error in self.run_bundle()))
+
+    def test_export_manifest_must_identify_actual_video_bytes(self):
+        self.export_manifest["actual_output"]["sha256"] = "f" * 64
+        self.assertTrue(any("actual_output SHA-256 does not match" in error for error in self.run_bundle()))
+
+    def test_optional_asset_root_rehashes_actual_video_and_audio(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video_path = root / self.video_asset["content_ref"]
+            audio_path = root / self.audio_asset["content_ref"]
+            video_path.parent.mkdir(parents=True, exist_ok=True)
+            video_path.write_bytes(b"actual video bytes")
+            audio_path.write_bytes(b"actual audio bytes")
+            self.video_asset["sha256"] = hashlib.sha256(video_path.read_bytes()).hexdigest()
+            self.audio_asset["sha256"] = hashlib.sha256(audio_path.read_bytes()).hexdigest()
+            self.export_manifest["actual_output"]["sha256"] = self.video_asset["sha256"]
+            self.assertEqual(self.run_bundle(root), [])
+            video_path.write_bytes(b"tampered video")
+            self.assertTrue(any("video asset SHA-256 does not match" in error for error in self.run_bundle(root)))
+
+
+if __name__ == "__main__":
+    unittest.main()
