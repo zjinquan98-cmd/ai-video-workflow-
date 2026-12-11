@@ -198,6 +198,14 @@ A PASS with `--verify-content` means all referenced payloads passed the checks a
 
 
 
+
+### M01 story bundle acceptance
+
+`tools.m01_bundle_validator` joins the story concept, narrative outline, scene breakdown, character motivation map, dialogue script, causal chain, and narrative constraints. It checks project identity, dramatic-question consistency, scene and beat order, predecessor causality, character references, dialogue scene/speaker/response lineage, and scoped constraint targets. It does not automate subjective story quality or originality judgments.
+
+When `check-readiness --verify-content` receives an M01 producer envelope, the workflow engine validates all seven registered payload schemas and automatically executes the M01 cross-artifact gate. Missing payloads or unresolved causal/dialogue/scene references fail readiness.
+
+
 ### M02 character bundle acceptance
 
 `tools.m02_bundle_validator` joins the character bible, character continuity sheet, prop-state ledger, voice identity specification, and character continuity sequence. It checks shared project identity, exact character coverage between the bible and continuity sheet, voice-to-character references, state shot references, prop custodians/actors/transfer recipients, and continuity event entity/shot references. It validates canonical design data only; it does not inspect generated character imagery or voice audio.
