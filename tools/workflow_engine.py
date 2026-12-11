@@ -213,7 +213,13 @@ class WorkflowEngine:
                     f"artifact {artifact_id} payload project_id does not match producer envelope"
                 )
             if schema_path:
-                schema_name = schema_names.get(Path(schema_path).name)
+                artifact_type = artifact["artifact_type"]
+                # Prefer the canonical artifact type as the validator key. The catalog may
+                # intentionally use a public alias (shot_list) for a differently named schema
+                # (shot_spec), so retain a filename fallback for those explicit aliases.
+                schema_name = "shot_spec" if artifact_type == "shot_list" else artifact_type
+                if schema_name not in SCHEMAS:
+                    schema_name = schema_names.get(Path(schema_path).name)
                 if not schema_name:
                     raise WorkflowError(
                         f"artifact {artifact_id} references an unregistered schema {schema_path}"
