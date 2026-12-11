@@ -107,7 +107,9 @@ class KlingLifecycleTests(unittest.TestCase):
             "data": [{
                 "id": "task-123", "status": "succeeded", "message": "",
                 "create_time": 1790000000000, "update_time": 1790000005000,
-                "outputs": [{"type": "video", "id": "video-123", "url": "https://cdn.example/video.mp4", "duration": "5"}]
+                "outputs": [{"type": "video", "id": "video-123", "url": "https://cdn.example/video.mp4", "duration": "5"}],
+                "usage": {"input_duration": "8.03", "output_duration": "5"},
+                "billing": [{"charge_type": "unit", "amount": "5", "package_type": "video"}]
             }]
         }
         report = parse_task_query_response(response, expected_task_id="task-123")
@@ -116,6 +118,10 @@ class KlingLifecycleTests(unittest.TestCase):
         self.assertEqual(report["billing_status"], "NOT_RETURNED")
         self.assertEqual(report["video_outputs"][0]["provider_video_id"], "video-123")
         self.assertEqual(report["media_technical_qc_status"], "NOT_RUN")
+        self.assertEqual(report["usage"]["output_duration"], "5")
+        self.assertEqual(report["usage_status"], "AVAILABLE")
+        self.assertEqual(report["billing"][0]["amount"], "5")
+        self.assertEqual(report["billing_status"], "AVAILABLE")
         self.assertEqual(validate("kling_task_result", report), [])
 
     def test_task_result_cli_writes_parseable_json(self):

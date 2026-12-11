@@ -127,6 +127,21 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         self.assertEqual(frame_manifest["video_sha256"], video_hash)
         self.assertEqual(frame_manifest["sample_count"], 2)
 
+        # A stale/tampered download-duration claim must be reconciled against a fresh FFprobe pass.
+        mismatched_download = json.loads(paths[1].read_text(encoding="utf-8"))
+        mismatched_download["duration_seconds"] = 1.0
+        mismatched_download_path = self.directory / "synthetic-download-duration-mismatch.json"
+        mismatched_download_path.write_text(json.dumps(mismatched_download), encoding="utf-8")
+        mismatch_bundle = prepare_acceptance_bundle(
+            paths[0], mismatched_download_path, self.video, paths[2],
+            self.directory / "kling-acceptance-duration-mismatch",
+            project_id="continuity-demo", video_asset_id="known-event-v1"
+        )
+        self.assertEqual(mismatch_bundle["duration_match_status"], "MISMATCH")
+        self.assertEqual(mismatch_bundle["provider_duration_match_status"], "MATCH")
+        self.assertEqual(mismatch_bundle["download_report_duration_status"], "MISMATCH")
+        self.assertEqual(mismatch_bundle["status"], "TECHNICAL_REVIEW_REQUIRED")
+
     def test_frame_sampler_extracts_hash_addressed_review_frame(self):
         plan_path = self.directory / "frame-plan.json"
         output_dir = self.directory / "frame-evidence"
