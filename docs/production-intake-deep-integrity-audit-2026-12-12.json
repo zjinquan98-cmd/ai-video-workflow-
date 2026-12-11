@@ -1,0 +1,24 @@
+{
+  "audit": "production_intake_deep_integrity_audit_v1",
+  "scope": "cross-file IDs, plan/manifest order, timestamps, relative path safety, extracted-frame hashes/sizes, source-video hash bindings, QC summary consistency",
+  "checks": {
+    "IN-001_samples": 20,
+    "IN-002_samples": 5,
+    "IN-003_samples": 10,
+    "IN-004_samples": 21,
+    "IN-005_samples": 21,
+    "IN-006_samples": 27,
+    "IN-007_samples": 30,
+    "IN-008_samples": 60,
+    "IN-009_samples": 10,
+    "IN-010_samples": 5,
+    "preflight_records": 8,
+    "blocked_screening_records": 2,
+    "qc_reports": 9,
+    "frame_manifests": 10,
+    "sample_total": 209
+  },
+  "errors": [],
+  "warnings": [],
+  "status": "PASS"
+}
