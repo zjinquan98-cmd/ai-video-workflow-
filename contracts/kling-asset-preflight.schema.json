@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kling local asset preflight evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "preflight_version",
+    "asset_id",
+    "asset_kind",
+    "file_name",
+    "file_extension",
+    "mime_type",
+    "sha256",
+    "metadata",
+    "inspected_at_utc",
+    "provider_upload_status",
+    "provider_accessibility_status",
+    "review_boundary"
+  ],
+  "properties": {
+    "preflight_version": {
+      "const": "1.0.0"
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_kind": {
+      "enum": [
+        "image",
+        "video"
+      ]
+    },
+    "file_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file_extension": {
+      "enum": [
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".mp4",
+        ".mov"
+      ]
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "size_bytes",
+        "container_format",
+        "codec"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "container_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 30
+        },
+        "frame_rate": {
+          "type": "number",
+          "minimum": 24,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false
+    },
+    "inspected_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "provider_upload_status": {
+      "const": "NOT_RUN"
+    },
+    "provider_accessibility_status": {
+      "const": "NOT_VERIFIED"
+    },
+    "review_boundary": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "asset_kind": {
+            "const": "image"
+          }
+        },
+        "required": [
+          "asset_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "file_extension": {
+            "enum": [
+              ".jpg",
+              ".jpeg",
+              ".png"
+            ]
+          },
+          "metadata": {
+            "required": [
+              "width",
+              "height",
+              "size_bytes",
+              "container_format",
+              "codec"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "duration_seconds"
+                  ]
+                },
+                {
+                  "required": [
+                    "frame_rate"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "asset_kind": {
+            "const": "video"
+          }
+        },
+        "required": [
+          "asset_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "file_extension": {
+            "enum": [
+              ".mp4",
+              ".mov"
+            ]
+          },
+          "metadata": {
+            "required": [
+              "duration_seconds",
+              "frame_rate"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
