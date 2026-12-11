@@ -39,6 +39,7 @@ SCHEMAS = {
     "dialogue_script": ROOT / "contracts/dialogue-script.schema.json",
     "narrative_constraints": ROOT / "contracts/narrative-constraints.schema.json",
     "character_bible": ROOT / "contracts/character-bible.schema.json",
+    "character_continuity_sheet": ROOT / "contracts/character-continuity-sheet.schema.json",
     "voice_identity_spec": ROOT / "contracts/voice-identity-spec.schema.json",
     "prop_state_ledger": ROOT / "contracts/prop-state-ledger.schema.json",
 }
@@ -260,6 +261,36 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                     errors.append(f"characters[{index}] references unknown relationship character {target!r}")
                 elif target == character.get("character_id"):
                     errors.append(f"characters[{index}] cannot define a relationship to itself")
+
+    elif schema_name == "character_continuity_sheet":
+        characters = data.get("characters", [])
+        character_ids = [item.get("character_id") for item in characters if isinstance(item, dict)]
+        if len(character_ids) != len(set(character_ids)):
+            errors.append("character_id values must be unique")
+        for character_index, character in enumerate(characters):
+            if not isinstance(character, dict):
+                continue
+            states = character.get("states", [])
+            state_ids = [item.get("state_id") for item in states if isinstance(item, dict)]
+            sequences = [item.get("sequence") for item in states if isinstance(item, dict)]
+            if len(state_ids) != len(set(state_ids)):
+                errors.append(f"characters[{character_index}] state_id values must be unique")
+            if len(sequences) != len(set(sequences)):
+                errors.append(f"characters[{character_index}] state sequence values must be unique")
+            if sequences and sorted(sequences) != list(range(1, len(sequences) + 1)):
+                errors.append(f"characters[{character_index}] state sequence must be contiguous from 1")
+            seen_states = set()
+            for state_index, state in enumerate(states):
+                if not isinstance(state, dict):
+                    continue
+                previous = state.get("previous_state_id")
+                if state_index == 0 and previous is not None:
+                    errors.append(f"characters[{character_index}] first state cannot have previous_state_id")
+                elif state_index > 0 and previous != states[state_index - 1].get("state_id"):
+                    errors.append(f"characters[{character_index}].states[{state_index}] previous_state_id must reference the immediately preceding state")
+                if state.get("state_id") in seen_states:
+                    errors.append(f"characters[{character_index}] duplicate state_id {state.get('state_id')!r}")
+                seen_states.add(state.get("state_id"))
 
     elif schema_name == "voice_identity_spec":
         voices = data.get("voices", [])
