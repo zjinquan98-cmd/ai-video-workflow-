@@ -81,7 +81,15 @@ The guide explicitly lists first/last-frame and multi-keyframe input as unsuppor
 
 ### 2.5 Pre-upload reference asset preflight
 
-Before uploading a reference pack to a supported route, validate the exact route's compatibility report and asset manifest with `tools.model_route_preflight.validate_reference_assets(report, assets)`. The preflight fails closed when route identity or quota evidence is missing, unverified, or not supported.
+Before uploading a reference pack to a supported route, save the exact route's validated compatibility report and an asset manifest, then run:
+
+```bash
+python -m tools.model_route_preflight \
+  --compatibility-report path/to/model-compatibility-report.json \
+  --asset-manifest path/to/reference-assets.json
+```
+
+The manifest is a JSON object with an `assets` array; each item has a unique `asset_id`, an `asset_type`, and video assets also have `duration_seconds`. The CLI validates the compatibility report against its JSON Schema, then applies route-specific limits. It exits 0 only on PASS, 1 when the pack is BLOCKED, and 2 for unreadable or invalid JSON input. The Python function is also available for integration. The preflight fails closed when route identity or quota evidence is missing, unverified, or not supported.
 
 For Kling 4.0, the report should explicitly carry verified capabilities and units for:
 - `reference_asset_count_limit`: 15 `assets per task`.
