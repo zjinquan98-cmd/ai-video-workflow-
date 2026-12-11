@@ -154,7 +154,8 @@
       "to": "M05",
       "required_artifact_types": [
         "timed_shot_instruction",
-        "generation_constraints"
+        "generation_constraints",
+        "model_compatibility_report"
       ]
     },
     {
@@ -172,6 +173,7 @@
       "required_artifact_types": [
         "video_prompt_package",
         "timed_shot_instruction",
+        "generation_constraints",
         "cross_shot_continuity_sequence"
       ]
     },
@@ -231,6 +233,7 @@
         "video_prompt_package",
         "timed_shot_instruction",
         "generation_constraints",
+        "model_compatibility_report",
         "cross_shot_continuity_sequence"
       ]
     },
