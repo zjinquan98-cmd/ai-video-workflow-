@@ -701,6 +701,33 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         from tools.validate_artifact import validate
         self.assertEqual(validate("sync_report", edit_sync_report), [])
 
+        frame_reference_path = self.directory / "external-audio-frame-sync-reference.json"
+        frame_reference_set = json.loads(json.dumps(reference_set))
+        frame_reference_set["reference_set_id"] = "external-frame-sync-v1"
+        frame_reference_set["references"][0]["timebase"] = {
+            "unit": "frames", "frame_rate_fps": 25
+        }
+        frame_reference_set["references"][0]["synchronization"].update({
+            "tolerance": 2.5, "measurement_unit": "frames"
+        })
+        frame_reference_path.write_text(json.dumps(frame_reference_set), encoding="utf-8")
+        frame_edit_sync_path = self.directory / "external-audio-frame.edit-sync.json"
+        frame_result, frame_media_report = self.run_analyzer(
+            1.0, "external-audio-frame-based",
+            video_path=video_only, audio_path=audio_asset,
+            audio_asset_id="final-audio-mix-v1", audio_offset_seconds=0.0,
+            sync_reference_set_path=frame_reference_path,
+            edit_sync_output_path=frame_edit_sync_path,
+        )
+        self.assertEqual(frame_result.returncode, 0, frame_result.stdout + frame_result.stderr)
+        frame_edit_sync = json.loads(frame_edit_sync_path.read_text(encoding="utf-8"))
+        self.assertEqual(frame_edit_sync["overall_status"], "PASS")
+        self.assertEqual(frame_edit_sync["timebase"]["unit"], "seconds")
+        self.assertEqual(frame_edit_sync["timebase"]["frame_rate_fps"], 25)
+        self.assertEqual(frame_edit_sync["results"][0]["measurement_unit"], "frames")
+        self.assertEqual(frame_edit_sync["results"][0]["tolerance"], 2.5)
+        self.assertEqual(validate("sync_report", frame_edit_sync), [])
+
         shifted_edit_sync_path = self.directory / "external-audio-shifted.edit-sync.json"
         shifted, shifted_report = self.run_analyzer(
             1.0, "external-audio-shifted",
