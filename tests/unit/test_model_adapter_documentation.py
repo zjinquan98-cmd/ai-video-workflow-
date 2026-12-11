@@ -1,0 +1,41 @@
+"""Guard model-adapter documentation against overstating live generation evidence."""
+from pathlib import Path
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs"
+
+
+class ModelAdapterDocumentationTests(unittest.TestCase):
+    def test_kling_regression_cases_remain_explicitly_not_run(self):
+        text = (DOCS / "kling-prompt-regression-tests.md").read_text(encoding="utf-8")
+        for case_id in (f"K{i:02d}" for i in range(1, 9)):
+            self.assertRegex(text, rf"## {case_id} —")
+            match = re.search(
+                rf"## {case_id} —.*?(?=\n## K\d{{2}} —|\Z)",
+                text,
+                flags=re.DOTALL,
+            )
+            self.assertIsNotNone(match, case_id)
+            self.assertRegex(match.group(0), r"\*\*Execution:\*\* NOT RUN")
+        self.assertIn("route capability remains BLOCKED", text)
+
+    def test_kling_adapter_keeps_consumer_and_api_routes_distinct(self):
+        text = (DOCS / "kling-model-adapter.md").read_text(encoding="utf-8")
+        self.assertIn("Consumer app", text)
+        self.assertIn("Developer API", text)
+        self.assertIn("actual account controls remain to be checked in the live UI", text)
+        self.assertIn("model_version_status=unknown", text)
+
+    def test_seedance_regression_pack_does_not_claim_generation(self):
+        text = (DOCS / "seedance-prompt-regression-tests.md").read_text(encoding="utf-8")
+        for case_id in ("S01", "S02", "S03"):
+            self.assertIn(f"## Case {case_id}", text)
+        self.assertIn("no Seedance generation or rendered-media inspection has been performed", text)
+        self.assertIn("Current status for S01, S02, and S03: **NOT RUN**", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
