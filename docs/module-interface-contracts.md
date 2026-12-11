@@ -248,7 +248,7 @@ M07 emits `test_report`, `defect_record`, `evidence_bundle`, and `release_decisi
 
 ### M07 cross-artifact governance validator
 
-`tools.m07_bundle_validator` joins the M07 test report, evidence bundle, release decision, and all supplied defect records. It checks shared project identity, exact tested commit linkage, report/bundle references, test/defect/evidence references, defect status-to-disposition consistency, candidate media hash representation, and that APPROVE contains only passing tests and mandatory gates. With `--evidence-root`, it resolves evidence content references and re-hashes actual bytes. This is a traceability/hash gate only; it does not execute tests or inspect media.
+`tools.m07_bundle_validator` joins the M07 test report, evidence bundle, release decision, and all supplied defect records. It checks shared project identity, exact tested commit linkage, report/bundle references, test/defect/evidence references, defect status-to-disposition consistency, candidate media hash representation, and that APPROVE contains only passing tests and mandatory gates. With `--evidence-root`, it resolves evidence content references and re-hashes actual bytes. This is a traceability/hash gate only; it does not execute tests or inspect media. When `check-readiness --verify-content` receives an M07 producer envelope, the workflow engine validates the four governance payload types and automatically runs this gate with the repository root as the evidence root, re-hashing every referenced evidence file.
 
 
 ### M05 cross-artifact audio validator
