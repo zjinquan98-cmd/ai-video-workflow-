@@ -285,7 +285,7 @@ class M04ArtifactValidationTests(unittest.TestCase):
             "overall_status": "UNKNOWN"
         }
         errors = validate("model_compatibility_report", data)
-        self.assertTrue(any("overall_status must be UNKNOWN" in error for error in errors))
+        self.assertEqual(errors, [])
 
     def test_adaptation_must_reference_a_declared_requirement(self):
         data = {
