@@ -233,6 +233,19 @@ class ModuleContractTests(unittest.TestCase):
         self.assertIn("shot_spatial_sequence", self.catalog["modules"][2]["produces"])
         self.assertIn("cross_shot_continuity_sequence", self.catalog["modules"][3]["produces"])
 
+    def test_m07_evidence_defect_and_release_schemas_are_registered(self):
+        module = next(item for item in self.catalog["modules"] if item["module_id"] == "M07")
+        expected = {
+            "test_report": "contracts/test-report.schema.json",
+            "defect_record": "contracts/defect-record.schema.json",
+            "evidence_bundle": "contracts/evidence-bundle.schema.json",
+            "release_decision": "contracts/release-decision.schema.json",
+        }
+        for artifact_type, path in expected.items():
+            self.assertEqual(self.catalog["artifact_schemas"][artifact_type], path)
+            self.assertIn(artifact_type, module["produces"])
+            self.assertTrue((ROOT / path).is_file())
+
     def test_m06_editing_schemas_are_registered_and_edl_is_handed_to_validation(self):
         module = next(item for item in self.catalog["modules"] if item["module_id"] == "M06")
         self.assertIn("edit_decision_list", module["produces"])
