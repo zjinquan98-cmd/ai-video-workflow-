@@ -53,7 +53,7 @@ A source file and its installed copy that differ must be treated as a synchroniz
 | Each skill can be invoked | Actual invocation output for each skill | NOT RUN |
 | Cross-skill handoffs work | Executed integration cases and artifacts | NOT RUN |
 
-Repository-level PASS results are supported by GitHub file reads and automated CI [Run #1456](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48729531395), on commit `ebe892ed610a02d7f1337d066ad3b610c5b534b2`. They do not prove runtime discovery or successful invocation.
+Repository-level PASS results are supported by GitHub file reads and automated CI [Run #1511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48737747739), on branch-head commit `cc87e1c42a5719cc9668fdddb03b8d4c1c2fd3be`. The executable preflight and test implementation was verified in [Run #1510](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48737539000). These runs do not prove runtime discovery or successful invocation.
 
 ## 6. Safe Cleanup of Earlier Copies
 
@@ -105,6 +105,8 @@ Minimum bounded invocation tasks:
 - `validation`: review the supplied prompt/media evidence and report only observed defects.
 
 A skill counts as invoked only when the runtime actually routes the task to that skill. Merely mentioning a skill name in the prompt, reading its file manually, or running the repository's static tests is not invocation evidence. A cross-skill handoff counts only when the consumer reads the producer's saved output, not when the output is copied into an unrelated test fixture.
+
+**Current runtime status:** all seven repository skill files and project copies are statically verified, but actual Codex runtime discovery and invocation remain **NOT RUN**. The GitHub Actions runner is not a Codex project runtime and cannot provide those traces. Do not create synthetic invocation IDs or mark a skill PASS until the actual Codex session trace and its produced artifact have been saved and hashed.
 
 
 ## 9. Conditional handoff decisions
