@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Verify and transactionally publish the audited 37-record intake package.
+
+Publication rolls back on Python exceptions. No multi-path filesystem operation
+can promise rollback after power loss or SIGKILL; destinations are never overwritten.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import stat
+import tempfile
+import zipfile
+from collections import Counter
+from pathlib import Path, PurePosixPath
+from typing import Callable
+
+EXPECTED_COUNTS = {
+    "media_frame_evidence": 10,
+    "frame_sample_plan": 10,
+    "kling_asset_preflight": 8,
+    "media_technical_qc_report": 9,
+}
+FIXTURE_REL = Path("tests/fixtures/production-intake/full-inventory")
+MANIFEST_REL = Path("tests/fixtures/production-intake/full-inventory-manifest.json")
+TEST_REL = Path("tests/integration/test_full_production_intake_inventory.py")
+
+CI_TEST_SOURCE = r'''"""Full production-intake inventory, cross-record, and official CLI checks."""
+from __future__ import annotations
+from collections import Counter
+from fractions import Fraction
+import hashlib
+import json
+import math
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from pathlib import PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_ROOT = ROOT / "tests/fixtures/production-intake/full-inventory"
+MANIFEST = ROOT / "tests/fixtures/production-intake/full-inventory-manifest.json"
+EXPECTED = {
+    "media_frame_evidence": 10,
+    "frame_sample_plan": 10,
+    "kling_asset_preflight": 8,
+    "media_technical_qc_report": 9,
+}
+
+class FullProductionIntakeInventoryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        cls.records = cls.manifest["records"]["files"]
+        cls.payloads = {}
+        cls.by_schema = {name: [] for name in EXPECTED}
+        for record in cls.records:
+            payload = json.loads((FIXTURE_ROOT / record["archive_path"]).read_text(encoding="utf-8"))
+            cls.payloads[record["archive_path"]] = payload
+            cls.by_schema[record["schema"]].append(payload)
+
+    def test_manifest_inventory_and_hashes_are_exact(self):
+        self.assertEqual(len(self.records), 37)
+        self.assertEqual(self.manifest["records"]["by_schema"], EXPECTED)
+        self.assertEqual(dict(Counter(r["schema"] for r in self.records)), EXPECTED)
+        self.assertEqual(self.manifest["archive"]["entry_count"], 37)
+        declared = set()
+        for record in self.records:
+            rel = record["archive_path"]
+            pure = PurePosixPath(rel)
+            self.assertTrue(rel and not pure.is_absolute(), rel)
+            self.assertNotIn("", rel.split("/"), rel)
+            self.assertNotIn(".", pure.parts, rel)
+            self.assertNotIn("..", pure.parts, rel)
+            self.assertNotIn("\\", rel, rel)
+            self.assertNotIn(":", pure.parts[0], rel)
+            self.assertNotIn(rel, declared)
+            declared.add(rel)
+            path = FIXTURE_ROOT / rel
+            self.assertTrue(path.is_file() and not path.is_symlink(), rel)
+            raw = path.read_bytes()
+            self.assertEqual(len(raw), record["bytes"], rel)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), record["sha256"], rel)
+            self.assertIsInstance(json.loads(raw), dict, rel)
+        actual = {p.relative_to(FIXTURE_ROOT).as_posix() for p in FIXTURE_ROOT.rglob("*.json")}
+        self.assertEqual(actual, declared)
+
+    def test_all_ten_frame_plans_match_their_extracted_evidence(self):
+        plans = {p["video_asset_id"]: p for p in self.by_schema["frame_sample_plan"]}
+        manifests = {p["video_asset_id"]: p for p in self.by_schema["media_frame_evidence"]}
+        self.assertEqual(len(plans), 10)
+        self.assertEqual(len(manifests), 10)
+        self.assertEqual(set(plans), set(manifests))
+        for asset_id, plan in plans.items():
+            manifest = manifests[asset_id]
+            with self.subTest(asset_id=asset_id):
+                self.assertEqual(plan["project_id"], manifest["project_id"])
+                self.assertEqual(plan["video_asset_id"], manifest["video_asset_id"])
+                self.assertEqual(manifest["sample_count"], len(manifest["samples"]))
+                plan_ids = [s["sample_id"] for s in plan["samples"]]
+                evidence_ids = [s["sample_id"] for s in manifest["samples"]]
+                self.assertEqual(len(plan_ids), len(set(plan_ids)))
+                self.assertEqual(len(evidence_ids), len(set(evidence_ids)))
+                fields = ("sample_id", "shot_id", "timestamp_seconds", "purpose")
+                self.assertEqual(
+                    [tuple(s[f] for f in fields) for s in plan["samples"]],
+                    [tuple(s[f] for f in fields) for s in manifest["samples"]],
+                )
+
+    def test_all_preflight_records_match_their_qc_source_measurements(self):
+        preflights = {p["asset_id"]: p for p in self.by_schema["kling_asset_preflight"]}
+        reports = {p["video_asset_id"]: p for p in self.by_schema["media_technical_qc_report"]}
+        self.assertEqual(len(preflights), 8)
+        self.assertEqual(len(reports), 9)
+        self.assertTrue(set(preflights).issubset(reports))
+        for asset_id, preflight in preflights.items():
+            qc = reports[asset_id]
+            with self.subTest(asset_id=asset_id):
+                self.assertEqual(preflight["file_name"], qc["video_file_name"])
+                self.assertEqual(preflight["sha256"], qc["video_sha256"])
+                meta, media = preflight["metadata"], qc["media"]
+                video = media["video"]
+                self.assertEqual(meta["width"], video["width"])
+                self.assertEqual(meta["height"], video["height"])
+                self.assertEqual(meta["codec"], video["codec"])
+                self.assertEqual(meta["container_format"], media["container_format"])
+                self.assertIsNotNone(media["duration_seconds"])
+                self.assertTrue(math.isclose(meta["duration_seconds"], media["duration_seconds"], rel_tol=0.0, abs_tol=0.000001))
+                self.assertEqual(Fraction(str(meta["frame_rate"])), Fraction(video["frame_rate"]))
+
+    def test_all_37_real_intake_records_pass_official_validate_artifact_cli(self):
+        for record in self.records:
+            schema = record["schema"]
+            path = FIXTURE_ROOT / record["archive_path"]
+            with self.subTest(schema=schema, path=record["archive_path"]):
+                result = subprocess.run(
+                    [sys.executable, "-m", "tools.validate_artifact", "--schema", schema, "--input", str(path)],
+                    cwd=ROOT, capture_output=True, text=True, check=False, timeout=30,
+                )
+                combined = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 0, msg=f"{record['archive_path']}\n{combined}")
+                self.assertIn("PASS:", result.stdout, msg=f"{record['archive_path']}\n{combined}")
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+
+def _safe_relative_path(name: str) -> PurePosixPath:
+    if not isinstance(name, str) or not name:
+        raise ValueError("Manifest archive_path must be a non-empty string")
+    rel = PurePosixPath(name)
+    if rel.is_absolute() or any(p in {"", ".", ".."} for p in name.split("/")) or "\\" in name or ":" in rel.parts[0]:
+        raise ValueError(f"Unsafe archive path: {name!r}")
+    return rel
+
+
+def verify_package(archive: Path, manifest_path: Path):
+    """Verify archive hash, exact inventory, ZIP safety, bytes, hashes and JSON roots."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
+    expected_hash = manifest.get("archive", {}).get("sha256")
+    if actual_hash != expected_hash:
+        raise ValueError(f"Archive SHA-256 mismatch: {actual_hash} != {expected_hash}")
+    records = manifest.get("records", {}).get("files", [])
+    if len(records) != 37 or manifest.get("records", {}).get("total") != 37:
+        raise ValueError("Manifest must declare exactly 37 records")
+    if manifest.get("archive", {}).get("entry_count") != 37:
+        raise ValueError("Manifest archive.entry_count must be exactly 37")
+    if manifest.get("records", {}).get("by_schema") != EXPECTED_COUNTS:
+        raise ValueError("Manifest schema distribution must be exactly 10/10/8/9")
+    if dict(Counter(r.get("schema") for r in records)) != EXPECTED_COUNTS:
+        raise ValueError("Record schema labels do not match the 10/10/8/9 distribution")
+
+    verified, declared = [], set()
+    with zipfile.ZipFile(archive) as zf:
+        bad = zf.testzip()
+        if bad:
+            raise ValueError(f"ZIP CRC failure: {bad}")
+        infos = zf.infolist()
+        names = [item.filename for item in infos]
+        if len(names) != len(set(names)):
+            raise ValueError("ZIP contains duplicate member names")
+        info_by_name = {item.filename: item for item in infos}
+        for record in records:
+            rel = _safe_relative_path(record.get("archive_path"))
+            name = rel.as_posix()
+            if name in declared:
+                raise ValueError(f"Manifest contains duplicate archive_path: {name}")
+            declared.add(name)
+            if record.get("schema") not in EXPECTED_COUNTS:
+                raise ValueError(f"Unsupported schema label for {name}")
+            info = info_by_name.get(name)
+            if info is None:
+                raise ValueError(f"ZIP member missing: {name}")
+            if stat.S_ISLNK(info.external_attr >> 16):
+                raise ValueError(f"ZIP symlink entries are not permitted: {name}")
+            raw = zf.read(info)
+            if len(raw) != record.get("bytes"):
+                raise ValueError(f"Byte count mismatch: {name}")
+            if hashlib.sha256(raw).hexdigest() != record.get("sha256"):
+                raise ValueError(f"SHA-256 mismatch: {name}")
+            if not isinstance(json.loads(raw), dict):
+                raise ValueError(f"Fixture root is not an object: {name}")
+            verified.append((rel, raw))
+        if set(names) != declared:
+            raise ValueError(f"ZIP inventory mismatch; missing={sorted(declared-set(names))}, extra={sorted(set(names)-declared)}")
+    return verified, manifest
+
+
+def _remove_path(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink(missing_ok=True)
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_test: Path,
+                           target_fixture: Path, target_manifest: Path, target_test: Path,
+                           failpoint: Callable[[str], None] | None = None) -> None:
+    """Publish all outputs or remove every newly published path on exception."""
+    destinations = (target_fixture, target_manifest, target_test)
+    for destination in destinations:
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(f"Refusing to overwrite existing output: {destination}")
+        if destination.parent.is_symlink():
+            raise ValueError(f"Refusing symlinked output parent: {destination.parent}")
+
+    published = []
+    try:
+        for label, staged, destination in (
+            ("fixture_directory", staged_fixture, target_fixture),
+            ("manifest", staged_manifest, target_manifest),
+            ("ci_test", staged_test, target_test),
+        ):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(staged, destination)
+            published.append(destination)
+            if failpoint is not None:
+                failpoint(label)
+    except BaseException:
+        for destination in reversed(published):
+            _remove_path(destination)
+        raise
+
+
+def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=None):
+    repo = repo.resolve()
+    if not repo.is_dir():
+        raise ValueError(f"Repository path is not a directory: {repo}")
+    verified, manifest = verify_package(archive.resolve(), manifest_path.resolve())
+    target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
+    for output in (target_fixture, target_manifest, target_test):
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(f"Refusing to overwrite existing output: {output}")
+        cursor = output.parent
+        while cursor != repo and repo in cursor.parents:
+            if cursor.is_symlink():
+                raise ValueError(f"Refusing symlinked output ancestor: {cursor}")
+            cursor = cursor.parent
+
+    with tempfile.TemporaryDirectory(prefix=".production-intake-stage-", dir=repo) as temporary:
+        stage = Path(temporary)
+        staged_fixture = stage / "full-inventory"
+        staged_fixture.mkdir()
+        for rel, raw in verified:
+            output = staged_fixture.joinpath(*rel.parts)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(raw)
+        for rel, raw in verified:
+            staged_raw = staged_fixture.joinpath(*rel.parts).read_bytes()
+            if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
+                raise ValueError(f"Staging verification failed: {rel}")
+        staged_manifest = stage / "full-inventory-manifest.json"
+        staged_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        staged_test = stage / "test_full_production_intake_inventory.py"
+        staged_test.write_text(CI_TEST_SOURCE, encoding="utf-8")
+        publish_staged_outputs(staged_fixture, staged_manifest, staged_test,
+                               target_fixture, target_manifest, target_test, failpoint)
+    return target_fixture, target_manifest, target_test
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True, type=Path)
+    parser.add_argument("--archive", required=True, type=Path)
+    parser.add_argument("--manifest", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        outputs = import_package(args.repo, args.archive, args.manifest)
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}")
+        return 2
+    for output in outputs:
+        print(f"CREATED: {output}")
+    print("Imported and staged 37/37 records. Run the generated unittest module in CI.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
