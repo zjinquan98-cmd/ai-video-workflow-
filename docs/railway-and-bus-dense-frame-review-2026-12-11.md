@@ -33,19 +33,20 @@ If the intended shot is one uninterrupted train pass, this is a **continuity FAI
 
 - 0.0–2.0 s: a man stands under a bus shelter in rain, looking down toward a handheld object; the roadway is initially empty.
 - 2.5–4.5 s: a blue bus approaches from the background and moves into the foreground beside the waiting man.
-- 5.0–12.5 s: the bus continues moving past the shelter. Its passenger doorway is visibly open across multiple sampled frames while the vehicle is still moving. A passenger in a red hooded garment is visible seated near the doorway.
+- 5.0–10.5 s: the bus appears stopped beside the shelter with its passenger doorway open across multiple sampled frames. The man remains outside and moves closer to the bus. A passenger in a red hooded garment is visible seated near the doorway. Around 11.0–12.5 s the bus begins to depart and clears the frame.
 - 13.0–15.0 s: the bus clears the frame; the man remains at the stop and is still outside. No boarding action is visible in the sampled sequence.
 
 ### Finding
 
-The man does not visibly board the bus. The bus passes the stop while the doorway appears open for an extended portion of its movement. If the intended event is a normal passenger pickup, the current sequence does not show a completed stop-and-board action and raises a vehicle-door/vehicle-motion plausibility issue. If the intent is that the bus passes without stopping, the open doorway during motion is still a potential physical-continuity defect.
+The man does not visibly board the bus in the sampled sequence. The contact sheet indicates the bus comes to a stop beside the shelter, remains stopped with its doorway open while the man stays outside, then departs. The earlier hypothesis that the bus was moving with its doors open is not supported by the denser contact-sheet evidence and is withdrawn. If the intended event is a passenger pickup, the sequence still does not show the man boarding; if the intent is simply a bus stop/departure beat, that may be intentional. Story intent is required before classifying this as a defect.
 
 The red-clad passenger remains visible inside the bus near the doorway in the sampled frames. This establishes a visible passenger presence, but does not establish any interaction with the man outside.
 
 ### Review status
 
 - Man remains outside; no boarding observed: **OBSERVED**.
-- Bus passes while doorway appears open: **OBSERVED; physical plausibility concern**.
+- Bus appears stopped with doorway open, then departs: **OBSERVED in sampled frames**.
+- Door-open-while-moving hypothesis: **WITHDRAWN; not supported by contact-sheet evidence**.
 - Intended narrative (bus picks up passenger vs passes without stopping): **NOT DETERMINED**.
 - Formal eight-category visual review: **NOT RUN**.
 - Lip-sync / dialogue intelligibility / A/V sync: **NOT RUN**.
@@ -54,7 +55,7 @@ The red-clad passenger remains visible inside the bus near the doorway in the sa
 
 1. Obtain the intended shot description for each clip: single pass, repeated pass, bus pickup, or bus passes without stopping.
 2. For IN-004, either split the two passes into separately identified shots or revise/regenerate the clip if one continuous pass is required.
-3. For IN-006, decide whether the bus should stop and close doors before departure, or pass with doors closed; then inspect the entire doorway/vehicle movement at frame-level temporal density.
+3. For IN-006, confirm whether the man is intended to board. The current samples show the bus stop and departure but no completed boarding; inspect the full-resolution sequence around the doorway and the man's approach.
 4. Assign project IDs, video asset IDs and shot IDs only after source-project mapping is confirmed.
 5. Generate hash-bound frame-sample plans and manifests, and obtain an accountable reviewer-authored eight-category visual assessment.
 
