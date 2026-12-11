@@ -423,6 +423,224 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "voice_identity_spec must originate from M02"):
                 engine._validate_artifact_contents(tampered)
 
+    def test_int_006_m04_m05_inputs_are_reconciled_by_m06_edit_export_gate(self):
+        import hashlib
+        from test_m04_bundle_validator import M04BundleValidatorTests
+        from test_m05_bundle_validator import M05BundleValidatorTests
+        from test_m06_bundle_validator import M06BundleValidatorTests
+
+        prompt = M04BundleValidatorTests()
+        prompt.setUp()
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        edit = M06BundleValidatorTests()
+        edit.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contracts = root / "contracts"
+            contracts.mkdir()
+            (contracts / "module-catalog.json").write_text(
+                (ROOT / "contracts/module-catalog.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            engine = WorkflowEngine(root=root)
+            prompt.package["project_id"] = "p"
+            prompt.timed["project_id"] = "p"
+            prompt.constraints["project_id"] = "p"
+            prompt.compatibility["project_id"] = "p"
+            edit.continuity["project_id"] = "p"
+            edit.edl["project_id"] = "p"
+            edit.edit_timeline["project_id"] = "p"
+            edit.sync_report["project_id"] = "p"
+            edit.export_manifest["project_id"] = "p"
+            audio.dialogue_plan["project_id"] = "p"
+            audio.mix_spec["project_id"] = "p"
+
+            continuity_record = artifact_record(
+                "M04", "integration-int006-m04", "cross_shot_continuity_sequence",
+                "continuity-sequence-ref-1",
+            )
+            m04_payloads = {
+                "video_prompt_package": prompt.package,
+                "timed_shot_instruction": prompt.timed,
+                "generation_constraints": prompt.constraints,
+                "cross_shot_continuity_sequence": edit.continuity,
+            }
+            m04_records = []
+            for kind, payload in m04_payloads.items():
+                record = continuity_record if kind == "cross_shot_continuity_sequence" else artifact_record(
+                    "M04", "integration-int006-m04", kind, f"int006-m04-{kind}"
+                )
+                write_payload(root, record, payload)
+                m04_records.append(record)
+
+            audio.audio_cues[0]["project_id"] = "p"
+            audio.sync_references[0]["project_id"] = "p"
+            audio.mix_spec["stems"][0]["source_asset_ids"] = ["source-audio-1"]
+            cue_sheet = {
+                "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                "version": "1.0.0", "cues": audio.audio_cues,
+            }
+            sync_set = {
+                "project_id": "p", "reference_set_id": "sync-set-1",
+                "version": "1.0.0", "references": audio.sync_references,
+            }
+            source_audio_bytes = b"fixture-backed source audio bytes"
+            source_audio_record = artifact_record(
+                "M05", "integration-int006-m05", "audio_asset", "source-audio-1"
+            )
+            source_audio_record["content_ref"] = "artifacts/source-audio.wav"
+            source_audio_record["media_type"] = "audio/wav"
+            source_audio_path = root / source_audio_record["content_ref"]
+            source_audio_path.parent.mkdir(parents=True, exist_ok=True)
+            source_audio_path.write_bytes(source_audio_bytes)
+            source_audio_record["sha256"] = hashlib.sha256(source_audio_bytes).hexdigest()
+
+            m05_payloads = {
+                "dialogue_track_plan": audio.dialogue_plan,
+                "audio_cue_sheet": cue_sheet,
+                "sync_reference_set": sync_set,
+                "audio_mix_spec": audio.mix_spec,
+            }
+            m05_records = []
+            for kind, payload in m05_payloads.items():
+                record = artifact_record(
+                    "M05", "integration-int006-m05", kind,
+                    {"dialogue_track_plan": "dialogue-plan-1",
+                     "audio_cue_sheet": "cue-sheet-1",
+                     "sync_reference_set": "sync-set-1",
+                     "audio_mix_spec": "mix-spec-1"}[kind],
+                )
+                write_payload(root, record, payload)
+                m05_records.append(record)
+            m05_records.append(source_audio_record)
+
+            def producer_envelope(module_id, task_id, records):
+                return {
+                    "schema_version": "1.0.0", "project_id": "p",
+                    "task_id": task_id, "module_id": module_id, "status": "PASS",
+                    "contract_version": "1.0.0", "module_version": "1.0.0",
+                    "input_artifacts": [], "artifacts": records,
+                    "decisions": [], "warnings": [], "errors": [],
+                    "validation_results": [{
+                        "check_id": f"{module_id}-INT006",
+                        "status": "PASS", "method": "TOOL_EXECUTION",
+                        "summary": "Fixture producer payloads are schema-valid.",
+                        "evidence_refs": [f"test-output://INT-006/{module_id}"],
+                    }],
+                }
+
+            readiness = engine.check_module_readiness([
+                producer_envelope("M04", "integration-int006-m04", m04_records),
+                producer_envelope("M05", "integration-int006-m05", m05_records),
+            ], "M06")
+            self.assertEqual(readiness["status"], "PASS")
+            self.assertEqual(readiness["required_producers"], ["M04", "M05"])
+
+            video_bytes = b"fixture-backed edited video bytes"
+            mix_bytes = b"fixture-backed final audio mix bytes"
+            video_path = root / "artifacts/edited_video.mp4"
+            mix_path = root / "artifacts/audio_mix.wav"
+            video_path.parent.mkdir(parents=True, exist_ok=True)
+            video_path.write_bytes(video_bytes)
+            mix_path.write_bytes(mix_bytes)
+            video_hash = hashlib.sha256(video_bytes).hexdigest()
+            mix_hash = hashlib.sha256(mix_bytes).hexdigest()
+            source_audio_hash = source_audio_record["sha256"]
+
+            edit.video_asset.update({
+                "sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"
+            })
+            edit.audio_asset.update({
+                "sha256": mix_hash, "content_ref": "artifacts/audio_mix.wav"
+            })
+            edit.sync_report.update({
+                "video_sha256": video_hash, "audio_sha256": mix_hash,
+            })
+            edit.sync_report["results"][0].update({
+                "event_id": "phase-1", "cue_id": "cue-1",
+                "expected_relationship": "simultaneous", "expected_offset": 0,
+                "tolerance": 0.05, "measurement_unit": "seconds",
+            })
+            edit.export_manifest["actual_output"].update({
+                "sha256": video_hash, "content_ref": "artifacts/edited_video.mp4"
+            })
+            source_ref = {
+                "asset_id": "source-audio-1", "asset_type": "audio_asset",
+                "version": "1.0.0", "sha256": source_audio_hash,
+            }
+            edit.edl["source_asset_refs"].append(source_ref)
+            edit.export_manifest["source_asset_refs"].append(dict(source_ref))
+
+            m06_payloads = {
+                "edit_decision_list": edit.edl,
+                "edit_timeline": edit.edit_timeline,
+                "cross_shot_continuity_sequence": edit.continuity,
+                "sync_report": edit.sync_report,
+                "export_manifest": edit.export_manifest,
+                "audio_cue_sheet": cue_sheet,
+                "sync_reference_set": sync_set,
+                "audio_mix_spec": audio.mix_spec,
+            }
+            m06_task = "integration-int006-m06"
+            output_records = []
+            for kind, payload in m06_payloads.items():
+                record = artifact_record(
+                    "M06", m06_task, kind, f"int006-m06-{kind}"
+                )
+                if kind == "cross_shot_continuity_sequence":
+                    record["artifact_id"] = "continuity-sequence-ref-1"
+                    record["source_module_id"] = "M04"
+                    record["source_task_id"] = "integration-int006-m04"
+                elif kind == "audio_cue_sheet":
+                    record["artifact_id"] = "cue-sheet-1"
+                    record["source_module_id"] = "M05"
+                    record["source_task_id"] = "integration-int006-m05"
+                elif kind == "sync_reference_set":
+                    record["artifact_id"] = "sync-set-1"
+                    record["source_module_id"] = "M05"
+                    record["source_task_id"] = "integration-int006-m05"
+                elif kind == "audio_mix_spec":
+                    record["artifact_id"] = "mix-spec-1"
+                    record["source_module_id"] = "M05"
+                    record["source_task_id"] = "integration-int006-m05"
+                write_payload(root, record, payload)
+                output_records.append(record)
+
+            video_record = artifact_record("M06", m06_task, "edited_video", "video-1")
+            video_record.update({
+                "content_ref": "artifacts/edited_video.mp4",
+                "media_type": "video/mp4", "sha256": video_hash,
+            })
+            mix_record = artifact_record("M06", m06_task, "audio_mix", "audio-1")
+            mix_record.update({
+                "content_ref": "artifacts/audio_mix.wav",
+                "media_type": "audio/wav", "sha256": mix_hash,
+            })
+            output_records.extend([video_record, mix_record])
+
+            input_records = []
+            for record in [*m04_records, *m05_records]:
+                item = dict(record)
+                item.pop("title", None)
+                input_records.append(item)
+            m06_envelope = {
+                "project_id": "p", "task_id": m06_task, "module_id": "M06",
+                "input_artifacts": input_records, "artifacts": output_records,
+            }
+            result = engine._validate_artifact_contents(m06_envelope)
+            self.assertEqual(result["m06_bundle_status"], "PASS")
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 12)
+
+            tampered = json.loads(json.dumps(m06_envelope))
+            continuity_input = next(
+                item for item in tampered["input_artifacts"]
+                if item["artifact_type"] == "cross_shot_continuity_sequence"
+            )
+            continuity_input["source_module_id"] = "M03"
+            with self.assertRaisesRegex(ValueError, "cross_shot_continuity_sequence must originate from M04"):
+                engine._validate_artifact_contents(tampered)
+
     def test_int_001_real_m01_outputs_are_consumed_and_accepted_by_m02(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
