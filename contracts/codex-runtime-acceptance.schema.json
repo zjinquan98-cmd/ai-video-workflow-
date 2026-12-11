@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjinquan98-cmd/ai-video-workflow-/blob/main/contracts/codex-runtime-acceptance.schema.json",
+  "title": "Codex Runtime Skill Acceptance Report",
+  "description": "Evidence record for actual Codex discovery, skill invocation, artifact production and handoffs. Repository CI alone is not runtime evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "runtime",
+    "project",
+    "discovery",
+    "skill_invocations",
+    "handoffs",
+    "overall_status",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "version"
+      ],
+      "properties": {
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "root",
+        "commit"
+      ],
+      "properties": {
+        "repository": {
+          "const": "zjinquan98-cmd/ai-video-workflow-"
+        },
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scanned_paths",
+        "discovered_skills",
+        "evidence_refs"
+      ],
+      "properties": {
+        "scanned_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "discovered_skills": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "story",
+              "character",
+              "cinematography",
+              "video-prompt",
+              "audio-engineering",
+              "editing",
+              "validation"
+            ]
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "skill_invocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "skill",
+          "status",
+          "invocation_ref",
+          "artifact_refs",
+          "timestamp"
+        ],
+        "properties": {
+          "skill": {
+            "enum": [
+              "story",
+              "character",
+              "cinematography",
+              "video-prompt",
+              "audio-engineering",
+              "editing",
+              "validation"
+            ]
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
+          },
+          "invocation_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "artifact_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "handoffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "producer_skill",
+          "consumer_skill",
+          "artifact_ref",
+          "consumer_invocation_ref",
+          "status"
+        ],
+        "properties": {
+          "producer_skill": {
+            "enum": [
+              "story",
+              "character",
+              "cinematography",
+              "video-prompt",
+              "audio-engineering",
+              "editing",
+              "validation"
+            ]
+          },
+          "consumer_skill": {
+            "enum": [
+              "story",
+              "character",
+              "cinematography",
+              "video-prompt",
+              "audio-engineering",
+              "editing",
+              "validation"
+            ]
+          },
+          "artifact_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "consumer_invocation_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT RUN"
+            ]
+          }
+        }
+      }
+    },
+    "overall_status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT RUN"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

@@ -61,6 +61,7 @@ SCHEMAS = {
     "defect_record": ROOT / "contracts/defect-record.schema.json",
     "evidence_bundle": ROOT / "contracts/evidence-bundle.schema.json",
     "release_decision": ROOT / "contracts/release-decision.schema.json",
+    "codex_runtime_acceptance": ROOT / "contracts/codex-runtime-acceptance.schema.json",
 }
 
 

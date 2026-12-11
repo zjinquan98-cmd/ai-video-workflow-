@@ -74,6 +74,14 @@ Do not mark Codex runtime discovery, invocation, local installation, or mobile-f
 
 ## 8. Runtime Acceptance Record
 
+A machine-readable report must conform to `contracts/codex-runtime-acceptance.schema.json` and can be checked with:
+
+```bash
+python -m tools.validate_artifact --schema codex_runtime_acceptance --input path/to/codex-runtime-acceptance.json
+```
+
+The report is an evidence container, not proof by itself: every invocation and handoff reference must resolve to an actual Codex runtime trace and saved artifact. Do not synthesize references or mark a run PASS from static CI.
+
 Create one record per actual Codex project/session. Do not infer any field from repository CI.
 
 | Field | Required evidence |
