@@ -862,3 +862,43 @@ Creator-facing delivery: concise audio direction with speaker ownership, cue tim
 M05 normally consumes M04's timed shot instructions and generation constraints, then provides the approved `audio_cue_sheet` to M06 for post-production. When the selected video model is verified to generate the required native audio and the user intends to use that mode, M05 may also hand the same approved cue sheet back to M04 through the conditional M05 → M04 catalog edge.
 
 The returned cue sheet must preserve M01's approved dialogue wording and narrative intent and M02's speaker/voice identity. M05 owns audio cue design, source attribution, timing, and synchronization intent; it does not rewrite story dialogue or character identity. Mark each cue's timing as intended, not measured, unless actual media analysis has occurred. M04 decides which cue details are compatible with the verified generator and creates a new version of the prompt package. Do not require this loop for external voice generation, Foley, music, mixing, or other post-produced audio.
+
+
+## Typed M05 payload contracts: dialogue tracks and mix specification
+
+M05 now emits dedicated machine-readable contracts for `dialogue_track_plan` and `audio_mix_spec`. Validate them with `tools.validate_artifact`; a cue sheet remains a separate chronological event artifact and a rendered audio file remains a binary asset.
+
+### A. `dialogue_track_plan`
+
+Validate against `contracts/dialogue-track-plan.schema.json`.
+
+- Preserve the approved M01 dialogue script as the source of truth. Every line carries its source beat ID and exact approved text; do not paraphrase, reorder, or silently omit dialogue.
+- Identify each track, track type, speaker ID, stable voice ID, and voice-profile reference. Use separate tracks for dialogue, narration, voice-over, background dialogue, and vocalizations when they need independent control.
+- Declare one timebase for the plan. Frame-based timing requires a positive frame rate and integer frame boundaries.
+- Every line has a unique line ID, source beat ID, explicit start/end, delivery intent, pace, intensity, and a nonverbal flag. Empty text is valid only when explicitly marked nonverbal.
+- Keep line intervals positive and ordered within each track. Overlapping speech is allowed only when intentionally designed; give simultaneous lines a shared `overlap_group` and review them as a deliberate performance, not an accidental timing collision.
+- Record shot associations and pronunciation/pause notes when they materially affect performance. Do not invent numeric timing from words alone: label estimates as planned timing until checked against the actual edit.
+
+### B. `audio_mix_spec`
+
+Validate against `contracts/audio-mix-spec.schema.json`.
+
+- Give each independently controllable stem a unique ID, category, source asset IDs, bus assignment, gain, pan, and default mute state.
+- Keep dialogue, vocalizations, Foley, effects, ambience, and music independently addressable when the source workflow permits. Do not collapse them into an opaque single mix if separate stems are available.
+- Every declared stem must be routed exactly once through the declared master bus. Pan is normalized from -1 (left) to +1 (right); frame-based automation uses integer frame positions and requires a frame rate.
+- Processing entries identify the processor, purpose, enabled state, and parameters. Processing intent is not evidence that the processor was actually applied.
+- Delivery must explicitly declare container, codec, sample rate, bit depth, and channel layout. Loudness and true-peak targets are optional project requirements, not universal defaults; only set them when the distribution specification supplies them.
+- Distinguish target settings from measured results. A mix specification does not establish actual integrated loudness, true peak, clipping, duration, or channel integrity. Those require analysis of the rendered file and a linked measurement report.
+- Version revisions, preserve source asset provenance, and identify superseded plans rather than overwriting an approved mix.
+
+### Cross-artifact audio gate
+
+Before M05 reports its structured plan complete, check that:
+1. Every dialogue line traces to an approved M01 dialogue beat and retains exact text and speaker attribution.
+2. Speaker and voice IDs resolve to approved M02 voice identity specifications.
+3. Dialogue, Foley, ambience, music, and effect cues align with M04's timed shot/action instructions and declared generation mode.
+4. Cue timing is explicitly intended or measured; never mark intended timing as measured synchronization.
+5. Audio asset IDs used by mix stems resolve to real assets with source, version, format, and content hash.
+6. Every mix stem is routed once, delivery constraints match the project, and any loudness/peak claims are supported by a measurement report.
+
+Schema and semantic validation check the plan's structure and routing. They do not render audio, verify a voice model, listen to a mix, or prove lip synchronization. Actual media checks must run against the rendered audio and final video.
