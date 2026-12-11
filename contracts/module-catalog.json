@@ -193,6 +193,7 @@
       "from": "M06",
       "to": "M07",
       "required_artifact_types": [
+        "edit_decision_list",
         "edit_timeline",
         "edited_video",
         "sync_report",
