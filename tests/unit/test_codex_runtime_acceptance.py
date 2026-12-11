@@ -27,12 +27,16 @@ def valid_report():
                       "evidence_refs": ["trace:discovery"]},
         "skill_invocations": invocations,
         "evidence_records": ([
-            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"}
+            {"evidence_id": "trace:discovery", "evidence_type": "discovery_log", "uri": "evidence/discovery.log", "sha256": "b" * 64, "captured_at": "2026-12-11T10:00:00Z"},
+            {"evidence_id": "trace:audio-decision", "evidence_type": "runtime_trace", "uri": "evidence/audio-decision.trace", "sha256": "f" * 64, "captured_at": "2026-12-11T10:00:00Z"}
         ] + [
             {"evidence_id": f"trace:{skill}", "evidence_type": "runtime_trace", "uri": f"evidence/{skill}.trace", "sha256": "c" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
         ] + [
             {"evidence_id": f"artifact:{skill}", "evidence_type": "artifact", "uri": f"artifacts/{skill}.json", "sha256": "d" * 64, "captured_at": "2026-12-11T10:00:00Z"} for skill in SKILLS
         ]),
+        "condition_decisions": [{"condition_id": "native_audio_generation", "selected": False,
+                                 "capability_verified": False, "decision_ref": "trace:audio-decision",
+                                 "notes": "Post-produced audio selected; native audio generation not requested."}],
         "handoffs": [
             {"producer_skill": producer, "consumer_skill": consumer,
              "artifact_ref": f"artifact:{producer}",
@@ -113,6 +117,35 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             "captured_at": "2026-12-11T10:00:00Z"
         })
         self.assertTrue(any("unreferenced evidence_id 'trace:orphan'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_native_audio_selected_requires_verified_capability(self):
+        report = valid_report()
+        report["condition_decisions"][0]["selected"] = True
+        errors = validate("codex_runtime_acceptance", report)
+        self.assertTrue(any("requires verified model/interface capability" in e for e in errors))
+
+    def test_native_audio_handoff_requires_explicit_selection(self):
+        report = valid_report()
+        report["handoffs"].append({
+            "producer_skill": "audio-engineering", "consumer_skill": "video-prompt",
+            "artifact_ref": "artifact:audio-engineering",
+            "consumer_invocation_ref": "trace:video-prompt", "status": "PASS"
+        })
+        self.assertTrue(any("requires selected=true and capability_verified=true" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_native_audio_selected_verified_requires_conditional_handoff(self):
+        report = valid_report()
+        report["condition_decisions"][0]["selected"] = True
+        report["condition_decisions"][0]["capability_verified"] = True
+        self.assertTrue(any("overall PASS requires catalog handoff 'audio-engineering' -> 'video-prompt'" in e
+                            for e in validate("codex_runtime_acceptance", report)))
+
+    def test_overall_pass_requires_explicit_condition_decision(self):
+        report = valid_report()
+        report.pop("condition_decisions")
+        self.assertTrue(any("requires an explicit native_audio_generation decision" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
     def test_overall_pass_requires_every_unconditional_catalog_handoff(self):

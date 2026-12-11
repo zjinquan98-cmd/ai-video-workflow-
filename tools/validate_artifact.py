@@ -138,6 +138,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         for invocation in invocations:
             referenced_evidence_ids.add(invocation.get("invocation_ref"))
             referenced_evidence_ids.update(invocation.get("artifact_refs", []))
+        for decision in condition_decisions:
+            referenced_evidence_ids.add(decision.get("decision_ref"))
         for handoff in data.get("handoffs", []):
             referenced_evidence_ids.add(handoff.get("artifact_ref"))
             referenced_evidence_ids.add(handoff.get("consumer_invocation_ref"))
@@ -148,6 +150,17 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         catalog_path = Path(__file__).resolve().parents[1] / "contracts" / "module-catalog.json"
         catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
         module_to_skill = {module["module_id"]: module["slug"] for module in catalog["modules"]}
+        condition_decisions = data.get("condition_decisions", [])
+        decisions_by_id = {item.get("condition_id"): item for item in condition_decisions}
+        if len(decisions_by_id) != len(condition_decisions):
+            errors.append("condition_decisions contains duplicate condition_id")
+        native_audio = decisions_by_id.get("native_audio_generation")
+        if data.get("overall_status") == "PASS" and not native_audio:
+            errors.append("overall PASS requires an explicit native_audio_generation decision")
+        if native_audio:
+            require_evidence(native_audio.get("decision_ref", ""), "runtime_trace", "condition_decisions.native_audio_generation.decision_ref")
+            if native_audio.get("selected") and not native_audio.get("capability_verified"):
+                errors.append("native_audio_generation selected requires verified model/interface capability")
         expected_edges = {
             (module_to_skill[edge["from"]], module_to_skill[edge["to"]])
             for edge in catalog["handoffs"]
@@ -158,12 +171,17 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             for handoff in data.get("handoffs", [])
         ]
         actual_edge_set = set(actual_edges)
+        conditional_edge = ("audio-engineering", "video-prompt")
+        if native_audio and native_audio.get("selected") and native_audio.get("capability_verified"):
+            expected_edges.add(conditional_edge)
+        elif conditional_edge in actual_edge_set:
+            errors.append("native_audio_generation handoff requires selected=true and capability_verified=true")
         for producer, consumer in sorted(expected_edges - actual_edge_set):
             if data.get("overall_status") == "PASS":
                 errors.append(f"overall PASS requires catalog handoff {producer!r} -> {consumer!r}")
         for producer, consumer in sorted(actual_edge_set - expected_edges):
-            if (producer, consumer) != ("audio-engineering", "video-prompt"):
-                errors.append(f"handoff {producer!r} -> {consumer!r} is not an unconditional catalog edge")
+            if (producer, consumer) not in {("audio-engineering", "video-prompt")}:
+                errors.append(f"handoff {producer!r} -> {consumer!r} is not a catalog edge")
         if len(actual_edges) != len(actual_edge_set):
             errors.append("handoffs contains duplicate producer_skill/consumer_skill edge")
         invocation_by_ref = {

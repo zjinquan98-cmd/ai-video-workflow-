@@ -264,6 +264,39 @@
           }
         }
       }
+    },
+    "condition_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "condition_id",
+          "selected",
+          "capability_verified",
+          "decision_ref",
+          "notes"
+        ],
+        "properties": {
+          "condition_id": {
+            "const": "native_audio_generation"
+          },
+          "selected": {
+            "type": "boolean"
+          },
+          "capability_verified": {
+            "type": "boolean"
+          },
+          "decision_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   }
 }

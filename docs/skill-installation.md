@@ -105,3 +105,8 @@ Minimum bounded invocation tasks:
 - `validation`: review the supplied prompt/media evidence and report only observed defects.
 
 A skill counts as invoked only when the runtime actually routes the task to that skill. Merely mentioning a skill name in the prompt, reading its file manually, or running the repository's static tests is not invocation evidence. A cross-skill handoff counts only when the consumer reads the producer's saved output, not when the output is copied into an unrelated test fixture.
+
+
+## 9. Conditional handoff decisions
+
+The runtime acceptance report records every catalog condition in `condition_decisions`. For `native_audio_generation`, record an explicit decision, a runtime-trace evidence reference, and a concise rationale. Set `selected` to true only when native audio generation was explicitly selected; set `capability_verified` to true only after the exact model and interface capability were verified. A selected native-audio route requires the conditional `audio-engineering → video-prompt` handoff. If it was not selected (including post-produced audio), omit that handoff. An overall PASS cannot omit the decision record.
