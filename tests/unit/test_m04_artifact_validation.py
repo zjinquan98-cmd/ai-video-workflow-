@@ -138,10 +138,11 @@ class M04ArtifactValidationTests(unittest.TestCase):
                 "status": "UNSUPPORTED", "criticality": "required",
                 "evidence_status": "not_verified"
             }],
-            "overall_status": "BLOCKED"
+            "overall_status": "UNKNOWN"
         }
-        self.assertTrue(any("UNSUPPORTED requires verified evidence_refs" in error
-                            for error in validate("model_compatibility_report", data)))
+        errors = validate("model_compatibility_report", data)
+        self.assertTrue(any("UNSUPPORTED requires verified evidence_refs" in error for error in errors))
+        self.assertFalse(any("overall_status must be" in error for error in errors))
 
     def test_verified_unsupported_required_capability_is_a_valid_blocker(self):
         data = {
