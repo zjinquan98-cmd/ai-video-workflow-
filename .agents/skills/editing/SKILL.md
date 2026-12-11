@@ -247,3 +247,24 @@ Before M06 reports ready for M07, verify that:
 6. Binary video and audio outputs remain separate traceable assets; never claim an edit or export was executed based only on a plan.
 
 Schema and semantic checks validate traceability and internal consistency. They do not render the edit, inspect visual quality, or establish audiovisual synchronization unless the actual media-analysis steps have been run.
+
+
+## Cross-artifact M06 bundle validator
+
+After rendering the edit and measuring its audio/video synchronization, run:
+
+```bash
+python -m tools.m06_bundle_validator \
+  --edl path/to/edit-decision-list.json \
+  --edit-timeline path/to/edit-timeline.json \
+  --continuity-sequence path/to/continuity-sequence.json \
+  --sync-report path/to/edit-sync-report.json \
+  --export-manifest path/to/export-manifest.json \
+  --video-asset path/to/final-video-asset.json \
+  --audio-asset path/to/final-audio-asset.json \
+  --asset-root path/to/rendered-media-root
+```
+
+The validator checks the EDL and edit timeline contain the same clip IDs, track IDs, source versions/trims, and timeline positions; the video-track shot order matches the approved continuity sequence; the synchronization report identifies the exact final video/audio asset IDs and hashes; and the export manifest identifies the same final video bytes. With `--asset-root`, it safely resolves and re-hashes the actual video/audio files.
+
+A PASS proves cross-artifact consistency and (when enabled) file-byte integrity. It does not render an edit, review visual continuity, listen to the audio, or measure synchronization itself. The sync report must be produced from actual media analysis before it can support an audiovisual quality claim.
