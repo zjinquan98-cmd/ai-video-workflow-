@@ -200,6 +200,30 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                     }],
                 })
 
+            self.story.motivation["project_id"] = "project-1"
+            self.story.scenes["project_id"] = "project-1"
+            from tools.m02_bundle_validator import validate_m02_bundle
+            from tools.m03_bundle_validator import validate_m03_bundle
+            self.assertEqual(
+                validate_m02_bundle(
+                    self.character.bible, self.character.sheet, self.character.props,
+                    self.character.voices, self.character.sequence,
+                    character_motivation_map=self.story.motivation,
+                    scene_breakdown=self.story.scenes,
+                ),
+                [],
+            )
+            self.assertEqual(
+                validate_m03_bundle(
+                    cinematography.shot_specs, cinematography.camera_plan,
+                    cinematography.lighting_plan, cinematography.spatial_map,
+                    cinematography.sequence,
+                    scene_breakdown=self.story.scenes,
+                    character_bible=self.character.bible,
+                ),
+                [],
+            )
+
             readiness = engine.check_module_readiness(producer_envelopes, "M04")
             self.assertEqual(readiness["status"], "PASS")
             self.assertEqual(readiness["required_producers"], ["M02", "M03"])
