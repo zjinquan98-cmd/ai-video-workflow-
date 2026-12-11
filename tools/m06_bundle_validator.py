@@ -182,8 +182,14 @@ def validate_m06_bundle(
         }
         if upstream_audio.get("asset_id") not in mix_source_ids:
             errors.append("M05 audio_mix_spec does not route the supplied source audio asset into any mix stem")
-        cue_ids = {cue["cue_id"] for cue in audio_cue_sheet["cues"]}
+        cue_id_list = [cue["cue_id"] for cue in audio_cue_sheet["cues"]]
+        cue_ids = set(cue_id_list)
+        if len(cue_id_list) != len(cue_ids):
+            errors.append("M05 audio cue sheet contains duplicate cue_id values")
+        reference_ids = [item["cue_id"] for item in sync_reference_set["references"]]
         reference_by_cue = {item["cue_id"]: item for item in sync_reference_set["references"]}
+        if len(reference_ids) != len(reference_by_cue):
+            errors.append("M05 synchronization reference set contains duplicate cue_id values")
         if cue_ids != set(reference_by_cue):
             errors.append("M05 audio cue sheet and synchronization reference set must cover the same cue IDs")
         report_by_cue: dict[str, dict[str, Any]] = {}
