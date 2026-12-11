@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest fully verified CI run:** [Run #1583](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48751172942) — completed successfully on 2026-12-11.  
-**Commit tested by Run #1583:** `0a9af27699980221739dda6d59ff8f4a0d29f701`  
-**Post-verification updates:** this documentation-only status refresh; source and test files are unchanged from the commit verified by Run #1583.  
+**Latest fully verified CI run:** [Run #1711](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48783319196) — completed successfully on 2026-12-11.  
+**Commit tested by Run #1711:** `c719de8f9cb3c8b4de2c5e89a668aaa74a4cff8f`  
+**Post-verification updates:** documentation-only updates after Run #1711; source and test files are unchanged from the tested commit.  
 **Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1583; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
