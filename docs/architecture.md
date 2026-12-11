@@ -10,7 +10,7 @@ Original cinematic short films
 
 AI-generated drama and episodic video
 
-Seedance-based video production
+Provider-based AI video production (including separately verified Seedance and Kling routes)
 
 End-to-end audiovisual production and validation
 
@@ -234,7 +234,7 @@ Version compatibility
 
 No module should silently reinterpret or discard required fields from another module.
 
-The common exchange envelope is defined in `contracts/module-envelope.schema.json`; module IDs, declared output artifact types, and typed handoff requirements are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for contract version 1.0.0, artifact provenance, status semantics, and handoff rules. Dedicated payload schemas now cover shot/camera plans, character/prop continuity, audio cues and synchronization events, and edit timelines. Cross-field semantic validation and full payload-instance validation remain to be implemented.
+The common exchange envelope is defined in `contracts/module-envelope.schema.json`; module IDs, declared output artifact types, and typed handoff requirements are defined in `contracts/module-catalog.json`. See `docs/module-interface-contracts.md` for contract version 1.0.0, artifact provenance, status semantics, and handoff rules. Dedicated payload schemas cover story, character/prop continuity, cinematography, prompt compilation, audio cues and synchronization events, edit timelines, media evidence, and release governance. Cross-field semantic validation and payload-instance validation are implemented through the module-specific bundle validators and workflow engine; their scope is documented per gate and does not imply live model execution.
 
 6. Continuity Requirements
 
@@ -313,6 +313,6 @@ The current test suite checks all seven source files and project-level copies, r
 
 13. Current Implementation Status
 
-The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. A versioned module envelope, module catalog, typed handoff registry, and static contract consistency tests have been added. The latest recorded contract and skill-layout CI run is #48424106968 on commit `a7858c3ce811b1834b6fcfa155c6a20cbc910853`.
+The seven source skill specifications and seven project-level Codex copies are present in the GitHub repository. A versioned module envelope, module catalog, typed handoff registry, and static contract consistency tests have been added. The latest fully verified contract, workflow, media-integration, and skill-layout CI run is [Run #1744](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48790323276) on commit `51e27c1ac78c9a5337d572663680045a5c0e7460`.
 
 Codex runtime discovery, skill invocation, real cross-module integration, media generation, editing, and audiovisual synchronization remain unverified until executed with the relevant runtime, tools, and assets.
