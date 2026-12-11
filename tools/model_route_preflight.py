@@ -41,7 +41,7 @@ def validate_reference_assets(
         or not route.get("model_id")
     ):
         errors.append("target route identity must be verified before asset preflight")
-    if compatibility_report.get("overall_status") not in {"READY", "READY_WITH_ADAPTATIONS"}:
+    if compatibility_report.get("overall_status") not in ("READY", "READY_WITH_ADAPTATIONS"):
         errors.append("compatibility report must be READY or READY_WITH_ADAPTATIONS before asset preflight")
 
     requirements = compatibility_report.get("requirements", [])
@@ -64,7 +64,9 @@ def validate_reference_assets(
         if (
             entry.get("status") != "SUPPORTED"
             or entry.get("evidence_status") != "verified"
+            or not isinstance(entry.get("evidence_refs"), list)
             or not entry.get("evidence_refs")
+            or not all(isinstance(ref, str) and ref.strip() for ref in entry.get("evidence_refs", []))
         ):
             errors.append(f"capability {capability!r} must be verified SUPPORTED for asset preflight")
             return None
@@ -96,7 +98,7 @@ def validate_reference_assets(
             errors.append(f"assets[{index}] duplicates asset_id {asset_id!r}")
         else:
             asset_ids.add(asset_id)
-        if asset_type not in KNOWN_ASSET_TYPES:
+        if not isinstance(asset_type, str) or asset_type not in KNOWN_ASSET_TYPES:
             errors.append(f"assets[{index}].asset_type {asset_type!r} is unsupported or unknown")
             continue
         normalized.append(asset)
