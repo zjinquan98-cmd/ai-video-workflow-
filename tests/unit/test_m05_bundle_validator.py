@@ -104,6 +104,22 @@ class M05BundleValidatorTests(unittest.TestCase):
     def test_valid_m05_bundle_passes(self):
         self.assertEqual(self.run_bundle(), [])
 
+    def test_catalogued_cue_sheet_and_sync_reference_objects_are_accepted(self):
+        audio_cue_sheet = {
+            "project_id": "p", "cue_sheet_id": "cue-sheet-1", "version": "1.0.0",
+            "cues": self.audio_cues
+        }
+        sync_reference_set = {
+            "project_id": "p", "reference_set_id": "sync-set-1", "version": "1.0.0",
+            "references": self.sync_references
+        }
+        errors = validate_m05_bundle(
+            self.dialogue_plan, self.dialogue_script, self.dialogue_script_ref,
+            self.voice_identity, self.timed_shots, audio_cue_sheet,
+            sync_reference_set, self.mix_spec, self.audio_assets
+        )
+        self.assertEqual(errors, [])
+
     def test_dialogue_must_match_approved_script_text_and_speaker(self):
         self.dialogue_plan["tracks"][0]["lines"][0]["exact_text"] = "再见。"
         self.assertTrue(any("differs from approved source beat" in error for error in self.run_bundle()))
