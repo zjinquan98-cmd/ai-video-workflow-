@@ -403,7 +403,7 @@ class WorkflowEngineTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             artifacts_dir.mkdir()
             envelope = producer_envelope(artifact_types=["narrative_constraints"])
-            envelope["module_id"] = "M07"  # Isolated schema-coverage test; full M01 bundle is tested separately.
+            envelope["module_id"] = "M06"  # Isolated schema-coverage test; full M01 bundle is tested separately.
             payload = {
                 "project_id": "test-project", "register_id": "constraints-1",
                 "global_constraints": {
