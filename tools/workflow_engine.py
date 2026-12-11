@@ -495,6 +495,21 @@ class WorkflowEngine:
             dialogue_record = m05_artifact_records.get("dialogue_script")
             if not dialogue_record:
                 raise WorkflowError("M05 content verification requires dialogue_script input artifact metadata")
+            for artifact_type, expected_source in (
+                ("dialogue_script", "M01"),
+                ("voice_identity_spec", "M02"),
+                ("timed_shot_instruction", "M04"),
+                ("dialogue_track_plan", "M05"),
+                ("audio_cue_sheet", "M05"),
+                ("sync_reference_set", "M05"),
+                ("audio_mix_spec", "M05"),
+                ("audio_asset", "M05"),
+            ):
+                record = m05_artifact_records.get(artifact_type)
+                if record and record.get("source_module_id") != expected_source:
+                    raise WorkflowError(
+                        f"M05 artifact {artifact_type} must originate from {expected_source}; got {record.get('source_module_id')!r}"
+                    )
             def artifact_sha(record: dict[str, Any]) -> str:
                 supplied = record.get("_sha256")
                 if supplied:
@@ -547,6 +562,24 @@ class WorkflowEngine:
                     "M06 content verification requires EDL, timeline, continuity, sync, export and actual media assets: "
                     + ", ".join(sorted(set(missing_m06)))
                 )
+            for artifact_type, expected_source in (
+                ("cross_shot_continuity_sequence", "M04"),
+                ("audio_cue_sheet", "M05"),
+                ("sync_reference_set", "M05"),
+                ("audio_mix_spec", "M05"),
+                ("audio_asset", "M05"),
+                ("edit_decision_list", "M06"),
+                ("edit_timeline", "M06"),
+                ("sync_report", "M06"),
+                ("export_manifest", "M06"),
+                ("edited_video", "M06"),
+                ("audio_mix", "M06"),
+            ):
+                record = m06_artifact_records.get(artifact_type)
+                if record and record.get("source_module_id") != expected_source:
+                    raise WorkflowError(
+                        f"M06 artifact {artifact_type} must originate from {expected_source}; got {record.get('source_module_id')!r}"
+                    )
             def media_asset(record: dict[str, Any]) -> dict[str, Any]:
                 digest = record.get("_sha256") or hashlib.sha256(record["_candidate_path"].read_bytes()).hexdigest()
                 return {
