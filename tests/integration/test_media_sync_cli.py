@@ -63,6 +63,68 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         ], cwd=ROOT, capture_output=True, text=True, check=False)
         return result, json.loads(output_path.read_text(encoding="utf-8"))
 
+    def test_kling_acceptance_bundle_binds_download_to_real_qc_and_frame_evidence(self):
+        import hashlib
+        from tools.m04_video_acceptance import prepare_acceptance_bundle
+        task_result = {
+            "result_version": "1.0.0", "provider": "Kling", "task_id": "synthetic-task",
+            "task_status": "succeeded", "task_message": "", "request_id": "synthetic-request",
+            "create_time_ms": 1790000000000, "update_time_ms": 1790000005000,
+            "video_outputs": [{
+                "provider_video_id": "synthetic-video",
+                "url": "https://cdn.example/synthetic.mp4",
+                "duration_seconds": "2.0", "watermark_url": None
+            }],
+            "generation_status": "GENERATED", "media_technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic provider-shaped fixture only; no live Kling task was created."
+        }
+        video_hash = hashlib.sha256(self.video.read_bytes()).hexdigest()
+        download_report = {
+            "download_version": "1.0.0", "provider": "Kling",
+            "task_id": "synthetic-task", "provider_video_id": "synthetic-video",
+            "source_url": "https://cdn.example/synthetic.mp4",
+            "local_file_name": self.video.name, "local_path": str(self.video.resolve()),
+            "sha256": video_hash, "size_bytes": self.video.stat().st_size,
+            "content_type": "video/mp4", "container_format": "mov,mp4",
+            "duration_seconds": 2.0, "video_stream_count": 1,
+            "downloaded_at_utc": "2026-12-11T00:00:00+00:00",
+            "download_status": "DOWNLOADED_AND_PROBED", "technical_qc_status": "NOT_RUN",
+            "visual_continuity_review_status": "NOT_RUN",
+            "review_boundary": "Synthetic fixture evidence; not an actual provider download."
+        }
+        plan = {
+            "project_id": "continuity-demo", "video_asset_id": "known-event-v1",
+            "samples": [
+                {"sample_id": "accept_start", "shot_id": "shot01", "timestamp_seconds": 0.1, "purpose": "shot_start"},
+                {"sample_id": "accept_end", "shot_id": "shot01", "timestamp_seconds": 1.5, "purpose": "shot_end"}
+            ]
+        }
+        paths = []
+        for name, payload in (
+            ("synthetic-task-result.json", task_result),
+            ("synthetic-download-report.json", download_report),
+            ("acceptance-frame-plan.json", plan),
+        ):
+            path = self.directory / name
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            paths.append(path)
+        bundle_dir = self.directory / "kling-acceptance-bundle"
+        bundle = prepare_acceptance_bundle(
+            paths[0], paths[1], self.video, paths[2], bundle_dir,
+            project_id="continuity-demo", video_asset_id="known-event-v1"
+        )
+        self.assertEqual(bundle["status"], "TECHNICAL_REVIEW_REQUIRED")
+        self.assertEqual(bundle["technical_qc_status"], "REVIEW_REQUIRED")
+        self.assertEqual(bundle["visual_review_status"], "NOT_RUN")
+        self.assertEqual(bundle["release_gate_status"], "NOT_RUN")
+        self.assertEqual(bundle["frame_sample_count"], 2)
+        self.assertEqual(bundle["video_sha256"], video_hash)
+        self.assertTrue((bundle_dir / "technical-qc-report.json").is_file())
+        frame_manifest = json.loads((bundle_dir / "frame-evidence" / "frame-evidence-manifest.json").read_text())
+        self.assertEqual(frame_manifest["video_sha256"], video_hash)
+        self.assertEqual(frame_manifest["sample_count"], 2)
+
     def test_frame_sampler_extracts_hash_addressed_review_frame(self):
         plan_path = self.directory / "frame-plan.json"
         output_dir = self.directory / "frame-evidence"
