@@ -966,11 +966,33 @@ class WorkflowEngineTests(unittest.TestCase):
                     "shot_contexts": [{"shot_id": "shot-1", "scene_id": "scene-1", "axis_id": "axis-1", "camera_side": "A"}]
                 }
             }
+            from test_m01_bundle_validator import M01BundleValidatorTests
+            from test_m02_bundle_validator import M02BundleValidatorTests
+            story = M01BundleValidatorTests()
+            story.setUp()
+            character = M02BundleValidatorTests()
+            character.setUp()
+            story.scenes["project_id"] = "test-project"
+            character.bible["project_id"] = "test-project"
+            envelope["input_artifacts"] = [
+                {
+                    "artifact_id": "m01-scenes", "artifact_type": "scene_breakdown",
+                    "version": "1.0.0", "source_module_id": "M01", "source_task_id": "m01-task",
+                    "content_ref": "artifacts/scene_breakdown.json", "media_type": "application/json",
+                },
+                {
+                    "artifact_id": "m02-characters", "artifact_type": "character_bible",
+                    "version": "1.0.0", "source_module_id": "M02", "source_task_id": "m02-task",
+                    "content_ref": "artifacts/character_bible.json", "media_type": "application/json",
+                },
+            ]
+            (artifacts_dir / "scene_breakdown.json").write_text(json.dumps(story.scenes), encoding="utf-8")
+            (artifacts_dir / "character_bible.json").write_text(json.dumps(character.bible), encoding="utf-8")
             for artifact_type, payload in payloads.items():
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m03_bundle_status"], "PASS")
-            self.assertEqual(len(result["schema_validated_artifact_ids"]), 5)
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), 7)
 
     def test_content_verification_rejects_m03_camera_spatial_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
