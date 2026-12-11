@@ -53,7 +53,7 @@ A source file and its installed copy that differ must be treated as a synchroniz
 | Each skill can be invoked | Actual invocation output for each skill | NOT RUN |
 | Cross-skill handoffs work | Executed integration cases and artifacts | NOT RUN |
 
-Repository-level PASS results are supported by GitHub file reads and automated CI [Run #1511](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48737747739), on branch-head commit `cc87e1c42a5719cc9668fdddb03b8d4c1c2fd3be`. The executable preflight and test implementation was verified in [Run #1510](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48737539000). These runs do not prove runtime discovery or successful invocation.
+Repository-level PASS results are supported by GitHub file reads and automated CI; the latest completed verification is tracked in `docs/implementation-status.md`. These runs do not prove runtime discovery or successful invocation.
 
 ## 6. Safe Cleanup of Earlier Copies
 
@@ -118,4 +118,4 @@ The runtime acceptance report records every catalog condition in `condition_deci
 
 Each `handoffs[].artifacts[]` entry must include `consumption_evidence_ref` pointing to a `handoff_trace` evidence record. The record must bind its `consumer_invocation_ref` to the consumer invocation named by the handoff. The trace payload should capture the actual read/open event and identify the exact artifact reference and resolved content digest. `consumed_artifact_refs` remains a report-level cross-check, not independent proof of a read. Synthetic fixtures test validator behavior only; they cannot establish real runtime consumption.
 
-The `handoff_trace` record must also declare `event: artifact_read`, the exact `artifact_ref`, and both producer and consumer invocation references. The validator cross-checks all three references against the catalog handoff and invocation records; the trace file itself should preserve the underlying runtime event and content digest.
+The `handoff_trace` record must also declare `event: artifact_read`, the exact `artifact_ref`, and both producer and consumer invocation references. The validator cross-checks all three references against the catalog handoff and invocation records; the trace file itself should preserve the underlying runtime event and content digest. Each `runtime_trace` evidence record is now bound to exactly one `skill` and `invocation_ref`; each artifact evidence record is bound to its `producer_skill`, `producer_invocation_ref`, and `artifact_type`. A handoff trace must carry `content_sha256` equal to the producer artifact's SHA-256, and `--evidence-root` verifies that the trace file is valid JSON whose event fields match the report. This prevents a report from re-labeling an unrelated trace or artifact while keeping a valid file hash.
