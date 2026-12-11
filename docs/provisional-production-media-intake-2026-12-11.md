@@ -111,3 +111,6 @@ A re-open of the Library ZIP found that the previously described correction had 
 - The rebuilt archive contains 254 entries, including the audit report. It still excludes the original MP4 sources and reviewer-authored approval.
 
 This correction is verified against the materialized archive and local package audit. It does **not** upgrade the earlier 37-artifact schema check into an execution of the repository CLI. `tools.validate_artifact` remains **NOT RUN** against this package; the current runtime did not have a repository checkout, and outbound GitHub cloning was unavailable. No provider upload or accessibility check was run.
+
+
+The downloadable archive was rebuilt once more after the packaging audit and now includes `audit/integrity-audit.txt` plus ten contact sheets. The current ZIP contains 265 files (282 ZIP members including directory entries): 209 extracted frame images, 10 contact sheets, 10 frame plans, 10 manifests, 9 A/V QC reports, 8 canonical preflight records, two blocked screening records, summaries, README and audit note. ZIP SHA-256: `2d7d7216e31b60cb66fdac0a56814dae837d28235fda1478cf2181a0cdd2f621`.
