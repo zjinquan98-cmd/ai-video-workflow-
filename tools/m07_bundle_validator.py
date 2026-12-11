@@ -162,6 +162,15 @@ def validate_m07_bundle(
         non_pass = [item["test_id"] for item in test_report["tests"] if item["status"] != "PASS"]
         if non_pass:
             errors.append("APPROVE requires every test in the supplied test report to PASS: " + ", ".join(non_pass))
+        non_pass_gates = [
+            item["check_id"] for item in release_decision["gate_checks"]
+            if item["required"] and item["status"] != "PASS"
+        ]
+        if non_pass_gates:
+            errors.append(
+                "APPROVE requires every required release gate check to PASS: "
+                + ", ".join(non_pass_gates)
+            )
 
     if evidence_root is not None:
         root = evidence_root.resolve()
