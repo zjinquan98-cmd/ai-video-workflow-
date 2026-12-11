@@ -1231,6 +1231,7 @@ class WorkflowEngineTests(unittest.TestCase):
         producer = producer_envelope()
         consumer = module_envelope("M02", [])
         consumer["status"] = "NOT RUN"
+        consumer["artifacts"] = []
         consumer["validation_results"] = []
         required_types = {
             "character_motivation_map", "scene_breakdown", "narrative_constraints"
@@ -1253,6 +1254,7 @@ class WorkflowEngineTests(unittest.TestCase):
         producer = producer_envelope()
         consumer = module_envelope("M02", [])
         consumer["status"] = "NOT RUN"
+        consumer["artifacts"] = []
         consumer["validation_results"] = []
         consumer["input_artifacts"] = [
             {key: value for key, value in artifact.items() if key != "title"}
@@ -1269,6 +1271,7 @@ class WorkflowEngineTests(unittest.TestCase):
         producer["artifacts"][0]["sha256"] = "a" * 64
         consumer = module_envelope("M02", [])
         consumer["status"] = "NOT RUN"
+        consumer["artifacts"] = []
         consumer["validation_results"] = []
         required_types = {
             "character_motivation_map", "scene_breakdown", "narrative_constraints"
@@ -1288,6 +1291,7 @@ class WorkflowEngineTests(unittest.TestCase):
         producer = producer_envelope()
         consumer = module_envelope("M02", [])
         consumer["status"] = "NOT RUN"
+        consumer["artifacts"] = []
         consumer["validation_results"] = []
         consumer["input_artifacts"] = [
             {key: value for key, value in artifact.items() if key != "title"}
