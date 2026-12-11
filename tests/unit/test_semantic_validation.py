@@ -69,6 +69,41 @@ class SemanticValidationTests(unittest.TestCase):
         errors = validate("module_envelope", payload)
         self.assertTrue(any("evidence_refs" in error for error in errors))
 
+    def test_visual_review_report_status_must_match_category_precedence(self):
+        categories = (
+            "character_identity", "wardrobe", "prop_continuity", "screen_direction",
+            "eyeline", "spatial_continuity", "lighting_continuity", "camera_continuity",
+        )
+        payload = {
+            "report_version": "1.0.0",
+            "project_id": "demo",
+            "video_asset_id": "video-1",
+            "reviewer_ref": "reviewer-1",
+            "reviewed_at_utc": "2026-12-11T00:00:00Z",
+            "generated_at_utc": "2026-12-11T00:00:01Z",
+            "frame_manifest_sha256": "a" * 64,
+            "review_input_sha256": "b" * 64,
+            "sample_count": 1,
+            "assessment_count": 1,
+            "category_summary": {
+                category: {
+                    "PASS": 0, "FAIL": 0, "BLOCKED": 0, "NOT RUN": 1,
+                    "NOT APPLICABLE": 0,
+                }
+                for category in categories
+            },
+            "failed_assessments": [],
+            "status": "BLOCKED",
+            "acceptance_boundary": "Reviewer-authored findings only.",
+        }
+        errors = validate("visual_review_report", payload)
+        self.assertTrue(
+            any("status must be NOT RUN" in error for error in errors),
+            errors,
+        )
+        payload["status"] = "NOT RUN"
+        self.assertEqual(validate("visual_review_report", payload), [])
+
     def test_timeline_rejects_non_positive_clip_ranges(self):
         payload = {
             "project_id": "demo", "timeline_id": "TL1", "timeline_version": "1",

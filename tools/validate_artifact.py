@@ -892,14 +892,21 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         blocked_count = sum(counts.get("BLOCKED", 0) for counts in summary.values())
         not_run_count = sum(counts.get("NOT RUN", 0) for counts in summary.values())
         pass_count = sum(counts.get("PASS", 0) for counts in summary.values())
-        if data.get("status") == "PASS" and (failed_count or blocked_count or not_run_count or not pass_count):
-            errors.append("visual_review_report PASS requires at least one applicable PASS and no FAIL/BLOCKED/NOT RUN")
-        if data.get("status") == "FAIL" and not failed_count:
-            errors.append("visual_review_report FAIL requires at least one failed category")
-        if data.get("status") == "BLOCKED" and (failed_count or (not blocked_count and pass_count)):
-            errors.append("visual_review_report BLOCKED requires blocked categories or no applicable categories, and no FAIL")
-        if data.get("status") == "NOT RUN" and (failed_count or blocked_count or not not_run_count):
-            errors.append("visual_review_report NOT RUN requires unrun categories and no FAIL/BLOCKED")
+        if failed_count:
+            expected_status = "FAIL"
+        elif blocked_count:
+            expected_status = "BLOCKED"
+        elif not_run_count:
+            expected_status = "NOT RUN"
+        elif pass_count:
+            expected_status = "PASS"
+        else:
+            # An all-N/A review is blocked; it cannot pass vacuously.
+            expected_status = "BLOCKED"
+        if data.get("status") != expected_status:
+            errors.append(
+                f"visual_review_report status must be {expected_status} for the reported category totals"
+            )
 
     elif schema_name == "media_technical_qc_report":
         findings = data.get("findings", {})
