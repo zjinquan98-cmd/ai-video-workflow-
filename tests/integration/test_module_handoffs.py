@@ -639,10 +639,23 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
 
     def test_int_007_all_six_producers_reach_m07_and_release_evidence_is_verified(self):
         import hashlib
+        from test_m03_bundle_validator import M03BundleValidatorTests
+        from test_m04_bundle_validator import M04BundleValidatorTests
+        from test_m05_bundle_validator import M05BundleValidatorTests
+        from test_m06_bundle_validator import M06BundleValidatorTests
         from test_m07_bundle_validator import M07BundleValidatorTests
 
+        cinematography = M03BundleValidatorTests()
+        cinematography.setUp()
+        prompt = M04BundleValidatorTests()
+        prompt.setUp()
+        audio = M05BundleValidatorTests()
+        audio.setUp()
+        edit = M06BundleValidatorTests()
+        edit.setUp()
         release_fixture = M07BundleValidatorTests()
         release_fixture.setUp()
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             contracts = root / "contracts"
@@ -653,24 +666,90 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             )
             engine = WorkflowEngine(root=root)
 
+            m01_payloads = {
+                "narrative_outline": self.story.outline,
+                "scene_breakdown": self.story.scenes,
+                "causal_chain": self.story.causal,
+            }
+            m02_payloads = {
+                "character_bible": self.character.bible,
+                "character_continuity_sheet": self.character.sheet,
+                "prop_state_ledger": self.character.props,
+                "character_continuity_sequence": self.character.sequence,
+            }
+            m03_payloads = {
+                "shot_list": cinematography.shot_specs[0],
+                "camera_plan": cinematography.camera_plan,
+                "spatial_continuity_map": cinematography.spatial_map,
+                "shot_spatial_sequence": cinematography.sequence,
+            }
+            m04_payloads = {
+                "video_prompt_package": prompt.package,
+                "timed_shot_instruction": prompt.timed,
+                "generation_constraints": prompt.constraints,
+                "model_compatibility_report": prompt.compatibility,
+                "cross_shot_continuity_sequence": edit.continuity,
+            }
+            m05_payloads = {
+                "dialogue_track_plan": audio.dialogue_plan,
+                "audio_cue_sheet": {
+                    "project_id": "p", "cue_sheet_id": "cue-sheet-1",
+                    "version": "1.0.0", "cues": audio.audio_cues,
+                },
+                "sync_reference_set": {
+                    "project_id": "p", "reference_set_id": "sync-set-1",
+                    "version": "1.0.0", "references": audio.sync_references,
+                },
+                "audio_mix_spec": audio.mix_spec,
+            }
+            m06_payloads = {
+                "edit_decision_list": edit.edl,
+                "edit_timeline": edit.edit_timeline,
+                "sync_report": edit.sync_report,
+                "export_manifest": edit.export_manifest,
+            }
+
+            all_payload_groups = [
+                ("M01", "integration-int007-m01", m01_payloads),
+                ("M02", "integration-int007-m02", m02_payloads),
+                ("M03", "integration-int007-m03", m03_payloads),
+                ("M04", "integration-int007-m04", m04_payloads),
+                ("M05", "integration-int007-m05", m05_payloads),
+                ("M06", "integration-int007-m06", m06_payloads),
+            ]
             producer_envelopes = []
-            for module in engine.catalog["modules"]:
-                module_id = module["module_id"]
-                if module_id == "M07":
-                    continue
-                required_types = sorted({
-                    artifact_type
-                    for edge in engine.catalog["handoffs"]
-                    if edge["to"] == "M07" and edge["from"] == module_id
-                    for artifact_type in edge["required_artifact_types"]
-                })
-                if not required_types:
-                    continue
-                task_id = f"integration-int007-{module_id.lower()}"
-                records = [
-                    artifact_record(module_id, task_id, kind, f"int007-{module_id.lower()}-{kind}")
-                    for kind in required_types
-                ]
+            all_input_records = []
+            for module_id, task_id, payloads in all_payload_groups:
+                records = []
+                for kind, payload in payloads.items():
+                    payload["project_id"] = "p"
+                    if kind == "cross_shot_continuity_sequence":
+                        for nested_shot in payload.get("shot_specs", []):
+                            nested_shot["project_id"] = "p"
+                    artifact_id = (
+                        "video-1" if kind == "edited_video"
+                        else f"int007-{module_id.lower()}-{kind}"
+                    )
+                    record = artifact_record(module_id, task_id, kind, artifact_id)
+                    if kind == "edited_video":
+                        video_bytes = b"INT-007 fixture-backed edited video bytes"
+                        record.update({
+                            "content_ref": "artifacts/edited_video.mp4",
+                            "media_type": "video/mp4",
+                            "sha256": hashlib.sha256(video_bytes).hexdigest(),
+                        })
+                        video_path = root / record["content_ref"]
+                        video_path.parent.mkdir(parents=True, exist_ok=True)
+                        video_path.write_bytes(video_bytes)
+                        edit.export_manifest["actual_output"].update({
+                            "content_ref": record["content_ref"],
+                            "sha256": record["sha256"],
+                        })
+                        edit.sync_report["video_sha256"] = record["sha256"]
+                    else:
+                        write_payload(root, record, payload)
+                    records.append(record)
+                    all_input_records.append(record)
                 producer_envelopes.append({
                     "schema_version": "1.0.0", "project_id": "p",
                     "task_id": task_id, "module_id": module_id, "status": "PASS",
@@ -680,7 +759,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                     "validation_results": [{
                         "check_id": f"{module_id}-INT007",
                         "status": "PASS", "method": "TOOL_EXECUTION",
-                        "summary": "All catalog-required output types are present for the M07 readiness handoff.",
+                        "summary": "Fixture-backed producer payloads are present for M07 readiness.",
                         "evidence_refs": [f"test-output://INT-007/{module_id}"],
                     }],
                 })
@@ -691,17 +770,27 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 "M01", "M02", "M03", "M04", "M05", "M06"
             ])
 
-            evidence_items = release_fixture.evidence_bundle["items"]
-            for index, item in enumerate(evidence_items):
+            video_record = next(
+                item for item in all_input_records
+                if item["artifact_type"] == "edited_video"
+            )
+            video_bytes = (root / video_record["content_ref"]).read_bytes()
+            video_hash = hashlib.sha256(video_bytes).hexdigest()
+            release_fixture.release["candidate_asset_refs"][0].update({
+                "asset_id": video_record["artifact_id"],
+                "version": video_record["version"],
+                "sha256": video_hash,
+            })
+            for index, item in enumerate(release_fixture.evidence_bundle["items"]):
                 evidence_path = root / item["content_ref"]
                 evidence_path.parent.mkdir(parents=True, exist_ok=True)
-                evidence_bytes = f"INT-007 evidence fixture {index}".encode("utf-8")
+                if item["evidence_type"] == "video":
+                    evidence_bytes = video_bytes
+                    item["source_asset_id"] = video_record["artifact_id"]
+                else:
+                    evidence_bytes = f"INT-007 evidence fixture {index}".encode("utf-8")
                 evidence_path.write_bytes(evidence_bytes)
                 item["sha256"] = hashlib.sha256(evidence_bytes).hexdigest()
-            release_fixture.release["candidate_asset_refs"][0]["sha256"] = next(
-                item["sha256"] for item in evidence_items
-                if item["evidence_type"] == "video"
-            )
 
             m07_payloads = {
                 "test_report": release_fixture.test_report,
@@ -716,13 +805,32 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
             ]
             for record, payload in zip(output_records, m07_payloads.values()):
                 write_payload(root, record, payload)
+
+            m07_inputs = []
+            for record in all_input_records:
+                item = dict(record)
+                item.pop("title", None)
+                m07_inputs.append(item)
             m07_envelope = {
                 "project_id": "p", "task_id": m07_task, "module_id": "M07",
-                "input_artifacts": [], "artifacts": output_records,
+                "input_artifacts": m07_inputs, "artifacts": output_records,
             }
             result = engine._validate_artifact_contents(m07_envelope)
             self.assertEqual(result["m07_bundle_status"], "PASS")
-            self.assertEqual(len(result["schema_validated_artifact_ids"]), 4)
+            expected_schema_count = 4 + sum(
+                1 for item in m07_inputs
+                if item["artifact_type"] in engine.catalog.get("artifact_schemas", {})
+            )
+            self.assertEqual(len(result["schema_validated_artifact_ids"]), expected_schema_count)
+
+            tampered = json.loads(json.dumps(m07_envelope))
+            wrong_source = next(
+                item for item in tampered["input_artifacts"]
+                if item["artifact_type"] == "character_bible"
+            )
+            wrong_source["source_module_id"] = "M01"
+            with self.assertRaisesRegex(ValueError, "character_bible must originate from M02"):
+                engine._validate_artifact_contents(tampered)
 
             ci_log = root / "logs/ci.txt"
             ci_log.write_bytes(b"tampered evidence after bundle assembly")
