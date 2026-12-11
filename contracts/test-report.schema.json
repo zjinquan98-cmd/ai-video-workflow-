@@ -162,6 +162,10 @@
           },
           "notes": {
             "type": "string"
+          },
+          "blocker": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
