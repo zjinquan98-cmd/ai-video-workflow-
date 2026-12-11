@@ -592,7 +592,7 @@ class WorkflowEngineTests(unittest.TestCase):
                     "artifact_id": "source-audio-1", "artifact_type": "audio_asset",
                     "version": "1.0.0", "source_module_id": "M05",
                     "source_task_id": "m05-task", "content_ref": "artifacts/source_audio.wav",
-                    "media_type": "audio/wav", "sha256": source_audio_hash,
+                    "media_type": "audio/wav",
                 },
             ]
             for artifact in envelope["artifacts"]:
@@ -610,6 +610,8 @@ class WorkflowEngineTests(unittest.TestCase):
                     artifact["media_type"] = "application/json"
             for artifact_type, payload in payloads.items():
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
+            from tools.validate_artifact import validate
+            self.assertEqual(validate("module_envelope", envelope), [])
             result = engine._validate_artifact_contents(envelope)
             self.assertEqual(result["m06_bundle_status"], "PASS")
 
