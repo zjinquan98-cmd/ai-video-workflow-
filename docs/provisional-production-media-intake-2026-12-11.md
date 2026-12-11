@@ -1,0 +1,71 @@
+# Provisional Production Media Intake — 2026-12-11
+
+## Scope and acceptance boundary
+
+Ten distinct Library MP4 byte sequences have now been processed into provisional frame-evidence manifests and objective FFmpeg technical scans. The downloadable evidence archive contains 10 sample plans, 10 manifests, 209 extracted JPEG frames, 9 A/V technical QC reports, and one explicit BLOCKED report for the silent blockout asset.
+
+This is an unassigned intake package, not a production acceptance package:
+- `project_id` is explicitly `UNASSIGNED_LIBRARY_INTAKE`.
+- Shot IDs are explicitly provisional/unassigned placeholders.
+- No provider task-result or download provenance was supplied.
+- No human visual-review input has been authored.
+- The generated JSON is shaped to the repository contracts but has **not yet been run through the repository's own artifact validator**.
+- No M04 acceptance, M07 evidence bundle, release decision, or release approval is claimed.
+
+## Frame evidence generated
+
+| Asset | Samples | Grid | SHA-256 of source video |
+|---|---:|---:|---|
+| IN-001 | 20 | 0.5 s | `3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194` |
+| IN-002 | 5 | 1.0 s | `20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65` |
+| IN-003 | 10 | 1.0 s | `6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a` |
+| IN-004 | 21 | 0.5 s | `71840eb77c0a13661005ab99589def7528b1a82c15c5a0454e76bf272b8eadff` |
+| IN-005 | 21 | 0.25 s | `84b6e9646a2368c60de9eebbb012078cbb6ccf1a6b9cfe998a9e27d29e14b48a` |
+| IN-006 | 27 | 0.5 s | `f2c411d2404da7fecaa5a171a73059caf809ffa081c63415f302a83de9ea6338` |
+| IN-007 | 30 | 1.0 s | `dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb` |
+| IN-008 | 60 | 1.0 s | `7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c` |
+| IN-009 | 10 | 1.0 s | `5c282ac7d7d99e6d3ffdc28d451dc202d8ce5f27c849a2f7ce3545457dd50e77` |
+| IN-010 | 5 | 1.0 s | `64e0cef55c19fbb3368708e13cd6b180831badd8a7eaddc3a2c96ab52ab2b6c4` |
+
+Total: **209 extracted frames**. Every manifest records source-video SHA-256 and each extracted frame's timestamp, dimensions, byte size and SHA-256. A separate local integrity pass recomputed all 209 frame hashes and verified each against its manifest.
+
+## Objective technical scan
+
+Parameters:
+- black: `blackdetect=d=0.5:pix_th=0.10`
+- freeze: `freezedetect=n=-60dB:d=1.0`
+- silence: `silencedetect=n=-50dB:d=0.5`
+- audio level: `volumedetect`
+
+| Asset | A/V scan | Black | Freeze | Silence | Mean volume | Sample peak |
+|---|---|---:|---:|---:|---:|---:|
+| IN-001 | PASS | 0 | 0 | 0 | -22.4 dB | -1.4 dB |
+| IN-002 | PASS | 0 | 0 | 0 | -18.4 dB | -3.4 dB |
+| IN-003 | PASS | 0 | 0 | 0 | -18.2 dB | -3.3 dB |
+| IN-004 | PASS | 0 | 0 | 0 | -21.3 dB | -6.2 dB |
+| IN-005 | PASS | 0 | 0 | 0 | -32.6 dB | -1.1 dB |
+| IN-006 | PASS | 0 | 0 | 0 | -23.6 dB | -2.1 dB |
+| IN-007 | BLOCKED | — | — | — | — | — |
+| IN-008 | PASS | 0 | 0 | 0 | -30.6 dB | -5.7 dB |
+| IN-009 | PASS | 0 | 0 | 0 | -21.2 dB | -6.2 dB |
+| IN-010 | PASS | 0 | 0 | 0 | -21.5 dB | -6.3 dB |
+
+IN-007 has no audio stream, so the repository's combined A/V analyzer correctly treats A/V QC as BLOCKED. A separate video-only freeze diagnostic found static intervals:
+- 0.0–6.1667 s
+- 13.0–16.0 s
+- 16.5–18.0 s
+- 18.0–20.8333 s
+- 20.8333 s to clip end (30.0 s)
+
+These intervals may be intentional for a lighting/blockout visualization; a reviewer must disposition them. They are not automatically defects.
+
+## What this does and does not establish
+
+The nine A/V technical scans report no black/freeze/silence intervals at the stated thresholds. This does **not** establish creative continuity, dialogue intelligibility, lip-sync, true-peak/loudness-standard compliance, or release readiness. In particular, the known train reset in IN-004 and moving-bus/open-door concern in IN-006 remain visual/story issues despite clean technical QC.
+
+## Next required gates
+
+1. Confirm project IDs, shot IDs, intended edit/story structure and provider task/download records.
+2. Run every plan, manifest and QC report through `tools.validate_artifact` in the repository environment.
+3. Have an accountable reviewer author all eight visual categories against exact sample hashes.
+4. Run `tools.visual_review_validator`, relevant A/V sync measurement, defect/retest linkage and final M07 release gate.
