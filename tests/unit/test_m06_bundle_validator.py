@@ -320,7 +320,7 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.sync_report["results"][0]["measured_offset"] = 0.06
         self.sync_report["results"][0]["audio_event_time"] = 0.06
         self.assertTrue(
-            any("exceeds its declared milliseconds tolerance" in error
+            any("cannot PASS outside its declared tolerance" in error
                 for error in self.run_bundle(**kwargs)),
             self.run_bundle(**kwargs),
         )
