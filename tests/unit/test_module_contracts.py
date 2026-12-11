@@ -238,6 +238,11 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(self.catalog["artifact_schemas"]["audio_mix_spec"], "contracts/audio-mix-spec.schema.json")
         handoffs = {(item["from"], item["to"]): item for item in self.catalog["handoffs"]}
         self.assertIn("audio_mix_spec", handoffs[("M05", "M06")]["required_artifact_types"])
+        self.assertEqual(
+            set(handoffs[("M05", "M04")]["required_artifact_types"]),
+            {"dialogue_track_plan", "audio_cue_sheet"},
+        )
+        self.assertIn("dialogue_track_plan", handoffs[("M05", "M07")]["required_artifact_types"])
 
         for key in ("source_of_truth", "traceability", "status", "unknown_fields", "timebase", "synchronization"):
             with self.subTest(rule=key):
