@@ -23,6 +23,29 @@ CORE_SCHEMAS = {
 }
 
 
+def assert_fixture_directory_inventory(test_case, fixture_directory, declared_paths):
+    test_case.assertFalse(
+        fixture_directory.is_symlink(),
+        "The production-intake fixture directory must not be a symlink.",
+    )
+    actual_paths = {
+        path
+        for path in fixture_directory.glob("*.json")
+        if path.is_file() or path.is_symlink()
+    }
+    for path in declared_paths | actual_paths:
+        test_case.assertFalse(
+            path.is_symlink(),
+            f"Production-intake fixture paths must not be symlinks: {path}",
+        )
+    test_case.assertEqual(
+        actual_paths,
+        declared_paths,
+        "Every JSON record in the production-intake fixture directory "
+        "must be declared in FIXTURES, and every declared record must exist.",
+    )
+
+
 class ProductionIntakeArtifactCliTests(unittest.TestCase):
     def test_fixture_inventory_preserves_declared_core_coverage(self):
         core_fixtures = [
@@ -44,30 +67,29 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
 
     def test_fixture_directory_contains_only_declared_json_records(self):
         fixture_directory = ROOT / "tests/fixtures/production-intake"
-        self.assertFalse(
-            fixture_directory.is_symlink(),
-            "The production-intake fixture directory must not be a symlink.",
-        )
         declared_paths = {
             ROOT / relative_path
             for _, relative_path in FIXTURES
         }
-        actual_paths = {
-            path
-            for path in fixture_directory.glob("*.json")
-            if path.is_file() or path.is_symlink()
-        }
-        for path in declared_paths | actual_paths:
-            self.assertFalse(
-                path.is_symlink(),
-                f"Production-intake fixture paths must not be symlinks: {path}",
-            )
-        self.assertEqual(
-            actual_paths,
-            declared_paths,
-            "Every JSON record in the production-intake fixture directory "
-            "must be declared in FIXTURES, and every declared record must exist.",
-        )
+        assert_fixture_directory_inventory(self, fixture_directory, declared_paths)
+
+    def test_fixture_inventory_rejects_symlinked_files_and_directories(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_root = Path(temporary_directory)
+            fixture_directory = temporary_root / "fixtures"
+            fixture_directory.mkdir()
+            target = temporary_root / "target.json"
+            target.write_text("{}", encoding="utf-8")
+            linked_file = fixture_directory / "unlisted.json"
+            linked_file.symlink_to(target)
+            with self.assertRaisesRegex(AssertionError, "must not be symlinks"):
+                assert_fixture_directory_inventory(self, fixture_directory, set())
+            linked_file.unlink()
+
+            linked_directory = temporary_root / "linked-fixtures"
+            linked_directory.symlink_to(fixture_directory, target_is_directory=True)
+            with self.assertRaisesRegex(AssertionError, "directory must not be a symlink"):
+                assert_fixture_directory_inventory(self, linked_directory, set())
 
     def test_cli_reports_invalid_json_and_schema_errors_without_tracebacks(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
