@@ -218,6 +218,17 @@ class MediaSyncAnalyzerTests(unittest.TestCase):
         cue.update(overrides)
         return {"project_id": "p1", "cue_sheet_id": "cs01", "version": "1.0.0", "cues": [cue]}
 
+
+    def test_audio_cue_sheet_identity_validation_does_not_require_optional_sync_object(self):
+        cue_sheet = self._audio_cue_sheet()
+        cue_sheet["cues"][0].pop("synchronization")
+        result = validate_marker_cue_sheet(
+            {"project_id": "p1", "video_asset_id": "v1", "markers": [BASE_MARKER]},
+            cue_sheet,
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["matched_marker_count"], 1)
+
     def test_m05_cue_sheet_handoff_converts_milliseconds_to_m06_seconds(self):
         marker = dict(BASE_MARKER, expected_offset_seconds=0.02, tolerance_ms=40)
         result = validate_marker_cue_sheet(
