@@ -310,7 +310,12 @@
             "minLength": 1
           },
           "event": {
-            "const": "artifact_read"
+            "enum": [
+              "skill_discovery",
+              "skill_invocation",
+              "condition_decision",
+              "artifact_read"
+            ]
           },
           "skill": {
             "enum": [
@@ -368,6 +373,13 @@
                 "validation"
               ]
             }
+          },
+          "raw_output": {
+            "type": "string",
+            "minLength": 1
+          },
+          "condition_id": {
+            "const": "native_audio_generation"
           }
         }
       }
