@@ -216,3 +216,17 @@ The optional `tools.m04_submit_task` client uses the current Kling API-Key authe
 The client performs one POST only, disables redirects, uses TLS verification, limits the response to 1 MiB, never retries, and never logs or stores the API key. A successful HTTP/API response must contain `code=0` and an actual `data.id` to be recorded as ACCEPTED. A timeout, lost connection, malformed response, or server-side 5xx is UNKNOWN; it must be reconciled before any retry because the task may have been created. The report never claims final credit deduction; billing status remains UNKNOWN until independently queried. The CLI is intentionally not invoked in CI and no live task is created by automated tests.
 
 Official references: Kling API-Key authentication at https://kling.ai/document-api/apiReference/commonInfo and Kling 4.0 task creation at https://kling.ai/document-api/api/video/4-0/text-to-video or https://kling.ai/document-api/api/video/4-0.
+
+
+## Query one existing Kling task
+
+After a task is ACCEPTED, query its exact provider task ID without creating a new task:
+
+```bash
+python -m tools.m04_query_task \
+  --task-id "$KLING_TASK_ID" \
+  --raw-response ./build/kling-task-query.raw.json \
+  --output-report ./build/kling-task-result.json
+```
+
+The query client uses the same `KLING_API_KEY` Bearer authentication, performs one GET to `/tasks?task_ids=...`, disables redirects, preserves the raw response, and passes it to the exact-ID task parser. It never retries or submits another generation task. A pending result exits with a pending status; query again later using a new raw-response path. A succeeded result is ready for the download and acceptance-preparation stages.
