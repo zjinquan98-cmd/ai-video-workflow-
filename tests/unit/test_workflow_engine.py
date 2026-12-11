@@ -1185,6 +1185,7 @@ class WorkflowEngineTests(unittest.TestCase):
             producer = producer_envelope()
             consumer = module_envelope("M02", [])
             consumer["status"] = "NOT RUN"
+            consumer["artifacts"] = []
             consumer["validation_results"] = []
             required_types = {
                 "character_motivation_map", "scene_breakdown", "narrative_constraints"
