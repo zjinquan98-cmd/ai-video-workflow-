@@ -42,6 +42,24 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
                 f"Declared CLI fixture is missing: {relative_path}",
             )
 
+    def test_fixture_directory_contains_only_declared_json_records(self):
+        fixture_directory = ROOT / "tests/fixtures/production-intake"
+        declared_paths = {
+            Path(relative_path).resolve()
+            for _, relative_path in FIXTURES
+        }
+        actual_paths = {
+            path.resolve()
+            for path in fixture_directory.glob("*.json")
+            if path.is_file()
+        }
+        self.assertEqual(
+            actual_paths,
+            declared_paths,
+            "Every JSON record in the production-intake fixture directory "
+            "must be declared in FIXTURES, and every declared record must exist.",
+        )
+
     def test_cli_reports_invalid_json_and_schema_errors_without_tracebacks(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_root = Path(temporary_directory)
