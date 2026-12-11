@@ -2,8 +2,8 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest verified CI run:** [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244)  
-**Verified commit:** `2596665740b49de7c632051ba04a2094a57ba856`
+**Latest verified CI run:** [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351)  
+**Verified commit:** `85a8652ae5b32c1c4471fd7054ced7f4aa54259f`
 
 ## Implemented
 
@@ -57,12 +57,12 @@ All seven catalog handoff scenarios INT-001 through INT-007 are executable and p
 
 | Check | Result | Evidence |
 |---|---|---|
-| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Seven skill copies synchronized | PASS — 7/7 source/install directories have identical content | [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351) |
 | Module catalog, schemas, typed handoffs, skill prerequisite declarations, model-adapter documentation guards, and compatibility-readiness semantics | PASS | Run #1448 |
 | Continuity engine, merger, and routing tests | PASS | Run #1448 |
 | Media sync, frame sampler, technical QC, visual review, and release-gate unit tests | PASS | Run #1448 |
 | Targeted workflow/handoff suite | PASS — 62 tests | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
-| Complete unit/artifact suite | PASS — 383 tests | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
+| Complete unit/artifact suite | PASS — 389 tests | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
 | Integration suite | PASS — 30 tests, including FFmpeg/FFprobe media-tool tests, clip-prefix similarity checks, and INT-001–INT-007 | [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244) |
 | Integration coverage | PASS — M01–M07 fixture-backed handoffs, audio onset alignment, missing-event detection, frame extraction/hash manifest, visual-review hash binding, black/freeze/silence QC, clip-prefix duplicate-opening detection, release gate PASS and REVIEW_REQUIRED paths | Run #1448 |
 | Continuity scale test | PASS — synthetic structured-data scale test | Run #1448 |

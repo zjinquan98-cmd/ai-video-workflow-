@@ -53,7 +53,7 @@ A source file and its installed copy that differ must be treated as a synchroniz
 | Each skill can be invoked | Actual invocation output for each skill | NOT RUN |
 | Cross-skill handoffs work | Executed integration cases and artifacts | NOT RUN |
 
-Repository-level PASS results are supported by GitHub file reads and automated CI [Run #1448](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48727250244), on commit `2596665740b49de7c632051ba04a2094a57ba856`. They do not prove runtime discovery or successful invocation.
+Repository-level PASS results are supported by GitHub file reads and automated CI [Run #1455](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48728930351), on commit `85a8652ae5b32c1c4471fd7054ced7f4aa54259f`. They do not prove runtime discovery or successful invocation.
 
 ## 6. Safe Cleanup of Earlier Copies
 
@@ -71,3 +71,29 @@ Use the project acceptance statuses:
 - NOT RUN: not executed.
 
 Do not mark Codex runtime discovery, invocation, local installation, or mobile-file cleanup as PASS based only on GitHub commits.
+
+## 8. Runtime Acceptance Record
+
+Create one record per actual Codex project/session. Do not infer any field from repository CI.
+
+| Field | Required evidence |
+|---|---|
+| Runtime/product and version | Visible runtime version/build or explicit unavailable value |
+| Active project root | Exact repository root shown by the runtime |
+| Discovery scan | Actual scanned paths or runtime discovery diagnostic |
+| Discovered skills | Exact names returned by the runtime; require all seven |
+| Invocation | One bounded task per skill, with the runtime's invocation trace or explicit skill attribution |
+| Produced artifact | Output path or complete captured result for each invocation |
+| Handoff | Consumer invocation references the exact producer artifact; validate the artifact with the repository contract tools |
+| Result | PASS, FAIL, BLOCKED, or NOT RUN, with evidence and timestamp |
+
+Minimum bounded invocation tasks:
+- `story`: turn a one-sentence premise into a causal beat outline.
+- `character`: create one stable character profile and one prop ownership record from the story output.
+- `cinematography`: produce one spatially grounded camera plan from the story output.
+- `video-prompt`: compile a short timecoded prompt using the approved upstream artifacts.
+- `audio-engineering`: produce timed ambience/dialogue/Foley cues without changing approved dialogue.
+- `editing`: create a short edit decision list from the prompt and audio timing.
+- `validation`: review the supplied prompt/media evidence and report only observed defects.
+
+A skill counts as invoked only when the runtime actually routes the task to that skill. Merely mentioning a skill name in the prompt, reading its file manually, or running the repository's static tests is not invocation evidence. A cross-skill handoff counts only when the consumer reads the producer's saved output, not when the output is copied into an unrelated test fixture.
