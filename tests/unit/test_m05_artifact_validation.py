@@ -1,0 +1,91 @@
+"""Domain validation tests for M05 dialogue-track and audio-mix artifacts."""
+from __future__ import annotations
+
+import unittest
+
+from tools.validate_artifact import validate
+
+
+class M05ArtifactValidationTests(unittest.TestCase):
+    def dialogue(self):
+        return {
+            "project_id": "p", "plan_id": "dialogue-1", "version": "1.0.0",
+            "language": "zh-CN", "timebase": {"unit": "seconds"},
+            "source_dialogue_refs": [{
+                "artifact_id": "script-1", "artifact_type": "dialogue_script",
+                "version": "1.0.0", "sha256": "a" * 64
+            }],
+            "tracks": [{
+                "track_id": "track-1", "track_type": "dialogue",
+                "speaker_id": "character-1", "voice_id": "voice-1",
+                "voice_profile_ref": "voice-profile-1",
+                "lines": [{
+                    "line_id": "line-1", "source_beat_id": "beat-1",
+                    "exact_text": "你好。", "start": 0.5, "end": 1.2,
+                    "delivery": {"intent": "A restrained greeting", "pace": "natural", "intensity": "conversational"},
+                    "is_nonverbal": False, "shot_ids": ["shot-1"]
+                }]
+            }],
+            "duration": 5
+        }
+
+    def mix(self):
+        return {
+            "project_id": "p", "mix_spec_id": "mix-1", "version": "1.0.0",
+            "timebase": "seconds",
+            "stems": [
+                {"stem_id": "dialogue", "category": "dialogue", "source_asset_ids": ["asset-1"], "bus_id": "master", "gain_db": 0, "pan": 0, "mute_by_default": False},
+                {"stem_id": "ambience", "category": "ambience", "source_asset_ids": ["asset-2"], "bus_id": "master", "gain_db": -12, "pan": 0, "mute_by_default": False}
+            ],
+            "master_bus": {"bus_id": "master", "routing_stem_ids": ["dialogue", "ambience"], "processing": []},
+            "delivery": {"container": "wav", "codec": "pcm_s24le", "sample_rate_hz": 48000, "bit_depth": 24, "channel_layout": "stereo"}
+        }
+
+    def test_valid_dialogue_track_plan_passes(self):
+        self.assertEqual(validate("dialogue_track_plan", self.dialogue()), [])
+
+    def test_dialogue_plan_rejects_duplicate_line_ids_and_invalid_intervals(self):
+        data = self.dialogue()
+        duplicate = dict(data["tracks"][0]["lines"][0])
+        duplicate["start"], duplicate["end"] = 1.5, 1.0
+        data["tracks"][0]["lines"].append(duplicate)
+        errors = validate("dialogue_track_plan", data)
+        self.assertTrue(any("line_id values must be unique" in error for error in errors))
+        self.assertTrue(any("end must be greater than start" in error for error in errors))
+
+    def test_dialogue_plan_requires_integer_frame_boundaries_and_frame_rate(self):
+        data = self.dialogue()
+        data["timebase"] = {"unit": "frames"}
+        data["tracks"][0]["lines"][0]["start"] = 0.5
+        errors = validate("dialogue_track_plan", data)
+        self.assertTrue(any("frame_rate_fps" in error for error in errors))
+        self.assertTrue(any("frame boundaries must be integers" in error for error in errors))
+
+    def test_empty_dialogue_text_must_be_explicitly_nonverbal(self):
+        data = self.dialogue()
+        data["tracks"][0]["lines"][0]["exact_text"] = ""
+        self.assertTrue(any("explicitly nonverbal" in error for error in validate("dialogue_track_plan", data)))
+
+    def test_valid_audio_mix_spec_passes(self):
+        self.assertEqual(validate("audio_mix_spec", self.mix()), [])
+
+    def test_mix_rejects_duplicate_stems_and_incomplete_master_routing(self):
+        data = self.mix()
+        data["stems"].append(dict(data["stems"][0]))
+        data["stems"][2]["stem_id"] = "dialogue"
+        data["master_bus"]["routing_stem_ids"] = ["dialogue"]
+        errors = validate("audio_mix_spec", data)
+        self.assertTrue(any("stem_id values must be unique" in error for error in errors))
+        self.assertTrue(any("routing_stem_ids must include every declared stem" in error for error in errors))
+
+    def test_mix_rejects_frame_timebase_without_rate_and_invalid_pan(self):
+        data = self.mix()
+        data["timebase"] = "frames"
+        data["stems"][0]["pan"] = 1.5
+        errors = validate("audio_mix_spec", data)
+        self.assertTrue(any("frame_rate_fps" in error for error in errors))
+        self.assertTrue(any("pan" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
