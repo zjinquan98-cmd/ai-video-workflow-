@@ -136,6 +136,19 @@ class M06BundleValidatorTests(unittest.TestCase):
         errors = self.run_bundle()
         self.assertTrue(any("actual_output.video_codec does not match requested_profile.video_codec" in error for error in errors))
 
+    def test_edl_decisions_must_have_unique_contiguous_order(self):
+        second = dict(self.edl["decisions"][0])
+        second.update({
+            "decision_id": "decision-2", "clip_id": "clip-2", "sequence": 1,
+            "source_in": 0, "source_out": 5, "timeline_start": 0, "timeline_end": 5,
+        })
+        self.edl["decisions"].append(second)
+        self.assertTrue(any("decision sequence values must be unique" in error for error in self.run_bundle()))
+
+    def test_edl_decisions_must_resolve_to_declared_source_assets(self):
+        self.edl["decisions"][0]["source_asset_id"] = "missing-source"
+        self.assertTrue(any("references unknown EDL source asset" in error for error in self.run_bundle()))
+
     def test_edl_clip_ranges_and_timeline_duration_must_be_valid(self):
         self.edl["decisions"][0]["source_in"] = 1
         self.edl["decisions"][0]["source_out"] = 0.5
