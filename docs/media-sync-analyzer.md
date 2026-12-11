@@ -21,7 +21,7 @@ Create a marker JSON conforming to `contracts/sync-marker-set.schema.json`. Each
 - minimum sustained threshold duration;
 - pre-event and post-event search windows.
 
-The visual timestamp is a human review annotation. The tool does not infer visual event timing from frames.
+The visual timestamp is a human review annotation. The tool does not infer visual event timing from frames. When an M05 cue sheet is supplied with `--audio-cue-sheet`, the analyzer validates project identity, unique cue IDs, cue-to-visual-event identity, expected offset, and tolerance against each M06 marker. M05 synchronization values are converted from their declared measurement unit (or the cue timebase when no measurement unit is specified) into seconds/milliseconds before comparison. Frame-based values require an explicit frame rate. Without the optional cue sheet, the report explicitly records `NOT_PROVIDED`; no cross-module handoff is claimed.
 The detector also checks a short pre-window guard interval and refuses to localize an onset when the configured threshold was already sustained before the search window. This prevents continuous background audio from being mistaken for a new event exactly at the window boundary.
 
 ## Run
@@ -31,6 +31,7 @@ python -m tools.validate_artifact --schema sync_marker_set --input examples/sync
 python -m tools.media_sync_analyzer \
   --video path/to/rendered-video.mp4 \
   --markers path/to/reviewed-sync-markers.json \
+  --audio-cue-sheet path/to/m05-audio-cue-sheet.json \
   --output path/to/media-sync-report.json
 python -m tools.validate_artifact --schema media_sync_report --input path/to/media-sync-report.json
 ```
