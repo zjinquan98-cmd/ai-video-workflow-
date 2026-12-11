@@ -116,7 +116,7 @@ class ProductionIntakeArtifactCliTests(unittest.TestCase):
             (nested_directory / "hidden.json").unlink()
             nested_directory.rmdir()
             missing = fixture_directory / "missing.json"
-            with self.assertRaisesRegex(AssertionError, "Every JSON record"):
+            with self.assertRaisesRegex(AssertionError, "exactly the declared JSON files"):
                 assert_fixture_directory_inventory(
                     self, fixture_directory, {missing}
                 )
