@@ -85,11 +85,8 @@
         "required": [
           "event_id",
           "description",
-          "visual_event_time",
-          "audio_event_time",
           "expected_relationship",
           "expected_offset",
-          "measured_offset",
           "tolerance",
           "measurement_unit",
           "verification_status",
@@ -108,14 +105,6 @@
             "type": "string",
             "minLength": 1
           },
-          "visual_event_time": {
-            "type": "number",
-            "minimum": 0
-          },
-          "audio_event_time": {
-            "type": "number",
-            "minimum": 0
-          },
           "expected_relationship": {
             "enum": [
               "simultaneous",
@@ -127,9 +116,6 @@
           "expected_offset": {
             "type": "number"
           },
-          "measured_offset": {
-            "type": "number"
-          },
           "tolerance": {
             "type": "number",
             "minimum": 0
@@ -139,16 +125,6 @@
               "seconds",
               "milliseconds",
               "frames"
-            ]
-          },
-          "measurement_method": {
-            "enum": [
-              "waveform_analysis",
-              "frame_by_frame_review",
-              "timecode_comparison",
-              "audiovisual_alignment_tool",
-              "manual_listening",
-              "other"
             ]
           },
           "verification_status": {
@@ -211,6 +187,46 @@
             "required": [
               "frame_rate_fps"
             ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "results": {
+            "items": {
+              "properties": {
+                "verification_status": {
+                  "enum": [
+                    "PASS",
+                    "FAIL"
+                  ]
+                }
+              },
+              "required": [
+                "verification_status"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "results": {
+            "items": {
+              "required": [
+                "visual_event_time",
+                "audio_event_time",
+                "measured_offset",
+                "measurement_method"
+              ],
+              "properties": {
+                "evidence_refs": {
+                  "minItems": 1
+                }
+              }
+            }
           }
         }
       }
