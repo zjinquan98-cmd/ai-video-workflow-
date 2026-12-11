@@ -116,6 +116,21 @@ For a separate final audio asset, also provide `--audio`, `--audio-asset-id`, an
 
 For non-Kling media, run `tools.release_gate` with the exact video, continuity sequence, frame manifest, visual-review input/report, media-sync report and technical-QC report. For Kling-generated media, also provide all three original provider inputs: `--kling-acceptance-bundle`, `--kling-task-result`, and `--kling-download-report`. The three Kling inputs are an all-or-none group. A task-result JSON alone is not proof of a live provider generation.
 
+Prepare the hash-bound Kling acceptance bundle before the release gate:
+
+```bash
+python -m tools.m04_video_acceptance \
+  --task-result production/<project>/<release>/provider/task-result.original.json \
+  --download-report production/<project>/<release>/provider/download-report.original.json \
+  --video production/<project>/<release>/media/candidate-video.mp4 \
+  --frame-plan production/<project>/<release>/plans/frame-sample-plan.json \
+  --project-id <project-id> \
+  --video-asset-id <video-asset-id> \
+  --output-dir production/<project>/<release>/reports/kling-acceptance
+```
+
+`AWAITING_VISUAL_REVIEW` means provider/download binding, duration agreement, technical QC and frame extraction passed their automated checks; it explicitly does not mean visual review or final release approval passed. The reviewer must still inspect the exact extracted frames and complete the visual-review workflow.
+
 The release gate must write its report even when the result is FAIL, BLOCKED, NOT RUN or REVIEW_REQUIRED. Only a report whose required checks are PASS can support a release PASS.
 
 ## 4. Build the M07 governance graph
