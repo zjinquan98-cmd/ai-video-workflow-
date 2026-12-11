@@ -67,6 +67,8 @@ class ModuleContractTests(unittest.TestCase):
             "timed_shot_instruction": ("timed-shot-instruction.schema.json", {"project_id", "sequence_id", "timebase", "total_duration", "shots"}),
             "generation_constraints": ("generation-constraints.schema.json", {"project_id", "constraint_set_id", "version", "target_route", "shot_ids", "constraints"}),
             "model_compatibility_report": ("model-compatibility-report.schema.json", {"project_id", "report_id", "target_route", "checked_at", "verification_scope", "requirements", "overall_status"}),
+            "dialogue_track_plan": ("dialogue-track-plan.schema.json", {"project_id", "plan_id", "version", "language", "timebase", "source_dialogue_refs", "tracks"}),
+            "audio_mix_spec": ("audio-mix-spec.schema.json", {"project_id", "mix_spec_id", "version", "timebase", "stems", "master_bus", "delivery"}),
         }
         for artifact_type, (filename, required_fields) in expected.items():
             with self.subTest(artifact_type=artifact_type):
