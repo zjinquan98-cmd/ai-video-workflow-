@@ -25,24 +25,85 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "time_base", "stream_start_pts", "stream_start_time_seconds",
-        "first_packet_pts", "first_packet_pts_seconds",
-        "first_packet_dts", "first_packet_dts_seconds",
-        "first_packet_duration_ts", "first_packet_duration_seconds",
-        "stream_duration_ts", "stream_duration_seconds"
+        "time_base",
+        "stream_start_pts",
+        "stream_start_time_seconds",
+        "first_packet_pts",
+        "first_packet_pts_seconds",
+        "first_packet_dts",
+        "first_packet_dts_seconds",
+        "first_packet_duration_ts",
+        "first_packet_duration_seconds",
+        "stream_duration_ts",
+        "stream_duration_seconds"
       ],
       "properties": {
-        "time_base": {"type": ["string", "null"]},
-        "stream_start_pts": {"type": ["integer", "null"]},
-        "stream_start_time_seconds": {"type": ["number", "null"]},
-        "first_packet_pts": {"type": ["integer", "null"]},
-        "first_packet_pts_seconds": {"type": ["number", "null"]},
-        "first_packet_dts": {"type": ["integer", "null"]},
-        "first_packet_dts_seconds": {"type": ["number", "null"]},
-        "first_packet_duration_ts": {"type": ["integer", "null"]},
-        "first_packet_duration_seconds": {"type": ["number", "null"]},
-        "stream_duration_ts": {"type": ["integer", "null"]},
-        "stream_duration_seconds": {"type": ["number", "null"]}
+        "time_base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stream_start_pts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stream_start_time_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_packet_pts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_packet_pts_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_packet_dts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_packet_dts_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_packet_duration_ts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_packet_duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stream_duration_ts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stream_duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
       }
     }
   },
@@ -176,13 +237,35 @@
         "timeline": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["video", "audio", "av_start_offset_seconds", "av_duration_delta_seconds", "audio_to_video_timeline_offset_seconds"],
+          "required": [
+            "video",
+            "audio",
+            "av_start_offset_seconds",
+            "av_duration_delta_seconds",
+            "audio_to_video_timeline_offset_seconds"
+          ],
           "properties": {
-            "video": {"$ref": "#/$defs/streamTimeline"},
-            "audio": {"$ref": "#/$defs/streamTimeline"},
-            "av_start_offset_seconds": {"type": ["number", "null"]},
-            "av_duration_delta_seconds": {"type": ["number", "null"]},
-            "audio_to_video_timeline_offset_seconds": {"type": "number"}
+            "video": {
+              "$ref": "#/$defs/streamTimeline"
+            },
+            "audio": {
+              "$ref": "#/$defs/streamTimeline"
+            },
+            "av_start_offset_seconds": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "av_duration_delta_seconds": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "audio_to_video_timeline_offset_seconds": {
+              "type": "number"
+            }
           }
         },
         "tool_versions": {
@@ -230,6 +313,40 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "audio_cue_sheet_handoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "cue_sheet_id",
+            "cue_sheet_version",
+            "matched_marker_count"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "PASS",
+                "NOT_PROVIDED"
+              ]
+            },
+            "cue_sheet_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cue_sheet_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "matched_marker_count": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         }
       }
