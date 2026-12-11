@@ -253,7 +253,7 @@ class M06BundleValidatorTests(unittest.TestCase):
             ("expected_relationship", "overlap", "expected_relationship"),
             ("expected_offset", 0.1, "simultaneous relationship must target zero offset"),
             ("tolerance", 0.1, "tolerance"),
-            ("measurement_unit", "frames", "measurement_unit"),
+            ("measurement_unit", "frames", "cannot compare frames measurements"),
         ):
             original_value = result[field]
             result[field] = invalid_value
