@@ -110,6 +110,35 @@ class M06BundleValidatorTests(unittest.TestCase):
         self.export_manifest["actual_output"]["sha256"] = "f" * 64
         self.assertTrue(any("actual_output SHA-256 does not match" in error for error in self.run_bundle()))
 
+    def test_edl_must_reference_the_exact_supplied_continuity_artifact(self):
+        errors = validate_m06_bundle(
+            self.edl, self.edit_timeline, self.continuity, self.sync_report,
+            self.export_manifest, self.video_asset, self.audio_asset,
+            continuity_sequence_artifact_id="different-continuity-artifact"
+        )
+        self.assertTrue(any("does not identify the supplied approved continuity sequence" in error for error in errors))
+
+    def test_pass_sync_report_requires_every_event_measured_within_tolerance(self):
+        self.sync_report["results"][0]["measured_offset"] = 0.2
+        self.assertTrue(any("exceeds its declared tolerance" in error for error in self.run_bundle()))
+        self.sync_report["results"][0]["measured_offset"] = 0.02
+        self.sync_report["results"][0]["verification_status"] = "NOT RUN"
+        self.assertTrue(any("cannot be PASS while event" in error for error in self.run_bundle()))
+
+    def test_pass_export_requires_evidence_and_matching_output_profile(self):
+        self.export_manifest["validation_evidence_refs"] = []
+        self.export_manifest["actual_output"]["video_codec"] = "prores"
+        errors = self.run_bundle()
+        self.assertTrue(any("without validation_evidence_refs" in error for error in errors))
+        self.assertTrue(any("video_codec does not match requested_profile" in error for error in errors))
+
+    def test_edl_clip_ranges_and_timeline_duration_must_be_valid(self):
+        self.edl["decisions"][0]["source_out"] = 0
+        self.assertTrue(any("source_out must be greater than source_in" in error for error in self.run_bundle()))
+        self.edl["decisions"][0]["source_out"] = 5
+        self.edl["total_duration"] = 6
+        self.assertTrue(any("maximum end time must match EDL total_duration" in error for error in self.run_bundle()))
+
     def test_optional_asset_root_rehashes_actual_video_and_audio(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
