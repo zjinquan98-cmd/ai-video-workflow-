@@ -691,3 +691,10 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - IN-007 is therefore not a final production video candidate, in addition to failing the current minimum-side and frame-rate preflight constraints. Do not attempt to make it eligible by merely upscaling or frame-rate conversion.
 - The package title `灯还亮着 V0.7` is a candidate project context only. No authoritative stable project ID or provider task ID was found, so `UNASSIGNED_LIBRARY_INTAKE` remains unchanged.
 - Package SHA-256 and the exact embedded MP4 identity are recorded in the outer-handoff audit JSON.
+
+
+### Railway near-duplicate candidate group expanded — 2026-12-12
+
+- Inspected the IN-002 dense contact sheet and compared it against IN-003, IN-009, and IN-010 at timestamp-matched 0.5-second intervals, resizing frames to 640x360 grayscale.
+- IN-002 vs IN-003 mean SSIM is 0.990745 across ten samples; IN-002 vs IN-009 is 0.975489; IN-002 vs IN-010 is 0.978005. Previously recorded comparisons remain: IN-003/IN-009 0.973975, IN-003/IN-010 0.973905, IN-009/IN-010 0.978042.
+- This expands the unresolved railway similarity group to IN-002/003/009/010. These are similarity indicators only, not proof of same-generation provenance or duplicate files. Preserve all four asset IDs and require source-task records to resolve their relationship.
