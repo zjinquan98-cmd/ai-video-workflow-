@@ -376,8 +376,9 @@ def _open_regular_file_nofollow(path: Path, *, label: str, after_parent_open=Non
                 raise ValueError(
                     f"Symlinked input path component or non-directory is not permitted ({label}): {part}"
                 ) from exc
-            os.close(directory_fd)
+            previous_fd = directory_fd
             directory_fd = next_fd
+            os.close(previous_fd)
         if after_parent_open is not None:
             after_parent_open()
         try:
@@ -554,8 +555,9 @@ def _open_directory_path(path: Path, *, create: bool = False) -> tuple[int, str]
                 raise ValueError(
                     f"Symlinked input path component or non-directory is not permitted (output): {part}"
                 ) from exc
-            os.close(fd)
+            previous_fd = fd
             fd = next_fd
+            os.close(previous_fd)
         return fd, candidate.name
     except BaseException:
         os.close(fd)
