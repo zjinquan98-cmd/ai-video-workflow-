@@ -17,6 +17,80 @@ TIMING_KEYS = (
 )
 
 
+
+ROUTE_CAPABILITIES = {
+    "character_anchors", "scene_mood", "shot_breakdown",
+    "prompt_style", "keyframes", "video",
+}
+
+
+def validate_model_routing(config):
+    """Validate the declarative routing contract without claiming provider availability."""
+    if not isinstance(config, dict) or config.get("namespace") != "literary_canvas":
+        raise ValueError("model routing namespace must be literary_canvas")
+    verification = config.get("provider_verification")
+    if not isinstance(verification, dict):
+        raise ValueError("provider_verification must be an object")
+    for key in ("provider_model_ids", "account_permissions", "prices"):
+        if verification.get(key) != "UNVERIFIED":
+            raise ValueError(f"{key} must remain UNVERIFIED")
+    if verification.get("live_connection") is not False:
+        raise ValueError("live provider connection must remain disabled")
+    routes = config.get("routes")
+    if not isinstance(routes, list):
+        raise ValueError("routes must be a list")
+    capabilities = [route.get("capability") for route in routes if isinstance(route, dict)]
+    if len(capabilities) != len(routes) or len(capabilities) != len(set(capabilities)):
+        raise ValueError("routes must contain unique object capabilities")
+    if set(capabilities) != ROUTE_CAPABILITIES:
+        raise ValueError("routes must define exactly the six required capabilities")
+    for index, route in enumerate(routes):
+        label = f"routes[{index}]"
+        for key in ("display_name", "primary_model"):
+            if not isinstance(route.get(key), str) or not route[key].strip():
+                raise ValueError(f"{label}.{key} must be a non-empty string")
+        for key in ("variants", "input", "output"):
+            values = route.get(key)
+            if not isinstance(values, list) or not values or any(
+                not isinstance(value, str) or not value.strip() for value in values
+            ):
+                raise ValueError(f"{label}.{key} must be a non-empty string list")
+        defaults = route.get("defaults")
+        if not isinstance(defaults, dict) or defaults.get("mode") not in {
+            "planning_only", "disabled"
+        }:
+            raise ValueError(f"{label}.defaults.mode must be planning_only or disabled")
+        if route.get("provider_model_id") is not None:
+            raise ValueError(f"{label}.provider_model_id must remain unset")
+        if route.get("verification") != "UNVERIFIED":
+            raise ValueError(f"{label}.verification must remain UNVERIFIED")
+        if "optional_upgrade" in route and (
+            not isinstance(route["optional_upgrade"], str) or not route["optional_upgrade"].strip()
+        ):
+            raise ValueError(f"{label}.optional_upgrade must be a non-empty string")
+        fallback = route.get("fallback")
+        if fallback is not None and (
+            not isinstance(fallback, dict)
+            or not isinstance(fallback.get("model"), str)
+            or not fallback["model"].strip()
+            or fallback.get("mode") != "degrade"
+        ):
+            raise ValueError(f"{label}.fallback must be null or a degrade model")
+    video = next(route for route in routes if route["capability"] == "video")
+    if video["primary_model"] != "Seedance 2.5" or video.get("fallback") != {
+        "model": "Seedance 2.0", "mode": "degrade"
+    }:
+        raise ValueError("video route must preserve the configured Seedance primary/fallback")
+    evolution = config.get("evolution")
+    if not isinstance(evolution, dict) or not isinstance(evolution.get("adapter"), dict):
+        raise ValueError("evolution adapter contract must be an object")
+    if evolution["adapter"].get("submit_enabled") is not False:
+        raise ValueError("provider adapter submission must remain disabled")
+    if not isinstance(evolution["adapter"].get("contract"), str) or not evolution["adapter"]["contract"].strip():
+        raise ValueError("provider adapter contract description is required")
+    return True
+
+
 def digest(obj):
     raw = json.dumps(
         obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")
