@@ -31,6 +31,7 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
     parent_fd = open_directory_nofollow(output.parent)
     temporary_name = f".{output.name}.{secrets.token_hex(12)}.tmp"
     temporary_fd: int | None = None
+    temporary_created = False
     try:
         temporary_fd = os.open(
             temporary_name,
@@ -38,6 +39,7 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
             0o666,
             dir_fd=parent_fd,
         )
+        temporary_created = True
         payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         remaining = memoryview(payload)
         while remaining:
@@ -63,11 +65,12 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
             )
             os.unlink(temporary_name, dir_fd=parent_fd)
         temporary_name = ""
+        temporary_created = False
         os.fsync(parent_fd)
     finally:
         if temporary_fd is not None:
             os.close(temporary_fd)
-        if temporary_name:
+        if temporary_created:
             try:
                 os.unlink(temporary_name, dir_fd=parent_fd)
             except FileNotFoundError:
