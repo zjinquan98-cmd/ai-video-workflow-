@@ -40,7 +40,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         return verify_package(archive, manifest_path, expected_manifest_sha256=digest)
 
-    def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False):
+    def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False, special_first: bool = False):
         archive = root / "records.zip"
         records = []
         with zipfile.ZipFile(archive, "w") as zf:
@@ -54,6 +54,9 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     if symlink_first and not records:
                         info.create_system = 3
                         info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    if special_first and not records:
+                        info.create_system = 3
+                        info.external_attr = (stat.S_IFIFO | 0o600) << 16
                     zf.writestr(info, raw)
                     if duplicate_first and not records:
                         zf.writestr(info, raw)
@@ -304,6 +307,14 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 warnings.simplefilter("ignore", UserWarning)
                 archive, manifest_path, _ = self._synthetic_package(Path(temporary), duplicate_first=True)
             with self.assertRaisesRegex(ValueError, "duplicate member names"):
+                self._verify_synthetic(archive, manifest_path)
+
+    def test_verifier_rejects_non_regular_zip_members(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, _ = self._synthetic_package(
+                Path(temporary), special_first=True
+            )
+            with self.assertRaisesRegex(ValueError, "non-regular file entries"):
                 self._verify_synthetic(archive, manifest_path)
 
     def test_failure_after_each_publish_step_rolls_back_every_output(self):
