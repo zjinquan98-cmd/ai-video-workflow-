@@ -926,6 +926,11 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                         "video_asset_id": video_record["artifact_id"],
                         "video_sha256": video_hash,
                     }).encode("utf-8")
+                elif item["evidence_type"] == "risk_acceptance":
+                    evidence_bytes = json.dumps({
+                        "project_id": "p",
+                        **release_fixture.defect["risk_acceptance"],
+                    }).encode("utf-8")
                 elif (
                     item["evidence_type"] in {"inspection_note", "media_frame"}
                     and item["media_type"] == "application/json"
