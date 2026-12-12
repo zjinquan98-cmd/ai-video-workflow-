@@ -136,6 +136,17 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.populate_evidence_root(root)
             self.assertEqual(self.run_bundle(root), [])
 
+    def test_accepted_risk_expiry_must_match_approval_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.defect["risk_acceptance"]["expiry"] = "2027-01-01T00:00:00Z"
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "accepted-risk approval evidence expiry does not match defect risk_acceptance" in error
+                for error in errors
+            ), errors)
+
     def test_accepted_risk_approval_requires_evidence_root(self):
         self.release["decision"] = "BLOCKED"
         for check in self.release["gate_checks"]:
