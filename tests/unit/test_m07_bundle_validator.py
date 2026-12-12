@@ -265,8 +265,10 @@ class M07BundleValidatorTests(unittest.TestCase):
         cases = (
             ("audio_video_sync", "sync-report", "video_asset_id", "unrelated-video"),
             ("audio_video_sync", "sync-report", "video_sha256", "f" * 64),
+            ("audio_video_sync", "sync-report", "project_id", "other-project"),
             ("technical_media_qc", "qc-report", "video_asset_id", "unrelated-video"),
             ("technical_media_qc", "qc-report", "video_sha256", "f" * 64),
+            ("visual_review", "review", "video_asset_id", "unrelated-video"),
         )
         for check_id, evidence_id, field, wrong_value in cases:
             with self.subTest(check_id=check_id, field=field):
@@ -285,9 +287,13 @@ class M07BundleValidatorTests(unittest.TestCase):
                     item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
                     errors = self.run_bundle(root)
                     expected = (
-                        "video_asset_id does not match its candidate edited_video"
-                        if field == "video_asset_id"
-                        else "video_sha256 does not match the candidate edited_video"
+                        "project_id does not match the evidence bundle"
+                        if field == "project_id"
+                        else (
+                            "video_asset_id does not match its candidate edited_video"
+                            if field == "video_asset_id"
+                            else "video_sha256 does not match the candidate edited_video"
+                        )
                     )
                     self.assertTrue(any(expected in error for error in errors), errors)
 
