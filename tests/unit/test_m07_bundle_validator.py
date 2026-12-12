@@ -180,6 +180,13 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_automated_test_execution_commit_comparison_is_case_insensitive(self):
+        self.evidence_bundle["items"][0]["source_commit"] = "A" * 40
+        self.assertFalse(any(
+            "source_commit must match the bundle tested_commit" in error
+            for error in self.run_bundle()
+        ))
+
     def test_required_media_gates_reject_generic_ci_log_as_evidence(self):
         for check_id in ("audio_video_sync", "technical_media_qc"):
             with self.subTest(check_id=check_id):
