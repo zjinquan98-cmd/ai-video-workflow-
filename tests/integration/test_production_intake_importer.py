@@ -366,5 +366,20 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertFalse(destinations[2].exists())
 
 
+    def test_generated_ci_rejects_symlinked_repository_root_ancestor(self):
+        self.assertIn('ROOT = Path(os.path.abspath(__file__)).parents[2]', CI_TEST_SOURCE)
+        self.assertIn('_assert_no_symlink_path(ROOT, Path(ROOT.anchor))', CI_TEST_SOURCE)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            real_repo = base / "real-repo"
+            (real_repo / "tests/integration").mkdir(parents=True)
+            repo_link = base / "repo-link"
+            repo_link.symlink_to(real_repo, target_is_directory=True)
+            namespace = {"__file__": str(repo_link / "tests/integration/generated.py")}
+            with self.assertRaisesRegex(ValueError, "Symlinked path component"):
+                exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
