@@ -27,6 +27,19 @@ class EvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(size, len(payload))
         self.assertIsNone(retained)
 
+    def test_hash_file_at_enforces_limit_when_streaming_without_retaining_bytes(self):
+        from tools.evidence_snapshot import hash_file_at
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "large.bin").write_bytes(b"x" * 2048)
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                with self.assertRaisesRegex(OSError, "exceeds 1024 byte limit"):
+                    hash_file_at(root_fd, "large.bin", max_bytes=1024)
+            finally:
+                os.close(root_fd)
+
     def test_hash_file_at_retains_only_bounded_requested_bytes(self):
         from tools.evidence_snapshot import hash_file_at
 
