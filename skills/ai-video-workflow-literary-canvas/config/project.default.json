@@ -1,0 +1,6 @@
+{
+  "project_id":"literary-canvas-demo",
+  "style_profile":{"aesthetic":"写实、克制、文学性留白","emotional_register":"低饱和、含蓄、渐进","visual_texture":"自然光、真实材质","palette":["灰蓝","旧木色","低饱和暖白"]},
+  "dialogue_timing":{"characters_per_minute":240,"comma_pause_seconds":0.25,"breath_pause_seconds":0.35,"sentence_pause_seconds":0.5,"emotional_pause_seconds":0.8,"head_handle_seconds":0.4,"tail_handle_seconds":0.4,"reaction_seconds":0.7,"environmental_silence_seconds":0.5},
+  "risk_terms":{"sensitive":[],"prohibited_generation":[],"visual_breakdown":[]}
+}
