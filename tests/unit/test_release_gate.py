@@ -145,6 +145,66 @@ class ReleaseGateUnitTests(unittest.TestCase):
         errors = validate_visual_review_semantics(report, manifest)
         self.assertTrue(any("category character_identity counts must sum" in error for error in errors))
 
+    def test_release_report_writer_does_not_follow_temp_symlink(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools.release_gate import _write_json_output
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outside = root / "outside.txt"
+            outside.write_text("keep-original", encoding="utf-8")
+            output = root / "report.json"
+            predictable_temp = root / ".report.json.fixed.tmp"
+            predictable_temp.symlink_to(outside)
+
+            with mock.patch("tools.release_gate.secrets.token_hex", return_value="fixed"):
+                with self.assertRaises(FileExistsError):
+                    _write_json_output(output, {"status": "PASS"}, overwrite=False)
+
+            self.assertEqual(outside.read_text(encoding="utf-8"), "keep-original")
+            self.assertTrue(predictable_temp.is_symlink())
+            self.assertFalse(output.exists())
+
+    def test_release_report_writer_overwrite_replaces_symlink_not_target(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from tools.release_gate import _write_json_output
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outside = root / "outside.json"
+            outside.write_text('{"status":"KEEP"}', encoding="utf-8")
+            output = root / "report.json"
+            output.symlink_to(outside)
+
+            _write_json_output(output, {"status": "PASS"}, overwrite=True)
+
+            self.assertFalse(output.is_symlink())
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"status": "PASS"})
+            self.assertEqual(outside.read_text(encoding="utf-8"), '{"status":"KEEP"}')
+
+    def test_release_report_writer_rejects_symlinked_parent_directory(self):
+        import tempfile
+        from pathlib import Path
+        from tools.release_gate import _write_json_output
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outside = root / "outside"
+            outside.mkdir()
+            linked_parent = root / "linked-parent"
+            linked_parent.symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaisesRegex(OSError, "O_NOFOLLOW"):
+                _write_json_output(
+                    linked_parent / "report.json", {"status": "PASS"}, overwrite=False
+                )
+
+            self.assertEqual(list(outside.iterdir()), [])
+
     def test_release_gate_hash_uses_the_exact_json_bytes_that_were_parsed(self):
         import hashlib
         import json
