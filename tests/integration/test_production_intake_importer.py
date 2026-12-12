@@ -202,7 +202,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             moved_repo = root / "repo-original-inode"
             archive, manifest_path, _ = self._synthetic_package(root)
             verified, manifest = self._verify_synthetic(archive, manifest_path)
-            real_temporary_directory = tempfile.TemporaryDirectory
+            real_mkdtemp = tempfile.mkdtemp
             swapped = False
 
             def replace_repo_then_stage(*args, **kwargs):
@@ -211,10 +211,10 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     os.rename(repo, moved_repo)
                     repo.mkdir()
                     swapped = True
-                return real_temporary_directory(*args, **kwargs)
+                return real_mkdtemp(*args, **kwargs)
 
             with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
-                 mock.patch.object(importer.tempfile, "TemporaryDirectory", side_effect=replace_repo_then_stage):
+                 mock.patch.object(importer.tempfile, "mkdtemp", side_effect=replace_repo_then_stage):
                 with self.assertRaisesRegex(OSError, "Repository path changed during publication"):
                     import_package(repo, archive, manifest_path)
 
