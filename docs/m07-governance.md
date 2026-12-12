@@ -70,3 +70,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2020](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951497873) passed for documentation head `dbe0aa7d8b5ef672f0e3da39d82dbd86a7f5fa9d`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.388 seconds, zero errors.
 - Run #2019 directly validates the evidence-reference collision code and regression; Run #2020 validates the documentation follow-up. The next documentation head has a separate CI run pending.
+
+### M07 evidence-reference documentation follow-up — Run #2021 PASS
+
+- [Run #2021](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951609918) passed for documentation head `64f2d875fe24bc6a8f511bcb9ae62808b127b3b7`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- The new evidence-ID/content-ref collision regression passed again. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.991 seconds, zero errors.
+- Run #2019 directly validates the code change; Run #2021 validates the documentation head. Run #2022 is queued for the subsequent documentation commit.
