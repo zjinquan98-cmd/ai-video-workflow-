@@ -59,6 +59,7 @@
               "test_log",
               "workflow_run",
               "schema_validation",
+              "continuity_sequence",
               "media_frame",
               "waveform",
               "video",
