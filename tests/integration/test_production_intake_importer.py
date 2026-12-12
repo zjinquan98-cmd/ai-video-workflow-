@@ -805,6 +805,62 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertFalse(destinations[1].exists())
             self.assertFalse(destinations[2].exists())
 
+    def test_import_preserves_primary_error_when_staging_cleanup_also_fails(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+
+            def fail_cleanup(*args, **kwargs):
+                raise OSError("injected staging cleanup failure")
+            fail_cleanup.avoids_symlink_attacks = True
+
+            def fail_publication(label):
+                if label == "fixture_directory":
+                    raise RuntimeError("primary publication failure")
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
+                 mock.patch.object(importer.shutil, "rmtree", side_effect=fail_cleanup):
+                with self.assertRaisesRegex(RuntimeError, "primary publication failure") as caught:
+                    import_package(repo, archive, manifest_path, failpoint=fail_publication)
+
+            notes = getattr(caught.exception, "__notes__", [])
+            self.assertTrue(any("injected staging cleanup failure" in note for note in notes), notes)
+            self.assertFalse((repo / FIXTURE_REL).exists())
+            retained = list(repo.glob(".production-intake-stage-*"))
+            self.assertEqual(len(retained), 1)
+            self.assertTrue((retained[0] / "full-inventory-manifest.json").is_file())
+
+    def test_import_reports_successful_publication_when_staging_cleanup_fails(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+
+            def fail_cleanup(*args, **kwargs):
+                raise OSError("injected staging cleanup failure")
+            fail_cleanup.avoids_symlink_attacks = True
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
+                 mock.patch.object(importer.shutil, "rmtree", side_effect=fail_cleanup):
+                with self.assertRaisesRegex(OSError, "Publication succeeded, but staging cleanup failed"):
+                    import_package(repo, archive, manifest_path)
+
+            self.assertTrue((repo / FIXTURE_REL).is_dir())
+            self.assertTrue((repo / MANIFEST_REL).is_file())
+            self.assertTrue((repo / TEST_REL).is_file())
+            self.assertEqual(len(list(repo.glob(".production-intake-stage-*"))), 1)
+
     def test_import_preserves_staging_recovery_files_when_rollback_is_incomplete(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
