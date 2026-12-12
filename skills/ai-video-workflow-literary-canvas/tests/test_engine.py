@@ -72,6 +72,51 @@ class Tests(unittest.TestCase):
         self.assertIn("history_versions", n)
         self.assertEqual(n["status"], "pending_confirm")
 
+    def test_duplicate_shot_ids_are_rejected(self):
+        src = {"shots": [
+            {"shot_id": "same", "storyboard_order": 1},
+            {"shot_id": "same", "storyboard_order": 2},
+        ]}
+        with self.assertRaisesRegex(ValueError, "duplicate shot_id"):
+            audit(src, CFG)
+
+    def test_nested_continuity_fields_cannot_be_overridden_by_style(self):
+        for style in (
+            {"camera": {"position": "new"}},
+            {"lighting": {"prop_state": "changed"}},
+            {"nested": [{"axis_line": "changed"}]},
+        ):
+            with self.subTest(style=style):
+                with self.assertRaisesRegex(ValueError, "continuity fields"):
+                    merge_style({}, style)
+
+    def test_invalid_timing_values_are_rejected(self):
+        for value in (-0.1, float("nan"), float("inf"), True):
+            with self.subTest(value=value):
+                cfg = dict(CFG)
+                cfg["dialogue_timing"] = dict(CFG["dialogue_timing"])
+                cfg["dialogue_timing"]["head_handle_seconds"] = value
+                with self.assertRaises(ValueError):
+                    audit(SRC, cfg)
+
+    def test_invalid_shot_contract_is_rejected(self):
+        invalid_sources = (
+            {"shots": [{"shot_id": "s", "storyboard_order": True}]},
+            {"shots": [{"shot_id": " ", "storyboard_order": 1}]},
+            {"shots": [{"shot_id": "s", "storyboard_order": 1, "candidate": []}]},
+            {"shots": []},
+        )
+        for source in invalid_sources:
+            with self.subTest(source=source):
+                with self.assertRaises(ValueError):
+                    audit(source, CFG)
+
+    def test_risk_terms_must_be_nonempty_strings(self):
+        cfg = dict(CFG)
+        cfg["risk_terms"] = {"sensitive": ["valid", ""]}
+        with self.assertRaisesRegex(ValueError, "risk_terms"):
+            audit(SRC, cfg)
+
     def test_duplicate_order(self):
         src = {"shots": [
             {"shot_id": "a", "storyboard_order": 1},
