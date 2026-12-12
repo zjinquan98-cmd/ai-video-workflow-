@@ -346,3 +346,10 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
   - [Run #1943](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930112788) passed after all workflow-engine and INT-007 payload fixtures were corrected.
 - [Run #1944](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930246770) completed **SUCCESS** on `d58153ba8e59da16b375a779c771430c3ec9cf5d`: 62 workflow/handoff, 593 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed. Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transitions in 1.993 seconds with zero errors (synthetic structured data only).
 - This establishes consistency of the referenced JSON evidence payloads with the candidate asset metadata and hashes; it does not authenticate human review or external signatures. Production ZIP import, live Codex, and provider-generated media remain unverified. PR remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### M07 media-report identity reconciliation documentation CI — Run #1945
+
+- The documentation follow-up for the media-report payload binding work completed [Run #1945](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930479535) with **SUCCESS** on `793df56cdfe030352dd00ebc6a38a7e0e9e3f9b7`: 62 workflow/handoff, 593 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed.
+- Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.253 seconds with zero errors. Synthetic structured-data only.
+- The latest code-level full pass remains [Run #1944](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930246770). Production ZIP import, live Codex, and provider-generated media remain unverified.
