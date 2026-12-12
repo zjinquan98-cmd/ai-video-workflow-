@@ -256,6 +256,79 @@ class M07BundleValidatorTests(unittest.TestCase):
                     else:
                         item["source_asset_id"] = original
 
+    def test_provider_output_acceptance_requires_typed_candidate_video_evidence(self):
+        item = {
+            "evidence_id": "provider-report",
+            "evidence_type": "measurement_report",
+            "content_ref": "reports/provider-acceptance.json",
+            "media_type": "application/json",
+            "sha256": "4" * 64,
+            "description": "Provider output acceptance report.",
+            "source_commit": "d" * 40,
+            "source_asset_id": "video-1",
+        }
+        self.evidence_bundle["items"].append(item)
+        self.release["gate_checks"].append({
+            "check_id": "provider_output_acceptance",
+            "required": True,
+            "status": "PASS",
+            "summary": "Provider output is bound to the candidate.",
+            "evidence_refs": ["reports/provider-acceptance.json"],
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.assertEqual(self.run_bundle(root), [])
+
+            item["evidence_type"] = "other"
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "required release gate provider_output_acceptance needs evidence_type" in error
+                for error in errors
+            ), errors)
+
+            item["evidence_type"] = "measurement_report"
+            item["source_asset_id"] = "different-video"
+            errors = self.run_bundle(root)
+        self.assertTrue(any(
+            "required release gate provider_output_acceptance needs evidence bound to a candidate edited_video" in error
+            for error in errors
+        ), errors)
+
+    def test_provider_output_acceptance_measurement_must_match_candidate_hash(self):
+        item = {
+            "evidence_id": "provider-report",
+            "evidence_type": "measurement_report",
+            "content_ref": "reports/provider-acceptance.json",
+            "media_type": "application/json",
+            "sha256": "4" * 64,
+            "description": "Provider output acceptance report.",
+            "source_commit": "d" * 40,
+            "source_asset_id": "video-1",
+        }
+        self.evidence_bundle["items"].append(item)
+        self.release["gate_checks"].append({
+            "check_id": "provider_output_acceptance",
+            "required": True,
+            "status": "PASS",
+            "summary": "Provider output is bound to the candidate.",
+            "evidence_refs": ["reports/provider-acceptance.json"],
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            report_path = root / item["content_ref"]
+            payload = json.loads(report_path.read_text(encoding="utf-8"))
+            payload["video_sha256"] = "0" * 64
+            raw = json.dumps(payload).encode("utf-8")
+            report_path.write_bytes(raw)
+            item["sha256"] = hashlib.sha256(raw).hexdigest()
+            errors = self.run_bundle(root)
+        self.assertTrue(any(
+            "release gate provider_output_acceptance evidence provider-report video_sha256 does not match the candidate edited_video" in error
+            for error in errors
+        ), errors)
+
     def test_source_identity_gate_must_reference_exact_candidate_video_bytes(self):
         original_video = next(
             item for item in self.evidence_bundle["items"]
