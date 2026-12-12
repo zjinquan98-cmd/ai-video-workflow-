@@ -84,8 +84,21 @@ def validate_m07_bundle(
     test_by_id = {item["test_id"]: item for item in test_report["tests"]}
     test_ids = set(test_by_id)
     code_execution_types = {"test_log", "workflow_run", "schema_validation"}
+    evidence_by_ref = {
+        ref: item
+        for item in evidence_bundle["items"]
+        for ref in (item["evidence_id"], item["content_ref"])
+    }
+
     for test in test_report["tests"]:
         require_evidence(test["evidence_refs"], f"test {test['test_id']}")
+        for ref in test["evidence_refs"]:
+            item = evidence_by_ref.get(ref)
+            if item is not None and test["test_id"] not in item.get("related_test_ids", []):
+                errors.append(
+                    f"test {test['test_id']} evidence reference {ref!r} must be reciprocated "
+                    "by evidence related_test_ids"
+                )
         if test["status"] in {"PASS", "FAIL"} and test["method"] in {
             "automated_test", "cli_tool", "static_analysis"
         }:
@@ -109,6 +122,13 @@ def validate_m07_bundle(
 
     for defect in defects:
         require_evidence(defect["evidence_refs"], f"defect {defect['defect_id']}")
+        for ref in defect["evidence_refs"]:
+            item = evidence_by_ref.get(ref)
+            if item is not None and defect["defect_id"] not in item.get("related_defect_ids", []):
+                errors.append(
+                    f"defect {defect['defect_id']} evidence reference {ref!r} must be reciprocated "
+                    "by evidence related_defect_ids"
+                )
         retest = defect.get("retest")
         if retest:
             require_evidence(retest.get("evidence_refs", []), f"defect retest {defect['defect_id']}")
@@ -189,11 +209,6 @@ def validate_m07_bundle(
         "audio_video_sync": {"measurement_report"},
         "technical_media_qc": {"measurement_report"},
         "provider_output_acceptance": {"measurement_report"},
-    }
-    evidence_by_ref = {
-        ref: item
-        for item in evidence_bundle["items"]
-        for ref in (item["evidence_id"], item["content_ref"])
     }
     for check in release_decision["gate_checks"]:
         require_evidence(check["evidence_refs"], f"release gate {check['check_id']}")
@@ -322,6 +337,21 @@ def validate_m07_bundle(
                 )
 
     if release_decision["decision"] == "APPROVE":
+        unresolved_high_severity = [
+            defect_id
+            for defect_id, defect in defect_by_id.items()
+            if defect["severity"] in {"CRITICAL", "HIGH"}
+            and (
+                defect["status"] not in {"VERIFIED", "ACCEPTED_RISK", "REJECTED"}
+                or dispositions.get(defect_id, {}).get("disposition")
+                not in {"RESOLVED", "ACCEPTED_RISK", "REJECTED"}
+            )
+        ]
+        if unresolved_high_severity:
+            errors.append(
+                "APPROVE cannot include unresolved CRITICAL/HIGH defects: "
+                + ", ".join(sorted(unresolved_high_severity))
+            )
         non_pass = [item["test_id"] for item in test_report["tests"] if item["status"] != "PASS"]
         if non_pass:
             errors.append("APPROVE requires every test in the supplied test report to PASS: " + ", ".join(non_pass))
