@@ -282,6 +282,10 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     """Verify the pinned manifest, archive hash, exact inventory, ZIP safety and record bytes."""
     archive = _reject_symlink_components(archive, label="archive")
     manifest_path = _reject_symlink_components(manifest_path, label="manifest")
+    if not stat.S_ISREG(manifest_path.stat().st_mode):
+        raise ValueError(f"Manifest input must be a regular file: {manifest_path}")
+    if not stat.S_ISREG(archive.stat().st_mode):
+        raise ValueError(f"Archive input must be a regular file: {archive}")
     manifest_raw = manifest_path.read_bytes()
     actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
     if actual_manifest_hash != expected_manifest_sha256:
