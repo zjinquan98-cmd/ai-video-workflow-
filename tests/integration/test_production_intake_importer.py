@@ -452,6 +452,23 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertTrue(all(size > 0 for size, _ in read_sizes))
             self.assertTrue(all(size <= min(1024 * 1024, remaining) for size, remaining in read_sizes))
 
+    def test_verifier_rejects_encrypted_zip_members_before_opening(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, _ = self._synthetic_package(Path(temporary))
+            real_infolist = zipfile.ZipFile.infolist
+
+            def encrypted_infolist(zf):
+                infos = real_infolist(zf)
+                infos[0].flag_bits |= 0x1
+                return infos
+
+            with mock.patch("zipfile.ZipFile.infolist", new=encrypted_infolist), \
+                 mock.patch("zipfile.ZipFile.open", side_effect=AssertionError("encrypted member was opened")):
+                with self.assertRaisesRegex(ValueError, "Encrypted ZIP members are not permitted"):
+                    self._verify_synthetic(archive, manifest_path)
+
     def test_verifier_checks_member_crc_while_streaming_after_preflight(self):
         import struct
 
