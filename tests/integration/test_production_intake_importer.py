@@ -215,15 +215,15 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
 
             with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
                  mock.patch.object(importer.tempfile, "TemporaryDirectory", side_effect=replace_repo_then_stage):
-                import_package(repo, archive, manifest_path)
+                with self.assertRaisesRegex(OSError, "Repository path changed during publication"):
+                    import_package(repo, archive, manifest_path)
 
             self.assertTrue(swapped)
-            self.assertFalse((repo / FIXTURE_REL).exists())
-            self.assertFalse((repo / MANIFEST_REL).exists())
-            self.assertFalse((repo / TEST_REL).exists())
-            self.assertEqual(len(list((moved_repo / FIXTURE_REL).rglob("*.json"))), 37)
-            self.assertTrue((moved_repo / MANIFEST_REL).is_file())
-            self.assertTrue((moved_repo / TEST_REL).is_file())
+            for output_root in (repo, moved_repo):
+                self.assertFalse((output_root / FIXTURE_REL).exists())
+                self.assertFalse((output_root / MANIFEST_REL).exists())
+                self.assertFalse((output_root / TEST_REL).exists())
+            self.assertEqual(list(moved_repo.glob(".production-intake-stage-*")), [])
 
     def test_importer_rejects_symlinked_repo_archive_and_manifest_before_resolution(self):
         with tempfile.TemporaryDirectory() as temporary:
