@@ -63,8 +63,12 @@ class M07BundleValidatorTests(unittest.TestCase):
             "candidate_asset_refs": [{"asset_id": "video-1", "asset_type": "edited_video", "version": "1.0.0", "sha256": "e" * 64}],
             "evidence_bundle_ref": "bundle-1", "test_report_refs": ["tests-1"],
             "gate_checks": [
-                {"check_id": "contracts", "required": True, "status": "PASS", "summary": "All contracts passed.", "evidence_refs": ["ci/contracts.txt"]},
-                {"check_id": "visual-review", "required": True, "status": "PASS", "summary": "Visual review completed.", "evidence_refs": ["review/media-review.json"]}
+                {"check_id": "source_media_identity", "required": True, "status": "PASS", "summary": "Source media identity verified.", "evidence_refs": ["exports/video-1.mp4"]},
+                {"check_id": "structured_continuity", "required": True, "status": "PASS", "summary": "Structured continuity verified.", "evidence_refs": ["frames/shot-1-end.png", "frames/shot-2-start.png"]},
+                {"check_id": "visual_review", "required": True, "status": "PASS", "summary": "Visual review completed.", "evidence_refs": ["review/media-review.json"]},
+                {"check_id": "audio_video_sync", "required": True, "status": "PASS", "summary": "Audio/video sync verified.", "evidence_refs": ["logs/ci.txt"]},
+                {"check_id": "technical_media_qc", "required": True, "status": "PASS", "summary": "Technical media QC verified.", "evidence_refs": ["logs/ci.txt"]},
+                {"check_id": "contracts", "required": False, "status": "PASS", "summary": "Additional contract checks passed.", "evidence_refs": ["ci/contracts.txt"]}
             ],
             "defect_dispositions": [{"defect_id": "defect-1", "severity": "HIGH", "disposition": "ACCEPTED_RISK", "approval_ref": "approval-1"}],
             "decision": "APPROVE", "decision_rationale": "All mandatory gates passed and the documented exception is approved.",
@@ -202,8 +206,12 @@ class M07BundleValidatorTests(unittest.TestCase):
         ))
 
     def test_approval_allows_non_required_gate_review(self):
-        self.release["gate_checks"][0]["required"] = False
-        self.release["gate_checks"][0]["status"] = "REVIEW_REQUIRED"
+        optional_gate = next(
+            item for item in self.release["gate_checks"]
+            if item["check_id"] == "contracts"
+        )
+        optional_gate["required"] = False
+        optional_gate["status"] = "REVIEW_REQUIRED"
         self.assertEqual(self.run_bundle(), [])
 
     def test_test_report_rejects_executed_fail_without_timestamp_or_evidence(self):
