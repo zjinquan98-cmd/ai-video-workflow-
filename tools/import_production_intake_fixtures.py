@@ -485,14 +485,12 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
 
     verified, declared = [], set()
     with zipfile.ZipFile(io.BytesIO(archive_raw)) as zf:
-        bad = zf.testzip()
-        if bad:
-            raise ValueError(f"ZIP CRC failure: {bad}")
         infos = zf.infolist()
         names = [item.filename for item in infos]
         if len(names) != len(set(names)):
             raise ValueError("ZIP contains duplicate member names")
         info_by_name = {item.filename: item for item in infos}
+        preflight = []
         for record in records:
             rel = _safe_relative_path(record.get("archive_path"))
             name = rel.as_posix()
@@ -516,9 +514,36 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
                 raise ValueError(f"ZIP symlink entries are not permitted: {name}")
             if member_type not in (0, stat.S_IFREG):
                 raise ValueError(f"ZIP non-regular file entries are not permitted: {name}")
-            raw = zf.read(info)
-            if len(raw) != byte_count:
+            if info.file_size != byte_count:
+                raise ValueError(
+                    f"ZIP member declared size mismatch: {name} "
+                    f"({info.file_size} != {byte_count})"
+                )
+            if info.compress_size < 0 or info.compress_size > actual_bytes:
+                raise ValueError(f"ZIP member compressed size is invalid: {name}")
+            preflight.append((rel, name, byte_count, digest, record, info))
+        if set(names) != declared:
+            raise ValueError(f"ZIP inventory mismatch; missing={sorted(declared-set(names))}, extra={sorted(set(names)-declared)}")
+
+        # All paths, types, member counts and declared uncompressed sizes are
+        # checked before the first decompression. Stream each member with a
+        # one-byte overflow sentinel; reaching EOF also verifies its ZIP CRC.
+        for rel, name, byte_count, digest, record, info in preflight:
+            chunks = []
+            total = 0
+            with zf.open(info, "r") as member:
+                while True:
+                    read_size = min(1024 * 1024, byte_count - total + 1)
+                    chunk = member.read(max(1, read_size))
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > byte_count:
+                        raise ValueError(f"ZIP member exceeds manifest byte limit: {name}")
+                    chunks.append(chunk)
+            if total != byte_count:
                 raise ValueError(f"Byte count mismatch: {name}")
+            raw = b"".join(chunks)
             if hashlib.sha256(raw).hexdigest() != digest:
                 raise ValueError(f"SHA-256 mismatch: {name}")
             payload = json.loads(raw)
@@ -528,8 +553,6 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
             if payload.get(identity_field) != record["asset_id"]:
                 raise ValueError(f"Asset identity mismatch between manifest and payload: {name}")
             verified.append((rel, raw))
-        if set(names) != declared:
-            raise ValueError(f"ZIP inventory mismatch; missing={sorted(declared-set(names))}, extra={sorted(set(names)-declared)}")
     return verified, manifest
 
 
