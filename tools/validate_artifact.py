@@ -17,7 +17,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from tools.evidence_snapshot import hash_file_at, open_directory_nofollow, read_file_at
+from tools.evidence_snapshot import hash_file_at, open_directory_nofollow, read_file_at, read_file_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = {
@@ -1512,7 +1512,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        data = json.loads(args.input.read_text(encoding="utf-8"))
+        data = json.loads(read_file_snapshot(args.input).decode("utf-8"))
         errors = validate(args.schema, data)
         if args.evidence_root is not None and args.schema == "codex_runtime_acceptance":
             errors.extend(verify_evidence_files(data, args.evidence_root))
