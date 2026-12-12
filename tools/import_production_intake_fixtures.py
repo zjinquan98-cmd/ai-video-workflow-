@@ -701,6 +701,37 @@ def _sync_directory(fd: int) -> None:
     os.fsync(fd)
 
 
+def _fsync_staged_tree(staging_root_fd: int) -> None:
+    """Fsync every staged regular file and directory, bottom-up, without following links."""
+    def raise_walk_error(error):
+        raise error
+
+    for _, dirnames, filenames, directory_fd in os.fwalk(
+        ".", topdown=False, follow_symlinks=False,
+        dir_fd=staging_root_fd, onerror=raise_walk_error,
+    ):
+        for dirname in dirnames:
+            info = os.stat(dirname, dir_fd=directory_fd, follow_symlinks=False)
+            if not stat.S_ISDIR(info.st_mode):
+                raise OSError(f"Unsafe staged directory entry during fsync: {dirname}")
+        for filename in filenames:
+            file_fd = os.open(
+                filename,
+                os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+                dir_fd=directory_fd,
+            )
+            try:
+                info = os.fstat(file_fd)
+                if not stat.S_ISREG(info.st_mode):
+                    raise OSError(f"Unsafe staged file entry during fsync: {filename}")
+                os.fsync(file_fd)
+            finally:
+                os.close(file_fd)
+        _sync_directory(directory_fd)
+    # fwalk's top entry is the pinned staging root; sync it explicitly as well.
+    _sync_directory(staging_root_fd)
+
+
 def _publication_journal_bytes(stage_fd: int, state: str) -> bytes:
     if state not in {"PREPARED", "COMMITTED"}:
         raise ValueError(f"Invalid publication journal state: {state}")
@@ -1114,6 +1145,9 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             staged_manifest.write_bytes(staged_manifest_bytes)
             staged_test = stage / "test_full_production_intake_inventory.py"
             staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
+            # Ensure staged payload bytes and nested directory entries reach the
+            # filesystem before PREPARED makes them eligible for publication.
+            _fsync_staged_tree(stage_fd)
             _write_publication_journal(stage_fd, "PREPARED")
             _sync_directory(repository_fd)
             try:
