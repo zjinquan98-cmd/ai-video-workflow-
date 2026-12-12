@@ -619,3 +619,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.639 seconds, zero errors.
 - Expanded archive inspection covered the remaining five non-handoff ZIP packages (official contract recheck, video acceptance, continuity review, dense-boundary review, and contact sheets). Their CRC checks passed; none contains a nested ZIP, importer script, or a matching `139d089b...` source reference. They remain distinct review/evidence packages, not substitutes for the 37-record CI handoff.
 - Run #2010 directly validates the provider evidence-binding code and corrected E2E fixture; Run #2013 validates this documentation follow-up. Production import and official CLI validation of actual imported 37 records remain NOT RUN.
+
+
+### Expanded archive-audit documentation CI — Run #2014 PASS
+
+- [Run #2014](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48950346898) passed for documentation head `bc36b5d084fc4df35e9f4116ae9bbeaa3a8b99f4`.
+- Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed; both provider-output acceptance evidence-binding regressions passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.012 seconds, zero errors.
+- Run #2010 remains the direct validation of the provider evidence-binding implementation and corrected end-to-end fixture; Run #2014 validates the documentation/archive-audit follow-up. Production import and official CLI validation against actual imported 37 records remain NOT RUN.
