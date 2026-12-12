@@ -11,7 +11,7 @@ The M07 governance validator is the final cross-artifact traceability gate. It v
 
 ## Run
 
-Use evidence references that resolve to either an evidence ID or a content reference in the supplied bundle. When possible, supply an evidence root so the validator can re-hash the actual files rather than relying only on metadata.
+Use evidence references that resolve to either an evidence ID or a content reference in the supplied bundle. Supply an evidence root whenever any accepted-risk defect or disposition is present: approval JSON must be read from its hash-verified file, not inferred from metadata. For other decisions, evidence-root verification is mandatory whenever a release gate cites evidence.
 
 ```bash
 python -m tools.m07_bundle_validator \
