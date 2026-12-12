@@ -530,3 +530,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Regression test commit `b425103d42a65294364bce4f94dcabcc5107daf1` adds `test_generated_ci_rejects_symlinked_integration_directory`, which builds a real repository with a symlinked `tests/integration` directory pointing outside and expects verifier execution to fail closed.
 - Source CI Run #1998: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948090839. Test CI Run #1999: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948094031. Both are pending at documentation time. Do not mark this guard accepted until the test-containing run completes successfully.
 - The test suite now contains 21 importer integration tests (previously 20). No production import or official CLI validation against the actual 37 records has occurred; missing sixth ZIP and importer/README provenance mismatch remain unresolved.
+
+
+### Generated verifier symlinked integration-directory hardening — Run #1999 PASS
+
+- Source commit `e4bcd648996aef2ad3ca300637096c2e2b61d8df` adds `_assert_no_symlink_path(Path(__file__), ROOT)`, validating the generated verifier's own path beneath the lexical repository root.
+- Regression commit `b425103d42a65294364bce4f94dcabcc5107daf1` adds `test_generated_ci_rejects_symlinked_integration_directory`. The test creates a real repository whose `tests/integration` directory is a symlink to an external directory and asserts the generated verifier rejects the path. The passing log explicitly records this test as `ok`.
+- [Run #1999](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948094031) passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.996 seconds, zero errors.
+- This closes the discovered symlinked integration-directory gap in the generated verifier under CI. The test suite now contains 21 importer integration tests. It does not constitute production import; the sixth outer handoff ZIP and README/importer provenance discrepancy remain unresolved, and official CLI validation of the actual imported 37 records remains NOT RUN.
