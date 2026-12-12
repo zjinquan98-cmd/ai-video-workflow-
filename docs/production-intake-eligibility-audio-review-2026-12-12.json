@@ -1068,5 +1068,40 @@
         "interpretation": "Across all modes, 20–25 s is markedly less active than much of the clip; 24–25 s has zero positive frames in all four modes. The exact activity ratio changes materially with aggressiveness, so the robust conclusion is relative sparsity, not a precise speech-coverage percentage."
       }
     }
+  },
+  "library_source_recheck": {
+    "date": "2026-12-12",
+    "source_files_found": 13,
+    "expected_source_assets_found": 10,
+    "source_hash_matches_frame_evidence": 10,
+    "source_hash_matches_qc_reports": 9,
+    "source_hash_matches_kling_preflight_records": 8,
+    "in_007": {
+      "file": "lamp_still_on_blockout_v0_7.mp4",
+      "bytes": 108523,
+      "sha256": "dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb",
+      "result": "MATCH",
+      "note": "Found in Library; it was absent only from the previously inspected local source_videos directory. Technical screening remains BLOCKED because dimensions are 1000x600 and frame rate is 12 fps."
+    },
+    "duplicate_files": [
+      {
+        "files": [
+          "12449.mp4",
+          "12449(1).mp4"
+        ],
+        "byte_identical": true,
+        "sha256": "20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65"
+      },
+      {
+        "files": [
+          "12450.mp4",
+          "12450(1).mp4",
+          "12450(2).mp4"
+        ],
+        "byte_identical": true,
+        "sha256": "6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a"
+      }
+    ],
+    "scope_limit": "Library source-video bytes were rehashed and compared to the 37-record frame-evidence, QC, and available preflight records. This does not assign source project/task IDs, prove provider account ownership, or constitute human visual/audio acceptance."
   }
 }
