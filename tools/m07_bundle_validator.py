@@ -198,6 +198,35 @@ def validate_m07_bundle(
                     f"one of {', '.join(sorted(allowed_types))}"
                 )
 
+    candidate_video_ids = {
+        asset["asset_id"]
+        for asset in release_decision["candidate_asset_refs"]
+        if asset["asset_type"] == "edited_video"
+    }
+    media_bound_gate_ids = {
+        "source_media_identity",
+        "structured_continuity",
+        "visual_review",
+        "audio_video_sync",
+        "technical_media_qc",
+    }
+    for check in release_decision["gate_checks"]:
+        if not check["required"] or check["check_id"] not in media_bound_gate_ids:
+            continue
+        referenced_items = [
+            evidence_by_ref[ref]
+            for ref in check["evidence_refs"]
+            if ref in evidence_by_ref
+        ]
+        if not any(
+            item.get("source_asset_id") in candidate_video_ids
+            for item in referenced_items
+        ):
+            errors.append(
+                f"required release gate {check['check_id']} needs evidence bound to "
+                "a candidate edited_video asset via source_asset_id"
+            )
+
     candidate_evidence = {
         (item.get("source_asset_id"), item.get("sha256"), item.get("evidence_type"))
         for item in evidence_bundle["items"]
