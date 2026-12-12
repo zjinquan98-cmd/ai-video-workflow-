@@ -173,6 +173,48 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             )
             self.assertNotEqual(errors, [], "a replaced evidence snapshot must never be accepted")
 
+    def test_cli_rejects_input_replacement_during_snapshot_read(self):
+        import contextlib
+        import io
+        import os
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+        from tools.validate_artifact import main
+
+        if not sys.platform.startswith("linux"):
+            self.skipTest("Linux rename ctime semantics are required for this race regression")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "report.json"
+            replacement = root / "replacement.json"
+            source.write_bytes(b"{}")
+            replacement.write_bytes(b'{"tampered": true}')
+            original_read = evidence_snapshot.os.read
+            replaced = False
+
+            def read_then_replace(fd, size):
+                nonlocal replaced
+                result = original_read(fd, size)
+                if result and not replaced:
+                    os.replace(replacement, source)
+                    replaced = True
+                return result
+
+            stderr = io.StringIO()
+            argv = ["validate_artifact.py", "--schema", "narrative_outline", "--input", str(source)]
+            with mock.patch("sys.argv", argv), \
+                 mock.patch("tools.evidence_snapshot.os.read", side_effect=read_then_replace), \
+                 contextlib.redirect_stderr(stderr):
+                exit_code = main()
+
+            self.assertTrue(replaced, "the input path must be replaced during the snapshot read")
+            self.assertEqual(exit_code, 2)
+            self.assertIn("changed while being read", stderr.getvalue())
+
     def test_evidence_files_are_hash_verified(self):
         import hashlib
         import tempfile
