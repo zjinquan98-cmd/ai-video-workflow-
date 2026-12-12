@@ -166,7 +166,7 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
             def read_then_replace(parent_fd, name, *, max_bytes, expected_identity=None):
                 nonlocal replaced
                 raw = real_read(parent_fd, name, max_bytes=max_bytes, expected_identity=expected_identity)
-                if name == importer.MANIFEST_REL.name and not replaced:
+                if name == target.name and not replaced:
                     replaced = True
                     held = nested_dir.with_name(nested_dir.name + ".held")
                     os.rename(nested_dir, held)
