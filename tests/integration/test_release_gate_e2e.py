@@ -256,11 +256,11 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         )
         review_input_ref = add_evidence(
             "visual-review-input", "inspection_note", self.review_input_path,
-            "review/visual-review-input.json", "application/json",
+            "review/visual-review-input.json", "application/json", "video-release-v1",
         )
         review_report_ref = add_evidence(
             "visual-review-report", "inspection_note", self.visual_report_path,
-            "review/visual-review-report.json", "application/json",
+            "review/visual-review-report.json", "application/json", "video-release-v1",
         )
         sync_ref = add_evidence(
             "media-sync-report", "measurement_report", self.sync_path,
