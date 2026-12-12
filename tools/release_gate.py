@@ -55,7 +55,7 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
             dir_fd=staging_fd,
         )
         temporary_created = True
-        payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+        payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         remaining = memoryview(payload)
         while remaining:
             written = os.write(temporary_fd, remaining)
