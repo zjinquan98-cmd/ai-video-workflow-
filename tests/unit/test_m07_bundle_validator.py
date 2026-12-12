@@ -260,6 +260,36 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in errors
         ), errors)
 
+    def test_media_measurement_payload_must_match_candidate_video_identity(self):
+        cases = (
+            ("audio_video_sync", "sync-report", "video_asset_id", "unrelated-video"),
+            ("audio_video_sync", "sync-report", "video_sha256", "f" * 64),
+            ("technical_media_qc", "qc-report", "video_asset_id", "unrelated-video"),
+            ("technical_media_qc", "qc-report", "video_sha256", "f" * 64),
+        )
+        for check_id, evidence_id, field, wrong_value in cases:
+            with self.subTest(check_id=check_id, field=field):
+                self.setUp()
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    self.populate_evidence_root(root)
+                    item = next(
+                        evidence for evidence in self.evidence_bundle["items"]
+                        if evidence["evidence_id"] == evidence_id
+                    )
+                    path = root / item["content_ref"]
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                    payload[field] = wrong_value
+                    path.write_text(json.dumps(payload), encoding="utf-8")
+                    item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                    errors = self.run_bundle(root)
+                    expected = (
+                        "video_asset_id does not match its candidate edited_video"
+                        if field == "video_asset_id"
+                        else "video_sha256 does not match the candidate edited_video"
+                    )
+                    self.assertTrue(any(expected in error for error in errors), errors)
+
     def test_release_decision_rejects_unprovided_test_report_reference(self):
         self.release["test_report_refs"].append("tests-unprovided")
         self.assertTrue(any(
