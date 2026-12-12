@@ -645,3 +645,14 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Source provenance remains blocked: all 29 frame-evidence/plan/QC payloads use `UNASSIGNED_LIBRARY_INTAKE`; no payload in the 37-record package contains `source_task_id`, `task_id`, or `provider_task_id`. The visual-review workbook also has no assigned project ID or completed human-review statuses.
 - The repository-pinned importer remains authoritative; no embedded importer replaced it. Production import, all 37 official CLI invocations, real-record CI, human visual acceptance, PR merge, and main modification remain NOT RUN.
 - Detailed hashes and findings: `docs/production-intake-outer-handoff-audit-2026-12-12.json` and the updated 37-record runbook.
+
+
+### Library source-video byte recheck — 2026-12-12
+
+- Expanded Library inventory surfaced 13 MP4 files, including all ten expected source-video filenames. Materialized and independently SHA-256 hashed all 13.
+- All ten expected source-video hashes match their frame-evidence manifests; all nine QC source hashes match; all eight available Kling preflight hashes match.
+- Corrected the earlier IN-007 availability statement: `lamp_still_on_blockout_v0_7.mp4` exists in Library and matches its frame-evidence and QC hashes. It was absent only from the previously inspected local `source_videos` directory. It remains technically blocked at 1000x600 and 12 fps.
+- Duplicate byte-identical Library copies were identified: `12449.mp4` / `12449(1).mp4`, and `12450.mp4` / `12450(1).mp4` / `12450(2).mp4`. These are duplicate copies, not additional distinct source assets.
+- IN-008 remains 60 seconds, over the current 30-second preflight limit. IN-005 remains an audio listening/loudness review candidate.
+- Hash equality establishes byte identity with the supplied evidence records, not provider task attribution. All 29 frame-evidence/plan/QC payloads still carry `UNASSIGNED_LIBRARY_INTAKE`, and none of the 37 records contains a task ID field. Human review worksheet statuses remain blank.
+- Detailed source hashes and metadata are recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`; the audio/eligibility audit now includes a `library_source_recheck` supplement.
