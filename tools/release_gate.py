@@ -5,18 +5,74 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
-from tools.evidence_snapshot import hash_file_snapshot, read_file_snapshot, sha256_bytes
+from tools.evidence_snapshot import hash_file_snapshot, open_directory_nofollow, read_file_snapshot, sha256_bytes
 from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
 
 
 class ReleaseGateError(RuntimeError):
     pass
+
+
+
+def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -> None:
+    """Atomically publish a JSON report relative to a pinned, no-follow parent dirfd."""
+    output = Path(path)
+    if not output.name or output.name in {".", ".."}:
+        raise ValueError(f"output path must identify a file: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    parent_fd = open_directory_nofollow(output.parent)
+    temporary_name = f".{output.name}.{secrets.token_hex(12)}.tmp"
+    temporary_fd: int | None = None
+    try:
+        temporary_fd = os.open(
+            temporary_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o666,
+            dir_fd=parent_fd,
+        )
+        payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+        remaining = memoryview(payload)
+        while remaining:
+            written = os.write(temporary_fd, remaining)
+            if written <= 0:
+                raise OSError("short write while creating release report")
+            remaining = remaining[written:]
+        os.fsync(temporary_fd)
+        os.close(temporary_fd)
+        temporary_fd = None
+
+        if overwrite:
+            os.replace(
+                temporary_name, output.name,
+                src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+            )
+        else:
+            # link() is an atomic no-replace publication on the same filesystem.
+            os.link(
+                temporary_name, output.name,
+                src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                follow_symlinks=False,
+            )
+            os.unlink(temporary_name, dir_fd=parent_fd)
+        temporary_name = ""
+        os.fsync(parent_fd)
+    finally:
+        if temporary_fd is not None:
+            os.close(temporary_fd)
+        if temporary_name:
+            try:
+                os.unlink(temporary_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
 
 
 def _cache_key(path: Path) -> str:
@@ -499,10 +555,7 @@ def main() -> int:
         errors = validate_artifact("release_gate_report", report)
         if errors:
             raise ValueError("release report validation failed: " + "; ".join(errors))
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        temporary = args.output.with_name(args.output.name + ".tmp")
-        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(args.output)
+        _write_json_output(args.output, report, overwrite=args.overwrite)
     except (OSError, json.JSONDecodeError, ValueError, ReleaseGateError, KeyError, TypeError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False, indent=2))
         return 2
