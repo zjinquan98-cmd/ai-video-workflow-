@@ -10,7 +10,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, EXPECTED_IMPORTED_MANIFEST_SHA256, _render_ci_test_source, publish_staged_outputs, verify_package
+from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, EXPECTED_IMPORTED_MANIFEST_SHA256, _render_ci_test_source, import_package, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -179,6 +179,40 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             link.symlink_to(outside, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "Symlinked path component"):
                 guard(link / "fixture.json", root)
+
+    def test_importer_rejects_symlinked_repo_archive_and_manifest_before_resolution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real_repo = root / "real-repo"
+            real_repo.mkdir()
+            repo_link = root / "repo-link"
+            repo_link.symlink_to(real_repo, target_is_directory=True)
+            archive = root / "records.zip"
+            archive.write_bytes(b"not-a-zip")
+            manifest = root / "manifest.json"
+            manifest.write_text("{}", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*repository"):
+                import_package(repo_link, archive, manifest)
+
+            archive_link = root / "archive-link.zip"
+            archive_link.symlink_to(archive)
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*archive"):
+                import_package(real_repo, archive_link, manifest)
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*archive"):
+                verify_package(archive_link, manifest)
+
+            manifest_link = root / "manifest-link.json"
+            manifest_link.symlink_to(manifest)
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*manifest"):
+                import_package(real_repo, archive, manifest_link)
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*manifest"):
+                verify_package(archive, manifest_link)
+
+            linked_parent = root / "linked-parent"
+            linked_parent.symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*archive"):
+                verify_package(linked_parent / archive.name, manifest)
 
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
