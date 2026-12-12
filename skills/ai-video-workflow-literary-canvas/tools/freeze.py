@@ -3,6 +3,7 @@ from pathlib import Path
 
 ORIGINAL_COMMIT="21953b70a26c57596e32c225f4042f9758269b19"
 ALLOWED=("skills/ai-video-workflow-literary-canvas/",".agents/skills/ai-video-workflow-literary-canvas/","runs/literary-canvas/")
+ALLOWED_EXACT=(".github/workflows/literary-canvas-ci.yml",)
 def run(repo,*args,binary=False):
  p=subprocess.run(["git",*args],cwd=repo,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
  if p.returncode: raise RuntimeError(p.stderr.decode("utf-8","replace"))
@@ -25,7 +26,7 @@ def verify(repo,manifest):
  tracked=set(filter(None,run(repo,"ls-files","-z").split("\0")))
  untracked=set(filter(None,run(repo,"ls-files","--others","--exclude-standard","-z").split("\0")))
  for name in (tracked|untracked)-set(expected):
-  if not any(name.startswith(x) for x in ALLOWED): unexpected+=1
+  if not (name in ALLOWED_EXACT or any(name.startswith(x) for x in ALLOWED)): unexpected+=1
  status=run(repo,"status","--porcelain","--untracked-files=all").splitlines()
  dirty=[x for x in status if x[3:] and not any(x[3:].startswith(a) for a in ALLOWED)]
  return {"original_commit":ORIGINAL_COMMIT,"checked":checked,"modified":modified,"deleted":deleted,"unexpected_added":unexpected,"original_paths_git_clean":not dirty,"original_dirty_status":dirty,"git_status":status,"passed":checked==len(expected) and modified==deleted==unexpected==0 and not dirty}
