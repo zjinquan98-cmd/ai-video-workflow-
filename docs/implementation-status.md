@@ -504,3 +504,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - [Run #1994](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48947234244) passed for tested head `b1a652c0e293c6ab28088a11cdbb87f3f9b82aed`: 62 workflow/handoff, 603 unit/artifact, and 79 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.470 seconds, zero errors.
 - This verifies the repository-root symlink guard and full CI only. The missing sixth outer handoff ZIP and importer/README provenance mismatch remain unresolved; no production import or official CLI run against the actual 37 production fixtures has occurred.
+
+
+### Root-symlink hardening documentation CI — Run #1995 PASS
+
+- [Run #1995](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48947585777) passed for documentation head `41d93cc627e29c0e1544985122aff65ddbab1725`.
+- Full CI passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 79 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.980 seconds, zero errors.
+- The preceding Run #1994 remains the direct validation of the new symlinked-repository-root regression. Run #1995 validates this documentation follow-up; no new production-import claim is made.
+- Sixth outer handoff ZIP and importer/README provenance discrepancy remain unresolved. No production import or official CLI validation against the actual 37 production fixtures has occurred.
