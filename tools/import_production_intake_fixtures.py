@@ -30,6 +30,11 @@ EXPECTED_COUNTS = {
 }
 EXPECTED_MANIFEST_SHA256 = "0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111"
 EXPECTED_IMPORTED_MANIFEST_SHA256 = "__EXPECTED_IMPORTED_MANIFEST_SHA256__"
+
+
+class PublicationRollbackError(RuntimeError):
+    """Publication failed and one or more outputs could not be rolled back."""
+
 FIXTURE_REL = Path("tests/fixtures/production-intake/full-inventory")
 MANIFEST_REL = Path("tests/fixtures/production-intake/full-inventory-manifest.json")
 TEST_REL = Path("tests/integration/test_full_production_intake_inventory.py")
@@ -747,7 +752,7 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                 except BaseException as rollback_error:
                     rollback_errors.append(f"{dst_name}: {rollback_error}")
             if rollback_errors:
-                raise RuntimeError(
+                raise PublicationRollbackError(
                     "Publication failed and descriptor-relative rollback was incomplete: "
                     + "; ".join(rollback_errors)
                 ) from publish_error
@@ -819,7 +824,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         outputs = import_package(args.repo, args.archive, args.manifest)
-    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError, PublicationRollbackError) as exc:
         print(f"ERROR: {exc}")
         return 2
     for output in outputs:
