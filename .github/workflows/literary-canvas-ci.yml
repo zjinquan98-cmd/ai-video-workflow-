@@ -28,7 +28,7 @@ jobs:
       - name: Run Literary Canvas isolated tests
         run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
       - name: Generate and verify original SHA-256 freeze manifest
-        run: python -m skills.ai_video_workflow_literary_canvas.tools.freeze --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+        run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --verify
       - name: Run original unit regression suite
         run: python -m unittest discover -s tests/unit -v
       - name: Run original media integration suite
