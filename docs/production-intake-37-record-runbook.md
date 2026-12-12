@@ -84,3 +84,14 @@ The exact inner package was imported into an isolated dummy checkout using the h
 A separate source-identity inspection found that all 29 frame-evidence, frame-plan, and QC payloads use `project_id: UNASSIGNED_LIBRARY_INTAKE`; none of the 37 payloads contains `source_task_id`, `task_id`, or `provider_task_id`. The visual-review workbook also says the project ID must be assigned only after source-project mapping is confirmed, and its reviewer/status fields are blank. Therefore byte integrity and cross-record consistency are established for the package, but production source provenance and human visual acceptance remain blocked. Do not rewrite the project ID or invent task IDs to make the records appear attributable.
 
 The five-outer-copy observation, embedded digests, importer comparison, and provenance findings are recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`. The absent sixth wrapper is a packaging inventory discrepancy; it does not change the matching inner archive/manifest digests of the five available copies.
+
+
+## Source-video and visual-review recheck — 2026-12-12
+
+The Library now contains all ten expected source-video filenames. Their SHA-256 values were independently recomputed and match all ten frame-evidence manifests and all nine QC reports; the eight available Kling preflight source hashes also match. IN-007's source file was found in Library and reverified, correcting the earlier local-directory-only availability note. IN-007 remains blocked by its 1000x600 dimensions and 12 fps; IN-008 remains over the 30-second preflight duration limit. Byte-identical duplicate Library copies exist for 12449 and 12450; do not count them as additional source assets.
+
+The 37 JSON payloads still do not identify a source project/task: 29 frame-evidence, plan, and QC payloads retain `UNASSIGNED_LIBRARY_INTAKE`, and none of the 37 contains `source_task_id`, `task_id`, or `provider_task_id`. A media-container comment tag is not accepted as provider task provenance without an authoritative provider record.
+
+The 209-frame visual-review workbook contains 1,672 required status cells; all are blank. Reviewer and review-time fields are also blank. Existing contact sheets were inspected as a preliminary AI spot check, but this does not substitute for human review and does not authorize PASS/FAIL acceptance. The AI spot-check findings and hashes are recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
+
+Accordingly, the source-video bytes are now reverified, but source project/task attribution, human visual review, official 37-record repository CLI execution, and real-record CI remain outstanding. Keep production acceptance blocked until each independent gate is satisfied.
