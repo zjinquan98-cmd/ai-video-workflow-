@@ -975,6 +975,9 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
             for label, src_fd, src_name, dst_fd, dst_name in published:
                 _rename_noreplace(src_fd, src_name, dst_fd, dst_name)
                 completed.append((src_fd, src_name, dst_fd, dst_name))
+                if staging_root_fd is not None:
+                    _sync_directory(src_fd)
+                    _sync_directory(dst_fd)
                 if failpoint is not None:
                     failpoint(label)
             if repository_root_fd is not None:
@@ -989,11 +992,18 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                         )
                 finally:
                     os.close(current_root_fd)
+            if staging_root_fd is not None:
+                _write_publication_journal(staging_root_fd, "COMMITTED")
+        except PublicationCommitUncertainError:
+            raise
         except BaseException as publish_error:
             rollback_errors = []
             for src_fd, src_name, dst_fd, dst_name in reversed(completed):
                 try:
                     _rename_noreplace(dst_fd, dst_name, src_fd, src_name)
+                    if staging_root_fd is not None:
+                        _sync_directory(dst_fd)
+                        _sync_directory(src_fd)
                 except BaseException as rollback_error:
                     rollback_errors.append(f"{dst_name}: {rollback_error}")
             if rollback_errors:
@@ -1016,6 +1026,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
     manifest_path = _reject_symlink_components(manifest_path, label="manifest")
     repository_fd = _open_directory_root_nofollow(repo)
     try:
+        recover_incomplete_publications(repository_fd)
         verified, manifest = verify_package(archive, manifest_path)
         target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
 
@@ -1074,6 +1085,8 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             staged_manifest.write_bytes(staged_manifest_bytes)
             staged_test = stage / "test_full_production_intake_inventory.py"
             staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
+            _write_publication_journal(stage_fd, "PREPARED")
+            _sync_directory(repository_fd)
             try:
                 publish_staged_outputs(
                     staged_fixture, staged_manifest, staged_test,
@@ -1087,6 +1100,9 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                     f"{exc}; recovery staging retained as {stage_name} "
                     "inside the pinned repository directory"
                 ) from exc
+            except PublicationCommitUncertainError:
+                preserve_staging = True
+                raise
         except BaseException as primary_error:
             finalize_staging(primary_error)
             raise
