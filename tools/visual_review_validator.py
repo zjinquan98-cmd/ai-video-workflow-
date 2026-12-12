@@ -62,7 +62,7 @@ def validate_visual_review(
         raise ValueError("frame manifest is invalid: " + "; ".join(manifest_errors))
     _validate_schema(REVIEW_SCHEMA, review, "visual review input")
 
-    for key in ("project_id", "video_asset_id"):
+    for key in ("project_id", "video_asset_id", "video_sha256"):
         if review[key] != manifest[key]:
             raise ValueError(f"{key} mismatch between frame manifest and review input")
 
@@ -129,6 +129,7 @@ def validate_visual_review(
         "report_version": "1.0.0",
         "project_id": manifest["project_id"],
         "video_asset_id": manifest["video_asset_id"],
+        "video_sha256": manifest["video_sha256"],
         "reviewer_ref": review["reviewer_ref"],
         "reviewed_at_utc": review["reviewed_at_utc"],
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
