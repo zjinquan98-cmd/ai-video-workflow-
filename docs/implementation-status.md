@@ -521,3 +521,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Full CI passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 79 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.741 seconds, zero errors.
 - The generated intake verifier's symlinked repository-root regression remains directly verified by Run #1994. This run validates the documentation follow-up only. Production ZIP import and official CLI validation against the actual 37 records remain NOT RUN; the sixth outer ZIP and importer/README provenance mismatch remain unresolved.
+
+
+### Generated intake CI symlinked integration-directory hardening — pending CI
+
+- Audit found a separate path gap after the repository-root symlink regression: the generated verifier checked the repository root but did not check the generated module's own path beneath that root. A real repository with `tests/integration` replaced by a symlink to an external directory could therefore evade the root-only guard.
+- Source commit `e4bcd648996aef2ad3ca300637096c2e2b61d8df` adds `_assert_no_symlink_path(Path(__file__), ROOT)` before fixture/manifest reads, checking the generated verifier module's complete path beneath the repository root.
+- Regression test commit `b425103d42a65294364bce4f94dcabcc5107daf1` adds `test_generated_ci_rejects_symlinked_integration_directory`, which builds a real repository with a symlinked `tests/integration` directory pointing outside and expects verifier execution to fail closed.
+- Source CI Run #1998: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948090839. Test CI Run #1999: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948094031. Both are pending at documentation time. Do not mark this guard accepted until the test-containing run completes successfully.
+- The test suite now contains 21 importer integration tests (previously 20). No production import or official CLI validation against the actual 37 records has occurred; missing sixth ZIP and importer/README provenance mismatch remain unresolved.
