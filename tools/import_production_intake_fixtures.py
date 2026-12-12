@@ -508,6 +508,8 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
             info = info_by_name.get(name)
             if info is None:
                 raise ValueError(f"ZIP member missing: {name}")
+            if info.flag_bits & 0x1:
+                raise ValueError(f"Encrypted ZIP members are not permitted: {name}")
             member_mode = info.external_attr >> 16
             member_type = stat.S_IFMT(member_mode)
             if stat.S_ISLNK(member_mode):
