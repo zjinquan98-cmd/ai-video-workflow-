@@ -220,6 +220,35 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Parent traversal is not permitted"):
                 verify_package(root / "linked-parent" / ".." / archive.name, manifest)
 
+    def test_verifier_bounds_manifest_and_archive_reads_to_trusted_sizes(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive, manifest_path, manifest = self._synthetic_package(Path(temporary))
+            real_reader = importer._read_fd_once
+            limits = []
+
+            def record_limit(fd, *, label, max_bytes=None):
+                limits.append((label, max_bytes))
+                return real_reader(fd, label=label, max_bytes=max_bytes)
+
+            with mock.patch(
+                "tools.import_production_intake_fixtures._read_fd_once",
+                side_effect=record_limit,
+            ):
+                self._verify_synthetic(archive, manifest_path)
+
+            self.assertEqual(
+                limits,
+                [
+                    ("manifest", 1024 * 1024),
+                    ("archive", manifest["archive"]["bytes"]),
+                ],
+            )
+
     def test_importer_fd_reader_enforces_limit_plus_one(self):
         import os
         import tempfile
