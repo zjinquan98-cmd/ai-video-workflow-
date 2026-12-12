@@ -116,12 +116,12 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                 if cursor.is_symlink():
                     raise ValueError(f"Symlinked fixture path is not permitted: {cursor}")
                 cursor = cursor.parent
-            if not path.is_file():
-                raise ValueError(f"Fixture is not a regular file: {rel}")
-            raw = read_file_snapshot(path, max_bytes=expected_bytes)
             expected_bytes = record.get("bytes")
             if isinstance(expected_bytes, bool) or not isinstance(expected_bytes, int) or expected_bytes < 1:
                 raise ValueError(f"Invalid byte count in manifest for {rel}")
+            if not path.is_file():
+                raise ValueError(f"Fixture is not a regular file: {rel}")
+            raw = read_file_snapshot(path, max_bytes=expected_bytes)
             if len(raw) != expected_bytes:
                 raise ValueError(f"Fixture byte count mismatch before JSON parse: {rel}")
             expected_digest = record.get("sha256")
