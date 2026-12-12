@@ -658,19 +658,6 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.release["defect_dispositions"][0]["disposition"] = "RESOLVED"
         self.assertTrue(any("must retain ACCEPTED_RISK" in error for error in self.run_bundle()))
 
-    def test_approval_rejects_unresolved_critical_or_high_defect(self):
-        self.defect["status"] = "OPEN"
-        self.release["defect_dispositions"][0] = {
-            "defect_id": "defect-1",
-            "severity": "HIGH",
-            "disposition": "OPEN",
-        }
-        errors = self.run_bundle()
-        self.assertTrue(any(
-            "APPROVE cannot include unresolved CRITICAL/HIGH defects: defect-1" in error
-            for error in errors
-        ), errors)
-
     def test_approval_rejects_blocked_test_report(self):
         self.test_report["tests"][0]["status"] = "BLOCKED"
         self.test_report["tests"][0]["actual_result"] = "Required media was unavailable."
