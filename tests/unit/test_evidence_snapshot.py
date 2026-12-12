@@ -1,6 +1,7 @@
 """Descriptor-safe evidence snapshot tests."""
 import hashlib
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -67,7 +68,10 @@ class EvidenceSnapshotTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 read_file_snapshot(link)
 
-    def test_open_descriptor_remains_bound_if_path_is_replaced(self):
+    def test_rejects_path_replacement_during_hash_when_ctime_changes(self):
+        if not sys.platform.startswith("linux"):
+            self.skipTest("Linux rename ctime semantics are the target of this regression")
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             path = root / "evidence.bin"
@@ -75,17 +79,44 @@ class EvidenceSnapshotTests(unittest.TestCase):
             path.write_bytes(b"original-bytes")
             replacement.write_bytes(b"replacement-bytes")
 
+            original_stat = path.stat()
             from tools import evidence_snapshot
-            original_open = evidence_snapshot._open_regular_nofollow
+            original_read = evidence_snapshot.os.read
+            replaced = False
+            opened_identity = None
+            renamed_stat = None
 
-            def open_then_replace(candidate):
-                fd = original_open(candidate)
-                os.replace(replacement, path)
-                return fd
+            def read_then_replace(fd, size):
+                nonlocal replaced, opened_identity, renamed_stat
+                result = original_read(fd, size)
+                if result and not replaced:
+                    opened = os.fstat(fd)
+                    opened_identity = (opened.st_dev, opened.st_ino)
+                    os.replace(replacement, path)
+                    renamed_stat = os.fstat(fd)
+                    replaced = True
+                return result
 
-            with mock.patch("tools.evidence_snapshot._open_regular_nofollow", side_effect=open_then_replace):
-                self.assertEqual(read_file_snapshot(path), b"original-bytes")
+            with mock.patch("tools.evidence_snapshot.os.read", side_effect=read_then_replace):
+                with self.assertRaisesRegex(OSError, "changed while being hashed"):
+                    hash_file_snapshot(path)
+
+            self.assertTrue(replaced, "the path replacement must occur during the hash read")
+            self.assertIsNotNone(opened_identity)
+            self.assertIsNotNone(renamed_stat)
+            self.assertEqual(opened_identity, (original_stat.st_dev, original_stat.st_ino))
+            self.assertEqual(
+                (renamed_stat.st_dev, renamed_stat.st_ino),
+                (original_stat.st_dev, original_stat.st_ino),
+                "the already-open descriptor must remain bound to the original inode",
+            )
+            self.assertNotEqual(
+                renamed_stat.st_ctime_ns,
+                original_stat.st_ctime_ns,
+                "Linux rename must update the original inode ctime for this regression",
+            )
             self.assertEqual(path.read_bytes(), b"replacement-bytes")
+            self.assertNotEqual(path.stat().st_ino, original_stat.st_ino)
 
     def test_rejects_file_mutated_during_read(self):
         with tempfile.TemporaryDirectory() as directory:
