@@ -1104,6 +1104,16 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
                 )
 
     elif schema_name == "release_decision":
+        candidate_assets = data.get("candidate_asset_refs", [])
+        candidate_asset_ids = [
+            item.get("asset_id") for item in candidate_assets if isinstance(item, dict)
+        ]
+        if len(candidate_asset_ids) != len(set(candidate_asset_ids)):
+            errors.append("candidate asset IDs must be unique")
+        test_report_refs = data.get("test_report_refs", [])
+        if len(test_report_refs) != len(set(test_report_refs)):
+            errors.append("test_report_refs must be unique")
+
         checks = data.get("gate_checks", [])
         check_ids = [item.get("check_id") for item in checks if isinstance(item, dict)]
         if len(check_ids) != len(set(check_ids)):
