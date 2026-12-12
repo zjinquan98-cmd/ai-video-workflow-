@@ -74,6 +74,54 @@ class EvidenceSnapshotTests(unittest.TestCase):
                 finally:
                     os.close(root_fd)
 
+    def test_relative_readers_close_new_directory_fd_if_previous_close_raises(self):
+        import errno
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+
+        for reader_name in ("read_file_at", "hash_file_at"):
+            with self.subTest(reader=reader_name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                nested = root / "nested"
+                nested.mkdir()
+                (nested / "payload.bin").write_bytes(b"payload")
+                root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                real_open = evidence_snapshot.os.open
+                real_close = evidence_snapshot.os.close
+                opened = []
+                failed_once = False
+
+                def tracking_open(*args, **kwargs):
+                    fd = real_open(*args, **kwargs)
+                    opened.append(fd)
+                    return fd
+
+                def close_then_raise(fd):
+                    nonlocal failed_once
+                    real_close(fd)
+                    if opened and fd != root_fd and not failed_once:
+                        failed_once = True
+                        raise OSError(errno.EIO, "injected close failure")
+
+                try:
+                    with mock.patch("tools.evidence_snapshot.os.open", side_effect=tracking_open), \
+                         mock.patch("tools.evidence_snapshot.os.close", side_effect=close_then_raise):
+                        with self.assertRaisesRegex(OSError, "injected close failure"):
+                            if reader_name == "read_file_at":
+                                evidence_snapshot.read_file_at(root_fd, "nested/payload.bin")
+                            else:
+                                evidence_snapshot.hash_file_at(root_fd, "nested/payload.bin")
+
+                    self.assertTrue(failed_once)
+                    for fd in opened:
+                        with self.subTest(reader=reader_name, fd=fd):
+                            with self.assertRaises(OSError):
+                                os.fstat(fd)
+                finally:
+                    os.close(root_fd)
+
     def test_all_evidence_readers_reject_fifo_without_blocking(self):
         import tempfile
         from pathlib import Path
