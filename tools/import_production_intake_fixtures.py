@@ -390,10 +390,9 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
     """Publish all outputs or remove every newly published path on exception."""
     destinations = (target_fixture, target_manifest, target_test)
     for destination in destinations:
+        _reject_symlink_components(destination, label="output")
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(f"Refusing to overwrite existing output: {destination}")
-        if destination.parent.is_symlink():
-            raise ValueError(f"Refusing symlinked output parent: {destination.parent}")
 
     published = []
     try:
