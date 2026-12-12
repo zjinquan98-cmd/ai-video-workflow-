@@ -36,8 +36,9 @@ def _open_or_create_output_parent(path: Path) -> int:
             except FileNotFoundError:
                 os.mkdir(component, 0o777, dir_fd=current_fd)
                 next_fd = os.open(component, flags, dir_fd=current_fd)
-            os.close(current_fd)
+            previous_fd = current_fd
             current_fd = next_fd
+            os.close(previous_fd)
         return current_fd
     except BaseException:
         os.close(current_fd)
