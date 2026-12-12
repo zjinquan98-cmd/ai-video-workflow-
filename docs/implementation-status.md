@@ -539,3 +539,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - [Run #1999](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948094031) passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.996 seconds, zero errors.
 - This closes the discovered symlinked integration-directory gap in the generated verifier under CI. The test suite now contains 21 importer integration tests. It does not constitute production import; the sixth outer handoff ZIP and README/importer provenance discrepancy remain unresolved, and official CLI validation of the actual imported 37 records remains NOT RUN.
+
+
+### Symlinked integration-directory guard documentation CI — Run #2001 PASS
+
+- [Run #2001](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948217768) passed for documentation head `b1ec5d936131063ba6c1f94f5581aec0c8197d46`.
+- Full CI: 62 workflow/handoff tests, 603 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.407 seconds, zero errors.
+- Run #1999 remains the direct validation of the symlinked `tests/integration` regression; Run #2001 validates this documentation follow-up. No production import or official CLI validation against actual imported 37 records has occurred. Sixth outer ZIP and importer/README provenance mismatch remain unresolved.
