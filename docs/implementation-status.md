@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest fully verified code/test CI run:** [Run #2093](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48965396563) — completed successfully on 2026-12-12.  
-**Commit tested by Run #2093:** `56e1f6c719a632ad1354755e2a8ff560f11b431b`  
-**Post-verification updates:** documentation-only updates after Run #2093; source and test files are unchanged from the tested commit.  
+**Latest fully verified code/test CI run:** [Run #2098](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48973131298) — completed successfully on 2026-12-12.  
+**Commit tested by Run #2098:** `adc8967180beba38751dca2b5dfebb9ef6c95eb4`  
+**Latest direct-binding predecessor:** [Run #2097](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48973019815) passed for commit `921b1dda7bc10d35150dac07d9c74563a198c967`.
 **Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1583; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
@@ -802,3 +802,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - This run verifies the importer implementation and regression suite only. It does not execute the 37 external production-record CLI invocations, import production records into the repository, establish source project/provider task provenance, or perform human visual review. Production acceptance remains BLOCKED.
 - The separate filesystem crash-consistency limitation remains: exception rollback tests do not establish recovery after process termination or power loss. Do not claim crash-atomic multi-path publication.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### Direct source-binding regression coverage — Runs #2097–#2098 PASS — 2026-12-12
+
+- [Run #2097](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48973019815) completed successfully for commit `921b1dda7bc10d35150dac07d9c74563a198c967`. The generated CI source includes QC-to-frame-manifest identity checks for `project_id`, `video_file_name`, and `video_sha256`, with tampering regressions.
+- [Run #2098](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48973131298) completed successfully for commit `adc8967180beba38751dca2b5dfebb9ef6c95eb4`. The integration harness dynamically loads the generated CI source and invokes both preflight-to-frame-manifest and QC-to-frame-manifest direct-binding tests; the identity-tampering regression passed.
+- Run #2098 completed all workflow steps: targeted workflow/handoff contract tests, unit/artifact validation, FFmpeg/FFprobe media synchronization integration, and continuity scale stress. The unit/artifact test stage reported 88 tests passed. Stress coverage used synthetic structured data (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, zero errors); it is not live-media or provider acceptance.
+- These CI runs validate code and tests only. They do not import the 37 external production records, establish missing source-project/provider-task provenance, execute live provider tasks, or supply human visual/audio review. Production intake and formal production acceptance remain BLOCKED.
+- Current GitHub branch metadata reports `creator-first-refactor` as unprotected (`protected: false`). Branch protection is NOT ENABLED; the current integration does not have permission to change it. Do not claim branch protection is active.
+- PR #1 remains Draft/Open/Unmerged; PR #2 remains Open/Unmerged and non-Draft. `main` remains untouched.
