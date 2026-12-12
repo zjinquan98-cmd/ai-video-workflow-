@@ -265,7 +265,11 @@ def _reject_symlink_components(path: Path, *, label: str) -> Path:
     Do not call Path.resolve() first: it follows links and erases the evidence
     this guard is intended to detect.
     """
-    candidate = Path(os.path.abspath(os.fspath(path)))
+    candidate = Path(os.fspath(path))
+    if any(part == ".." for part in candidate.parts):
+        raise ValueError(f"Parent traversal is not permitted in input path ({label}): {candidate}")
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
     cursor = Path(candidate.anchor)
     for part in candidate.parts[1:]:
         cursor = cursor / part
