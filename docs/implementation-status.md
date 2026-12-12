@@ -226,3 +226,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - The scale result is synthetic structured-data validation (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events), not media or live-module integration.
 - **Production acceptance boundary unchanged:** the external 37-record production archive remains unimported. Its 37 official `validate_artifact` CLI executions and real 10 frame-plan/evidence plus 8 preflight/QC cross-record comparisons remain **NOT RUN**. This run validates repository code and synthetic fixtures only.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
+
+### Run #1888 — full CI verification
+
+- Documentation commit `7c5c62aa8de2f1d54a3dd499b590710b43aab263` completed [Run #1888](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48921607020) with **SUCCESS**.
+- Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed. The integration log explicitly includes `test_verifier_rejects_non_regular_manifest_and_archive_inputs`, importer rollback/no-overwrite coverage, and synthetic exact-37-record verifier coverage.
+- Continuity scale stress test passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events. The log explicitly scopes this as synthetic structured-data testing, not media or live-module integration.
+- **Production acceptance boundary unchanged:** the external 37-record production archive remains unimported. The 37 official `validate_artifact` CLI invocations and real 10 frame-plan/evidence plus 8 preflight/QC cross-record comparisons remain **NOT RUN**. Synthetic importer tests do not satisfy these checks.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
