@@ -1438,7 +1438,13 @@ def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str
 
     try:
         for index, record in enumerate(data.get("evidence_records", [])):
+            if not isinstance(record, dict):
+                errors.append(f"evidence_records[{index}] must be an object")
+                continue
             uri = record.get("uri", "")
+            if not isinstance(uri, str) or not uri:
+                errors.append(f"evidence_records[{index}].uri must be a non-empty string")
+                continue
             relative = Path(uri)
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
                 errors.append(f"evidence_records[{index}].uri escapes evidence root")
