@@ -1108,6 +1108,11 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
 
     elif schema_name == "release_decision":
         candidate_assets = data.get("candidate_asset_refs", [])
+        if not any(
+            isinstance(item, dict) and item.get("asset_type") == "edited_video"
+            for item in candidate_assets
+        ):
+            errors.append("release decision requires at least one candidate edited_video asset")
         candidate_asset_ids = [
             item.get("asset_id") for item in candidate_assets if isinstance(item, dict)
         ]
