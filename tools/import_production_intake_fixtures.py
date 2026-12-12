@@ -401,13 +401,20 @@ def _open_regular_file_nofollow(path: Path, *, label: str, after_parent_open=Non
             os.close(directory_fd)
 
 
-def _read_fd_once(fd: int, *, label: str) -> bytes:
-    """Read from the already-open descriptor without reopening its pathname."""
+def _read_fd_once(fd: int, *, label: str, max_bytes: int | None = None) -> bytes:
+    """Read bounded bytes from an already-open descriptor without reopening its path."""
+    if max_bytes is not None and max_bytes < 0:
+        raise ValueError(f"{label} byte limit must be non-negative")
     chunks = []
+    total = 0
     while True:
-        chunk = os.read(fd, 1024 * 1024)
+        read_size = 1024 * 1024 if max_bytes is None else min(1024 * 1024, max_bytes - total + 1)
+        chunk = os.read(fd, max(1, read_size))
         if not chunk:
             break
+        total += len(chunk)
+        if max_bytes is not None and total > max_bytes:
+            raise ValueError(f"{label} exceeds {max_bytes} byte limit")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -420,33 +427,35 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     # Open both untrusted inputs before parsing either one, so an invalid
     # manifest cannot mask an unsafe archive path or file type.
     with _open_regular_file_nofollow(manifest_path, label="manifest") as manifest_fd:
-        manifest_raw = _read_fd_once(manifest_fd, label="manifest")
-    with _open_regular_file_nofollow(archive, label="archive") as archive_fd:
-        archive_stat = os.fstat(archive_fd)
-        archive_raw = _read_fd_once(archive_fd, label="archive")
-    actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
-    if actual_manifest_hash != expected_manifest_sha256:
-        raise ValueError(
-            f"Manifest SHA-256 mismatch: {actual_manifest_hash} != {expected_manifest_sha256}"
-        )
-    manifest = json.loads(manifest_raw)
-    if not isinstance(manifest, dict):
-        raise ValueError("Manifest root must be a JSON object")
-    archive_metadata = manifest.get("archive")
+        with _open_regular_file_nofollow(archive, label="archive") as archive_fd:
+            archive_stat = os.fstat(archive_fd)
+            manifest_raw = _read_fd_once(manifest_fd, label="manifest", max_bytes=1024 * 1024)
+            actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
+            if actual_manifest_hash != expected_manifest_sha256:
+                raise ValueError(
+                    f"Manifest SHA-256 mismatch: {actual_manifest_hash} != {expected_manifest_sha256}"
+                )
+            manifest = json.loads(manifest_raw)
+            if not isinstance(manifest, dict):
+                raise ValueError("Manifest root must be a JSON object")
+            archive_metadata = manifest.get("archive")
+            if not isinstance(archive_metadata, dict):
+                raise ValueError("Manifest must contain an archive object")
+            archive_bytes = archive_metadata.get("bytes")
+            if isinstance(archive_bytes, bool) or not isinstance(archive_bytes, int) or archive_bytes < 1:
+                raise ValueError("Manifest archive.bytes must be a positive integer")
+            actual_bytes = archive_stat.st_size
+            if actual_bytes != archive_bytes:
+                raise ValueError(f"Archive byte count mismatch: {actual_bytes} != {archive_bytes}")
+            archive_raw = _read_fd_once(archive_fd, label="archive", max_bytes=archive_bytes)
     records_metadata = manifest.get("records")
-    if not isinstance(archive_metadata, dict) or not isinstance(records_metadata, dict):
-        raise ValueError("Manifest must contain archive and records objects")
+    if not isinstance(records_metadata, dict):
+        raise ValueError("Manifest must contain a records object")
     records = records_metadata.get("files")
     if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
         raise ValueError("Manifest records.files must be an array of JSON objects")
-    archive_bytes = archive_metadata.get("bytes")
-    if isinstance(archive_bytes, bool) or not isinstance(archive_bytes, int) or archive_bytes < 1:
-        raise ValueError("Manifest archive.bytes must be a positive integer")
-    actual_bytes = archive_stat.st_size
     if len(archive_raw) != actual_bytes:
         raise ValueError("Archive changed while being read from its open descriptor")
-    if actual_bytes != archive_bytes:
-        raise ValueError(f"Archive byte count mismatch: {actual_bytes} != {archive_bytes}")
     actual_hash = hashlib.sha256(archive_raw).hexdigest()
     expected_hash = archive_metadata.get("sha256")
     if not isinstance(expected_hash, str) or len(expected_hash) != 64 or any(ch not in "0123456789abcdef" for ch in expected_hash):
