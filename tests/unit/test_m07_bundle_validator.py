@@ -336,6 +336,41 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in errors
         ), errors)
 
+    def test_measurement_report_with_non_json_media_type_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            sync_item = next(
+                item for item in self.evidence_bundle["items"]
+                if item["evidence_id"] == "sync-report"
+            )
+            sync_item["media_type"] = "text/plain"
+            errors = self.run_bundle(root)
+        self.assertTrue(any(
+            "must be application/json" in error
+            and "sync-report" in error
+            for error in errors
+        ), errors)
+
+    def test_oversized_json_evidence_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            review_item = next(
+                item for item in self.evidence_bundle["items"]
+                if item["evidence_id"] == "review"
+            )
+            review_path = root / review_item["content_ref"]
+            payload = b" " * (1024 * 1024 + 1)
+            review_path.write_bytes(payload)
+            review_item["sha256"] = hashlib.sha256(payload).hexdigest()
+            errors = self.run_bundle(root)
+        self.assertTrue(any(
+            "exceeds 1048576 byte limit" in error
+            and "review/media-review.json" in error
+            for error in errors
+        ), errors)
+
     def test_provider_output_acceptance_measurement_must_match_candidate_hash(self):
         item = {
             "evidence_id": "provider-report",

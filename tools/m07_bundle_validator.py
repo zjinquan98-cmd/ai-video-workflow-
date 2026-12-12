@@ -407,12 +407,15 @@ def validate_m07_bundle(
             try:
                 # Stream large media/log evidence. Retain only bounded approval JSON,
                 # and hash + retain it from the same opened descriptor and read pass.
-                retain_approval = item["evidence_type"] == "risk_acceptance"
+                retain_structured = (
+                    item["media_type"] == "application/json"
+                    or item["evidence_type"] in {"risk_acceptance", "measurement_report"}
+                )
                 digest, _size, evidence_bytes = hash_file_at(
                     root_fd,
                     relative,
-                    include_bytes=retain_approval,
-                    max_bytes=1024 * 1024 if retain_approval else None,
+                    include_bytes=retain_structured,
+                    max_bytes=1024 * 1024 if retain_structured else None,
                 )
             except OSError as exc:
                 errors.append(
