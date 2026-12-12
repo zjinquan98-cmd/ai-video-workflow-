@@ -318,6 +318,7 @@ def validate_m07_bundle(
             root = None
         else:
             root = evidence_root.resolve()
+        verified_evidence_paths: dict[str, Path] = {}
         for item in evidence_bundle["items"] if root is not None else []:
             relative = Path(item["content_ref"])
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
@@ -341,6 +342,84 @@ def validate_m07_bundle(
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if digest.lower() != item["sha256"].lower():
                 errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")
+                continue
+            verified_evidence_paths[item["evidence_id"]] = path
+
+        candidate_video_by_id = {
+            asset["asset_id"]: asset
+            for asset in release_decision["candidate_asset_refs"]
+            if asset["asset_type"] == "edited_video"
+        }
+        for check in release_decision["gate_checks"]:
+            if check["check_id"] not in {
+                "audio_video_sync", "technical_media_qc", "visual_review"
+            }:
+                continue
+            for ref in check["evidence_refs"]:
+                item = evidence_by_ref.get(ref)
+                if item is None:
+                    continue
+                evidence_type = item["evidence_type"]
+                must_bind_measurement = (
+                    check["check_id"] in {"audio_video_sync", "technical_media_qc"}
+                    and evidence_type == "measurement_report"
+                )
+                must_bind_visual_json = (
+                    check["check_id"] == "visual_review"
+                    and evidence_type in {"media_frame", "inspection_note"}
+                    and item["media_type"] == "application/json"
+                )
+                if not (must_bind_measurement or must_bind_visual_json):
+                    continue
+                path = verified_evidence_paths.get(item["evidence_id"])
+                if path is None:
+                    continue
+                if must_bind_measurement and item["media_type"] != "application/json":
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "must be application/json"
+                    )
+                    continue
+                try:
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        f"must contain valid JSON: {exc}"
+                    )
+                    continue
+                if not isinstance(payload, dict):
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "must contain a JSON object"
+                    )
+                    continue
+                if payload.get("project_id") != evidence_bundle["project_id"]:
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "project_id does not match the evidence bundle"
+                    )
+                candidate = candidate_video_by_id.get(item.get("source_asset_id"))
+                if (
+                    candidate is None
+                    or payload.get("video_asset_id") != item.get("source_asset_id")
+                ):
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "video_asset_id does not match its candidate edited_video source_asset_id"
+                    )
+                    continue
+                if must_bind_measurement and not payload.get("video_sha256"):
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "must declare video_sha256"
+                    )
+                payload_video_sha = payload.get("video_sha256")
+                if payload_video_sha is not None and str(payload_video_sha).lower() != candidate["sha256"].lower():
+                    errors.append(
+                        f"release gate {check['check_id']} evidence {item['evidence_id']} "
+                        "video_sha256 does not match the candidate edited_video"
+                    )
 
     return errors
 
@@ -361,7 +440,7 @@ def main() -> int:
     parser.add_argument("--evidence-bundle", required=True, type=Path)
     parser.add_argument("--release-decision", required=True, type=Path)
     parser.add_argument("--defect-record", action="append", default=[], type=Path)
-    parser.add_argument("--evidence-root", type=Path, help="Evidence directory; required for APPROVE so referenced bytes and SHA-256 digests are verified")
+    parser.add_argument("--evidence-root", type=Path, help="Evidence directory; required whenever a release decision cites evidence so bytes and SHA-256 digests are verified")
     args = parser.parse_args()
     try:
         errors = validate_m07_bundle(
@@ -383,7 +462,7 @@ def main() -> int:
         "test_report_id": _read_json(args.test_report)["report_id"],
         "evidence_bundle_id": _read_json(args.evidence_bundle)["bundle_id"],
         "release_decision": _read_json(args.release_decision)["decision"],
-        "scope": "M07 cross-artifact traceability and evidence-byte hash verification (mandatory for APPROVE); no tests or media inspections are executed by this validator."
+        "scope": "M07 cross-artifact traceability and evidence-byte hash verification (mandatory when gate evidence is referenced); no tests or media inspections are executed by this validator."
     }, indent=2))
     return 0
 
