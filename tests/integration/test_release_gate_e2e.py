@@ -110,6 +110,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         review = {
             "project_id": "continuity-demo",
             "video_asset_id": "video-release-v1",
+            "video_sha256": manifest["video_sha256"],
             "reviewer_ref": "reviewer-integration-test",
             "reviewed_at_utc": "2026-12-11T00:00:00Z",
             "assessments": [
