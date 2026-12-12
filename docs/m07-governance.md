@@ -134,3 +134,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2036](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48953243734) passed for documentation head `a3cdf333a923b748ed888ac560a91a6aceea12da`: 62 workflow/handoff, 608 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 1.066 seconds, zero errors.
 - Run #2031 directly validates the candidate-digest normalization code/test; Runs #2032–#2036 validate documentation follow-ups only.
+
+### Digest-normalization documentation follow-up — Run #2037 PASS
+
+- [Run #2037](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48953377497) passed for documentation head `ce9f1de7a3efacb64a32f77dc46e13307230fd5e`: 62 workflow/handoff, 608 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.196 seconds, zero errors.
+- Run #2031 directly validates candidate-digest normalization; Runs #2032–#2037 validate subsequent documentation heads.
