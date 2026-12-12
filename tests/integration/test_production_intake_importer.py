@@ -307,6 +307,51 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertEqual(victim.read_text(encoding="utf-8"), '{"must":"stay"}')
             self.assertTrue(journal_path.is_file())
 
+    @unittest.skipUnless(hasattr(os, "fork"), "requires POSIX process locking")
+    def test_import_lock_serializes_independent_processes_on_repository_directory(self):
+        import fcntl
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary) / "repo"
+            repo.mkdir()
+            ready_read, ready_write = os.pipe()
+            release_read, release_write = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    os.close(ready_read)
+                    os.close(release_write)
+                    child_fd = importer._open_directory_root_nofollow(repo)
+                    importer._acquire_import_lock(child_fd)
+                    os.write(ready_write, b"L")
+                    if os.read(release_read, 1) != b"R":
+                        os._exit(72)
+                    fcntl.flock(child_fd, fcntl.LOCK_UN)
+                    os.close(child_fd)
+                    os._exit(0)
+                except BaseException:
+                    os._exit(73)
+
+            os.close(ready_write)
+            os.close(release_read)
+            probe_fd = importer._open_directory_root_nofollow(repo)
+            try:
+                self.assertEqual(os.read(ready_read, 1), b"L")
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(probe_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.write(release_write, b"R")
+                waited_pid, status = os.waitpid(pid, 0)
+                self.assertEqual(waited_pid, pid)
+                self.assertTrue(os.WIFEXITED(status))
+                self.assertEqual(os.WEXITSTATUS(status), 0)
+                fcntl.flock(probe_fd, fcntl.LOCK_EX)
+                fcntl.flock(probe_fd, fcntl.LOCK_UN)
+            finally:
+                os.close(probe_fd)
+                os.close(ready_read)
+                os.close(release_write)
+
     def test_import_recovers_prepared_transaction_after_unexpected_process_exit(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
