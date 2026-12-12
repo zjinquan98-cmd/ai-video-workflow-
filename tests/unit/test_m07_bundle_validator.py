@@ -117,6 +117,11 @@ class M07BundleValidatorTests(unittest.TestCase):
                     "project_id": self.evidence_bundle["project_id"],
                     "video_asset_id": "video-1",
                 }).encode("utf-8")
+            elif item["evidence_type"] == "risk_acceptance":
+                payload = json.dumps({
+                    "project_id": self.evidence_bundle["project_id"],
+                    **self.defect["risk_acceptance"],
+                }).encode("utf-8")
             else:
                 payload = f"evidence-{index}".encode("utf-8")
             path.write_bytes(payload)
@@ -394,6 +399,25 @@ class M07BundleValidatorTests(unittest.TestCase):
             "accepted-risk approval evidence must use evidence_type risk_acceptance" in error
             for error in wrong_type_errors
         ), wrong_type_errors)
+
+    def test_accepted_risk_evidence_payload_must_match_defect_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            item = next(
+                evidence for evidence in self.evidence_bundle["items"]
+                if evidence["evidence_id"] == "approval-1"
+            )
+            path = root / item["content_ref"]
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["approver"] = "unrelated-approver"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "accepted-risk approval evidence approver does not match defect risk_acceptance" in error
+                for error in errors
+            ), errors)
 
     def test_accepted_risk_disposition_requires_accepted_risk_defect_status(self):
         self.defect["status"] = "OPEN"
