@@ -64,3 +64,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - New regression `test_evidence_ids_cannot_collide_with_other_content_refs` passed. Evidence-bundle validation now rejects cross-namespace collisions between evidence IDs and content paths, preventing ambiguous resolution through M07's shared reference lookup.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.182 seconds, zero errors.
 - This is validator/test hardening; it does not change the unresolved production intake blockers or establish live provider generation.
+
+### Evidence-reference collision documentation CI — Run #2020 PASS
+
+- [Run #2020](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951497873) passed for documentation head `dbe0aa7d8b5ef672f0e3da39d82dbd86a7f5fa9d`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.388 seconds, zero errors.
+- Run #2019 directly validates the evidence-reference collision code and regression; Run #2020 validates the documentation follow-up. The next documentation head has a separate CI run pending.
