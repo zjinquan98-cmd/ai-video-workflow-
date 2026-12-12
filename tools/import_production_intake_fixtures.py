@@ -259,8 +259,25 @@ def _safe_relative_path(name: str) -> PurePosixPath:
     return rel
 
 
+def _reject_symlink_components(path: Path, *, label: str) -> Path:
+    """Return an absolute lexical path after rejecting symlinks in every component.
+
+    Do not call Path.resolve() first: it follows links and erases the evidence
+    this guard is intended to detect.
+    """
+    candidate = Path(os.path.abspath(os.fspath(path)))
+    cursor = Path(candidate.anchor)
+    for part in candidate.parts[1:]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError(f"Symlinked input path component is not permitted ({label}): {cursor}")
+    return candidate
+
+
 def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha256: str = EXPECTED_MANIFEST_SHA256):
     """Verify the pinned manifest, archive hash, exact inventory, ZIP safety and record bytes."""
+    archive = _reject_symlink_components(archive, label="archive")
+    manifest_path = _reject_symlink_components(manifest_path, label="manifest")
     manifest_raw = manifest_path.read_bytes()
     actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
     if actual_manifest_hash != expected_manifest_sha256:
@@ -401,10 +418,12 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
 
 
 def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=None):
-    repo = repo.resolve()
+    repo = _reject_symlink_components(repo, label="repository")
+    archive = _reject_symlink_components(archive, label="archive")
+    manifest_path = _reject_symlink_components(manifest_path, label="manifest")
     if not repo.is_dir():
         raise ValueError(f"Repository path is not a directory: {repo}")
-    verified, manifest = verify_package(archive.resolve(), manifest_path.resolve())
+    verified, manifest = verify_package(archive, manifest_path)
     target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
     for output in (target_fixture, target_manifest, target_test):
         if output.exists() or output.is_symlink():
