@@ -184,6 +184,40 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Symlinked path component"):
                 guard(link / "fixture.json", root)
 
+    def test_import_staging_and_publication_stay_anchored_when_repo_path_is_replaced(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            moved_repo = root / "repo-original-inode"
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+            real_temporary_directory = tempfile.TemporaryDirectory
+            swapped = False
+
+            def replace_repo_then_stage(*args, **kwargs):
+                nonlocal swapped
+                if not swapped:
+                    os.rename(repo, moved_repo)
+                    repo.mkdir()
+                    swapped = True
+                return real_temporary_directory(*args, **kwargs)
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
+                 mock.patch.object(importer.tempfile, "TemporaryDirectory", side_effect=replace_repo_then_stage):
+                import_package(repo, archive, manifest_path)
+
+            self.assertTrue(swapped)
+            self.assertFalse((repo / FIXTURE_REL).exists())
+            self.assertFalse((repo / MANIFEST_REL).exists())
+            self.assertFalse((repo / TEST_REL).exists())
+            self.assertEqual(len(list((moved_repo / FIXTURE_REL).rglob("*.json"))), 37)
+            self.assertTrue((moved_repo / MANIFEST_REL).is_file())
+            self.assertTrue((moved_repo / TEST_REL).is_file())
+
     def test_importer_rejects_symlinked_repo_archive_and_manifest_before_resolution(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
