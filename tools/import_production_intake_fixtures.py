@@ -670,6 +670,256 @@ def _rename_noreplace(src_fd: int, src_name: str, dst_fd: int, dst_name: str) ->
         raise OSError(error, os.strerror(error), dst_name)
 
 
+class PublicationCommitUncertainError(RuntimeError):
+    """The commit marker was replaced but its directory sync failed; recovery must inspect it."""
+
+
+_PUBLICATION_OUTPUTS = (
+    ("fixture_directory", "full-inventory", FIXTURE_REL.as_posix(), "directory"),
+    ("manifest", "full-inventory-manifest.json", MANIFEST_REL.as_posix(), "file"),
+    ("ci_test", "test_full_production_intake_inventory.py", TEST_REL.as_posix(), "file"),
+)
+_PUBLICATION_JOURNAL = ".publication-journal.json"
+_PUBLICATION_JOURNAL_TEMP = ".publication-journal.tmp"
+_PUBLICATION_JOURNAL_LIMIT = 64 * 1024
+
+
+def _sync_directory(fd: int) -> None:
+    os.fsync(fd)
+
+
+def _publication_journal_bytes(stage_fd: int, state: str) -> bytes:
+    if state not in {"PREPARED", "COMMITTED"}:
+        raise ValueError(f"Invalid publication journal state: {state}")
+    outputs = []
+    for label, staged, destination, kind in _PUBLICATION_OUTPUTS:
+        info = os.stat(staged, dir_fd=stage_fd, follow_symlinks=False)
+        expected = stat.S_ISDIR if kind == "directory" else stat.S_ISREG
+        if not expected(info.st_mode):
+            raise ValueError(f"Unsafe staged output while journaling: {staged}")
+        outputs.append({
+            "label": label,
+            "staged": staged,
+            "destination": destination,
+            "kind": kind,
+            "device": info.st_dev,
+            "inode": info.st_ino,
+        })
+    payload = {
+        "schema": "production-intake-publication-journal/v1",
+        "state": state,
+        "outputs": outputs,
+    }
+    return (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _write_publication_journal(stage_fd: int, state: str) -> None:
+    raw = _publication_journal_bytes(stage_fd, state)
+    temp_fd = os.open(
+        _PUBLICATION_JOURNAL_TEMP,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+        0o600,
+        dir_fd=stage_fd,
+    )
+    try:
+        view = memoryview(raw)
+        while view:
+            written = os.write(temp_fd, view)
+            if written <= 0:
+                raise OSError("Short write while creating publication journal")
+            view = view[written:]
+        os.fsync(temp_fd)
+    finally:
+        os.close(temp_fd)
+    os.rename(
+        _PUBLICATION_JOURNAL_TEMP,
+        _PUBLICATION_JOURNAL,
+        src_dir_fd=stage_fd,
+        dst_dir_fd=stage_fd,
+    )
+    try:
+        _sync_directory(stage_fd)
+    except OSError as exc:
+        if state == "COMMITTED":
+            raise PublicationCommitUncertainError(
+                "Publication commit marker replacement succeeded but staging-directory sync failed; "
+                "leave the journal and outputs for recovery"
+            ) from exc
+        raise
+    if state == "PREPARED":
+        # Persist the staging-directory entry before any destination rename.
+        # The caller separately syncs the repository directory after this.
+        return
+
+
+def _read_publication_journal(stage_fd: int) -> dict:
+    fd = os.open(
+        _PUBLICATION_JOURNAL,
+        os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+        dir_fd=stage_fd,
+    )
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid():
+            raise OSError("Publication journal must be a regular file owned by the importer user")
+        if stat.S_IMODE(before.st_mode) & 0o077:
+            raise OSError("Publication journal permissions are too broad")
+        chunks = []
+        total = 0
+        while True:
+            chunk = os.read(fd, min(8192, _PUBLICATION_JOURNAL_LIMIT - total + 1))
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _PUBLICATION_JOURNAL_LIMIT:
+                raise OSError("Publication journal exceeds its size limit")
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
+        ):
+            raise OSError("Publication journal changed while being read")
+    finally:
+        os.close(fd)
+    try:
+        payload = json.loads(b"".join(chunks))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise OSError("Publication journal is not valid JSON") from exc
+    if not isinstance(payload, dict) or payload.get("schema") != "production-intake-publication-journal/v1":
+        raise OSError("Unsupported publication journal schema")
+    if payload.get("state") not in {"PREPARED", "COMMITTED"}:
+        raise OSError("Invalid publication journal state")
+    records = payload.get("outputs")
+    if not isinstance(records, list) or len(records) != len(_PUBLICATION_OUTPUTS):
+        raise OSError("Publication journal output inventory is incomplete")
+    for record, expected in zip(records, _PUBLICATION_OUTPUTS):
+        label, staged, destination, kind = expected
+        if not isinstance(record, dict) or any(record.get(key) != value for key, value in (
+            ("label", label), ("staged", staged), ("destination", destination), ("kind", kind)
+        )):
+            raise OSError("Publication journal output paths do not match the fixed inventory")
+        for key in ("device", "inode"):
+            value = record.get(key)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise OSError(f"Invalid publication journal identity field: {key}")
+    return payload
+
+
+def _entry_identity(parent_fd: int, name: str, record: dict) -> bool:
+    try:
+        info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    expected_type = stat.S_ISDIR if record["kind"] == "directory" else stat.S_ISREG
+    if not expected_type(info.st_mode):
+        raise OSError(f"Unexpected file type during publication recovery: {name}")
+    if (info.st_dev, info.st_ino) != (record["device"], record["inode"]):
+        raise OSError(f"File identity mismatch during publication recovery: {name}")
+    return True
+
+
+def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: int, payload: dict) -> None:
+    records = payload["outputs"]
+    if payload["state"] == "PREPARED":
+        for record in reversed(records):
+            staged_parent_fd = os.dup(stage_fd)
+            try:
+                staged_present = _entry_identity(staged_parent_fd, record["staged"], record)
+                try:
+                    destination_parent_fd, destination_name = _open_directory_at(
+                        repository_fd, PurePosixPath(record["destination"]).parent
+                    )
+                except FileNotFoundError:
+                    destination_parent_fd = None
+                    destination_name = PurePosixPath(record["destination"]).name
+                if destination_parent_fd is None:
+                    destination_present = False
+                else:
+                    try:
+                        destination_present = _entry_identity(destination_parent_fd, destination_name, record)
+                    except BaseException:
+                        os.close(destination_parent_fd)
+                        raise
+                if staged_present and not destination_present:
+                    continue
+                if not staged_present and destination_present:
+                    try:
+                        _rename_noreplace(
+                            destination_parent_fd, destination_name,
+                            staged_parent_fd, record["staged"],
+                        )
+                        _sync_directory(destination_parent_fd)
+                        _sync_directory(staged_parent_fd)
+                    finally:
+                        os.close(destination_parent_fd)
+                    continue
+                if destination_parent_fd is not None:
+                    os.close(destination_parent_fd)
+                raise OSError(
+                    f"Ambiguous publication recovery state for {record['label']}; "
+                    "neither or both expected locations contain the recorded inode"
+                )
+            finally:
+                os.close(staged_parent_fd)
+    else:
+        for record in records:
+            try:
+                destination_parent_fd, destination_name = _open_directory_at(
+                    repository_fd, PurePosixPath(record["destination"]).parent
+                )
+            except FileNotFoundError as exc:
+                raise OSError(f"Committed publication output is missing: {record['destination']}") from exc
+            try:
+                if not _entry_identity(destination_parent_fd, destination_name, record):
+                    raise OSError(f"Committed publication output is missing: {record['destination']}")
+                staged_parent_fd = os.dup(stage_fd)
+                try:
+                    if _entry_identity(staged_parent_fd, record["staged"], record):
+                        raise OSError(f"Committed output unexpectedly remains staged: {record['staged']}")
+                finally:
+                    os.close(staged_parent_fd)
+            finally:
+                os.close(destination_parent_fd)
+
+
+def recover_incomplete_publications(repository_fd: int) -> list[str]:
+    """Recover or finalize importer stages left by process termination.
+
+    PREPARED transactions are rolled back by recorded inode identity.
+    COMMITTED transactions are verified and their leftover staging is cleaned.
+    This is process-crash recovery, not a power-loss durability guarantee.
+    """
+    recovered = []
+    pinned_repo_path = Path(f"/proc/self/fd/{repository_fd}")
+    for stage_name in sorted(os.listdir(repository_fd)):
+        if not stage_name.startswith(".production-intake-stage-"):
+            continue
+        stage_fd = os.open(
+            stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=repository_fd,
+        )
+        try:
+            stage_info = os.fstat(stage_fd)
+            if stage_info.st_uid != os.geteuid() or stat.S_IMODE(stage_info.st_mode) & 0o077:
+                raise OSError(f"Unsafe ownership or permissions on recovery staging: {stage_name}")
+            try:
+                payload = _read_publication_journal(stage_fd)
+            except FileNotFoundError:
+                payload = None
+            if payload is not None:
+                _recover_publication_stage(repository_fd, stage_name, stage_fd, payload)
+                os.unlink(_PUBLICATION_JOURNAL, dir_fd=stage_fd)
+                _sync_directory(stage_fd)
+            recovered.append(stage_name)
+        finally:
+            os.close(stage_fd)
+        if not shutil.rmtree.avoids_symlink_attacks:
+            raise OSError("Safe recovery cleanup requires symlink-attack-resistant rmtree support")
+        shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
+        _sync_directory(repository_fd)
+    return recovered
+
+
 def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_test: Path,
                            target_fixture: Path, target_manifest: Path, target_test: Path,
                            failpoint: Callable[[str], None] | None = None, *,
