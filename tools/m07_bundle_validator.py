@@ -294,10 +294,13 @@ def validate_m07_bundle(
                 + ", ".join(non_pass_gates)
             )
 
-    if release_decision["decision"] == "APPROVE" and evidence_root is None:
+    if (
+        evidence_root is None
+        and any(check.get("evidence_refs") for check in release_decision["gate_checks"])
+    ):
         errors.append(
-            "APPROVE requires evidence_root so every evidence file can be checked for "
-            "existence and SHA-256 integrity"
+            "release decisions with evidence_refs require evidence_root so every "
+            "referenced evidence file can be checked for existence and SHA-256 integrity"
         )
 
     if evidence_root is not None:
