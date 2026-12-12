@@ -2,22 +2,51 @@
 
 独立增量 Skill，Python 3.10+，仅使用标准库。原版冻结 HEAD：21953b70a26c57596e32c225f4042f9758269b19。
 
-## 文件结构
+## 目录与文件
 
-- SKILL.md 与 .agents 镜像：指令规范
-- config/model-routing.json：模型映射、输入输出契约、默认值、降级和演进接口
-- config/project.default.json：项目风格、语速、停顿、风险词配置
-- tools/engine.py：风格保护、台词计时、画布节点、风险预筛、哈希门禁、本地队列
+- SKILL.md：Skill 规则、硬边界、模型映射、确认门禁
+- config/model-routing.json：六类模型路由、版本变体、备选/降级、输入输出契约、默认值和自动化演进接口
+- config/project.default.json：项目风格、语速、停顿、起幅/落幅、情绪反应、环境留白和风险词表
+- tools/engine.py：风格硬字段保护、台词计时、画布数据治理、风险预筛、SHA-256 方案哈希、本地队列
 - tools/cli.py：阶段 A / B CLI
-- examples/storyboard.json：可运行样例
-- tests/test_engine.py：阶段逻辑测试
+- tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
+- examples/storyboard.json：可运行的双镜头样例
+- tests/test_engine.py：引擎、时间、风险与确认测试
+- tests/test_acceptance.py：ISO-01 至 ISO-08、R-01 至 R-06 验收测试
+- .agents/skills/ai-video-workflow-literary-canvas/SKILL.md：与本文件逐字节一致的 discovery 镜像
+- .github/workflows/literary-canvas-ci.yml：独立分支 CI；执行新 Skill 测试、冻结校验、原版回归和压力测试
 
-## 命令
+## 安装与运行
 
+无需安装第三方依赖。使用 Python 3.10+，从仓库根目录执行：
+
+~~~bash
 python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
-
 python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/demo
+python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+~~~
 
-python -m skills.ai_video_workflow_literary_canvas.tools.cli dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash HASH
+阶段 A 生成 audit.json 与 audit.md，不派发。阶段 B 命令必须另行提交精确确认短语与审计哈希：
 
-阶段 B 只写本地队列，绝不提交生图/生视频。模型真实 ID、账号权限、价格均未验证。
+~~~bash
+python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash <审计输出的SHA256>
+~~~
+
+阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
+
+## 原版冻结验证
+
+首次运行 freeze.py 会对冻结提交的每个原始文件生成 SHA-256 与字节数清单；之后的运行逐项验证并报告 checked、modified、deleted、unexpected_added、原版路径 Git 状态。独立 CI 将清单与阶段 A 样例报告作为构建产物上传。
+
+## 模块设计
+
+1. 风格挂载：项目默认风格 + 单集覆盖；禁止覆盖轴线、机位、镜头、人物和道具硬约束。
+2. 台词时长：先计算字符数和停顿，再计算朗读时长，最后叠加起幅、落幅、情绪反应和环境留白。
+3. 无限画布治理数据：集/场/镜头组字段分组；active_candidate / history_versions 分离；稳定锚点 ID；按 storyboard_order 排序；状态仅四种。
+4. 风险治理：敏感词、拒生词、崩坏词分组配置；先给改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒。
+5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
+6. 模型路由：指定名称逐字保留；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+
+## 外部验证边界
+
+当前版本不触发真实生图、生视频或付费模型调用。模型供应商真实 ID、账号权限、价格、配额、API 可用性和实时互操作均未验证。原版完整回归测试与合成压力测试不等同于真实生成视频的视觉验收。
