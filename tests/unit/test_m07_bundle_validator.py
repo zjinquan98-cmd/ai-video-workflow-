@@ -135,9 +135,10 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.assertEqual(self.run_bundle(root), [])
 
     def test_accepted_risk_approval_requires_evidence_root(self):
+        self.release["decision"] = "BLOCKED"
         for check in self.release["gate_checks"]:
             check["evidence_refs"] = []
-            check["required"] = False
+            check["status"] = "NOT RUN"
         errors = self.run_bundle()
         self.assertTrue(any(
             "accepted-risk approval evidence requires evidence_root" in error
