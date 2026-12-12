@@ -104,24 +104,32 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
         temporary_created = False
         os.fsync(parent_fd)
     finally:
-        if temporary_fd is not None:
-            os.close(temporary_fd)
-        if temporary_created and staging_fd is not None:
+        try:
+            if temporary_fd is not None:
+                os.close(temporary_fd)
+        finally:
             try:
-                os.unlink(temporary_name, dir_fd=staging_fd)
-            except FileNotFoundError:
-                pass
-        if staging_fd is not None:
-            os.close(staging_fd)
-        if staging_created:
-            try:
-                current = os.stat(staging_name, dir_fd=parent_fd, follow_symlinks=False)
-                # Remove only the exact private directory opened above.
-                if staging_identity == (current.st_dev, current.st_ino):
-                    os.rmdir(staging_name, dir_fd=parent_fd)
-            except (FileNotFoundError, NotADirectoryError):
-                pass
-        os.close(parent_fd)
+                if temporary_created and staging_fd is not None:
+                    try:
+                        os.unlink(temporary_name, dir_fd=staging_fd)
+                    except FileNotFoundError:
+                        pass
+            finally:
+                try:
+                    if staging_fd is not None:
+                        os.close(staging_fd)
+                finally:
+                    try:
+                        if staging_created:
+                            try:
+                                current = os.stat(staging_name, dir_fd=parent_fd, follow_symlinks=False)
+                                # Remove only the exact private directory opened above.
+                                if staging_identity == (current.st_dev, current.st_ino):
+                                    os.rmdir(staging_name, dir_fd=parent_fd)
+                            except (FileNotFoundError, NotADirectoryError):
+                                pass
+                    finally:
+                        os.close(parent_fd)
 
 
 def _cache_key(path: Path) -> str:
