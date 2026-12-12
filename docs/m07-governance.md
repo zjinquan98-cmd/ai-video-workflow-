@@ -97,3 +97,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - Runs #2026 and #2027 are retained as failed intermediate attempts: they exposed compatibility issues in assertion wording. The existing error-message substrings were preserved and the regression assertion was aligned; the final combined code/test head passed in Run #2028.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.934 seconds, zero errors. This remains synthetic structured-data testing.
 - Production import, live provider generation, and human media acceptance are outside this CI result.
+
+### Multi-candidate gate documentation CI — Run #2029 PASS
+
+- [Run #2029](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48952483000) passed for documentation head `f28e86008b5715554f662926c4b899f32b8b4f5c`: 62 workflow/handoff, 607 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Multi-candidate gate regression passed. Synthetic continuity stress: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 2.003 seconds, zero errors.
+- Run #2028 directly validates the multi-candidate code/test change; Run #2029 validates its documentation follow-up. Candidate digest normalization is a separate subsequent change and remains pending CI.
