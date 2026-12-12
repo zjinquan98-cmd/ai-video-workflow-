@@ -237,7 +237,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         ci_ref = add_evidence("ci-log", "test_log", log_source, "logs/ci.txt", "text/plain")
         release_ref = add_evidence(
             "release-report", "measurement_report", cli_output_path,
-            "reports/release-gate-report.json", "application/json",
+            "reports/release-gate-report.json", "application/json", "video-release-v1",
         )
         continuity_ref = add_evidence(
             "continuity-sequence", "continuity_sequence", self.continuity_path,
@@ -338,7 +338,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
                 {"check_id": "technical_media_qc", "required": True, "status": "PASS",
                  "summary": "Technical media QC passed.", "evidence_refs": [qc_ref]},
                 {"check_id": "provider_output_acceptance", "required": True, "status": "PASS",
-                 "summary": "Kling task, download, and acceptance evidence match.", "evidence_refs": [kling_bundle_ref, task_result_ref, download_report_ref]},
+                 "summary": "Kling task, download, and acceptance evidence match.", "evidence_refs": [release_ref, kling_bundle_ref, task_result_ref, download_report_ref]},
             ],
             "defect_dispositions": [], "decision": "APPROVE",
             "decision_rationale": "All required evidence and release checks passed.",
