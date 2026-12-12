@@ -635,3 +635,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed. Both provider-output acceptance regressions passed.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.747 seconds, zero errors.
 - This validates the archive-audit documentation follow-up only. Run #2010 remains the direct full validation of provider evidence-binding code and E2E fixture. Production import and official CLI validation of actual imported 37 records remain NOT RUN.
+
+
+### M07 CI #2064 PASS; 37-record outer handoff reconciled, provenance remains blocked
+
+- [Run #2064](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48957349403) passed all workflow steps: 62 workflow/handoff tests, 615 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests. The synthetic continuity stress test passed in 1.194 seconds with zero errors.
+- Inspected all five available Library outer handoff ZIPs. All five contain the same 39,022-byte inner archive (SHA-256 `e4645960a5ae820fbbf95cb881eae0a3213e5937473e2d49153943c47824f144`) and the same 10,498-byte manifest (SHA-256 `0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111`). The runbook previously expected six outer copies; only five are currently present in the Library listing.
+- Independently exercised the embedded outer-(4) importer in an isolated dummy checkout: 37/37 files installed; generated CI verifier compiled; three focused inventory, cross-record, and tamper-rejection tests passed. This does not count as production import or official repository CLI validation.
+- Source provenance remains blocked: all 29 frame-evidence/plan/QC payloads use `UNASSIGNED_LIBRARY_INTAKE`; no payload in the 37-record package contains `source_task_id`, `task_id`, or `provider_task_id`. The visual-review workbook also has no assigned project ID or completed human-review statuses.
+- The repository-pinned importer remains authoritative; no embedded importer replaced it. Production import, all 37 official CLI invocations, real-record CI, human visual acceptance, PR merge, and main modification remain NOT RUN.
+- Detailed hashes and findings: `docs/production-intake-outer-handoff-audit-2026-12-12.json` and the updated 37-record runbook.
