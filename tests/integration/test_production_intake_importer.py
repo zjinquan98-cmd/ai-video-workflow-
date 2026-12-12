@@ -229,6 +229,42 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 guard(link / "fixture.json", root)
 
     @unittest.skipUnless(hasattr(os, "fork") and hasattr(os, "_exit"), "requires POSIX process termination")
+    def test_recovery_refuses_to_move_destination_with_unexpected_inode(self):
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary) / "repo"
+            repo.mkdir()
+            stage = repo / ".production-intake-stage-identity"
+            stage.mkdir(mode=0o700)
+            (stage / "full-inventory").mkdir()
+            (stage / "full-inventory-manifest.json").write_text("{}", encoding="utf-8")
+            (stage / "test_full_production_intake_inventory.py").write_text("# staged", encoding="utf-8")
+
+            stage_fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                importer._write_publication_journal(stage_fd, "PREPARED")
+            finally:
+                os.close(stage_fd)
+
+            destination_parent = repo / "tests/fixtures/production-intake"
+            destination_parent.mkdir(parents=True)
+            destination = destination_parent / "full-inventory"
+            destination.mkdir()
+            marker = destination / "attacker-owned.json"
+            marker.write_text('{"keep":"outside transaction"}', encoding="utf-8")
+
+            repository_fd = importer._open_directory_root_nofollow(repo)
+            try:
+                with self.assertRaisesRegex(OSError, "File identity mismatch"):
+                    importer.recover_incomplete_publications(repository_fd)
+            finally:
+                os.close(repository_fd)
+
+            self.assertEqual(marker.read_text(encoding="utf-8"), '{"keep":"outside transaction"}')
+            self.assertTrue((stage / "full-inventory").is_dir())
+            self.assertTrue((stage / ".publication-journal.json").is_file())
+
     def test_recovery_rejects_journal_paths_outside_fixed_publication_inventory(self):
         from tools import import_production_intake_fixtures as importer
 
