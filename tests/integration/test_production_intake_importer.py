@@ -225,6 +225,32 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 self.assertFalse((output_root / TEST_REL).exists())
             self.assertEqual(list(moved_repo.glob(".production-intake-stage-*")), [])
 
+    def test_import_rolls_back_if_repository_path_is_replaced_after_first_publish(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            moved_repo = root / "repo-original-inode"
+            archive, manifest_path, _ = self._synthetic_package(root)
+            swapped = False
+
+            def replace_after_first_publish(label):
+                nonlocal swapped
+                if label == "fixture_directory" and not swapped:
+                    os.rename(repo, moved_repo)
+                    repo.mkdir()
+                    swapped = True
+
+            with self.assertRaisesRegex(OSError, "Repository path changed during publication"):
+                import_package(repo, archive, manifest_path, failpoint=replace_after_first_publish)
+
+            self.assertTrue(swapped)
+            for output_root in (repo, moved_repo):
+                self.assertFalse((output_root / FIXTURE_REL).exists())
+                self.assertFalse((output_root / MANIFEST_REL).exists())
+                self.assertFalse((output_root / TEST_REL).exists())
+            self.assertEqual(list(moved_repo.glob(".production-intake-stage-*")), [])
+
     def test_importer_rejects_symlinked_repo_archive_and_manifest_before_resolution(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
