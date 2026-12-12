@@ -173,7 +173,7 @@ def validate_m07_bundle(
 
     gate_evidence_types = {
         "source_media_identity": {"video", "hash_record"},
-        "structured_continuity": {"media_frame", "inspection_note"},
+        "structured_continuity": {"continuity_sequence", "media_frame", "inspection_note"},
         "visual_review": {"inspection_note", "media_frame"},
         "audio_video_sync": {"measurement_report"},
         "technical_media_qc": {"measurement_report"},
