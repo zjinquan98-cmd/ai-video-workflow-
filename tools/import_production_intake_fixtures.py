@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import ctypes
+import errno
 import json
 import os
 import shutil
@@ -457,47 +459,103 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     return verified, manifest
 
 
-def _remove_path(path: Path) -> None:
-    if path.is_symlink() or path.is_file():
-        path.unlink(missing_ok=True)
-    elif path.is_dir():
-        shutil.rmtree(path)
+def _open_directory_path(path: Path, *, create: bool = False) -> tuple[int, str]:
+    """Open a directory's parent chain without following links; return parent fd and leaf."""
+    candidate = Path(os.fspath(path))
+    if any(part == ".." for part in candidate.parts):
+        raise ValueError(f"Parent traversal is not permitted in output path: {candidate}")
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    if not candidate.name or candidate.name in {".", ".."}:
+        raise ValueError(f"Output path must have a leaf name: {candidate}")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
+        raise OSError("Race-resistant publication requires POSIX dir_fd, O_NOFOLLOW and O_DIRECTORY support")
+    fd = os.open(candidate.anchor, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in candidate.parts[1:-1]:
+            try:
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(part, mode=0o755, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd, candidate.name
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _rename_noreplace(src_fd: int, src_name: str, dst_fd: int, dst_name: str) -> None:
+    """Use Linux renameat2(RENAME_NOREPLACE); fail closed where unavailable."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    renameat2 = getattr(libc, "renameat2", None)
+    if renameat2 is None:
+        raise OSError("Atomic no-replace publication requires renameat2(RENAME_NOREPLACE)")
+    renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    renameat2.restype = ctypes.c_int
+    result = renameat2(src_fd, os.fsencode(src_name), dst_fd, os.fsencode(dst_name), 1)
+    if result != 0:
+        error = ctypes.get_errno()
+        if error == errno.EEXIST:
+            raise FileExistsError(error, os.strerror(error), dst_name)
+        raise OSError(error, os.strerror(error), dst_name)
 
 
 def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_test: Path,
                            target_fixture: Path, target_manifest: Path, target_test: Path,
                            failpoint: Callable[[str], None] | None = None) -> None:
-    """Publish all outputs or remove every newly published path on exception."""
-    destinations = (target_fixture, target_manifest, target_test)
-    for destination in destinations:
-        _reject_symlink_components(destination, label="output")
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError(f"Refusing to overwrite existing output: {destination}")
-
+    """Publish through held directory descriptors; rollback by renaming to held staging dirs."""
+    pairs = (
+        ("fixture_directory", staged_fixture, target_fixture),
+        ("manifest", staged_manifest, target_manifest),
+        ("ci_test", staged_test, target_test),
+    )
+    opened = []
     published = []
     try:
-        for label, staged, destination in (
-            ("fixture_directory", staged_fixture, target_fixture),
-            ("manifest", staged_manifest, target_manifest),
-            ("ci_test", staged_test, target_test),
-        ):
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(staged, destination)
-            published.append(destination)
-            if failpoint is not None:
-                failpoint(label)
-    except BaseException as publish_error:
-        rollback_errors = []
-        for destination in reversed(published):
+        for label, staged, destination in pairs:
+            src_fd, src_name = _open_directory_path(staged.parent)
+            dst_fd, dst_name = _open_directory_path(destination.parent, create=True)
+            opened.extend((src_fd, dst_fd))
             try:
-                _remove_path(destination)
-            except BaseException as rollback_error:
-                rollback_errors.append(f"{destination}: {rollback_error}")
-        if rollback_errors:
-            raise RuntimeError(
-                "Publication failed and rollback was incomplete: " + "; ".join(rollback_errors)
-            ) from publish_error
-        raise
+                os.stat(dst_name, dir_fd=dst_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise FileExistsError(f"Refusing to overwrite existing output: {destination}")
+            published.append((label, src_fd, src_name, dst_fd, dst_name))
+        completed = []
+        try:
+            for label, src_fd, src_name, dst_fd, dst_name in published:
+                _rename_noreplace(src_fd, src_name, dst_fd, dst_name)
+                completed.append((src_fd, src_name, dst_fd, dst_name))
+                if failpoint is not None:
+                    failpoint(label)
+        except BaseException as publish_error:
+            rollback_errors = []
+            for src_fd, src_name, dst_fd, dst_name in reversed(completed):
+                try:
+                    _rename_noreplace(dst_fd, dst_name, src_fd, src_name)
+                except BaseException as rollback_error:
+                    rollback_errors.append(f"{dst_name}: {rollback_error}")
+            if rollback_errors:
+                raise RuntimeError(
+                    "Publication failed and descriptor-relative rollback was incomplete: "
+                    + "; ".join(rollback_errors)
+                ) from publish_error
+            raise
+    finally:
+        for fd in reversed(opened):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=None):
