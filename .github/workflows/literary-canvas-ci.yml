@@ -1,0 +1,47 @@
+name: Literary Canvas Isolated Acceptance
+
+on:
+  push:
+    branches:
+      - feature/literary-canvas-chatgpt
+    paths:
+      - "skills/ai-video-workflow-literary-canvas/**"
+      - ".agents/skills/ai-video-workflow-literary-canvas/**"
+      - ".github/workflows/literary-canvas-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  literary-canvas:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install original workflow test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run Literary Canvas isolated tests
+        run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
+      - name: Generate and verify original SHA-256 freeze manifest
+        run: python -m skills.ai_video_workflow_literary_canvas.tools.freeze --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+      - name: Run original unit regression suite
+        run: python -m unittest discover -s tests/unit -v
+      - name: Run original media integration suite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m unittest discover -s tests/integration -v
+      - name: Run original continuity scale stress test
+        run: python tests/stress/test_continuity_scale.py
+      - name: Upload freeze manifest and acceptance outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: literary-canvas-acceptance
+          path: runs/literary-canvas/
+          if-no-files-found: warn
