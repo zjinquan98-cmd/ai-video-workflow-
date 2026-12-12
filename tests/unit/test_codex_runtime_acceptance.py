@@ -215,6 +215,45 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             self.assertEqual(exit_code, 2)
             self.assertIn("changed while being read", stderr.getvalue())
 
+    def test_cli_skips_evidence_reads_when_evidence_records_container_is_invalid(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools.validate_artifact import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "report.json"
+            report.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "runtime": {"product": "Codex", "version": "test"},
+                "project": {"repository": "owner/repo", "root": "/tmp/repo", "commit": "a" * 40},
+                "discovery": {"scanned_paths": [], "discovered_skills": [], "evidence_refs": []},
+                "skill_invocations": [],
+                "evidence_records": None,
+                "condition_decisions": [],
+                "handoffs": [],
+                "overall_status": "NOT RUN",
+                "created_at": "2026-12-11T10:00:00Z"
+            }), encoding="utf-8")
+            argv = [
+                "validate_artifact.py", "--schema", "codex_runtime_acceptance",
+                "--input", str(report), "--evidence-root", str(root),
+            ]
+            stderr = io.StringIO()
+            with mock.patch("sys.argv", argv), \
+                 mock.patch("tools.validate_artifact.verify_evidence_files",
+                            side_effect=AssertionError("must not inspect schema-invalid evidence")), \
+                 contextlib.redirect_stderr(stderr):
+                exit_code = main()
+
+        self.assertEqual(exit_code, 1)
+        self.assertNotIn("Traceback", stderr.getvalue())
+
     def test_evidence_verifier_reports_malformed_records_without_crashing(self):
         import tempfile
         from pathlib import Path
