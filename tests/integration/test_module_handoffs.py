@@ -929,6 +929,7 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 elif item["evidence_type"] == "risk_acceptance":
                     evidence_bytes = json.dumps({
                         "project_id": "p",
+                        "defect_id": release_fixture.defect["defect_id"],
                         **release_fixture.defect["risk_acceptance"],
                     }).encode("utf-8")
                 elif (
