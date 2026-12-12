@@ -636,6 +636,20 @@ class M07BundleValidatorTests(unittest.TestCase):
                 "evidence root must not be a symbolic link" in error for error in errors
             ))
 
+    def test_evidence_root_rejects_symlinked_ancestor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            actual_parent = base / "actual-parent"
+            actual_root = actual_parent / "evidence"
+            actual_root.mkdir(parents=True)
+            self.populate_evidence_root(actual_root)
+            alias_parent = base / "evidence-parent-alias"
+            alias_parent.symlink_to(actual_parent, target_is_directory=True)
+            errors = self.run_bundle(alias_parent / "evidence")
+            self.assertTrue(any(
+                "evidence root must not be a symbolic link" in error for error in errors
+            ), errors)
+
     def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
