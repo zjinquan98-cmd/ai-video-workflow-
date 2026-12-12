@@ -398,6 +398,8 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_preflights_all_zip_sizes_before_opening_members(self):
+        from unittest import mock
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             archive, manifest_path, manifest = self._synthetic_package(root)
@@ -408,6 +410,8 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_streams_members_with_manifest_limit_plus_one(self):
+        from unittest import mock
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             archive, manifest_path, manifest = self._synthetic_package(root)
