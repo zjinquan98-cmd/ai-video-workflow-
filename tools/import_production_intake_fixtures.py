@@ -780,37 +780,49 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
         pinned_repo_path = Path(f"/proc/self/fd/{repository_fd}")
         if not pinned_repo_path.is_dir():
             raise OSError("Pinned repository staging requires /proc/self/fd support")
-        with tempfile.TemporaryDirectory(prefix=".production-intake-stage-", dir=pinned_repo_path) as temporary:
-            stage_name = Path(temporary).name
-            stage_fd = os.open(
-                stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                dir_fd=repository_fd,
-            )
+        temporary = tempfile.mkdtemp(prefix=".production-intake-stage-", dir=pinned_repo_path)
+        stage_name = Path(temporary).name
+        stage_fd = os.open(
+            stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=repository_fd,
+        )
+        preserve_staging = False
+        try:
+            stage = Path(f"/proc/self/fd/{stage_fd}")
+            staged_fixture = stage / "full-inventory"
+            staged_fixture.mkdir()
+            for rel, raw in verified:
+                output = staged_fixture.joinpath(*rel.parts)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_bytes(raw)
+            for rel, raw in verified:
+                staged_raw = staged_fixture.joinpath(*rel.parts).read_bytes()
+                if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
+                    raise ValueError(f"Staging verification failed: {rel}")
+            staged_manifest = stage / "full-inventory-manifest.json"
+            staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+            staged_manifest.write_bytes(staged_manifest_bytes)
+            staged_test = stage / "test_full_production_intake_inventory.py"
+            staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
             try:
-                stage = Path(f"/proc/self/fd/{stage_fd}")
-                staged_fixture = stage / "full-inventory"
-                staged_fixture.mkdir()
-                for rel, raw in verified:
-                    output = staged_fixture.joinpath(*rel.parts)
-                    output.parent.mkdir(parents=True, exist_ok=True)
-                    output.write_bytes(raw)
-                for rel, raw in verified:
-                    staged_raw = staged_fixture.joinpath(*rel.parts).read_bytes()
-                    if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
-                        raise ValueError(f"Staging verification failed: {rel}")
-                staged_manifest = stage / "full-inventory-manifest.json"
-                staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-                staged_manifest.write_bytes(staged_manifest_bytes)
-                staged_test = stage / "test_full_production_intake_inventory.py"
-                staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
                 publish_staged_outputs(
                     staged_fixture, staged_manifest, staged_test,
                     target_fixture, target_manifest, target_test, failpoint,
                     staging_root_fd=stage_fd, repository_root_fd=repository_fd,
                     repository_path=repo,
                 )
-            finally:
-                os.close(stage_fd)
+            except PublicationRollbackError as exc:
+                preserve_staging = True
+                raise PublicationRollbackError(
+                    f"{exc}; recovery staging retained as {stage_name} "
+                    "inside the pinned repository directory"
+                ) from exc
+        finally:
+            os.close(stage_fd)
+            if not preserve_staging:
+                if not shutil.rmtree.avoids_symlink_attacks:
+                    raise OSError("Safe staging cleanup requires symlink-attack-resistant rmtree support")
+                shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
         return target_fixture, target_manifest, target_test
     finally:
         os.close(repository_fd)
