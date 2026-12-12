@@ -143,7 +143,7 @@ def hash_file_at(
             if not chunk:
                 break
             total += len(chunk)
-            if include_bytes and max_bytes is not None and total > max_bytes:
+            if max_bytes is not None and total > max_bytes:
                 raise OSError(f"structured evidence exceeds {max_bytes} byte limit: {relative_path}")
             digest.update(chunk)
             if chunks is not None:
