@@ -366,8 +366,12 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
             info = info_by_name.get(name)
             if info is None:
                 raise ValueError(f"ZIP member missing: {name}")
-            if stat.S_ISLNK(info.external_attr >> 16):
+            member_mode = info.external_attr >> 16
+            member_type = stat.S_IFMT(member_mode)
+            if stat.S_ISLNK(member_mode):
                 raise ValueError(f"ZIP symlink entries are not permitted: {name}")
+            if member_type not in (0, stat.S_IFREG):
+                raise ValueError(f"ZIP non-regular file entries are not permitted: {name}")
             raw = zf.read(info)
             if len(raw) != byte_count:
                 raise ValueError(f"Byte count mismatch: {name}")
