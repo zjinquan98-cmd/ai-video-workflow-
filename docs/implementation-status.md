@@ -768,3 +768,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Synthetic continuity scale stress test: PASS; 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.208 seconds, zero errors.
 - Stress-test scope is synthetic structured data, not media or live-module integration. This run does not perform production intake, provenance verification, or human visual review and does not resolve the documented filesystem TOCTOU item.
 - Importer source review reconfirmed the remaining race window: path-component checks precede pathname-based `mkdir` / `os.replace`; input path checks precede pathname-based `stat` / reads. Static symlink tests do not prove race resistance. No race-hardening claim is made.
+
+
+### Documentation-triggered CI — Run #2081 PASS — 2026-12-12
+
+- Run: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48963202343
+- Workflow/handoff contract tests: 62 passed in 0.545 seconds.
+- Unit/artifact tests: 615 passed in 4.463 seconds.
+- FFmpeg/FFprobe media synchronization integration tests: 81 passed in 16.674 seconds.
+- Synthetic continuity scale stress test: PASS; 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.376 seconds, zero errors.
+- This is synthetic structured-data stress coverage, not real-video/provider acceptance. No production intake, provenance verification, or human visual review was performed. The filesystem TOCTOU security item remains open; no race-hardening claim is made.
