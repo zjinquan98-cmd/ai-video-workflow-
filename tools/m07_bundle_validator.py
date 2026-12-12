@@ -294,6 +294,12 @@ def validate_m07_bundle(
                 + ", ".join(non_pass_gates)
             )
 
+    if release_decision["decision"] == "APPROVE" and evidence_root is None:
+        errors.append(
+            "APPROVE requires evidence_root so every evidence file can be checked for "
+            "existence and SHA-256 integrity"
+        )
+
     if evidence_root is not None:
         if evidence_root.is_symlink():
             errors.append("evidence root must not be a symbolic link")
@@ -343,7 +349,7 @@ def main() -> int:
     parser.add_argument("--evidence-bundle", required=True, type=Path)
     parser.add_argument("--release-decision", required=True, type=Path)
     parser.add_argument("--defect-record", action="append", default=[], type=Path)
-    parser.add_argument("--evidence-root", type=Path)
+    parser.add_argument("--evidence-root", type=Path, help="Evidence directory; required for APPROVE so referenced bytes and SHA-256 digests are verified")
     args = parser.parse_args()
     try:
         errors = validate_m07_bundle(
@@ -365,7 +371,7 @@ def main() -> int:
         "test_report_id": _read_json(args.test_report)["report_id"],
         "evidence_bundle_id": _read_json(args.evidence_bundle)["bundle_id"],
         "release_decision": _read_json(args.release_decision)["decision"],
-        "scope": "M07 cross-artifact traceability and optional evidence-byte hash verification; no tests or media inspections are executed by this validator."
+        "scope": "M07 cross-artifact traceability and evidence-byte hash verification (mandatory for APPROVE); no tests or media inspections are executed by this validator."
     }, indent=2))
     return 0
 
