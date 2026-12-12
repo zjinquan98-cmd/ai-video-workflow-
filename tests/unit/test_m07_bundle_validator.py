@@ -419,6 +419,28 @@ class M07BundleValidatorTests(unittest.TestCase):
                 for error in errors
             ), errors)
 
+    def test_accepted_risk_approval_must_precede_release_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.release["decided_at"] = "2026-12-10T23:59:59Z"
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "accepted-risk approval must not postdate the release decision" in error
+                for error in errors
+            ), errors)
+
+    def test_accepted_risk_approval_must_not_be_expired_at_release_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.defect["risk_acceptance"]["expiry"] = "2026-12-11T01:59:59Z"
+            self.populate_evidence_root(root)
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "accepted-risk approval was expired at the release decision time" in error
+                for error in errors
+            ), errors)
+
     def test_accepted_risk_disposition_requires_accepted_risk_defect_status(self):
         self.defect["status"] = "OPEN"
         self.assertTrue(any(
