@@ -612,6 +612,7 @@ def _open_directory_at(root_fd: int, relative_path: str | PurePosixPath, *, crea
     fd = os.dup(root_fd)
     try:
         for part in rel.parts[:-1]:
+            created = False
             try:
                 next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
             except FileNotFoundError:
@@ -621,7 +622,18 @@ def _open_directory_at(root_fd: int, relative_path: str | PurePosixPath, *, crea
                     os.mkdir(part, mode=0o755, dir_fd=fd)
                 except FileExistsError:
                     pass
+                else:
+                    # Persist the new directory entry in its parent before
+                    # publication can place outputs beneath the new directory.
+                    _sync_directory(fd)
+                    created = True
                 next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                if created:
+                    try:
+                        _sync_directory(next_fd)
+                    except BaseException:
+                        os.close(next_fd)
+                        raise
             previous_fd = fd
             fd = next_fd
             os.close(previous_fd)
