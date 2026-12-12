@@ -276,3 +276,19 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed.
 - Continuity scale stress returned `PASS`: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; elapsed 1.191 seconds, no errors. The log explicitly scopes this as synthetic structured-data testing, not media or live-module integration.
 - The external 37-record production package remains unimported; official CLI validations and real cross-record comparisons remain **NOT RUN**.
+
+
+### M07 typed continuity evidence and candidate-video binding — Run #1922
+
+- Static review of the new evidence-type gate found that the evidence taxonomy had no explicit type for a structured continuity sequence. The integration fixture used the generic `other` type, which correctly failed the stricter `structured_continuity` gate; relabeling JSON continuity data as an inspection note would have been semantically inaccurate.
+- Added `continuity_sequence` to the evidence-bundle schema enum and allowed it as a valid `structured_continuity` gate evidence type. The E2E fixture now records its actual type and binds it to `video-release-v1`.
+- A second cross-artifact gap was closed: every required media gate (`source_media_identity`, `structured_continuity`, `visual_review`, `audio_video_sync`, `technical_media_qc`) must cite at least one evidence item whose `source_asset_id` matches a candidate `edited_video` asset. A valid evidence file or matching evidence type alone is no longer enough to pass a gate using evidence from an unrelated video.
+- Added regression coverage that changes the referenced evidence to an unrelated asset for each of the five gates and verifies rejection; the structured-continuity test also verifies that generic `other` evidence is rejected while typed `continuity_sequence` evidence passes.
+- Intermediate CI failures were retained:
+  - [Run #1914](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927118277) failed the release E2E test because the continuity record still used generic `other`.
+  - [Runs #1915–#1917](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927721542) exposed the same stale integration fixture while the schema, validator, and test updates were being applied.
+  - [Run #1918](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927724918) passed after the typed continuity fixture was corrected, before candidate-video binding was added.
+  - [Run #1919](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927807012) caught a workflow-engine fixture whose visual-review evidence lacked the candidate asset binding.
+  - [Runs #1920–#1921](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927814916) caught two regression-test fixture defects: the test changed only one of multiple evidence items for the continuity gate, and the new typed continuity item lacked its source asset ID.
+- The final corrected code and regression fixtures completed [Run #1922](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48927971477) with **SUCCESS** on commit `a4e82d9b05bf99cd87c3773589bc7aeb9e2a100c`: 62 workflow/handoff tests, 589 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests passed. Continuity scale stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.197 seconds, zero errors. Stress scope is synthetic structured data only.
+- This run validates repository code and synthetic FFmpeg fixtures; it does not verify the external production ZIP, live Codex skill execution, or provider-generated media quality. The PR remains Draft/Open/Unmerged; `main` is untouched.
