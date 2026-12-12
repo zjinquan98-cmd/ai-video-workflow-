@@ -468,6 +468,26 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_test_evidence_reference_requires_reciprocal_related_test_id(self):
+        self.evidence_bundle["items"][0]["related_test_ids"] = []
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "test schema-1 evidence reference 'logs/ci.txt' must be reciprocated by evidence related_test_ids" in error
+            for error in errors
+        ), errors)
+
+    def test_defect_evidence_reference_requires_reciprocal_related_defect_id(self):
+        frame = next(
+            item for item in self.evidence_bundle["items"]
+            if item["content_ref"] == "frames/shot-1-end.png"
+        )
+        frame["related_defect_ids"] = []
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "defect defect-1 evidence reference 'frames/shot-1-end.png' must be reciprocated by evidence related_defect_ids" in error
+            for error in errors
+        ), errors)
+
     def test_defect_retest_must_reference_a_supplied_test(self):
         self.defect["retest"] = {
             "test_id": "unprovided-retest", "status": "PASS",
@@ -637,6 +657,19 @@ class M07BundleValidatorTests(unittest.TestCase):
     def test_bundle_rejects_defect_disposition_that_hides_open_defect(self):
         self.release["defect_dispositions"][0]["disposition"] = "RESOLVED"
         self.assertTrue(any("must retain ACCEPTED_RISK" in error for error in self.run_bundle()))
+
+    def test_approval_rejects_unresolved_critical_or_high_defect(self):
+        self.defect["status"] = "OPEN"
+        self.release["defect_dispositions"][0] = {
+            "defect_id": "defect-1",
+            "severity": "HIGH",
+            "disposition": "OPEN",
+        }
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "APPROVE cannot include unresolved CRITICAL/HIGH defects: defect-1" in error
+            for error in errors
+        ), errors)
 
     def test_approval_rejects_blocked_test_report(self):
         self.test_report["tests"][0]["status"] = "BLOCKED"
