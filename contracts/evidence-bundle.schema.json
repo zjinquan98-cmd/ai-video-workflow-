@@ -67,6 +67,7 @@
               "screenshot",
               "measurement_report",
               "inspection_note",
+              "risk_acceptance",
               "hash_record",
               "other"
             ]
