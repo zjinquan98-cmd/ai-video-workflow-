@@ -82,3 +82,18 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2022](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951701664) passed for documentation head `6c91b5a856d4ba6f160bf9b8460ac487e29490c8`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests; collision regression passed; synthetic stress 200 shots / 20 characters / 4,000 states / 12,000 prop snapshots / 140 transitions / 1.209s / zero errors.
 - [Run #2023](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951784364) passed for documentation head `3bc3c33dfeeb9d245ea09201a42e1283e979dca4`: the same 62/606/80 test stages; collision regression passed; synthetic stress completed in 1.382s with zero errors.
 - Runs #2019 and #2021 directly validated the collision implementation/test commit and its first documentation follow-up. Runs #2022–#2023 validate subsequent documentation heads only.
+
+### Documentation CI — Run #2024 PASS
+
+- [Run #2024](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951927330) passed for documentation commit `5b577c68f0aa589443461c58f7f35076c6c4584c`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- The evidence-ID/content-ref collision regression passed. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 1.416 seconds, zero errors.
+- Run #2024 validates documentation only; Run #2019 remains the direct code/test acceptance for namespace-collision prevention.
+
+
+### Multi-candidate video gate coverage — Run #2028 PASS
+
+- [Run #2028](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48952292019) passed for test commit `58e0dc08da489b25397faf7ec27c0dc55d4b38a9`: 62 workflow/handoff, 607 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- New regression `test_required_media_gates_must_cover_every_candidate_video` passed. Every required media-bound gate now needs allowed evidence bound to each candidate edited video; source identity also requires exact video evidence matching each candidate asset ID and SHA-256.
+- Runs #2026 and #2027 are retained as failed intermediate attempts: they exposed compatibility issues in assertion wording. The existing error-message substrings were preserved and the regression assertion was aligned; the final combined code/test head passed in Run #2028.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.934 seconds, zero errors. This remains synthetic structured-data testing.
+- Production import, live provider generation, and human media acceptance are outside this CI result.
