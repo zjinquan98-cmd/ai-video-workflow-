@@ -27,6 +27,53 @@ class EvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(size, len(payload))
         self.assertIsNone(retained)
 
+    def test_relative_read_helpers_close_all_owned_descriptors_on_open_failure(self):
+        import errno
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            nested = root / "nested"
+            nested.mkdir()
+            target = root / "outside.bin"
+            target.write_bytes(b"outside")
+            link = nested / "linked.bin"
+            link.symlink_to(target)
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            opened = []
+            duplicated = []
+            real_open = evidence_snapshot.os.open
+            real_dup = evidence_snapshot.os.dup
+
+            def tracking_open(*args, **kwargs):
+                fd = real_open(*args, **kwargs)
+                opened.append(fd)
+                return fd
+
+            def tracking_dup(fd):
+                duplicate = real_dup(fd)
+                duplicated.append(duplicate)
+                return duplicate
+
+            try:
+                with mock.patch("tools.evidence_snapshot.os.open", side_effect=tracking_open), \
+                     mock.patch("tools.evidence_snapshot.os.dup", side_effect=tracking_dup):
+                    with self.assertRaises(OSError):
+                        evidence_snapshot.read_file_at(root_fd, "nested/linked.bin")
+                    with self.assertRaises(OSError):
+                        evidence_snapshot.hash_file_at(root_fd, "nested/linked.bin")
+
+                for fd in opened + duplicated:
+                    with self.subTest(fd=fd):
+                        with self.assertRaises(OSError) as raised:
+                            os.fstat(fd)
+                        self.assertEqual(raised.exception.errno, errno.EBADF)
+            finally:
+                os.close(root_fd)
+
     def test_hash_file_at_enforces_limit_when_streaming_without_retaining_bytes(self):
         from tools.evidence_snapshot import hash_file_at
 
