@@ -5,6 +5,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from tools.m07_bundle_validator import validate_m07_bundle
@@ -468,7 +469,7 @@ class M07BundleValidatorTests(unittest.TestCase):
                     return json.dumps(payload)
                 return original_read_text(path, *args, **kwargs)
 
-            with unittest.mock.patch.object(Path, "read_text", tampered_read_text):
+            with mock.patch.object(Path, "read_text", tampered_read_text):
                 errors = self.run_bundle(root)
             self.assertEqual(errors, [])
 
