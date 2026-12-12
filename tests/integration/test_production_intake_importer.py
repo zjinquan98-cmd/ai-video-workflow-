@@ -40,13 +40,13 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         return verify_package(archive, manifest_path, expected_manifest_sha256=digest)
 
-    def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False, special_first: bool = False):
+    def _synthetic_package(self, root: Path, symlink_first: bool = False, duplicate_first: bool = False, special_first: bool = False, asset_prefix: str = ""):
         archive = root / "records.zip"
         records = []
         with zipfile.ZipFile(archive, "w") as zf:
             for schema, count in EXPECTED_COUNTS.items():
                 for index in range(count):
-                    asset_id = f"{schema}-{index:02d}"
+                    asset_id = f"{asset_prefix}{schema}-{index:02d}"
                     name = f"{schema}/{asset_id}.json"
                     identity_field = "asset_id" if schema == "kling_asset_preflight" else "video_asset_id"
                     raw = json.dumps({identity_field: asset_id}).encode("utf-8")
@@ -500,19 +500,21 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             repo = root / "repo"
             repo.mkdir()
             first_root = root / "first"
+            second_root = root / "second"
             first_root.mkdir()
+            second_root.mkdir()
             archive1, manifest_path1, _ = self._synthetic_package(first_root)
+            archive2, manifest_path2, _ = self._synthetic_package(second_root, asset_prefix="different-")
             verified1, manifest1 = self._verify_synthetic(archive1, manifest_path1)
-            manifest2 = json.loads(json.dumps(manifest1))
-            manifest2["package_variant"] = "different-reviewed-input"
+            verified2, manifest2 = self._verify_synthetic(archive2, manifest_path2)
             with mock.patch.object(importer, "verify_package", return_value=(verified1, manifest1)):
                 import_package(repo, archive1, manifest_path1)
             original_manifest = (repo / MANIFEST_REL).read_bytes()
             original_fixture = (repo / FIXTURE_REL / "media_frame_evidence/media_frame_evidence-00.json").read_bytes()
 
-            with mock.patch.object(importer, "verify_package", return_value=(verified1, manifest2)):
+            with mock.patch.object(importer, "verify_package", return_value=(verified2, manifest2)):
                 with self.assertRaisesRegex(FileExistsError, "differs from the requested package"):
-                    import_package(repo, archive1, manifest_path1)
+                    import_package(repo, archive2, manifest_path2)
 
             self.assertEqual((repo / MANIFEST_REL).read_bytes(), original_manifest)
             self.assertEqual(
