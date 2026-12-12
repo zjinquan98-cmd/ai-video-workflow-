@@ -163,3 +163,10 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2049](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48955009318) passed for the corrected release-candidate rule: 62 workflow/handoff, 611 unit/artifact, and 80 FFmpeg/FFprobe integration tests. The new regression requiring at least one `edited_video` candidate passed, as did the existing unsupported-asset diagnostic regression and M01–M06-to-M07 integration handoff. Synthetic stress: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 1.420s, zero errors.
 - M07 release decisions now require at least one candidate edited video because all mandatory core release gates are video-specific. Audio mix/source assets remain valid additional candidate assets.
 - These are governance-code and integration-test results, not real provider generation or production release acceptance.
+
+### M07 edited-video release-candidate requirement — Run #2048 PASS
+
+- [Run #2048](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48955009318) passed for candidate-validation code/test head `a5446c3bc1b408f6d9c2deaa123dd0a7192b3609`: 62 workflow/handoff, 611 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Regression `test_release_decision_requires_an_edited_video_candidate` passed. Existing unsupported-asset diagnostics and the M01–M06-to-M07 integration contract also passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.420 seconds, zero errors.
+- Run #2046 and #2047 exposed diagnostic precedence/compatibility issues; the final correction preserves the semantic requirement and the established diagnostic contract. Run #2048 is the successful full acceptance.
