@@ -85,8 +85,9 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
                 raise OSError("short write while creating release report")
             remaining = remaining[written:]
         os.fsync(temporary_fd)
-        os.close(temporary_fd)
+        fd_to_close = temporary_fd
         temporary_fd = None
+        os.close(fd_to_close)
 
         if overwrite:
             os.replace(
