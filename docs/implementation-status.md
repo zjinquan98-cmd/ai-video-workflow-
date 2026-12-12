@@ -459,3 +459,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - `tools/m07_bundle_validator.py` now rejects `..` in the evidence-root argument, checks each absolute path component for symlinks, requires the resolved root to exist as a directory, and records resolution failures as validation errors. Added negative tests for a symlinked ancestor and parent traversal; the existing direct-root and internal-evidence symlink tests remain.
 - Commits: validator `a7c8e9d12aca6cfced220dd1fde20a0a027093c4`; symlink-ancestor test `1719fed408435c67ef4211c092afaedf98dc5cf9`; parent-traversal test `91c01b3614cf589818172b5c2a1433b8df0acd09`.
 - No GitHub Actions run has been returned for these commits. This change is **PENDING CI**, not a pass. Latest full passing code CI remains Run #1982.
+
+
+### M07 evidence-root symlink ancestor hardening — Run #1988 PASS
+
+- [Run #1988](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48945731686) completed successfully for documentation/branch head `08509c27ddfdd7753e7f7fec1ea14d2987ccb3c0` (push event).
+- The full workflow passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests. This confirms the evidence-root regressions rejecting symlinked ancestor directories and explicit parent traversal.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.737 seconds, zero errors. Scope is synthetic structured data, not media or live-provider integration.
+- The prior section marked this hardening pending CI; Run #1988 supersedes that status. It is now CI-verified. The latest full CI is Run #1988; latest tested head is `08509c27ddfdd7753e7f7fec1ea14d2987ccb3c0`.
+- This does not resolve the production-intake importer/README provenance mismatch, missing sixth outer ZIP, 37 official CLI validations, live Codex invocation, or live Kling generation and human media acceptance. Those remain NOT RUN / BLOCKED as documented above.
