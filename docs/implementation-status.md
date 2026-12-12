@@ -665,3 +665,14 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - All 1,672 status cells are blank. All ten reviewer-reference and reviewed-at fields are blank. All ten asset tabs retain an unassigned project ID.
 - The workbook is a prepared review instrument, not a completed human visual assessment. No visual PASS/FAIL/NOT APPLICABLE status or reviewer attestation can be claimed.
 - Recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
+
+
+### Preliminary AI frame spot-check — 2026-12-12
+
+- Inspected existing contact sheets for IN-001, IN-004, IN-006, IN-003/009/010, and IN-008. This is a selected-frame AI spot check, not a full playback review and not human acceptance.
+- IN-004 has a candidate train/empty-track/reappearance discontinuity around the 10–12 second region.
+- IN-006 selected frames show the man remaining outside while the bus departs; boarding is not visible in the reviewed samples.
+- IN-001 selected frames show the older man interacting with a tabletop mobile device, but do not establish exact device identity continuity.
+- IN-008 has clear candidate scene transitions near 10, 20, 30, 40, and 50 seconds; continuity across cuts still requires the approved story/character map.
+- IN-003/009/010 are highly visually similar by timestamp-matched SSIM, but this does not establish shared generation provenance.
+- No human-review workbook cells were filled and no PASS/FAIL acceptance status was assigned. Detailed method and contact-sheet hashes are in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
