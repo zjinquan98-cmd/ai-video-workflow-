@@ -231,13 +231,33 @@ def validate_m07_bundle(
             for ref in check["evidence_refs"]
             if ref in evidence_by_ref
         ]
-        if not any(
-            item.get("source_asset_id") in candidate_video_ids
+        bound_candidate_video_ids = {
+            item.get("source_asset_id")
             for item in referenced_items
-        ):
+            if item.get("source_asset_id") in candidate_video_ids
+        }
+        missing_candidate_video_ids = candidate_video_ids - bound_candidate_video_ids
+        if missing_candidate_video_ids:
             errors.append(
-                f"required release gate {check['check_id']} needs evidence bound to "
-                "a candidate edited_video asset via source_asset_id"
+                f"required release gate {check['check_id']} needs evidence bound to every "
+                "candidate edited_video asset via source_asset_id; missing: "
+                + ", ".join(sorted(missing_candidate_video_ids))
+            )
+        allowed_types = gate_evidence_types.get(check["check_id"], set())
+        missing_typed_candidate_video_ids = {
+            asset_id
+            for asset_id in candidate_video_ids
+            if not any(
+                item.get("source_asset_id") == asset_id
+                and item.get("evidence_type") in allowed_types
+                for item in referenced_items
+            )
+        }
+        if missing_typed_candidate_video_ids:
+            errors.append(
+                f"required release gate {check['check_id']} needs allowed evidence bound "
+                "to every candidate edited_video asset; missing: "
+                + ", ".join(sorted(missing_typed_candidate_video_ids))
             )
         if check["check_id"] == "source_media_identity":
             exact_candidate_video_refs = {
@@ -245,15 +265,19 @@ def validate_m07_bundle(
                 for asset in release_decision["candidate_asset_refs"]
                 if asset["asset_type"] == "edited_video"
             }
-            if not any(
-                item.get("evidence_type") == "video"
+            matched_exact_candidate_ids = {
+                item.get("source_asset_id")
+                for item in referenced_items
+                if item.get("evidence_type") == "video"
                 and (item.get("source_asset_id"), item.get("sha256", "").lower())
                 in exact_candidate_video_refs
-                for item in referenced_items
-            ):
+            }
+            missing_exact_candidate_ids = candidate_video_ids - matched_exact_candidate_ids
+            if missing_exact_candidate_ids:
                 errors.append(
                     "required release gate source_media_identity must reference the exact "
-                    "candidate edited_video bytes (source_asset_id and SHA-256)"
+                    "bytes for every candidate edited_video asset (source_asset_id and SHA-256); "
+                    "missing: " + ", ".join(sorted(missing_exact_candidate_ids))
                 )
 
     candidate_evidence = {
