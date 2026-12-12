@@ -11,6 +11,7 @@ import hashlib
 import io
 import ctypes
 import errno
+import fcntl
 import json
 import os
 import shutil
@@ -887,6 +888,26 @@ def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: in
                 os.close(destination_parent_fd)
 
 
+def _acquire_import_lock(repository_fd: int) -> int:
+    fd = os.open(
+        ".production-intake-import.lock",
+        os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW,
+        0o600,
+        dir_fd=repository_fd,
+    )
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise OSError("Importer lock must be a regular file owned by the importer user")
+        if stat.S_IMODE(info.st_mode) & 0o077:
+            raise OSError("Importer lock permissions are too broad")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def recover_incomplete_publications(repository_fd: int) -> list[str]:
     """Recover or finalize importer stages left by process termination.
 
@@ -1030,6 +1051,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
     archive = _reject_symlink_components(archive, label="archive")
     manifest_path = _reject_symlink_components(manifest_path, label="manifest")
     repository_fd = _open_directory_root_nofollow(repo)
+    lock_fd = _acquire_import_lock(repository_fd)
     try:
         recover_incomplete_publications(repository_fd)
         verified, manifest = verify_package(archive, manifest_path)
@@ -1115,7 +1137,11 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             finalize_staging()
         return target_fixture, target_manifest, target_test
     finally:
-        os.close(repository_fd)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        finally:
+            os.close(lock_fd)
+            os.close(repository_fd)
 
 
 def main() -> int:
