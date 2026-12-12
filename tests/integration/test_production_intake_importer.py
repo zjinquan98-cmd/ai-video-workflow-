@@ -83,6 +83,13 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return archive, manifest_path, manifest
 
+    def test_generated_ci_uses_descriptor_snapshot_reads_for_manifest_and_fixtures(self):
+        self.assertIn("from tools.evidence_snapshot import read_file_snapshot", CI_TEST_SOURCE)
+        self.assertIn("read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)", CI_TEST_SOURCE)
+        self.assertIn("read_file_snapshot(path, max_bytes=expected_bytes)", CI_TEST_SOURCE)
+        self.assertIn('read_file_snapshot(path, max_bytes=record["bytes"])', CI_TEST_SOURCE)
+        self.assertNotIn(".read_bytes()", CI_TEST_SOURCE)
+
     def test_generated_ci_test_module_compiles(self):
         compile(CI_TEST_SOURCE, "<generated-production-intake-ci-test>", "exec")
 
