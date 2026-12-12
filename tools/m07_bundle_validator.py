@@ -304,6 +304,18 @@ def validate_m07_bundle(
                 + ", ".join(non_pass_gates)
             )
 
+    accepted_risk_defects = [
+        defect
+        for defect in defects
+        if defect.get("status") == "ACCEPTED_RISK"
+        or dispositions.get(defect["defect_id"], {}).get("disposition") == "ACCEPTED_RISK"
+    ]
+    if evidence_root is None and accepted_risk_defects:
+        errors.append(
+            "accepted-risk approval evidence requires evidence_root so the approval JSON "
+            "bytes and SHA-256 can be verified"
+        )
+
     if (
         evidence_root is None
         and any(check.get("evidence_refs") for check in release_decision["gate_checks"])
