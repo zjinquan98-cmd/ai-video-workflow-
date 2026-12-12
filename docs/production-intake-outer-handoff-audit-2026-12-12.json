@@ -234,5 +234,20 @@
       "IN-007 is available in Library but remains technically blocked.",
       "IN-008 remains over the current 30-second preflight limit."
     ]
+  },
+  "visual_review_workbook_recheck": {
+    "file": "visual-review-worksheet-2026-12-11.xlsx",
+    "sheets": 11,
+    "asset_sheets": 10,
+    "sample_rows": 209,
+    "required_status_categories_per_sample": 8,
+    "status_cells_total": 1672,
+    "status_cells_filled": 0,
+    "status_cells_blank": 1672,
+    "reviewer_fields_filled": 0,
+    "reviewed_at_fields_filled": 0,
+    "project_id": "UNASSIGNED — replace only after source-project mapping is confirmed.",
+    "result": "HUMAN_REVIEW_NOT_PERFORMED",
+    "interpretation": "The workbook is a prepared review instrument, not a completed assessment. Frame references and SHA-256 values are present, but no human visual status or reviewer attestation is recorded."
   }
 }
