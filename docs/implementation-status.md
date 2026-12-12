@@ -369,3 +369,16 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 
 - The documentation follow-up completed [Run #1951](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48931017413) with **SUCCESS** on `60ece9f95566d3cd087639ba128c7a97364dbd26`: 62 workflow/handoff, 594 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed.
 - Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transitions in 1.176 seconds with zero errors. Synthetic structured data only.
+
+
+### Accepted-risk approvals now have payload, chronology, and expiry checks — Run #1953
+
+- Accepted-risk approval evidence must be a hash-verified JSON object with `application/json` media type. Its `project_id`, `approval_id`, `approver`, `rationale`, and `approved_at` must match the supplied project and defect's `risk_acceptance` record.
+- Added a chronology gate: the approval timestamp cannot be later than the release decision timestamp. If an approval has an `expiry`, it must still be valid at the release decision timestamp; an expiry equal to or earlier than the decision time is rejected.
+- Added negative tests for a future-dated approval and an approval expired before release.
+- Intermediate fixture failures are retained:
+  - [Run #1948](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930810623) exposed a workflow-engine fixture that still wrote placeholder text instead of approval JSON.
+  - [Run #1949](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930833963) exposed the corresponding INT-007 integration fixture.
+  - [Run #1950](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930849094) passed after INT-007's approval evidence fixture was corrected.
+- [Run #1953](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941005457) completed **SUCCESS** on `5405df7f94c792ab1f1feb084d84de5050a85624`: 62 workflow/handoff, 594 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed. Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.192 seconds with zero errors (synthetic structured data only).
+- These checks establish consistency and timing of the supplied approval record; they do not cryptographically authenticate the approver or prove that the approver had delegated authority. Production ZIP import, live Codex, and provider-generated media remain unverified. PR remains Draft/Open/Unmerged; `main` remains untouched.
