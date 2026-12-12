@@ -120,6 +120,7 @@ class M07BundleValidatorTests(unittest.TestCase):
             elif item["evidence_type"] == "risk_acceptance":
                 payload = json.dumps({
                     "project_id": self.evidence_bundle["project_id"],
+                    "defect_id": self.defect["defect_id"],
                     **self.defect["risk_acceptance"],
                 }).encode("utf-8")
             else:
@@ -416,6 +417,25 @@ class M07BundleValidatorTests(unittest.TestCase):
             errors = self.run_bundle(root)
             self.assertTrue(any(
                 "accepted-risk approval evidence approver does not match defect risk_acceptance" in error
+                for error in errors
+            ), errors)
+
+    def test_accepted_risk_approval_payload_must_match_exact_defect(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            item = next(
+                evidence for evidence in self.evidence_bundle["items"]
+                if evidence["evidence_id"] == "approval-1"
+            )
+            path = root / item["content_ref"]
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["defect_id"] = "unrelated-defect"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "accepted-risk approval evidence defect_id does not match" in error
                 for error in errors
             ), errors)
 
