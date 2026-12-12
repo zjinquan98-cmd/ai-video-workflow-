@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import stat
 import tempfile
 import unittest
@@ -215,6 +216,25 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 verify_package(linked_parent / archive.name, manifest)
             with self.assertRaisesRegex(ValueError, "Parent traversal is not permitted"):
                 verify_package(root / "linked-parent" / ".." / archive.name, manifest)
+
+    def test_verifier_rejects_non_regular_manifest_and_archive_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "archive.zip"
+            archive.write_bytes(b"not-a-zip")
+            manifest = root / "manifest.json"
+            manifest.write_text("{}", encoding="utf-8")
+            manifest_digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+
+            manifest_fifo = root / "manifest.fifo"
+            os.mkfifo(manifest_fifo)
+            with self.assertRaisesRegex(ValueError, "Manifest input must be a regular file"):
+                verify_package(archive, manifest_fifo, expected_manifest_sha256=manifest_digest)
+
+            archive_fifo = root / "archive.fifo"
+            os.mkfifo(archive_fifo)
+            with self.assertRaisesRegex(ValueError, "Archive input must be a regular file"):
+                verify_package(archive_fifo, manifest, expected_manifest_sha256=manifest_digest)
 
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
