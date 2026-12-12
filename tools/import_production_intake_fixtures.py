@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify and transactionally publish the audited 37-record intake package.
 
-Publication rolls back on Python exceptions. No multi-path filesystem operation
-can promise rollback after power loss or SIGKILL; destinations are never overwritten.
+A durable PREPARED/COMMITTED journal supports recovery after process termination.
+This is not a power-loss durability guarantee; destinations are never overwritten.
 """
 from __future__ import annotations
 
@@ -717,7 +717,7 @@ def _publication_journal_bytes(stage_fd: int, state: str) -> bytes:
             "state": state,
             "outputs": outputs,
         }
-    return (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
+    return (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 def _write_publication_journal(stage_fd: int, state: str) -> None:
     raw = _publication_journal_bytes(stage_fd, state)
