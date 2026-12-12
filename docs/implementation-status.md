@@ -555,3 +555,14 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Full CI: 62 workflow/handoff tests, 603 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.968 seconds, zero errors.
 - This run validates the documentation follow-up only; Run #1999 remains the direct regression-test evidence. Production import and official CLI validation against the actual 37 imported records remain NOT RUN. The sixth outer ZIP and importer/README provenance discrepancy remain unresolved.
+
+
+### Latest documentation CI — Run #2003 PASS and renewed handoff-source audit
+
+- [Run #2003](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48948663953) passed for documentation commit `f349a590186e7fc21c4deba5f9696bf9869cf422`.
+- Full CI: 62 workflow/handoff tests, 603 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.211 seconds, zero errors.
+- Re-enumerated the complete Library again: 137 items, 19 ZIP files, and exactly five named `production-intake-37-record-ci-handoff-2026-12-12*.zip` outer handoff packages (41,314; 43,368; 43,576; 42,210; 44,192 bytes). No sixth package or 42,705-byte candidate is present. Other ZIPs are separate media-evidence/review/previs packages.
+- Materialized both larger `production-intake-evidence-2026-12-11*.zip` packages and inspected their ZIP inventories: they contain frame-evidence images/manifests, QC and screening reports, and README material; neither contains a nested ZIP, importer Python file, or CI handoff package. These evidence bundles are not substitutes for the missing outer handoff.
+- Rechecked importer source versions: Library importer v5 and the corresponding conversation attachment version 1 are both 10,106 bytes with SHA-256 `6816925a8c8a0e7e132e19f04549bbd4e664ea0c43e50e39eb1b6b4e3d8279a9`; the older 5,522-byte importer copy hashes to `4d3c12c6a7557ee1960f65fa2d952c116c1043e9e1109f61a32793158996a65e`. Neither is the README(4)-claimed `139d089b...` source. GitHub commit search and Library/conversation content search for `139d089b` returned no source match.
+- The five outer handoff ZIPs still embed importer SHA-256 `cffd582bad22ba878901c11beacf9fb9d3461e4c6502e46779094058ac660f4b`; README(3)/(4) continue to declare hashes that do not match the embedded importer. Provenance discrepancy remains unresolved. No production import or official CLI validation against actual imported 37 records has occurred; these remain NOT RUN.
