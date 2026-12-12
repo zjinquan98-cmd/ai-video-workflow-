@@ -383,3 +383,15 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - [Run #1953](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941005457) validated the chronology/expiry validator change on `e64fc4a190f6a5368773c46900903a74a18021f8`: 62 workflow/handoff, 594 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed; the new negative tests were added immediately afterward.
 - [Run #1954](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941025315) validated the complete code-plus-regression-test commit `5405df7f94c792ab1f1feb084d84de5050a85624`: 62 workflow/handoff, 596 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed. Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.519 seconds with zero errors (synthetic structured data only).
 - These checks establish consistency and timing of the supplied approval record; they do not cryptographically authenticate the approver or prove that the approver had delegated authority. Production ZIP import, live Codex, and provider-generated media remain unverified. PR remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### Accepted-risk approval is now bound to the exact defect ID — Run #1959
+
+- Approval JSON must now identify the exact `defect_id` as well as the project and the approval fields. This prevents a valid approval record from being silently reused for a different defect that happens to carry matching approval metadata.
+- Added a negative test that changes only the JSON `defect_id` while keeping the evidence file's SHA-256 current; the validator rejects the cross-defect reference.
+- Updated the workflow-engine and INT-007 integration fixtures to include the exact defect ID in their approval JSON.
+- Intermediate failures are preserved:
+  - [Run #1957](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941209365) exposed the workflow-engine fixture missing the new defect identity field.
+  - [Run #1958](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941220738) confirmed the unit fixture correction but exposed the remaining INT-007 fixture.
+  - [Run #1959](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48941229162) passed on `52c0ac5afc420a53caf7e11f6a04ec83f523dfd8`: 62 workflow/handoff, 597 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed. Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 1.976 seconds with zero errors (synthetic structured data only).
+- The complete accepted-risk evidence checks establish project/defect/approval-field consistency and validity at decision time; they do not cryptographically authenticate the approver or delegated authority. Production ZIP import, live Codex, and provider-generated media remain unverified.
