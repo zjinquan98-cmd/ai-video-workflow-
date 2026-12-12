@@ -73,3 +73,14 @@ At the time this runbook was added, the external 37-record package had not been 
 ## Pinned manifest trust anchor
 
 The importer constant `EXPECTED_MANIFEST_SHA256` is pinned to the expected handoff manifest digest `0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111`. `verify_package` hashes the manifest bytes and rejects a mismatch before JSON parsing. Synthetic unit tests pass an explicit test digest; the production CLI path uses the pinned default.
+
+
+## Latest outer handoff reconciliation — 2026-12-12
+
+The Library inventory currently contains five files matching the 37-record outer handoff naming pattern, while this runbook's earlier inventory expectation was six. All five available outer ZIPs were inspected byte-for-byte. Each contains the same inner `intake_cli_fixtures.zip` (39,022 bytes; SHA-256 `e4645960a5ae820fbbf95cb881eae0a3213e5937473e2d49153943c47824f144`) and the same manifest (10,498 bytes; SHA-256 `0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111`). The outer wrappers differ in README and embedded importer revisions; do not replace the repository-pinned importer with an embedded copy merely because its wrapper is newer.
+
+The exact inner package was imported into an isolated dummy checkout using the hardened outer-(4) importer as a package-behavior cross-check: 37/37 files installed, generated verifier compiled, and three focused inventory/cross-record/tamper tests passed. This is explicitly a dummy-checkout test. The repository importer has been inspected and remains the intended production importer. No production repository import, official CLI run, or real-record GitHub Actions validation has occurred.
+
+A separate source-identity inspection found that all 29 frame-evidence, frame-plan, and QC payloads use `project_id: UNASSIGNED_LIBRARY_INTAKE`; none of the 37 payloads contains `source_task_id`, `task_id`, or `provider_task_id`. The visual-review workbook also says the project ID must be assigned only after source-project mapping is confirmed, and its reviewer/status fields are blank. Therefore byte integrity and cross-record consistency are established for the package, but production source provenance and human visual acceptance remain blocked. Do not rewrite the project ID or invent task IDs to make the records appear attributable.
+
+The five-outer-copy observation, embedded digests, importer comparison, and provenance findings are recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`. The absent sixth wrapper is a packaging inventory discrepancy; it does not change the matching inner archive/manifest digests of the five available copies.
