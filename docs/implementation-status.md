@@ -217,3 +217,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - The scale test remains synthetic structured-data validation (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events); it is not media or live-module integration.
 - This hardening does not eliminate TOCTOU races between path checks and subsequent filesystem operations, and it does not make multi-path publication crash-atomic.
 - The external production 37-record archive remains unimported. Its 37 official CLI validations and actual 10 frame-plan/evidence plus 8 preflight/QC cross-record checks remain **NOT RUN**. No live Codex runtime or provider-generated-media validation is implied.
+
+### Documentation-bearing verification — Run #1887
+
+- Commit `f2656286b133070d38e1a6afa55ee5078c294b89` records the non-regular Manifest/archive input guard and its regression coverage; Run #1887 validates this documentation-bearing commit.
+- [Run #1887](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48920870173) completed **SUCCESS** on the exact HEAD above. The raw workflow log confirms 62 targeted workflow/handoff tests, 579 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests passed; the continuity scale stress test also passed.
+- The 78-test integration log explicitly includes `test_verifier_rejects_non_regular_manifest_and_archive_inputs`, plus the synthetic exact-37-record verifier, archive/Manifest tampering, ZIP symlink/duplicate/path rejection, and staged-publication rollback tests.
+- The scale result is synthetic structured-data validation (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events), not media or live-module integration.
+- **Production acceptance boundary unchanged:** the external 37-record production archive remains unimported. Its 37 official `validate_artifact` CLI executions and real 10 frame-plan/evidence plus 8 preflight/QC cross-record comparisons remain **NOT RUN**. This run validates repository code and synthetic fixtures only.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
