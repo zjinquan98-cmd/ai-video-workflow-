@@ -523,6 +523,29 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             )
             self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
 
+    def test_partial_existing_publication_fails_closed_without_overwrite(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+            existing_manifest = repo / MANIFEST_REL
+            existing_manifest.parent.mkdir(parents=True)
+            existing_manifest.write_bytes(b"operator-owned existing manifest")
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                with self.assertRaisesRegex(FileExistsError, "publication is incomplete"):
+                    import_package(repo, archive, manifest_path)
+
+            self.assertEqual(existing_manifest.read_bytes(), b"operator-owned existing manifest")
+            self.assertFalse((repo / FIXTURE_REL).exists())
+            self.assertFalse((repo / TEST_REL).exists())
+            self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+
     def test_import_staging_and_publication_stay_anchored_when_repo_path_is_replaced(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
