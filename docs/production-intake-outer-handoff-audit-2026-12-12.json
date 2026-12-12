@@ -343,5 +343,19 @@
       "screening/in-008-blocked-local-screening.json"
     ],
     "interpretation": "The 37 canonical JSON records in the corrected evidence archive are byte-identical to the 37 records in intake_cli_fixtures.zip. The original and corrected full evidence archives differ only in the two blocked-screening records and the preflight summary among their common JSON files. This reconciles the record payloads but does not supply project/task provenance or establish official repository CLI execution."
+  },
+  "library_inventory_recheck": {
+    "inspected_at_utc": "2026-12-12",
+    "method": "Exhaustive recursive Library listing, paginated to completion; 137 items inspected across 2 pages.",
+    "matching_outer_handoff_zip_count": 5,
+    "matching_files": [
+      "production-intake-37-record-ci-handoff-2026-12-12.zip",
+      "production-intake-37-record-ci-handoff-2026-12-12(1).zip",
+      "production-intake-37-record-ci-handoff-2026-12-12(2).zip",
+      "production-intake-37-record-ci-handoff-2026-12-12(3).zip",
+      "production-intake-37-record-ci-handoff-2026-12-12(4).zip"
+    ],
+    "sixth_copy_found": false,
+    "interpretation": "No sixth file matching the production-intake-37-record-ci-handoff naming pattern exists in the complete current Library inventory. The prior expected count of six is retained as an unverified runbook expectation because this audit record does not identify the runbook path or cite its source. Do not treat the absent sixth copy as a confirmed production blocker until that expectation is traced to an authoritative runbook."
   }
 }
