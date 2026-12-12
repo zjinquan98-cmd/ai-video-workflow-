@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
 
 TEST_FILE = Path(__file__).resolve()
@@ -16,6 +17,9 @@ def load_from_path(module_name: str, file_path: Path):
     return module
 
 
+sys.path.insert(0, str(TEST_FILE.parent))
+from fixtures import valid_source  # noqa: E402
+
 ENGINE = load_from_path("literary_canvas_test_engine", SKILL_DIR / "tools" / "engine.py")
 audit = ENGINE.audit
 dispatch = ENGINE.dispatch
@@ -26,7 +30,7 @@ CFG = {
     "project_id": "p",
     "style_profile": {"aesthetic": "写实"},
     "dialogue_timing": {
-        "characters_per_minute": 240,
+        "characters_per_minute": 130,
         "comma_pause_seconds": .25,
         "sentence_pause_seconds": .5,
         "emotional_pause_seconds": .8,
@@ -42,14 +46,7 @@ CFG = {
         "visual_breakdown": ["崩坏词"],
     },
 }
-SRC = {
-    "shots": [{
-        "shot_id": "S1",
-        "storyboard_order": 1,
-        "dialogue": "等一下，我们再说。",
-        "candidate": {},
-    }]
-}
+SRC = valid_source()
 
 
 class Tests(unittest.TestCase):
@@ -59,7 +56,7 @@ class Tests(unittest.TestCase):
 
     def test_timing(self):
         x = dialogue_time("等一下，我们再说。", CFG["dialogue_timing"])
-        self.assertEqual(x["estimated_character_count"], 9)
+        self.assertEqual(x["estimated_character_count"], 7)
         self.assertEqual(len(x["pause_points"]), 2)
 
     def test_protected_style(self):
@@ -81,13 +78,9 @@ class Tests(unittest.TestCase):
             audit(src, CFG)
 
     def test_risk_hold(self):
-        r = audit({
-            "shots": [{
-                "shot_id": "x",
-                "storyboard_order": 1,
-                "dialogue": "敏感词 拒生词 崩坏词",
-            }]
-        }, CFG)
+        source = valid_source()
+        source["shots"][0]["dialogue"] = "敏感词 拒生词 崩坏词"
+        r = audit(source, CFG)
         self.assertEqual(r["plan"]["nodes"][0]["status"], "flagged_hold")
         self.assertTrue(r["risk_notice"][0]["rewrite_draft"])
 
@@ -101,7 +94,7 @@ class Tests(unittest.TestCase):
         r = audit(SRC, CFG)
         q = dispatch(r, "确认执行阶段B", r["plan_hash"])
         self.assertFalse(q["provider_submission_enabled"])
-        self.assertEqual(len(q["jobs"]), 1)
+        self.assertEqual(len(q["jobs"]), 2)
 
     def test_hash_mutation(self):
         r = audit(SRC, CFG)
@@ -110,13 +103,9 @@ class Tests(unittest.TestCase):
             dispatch(r, "确认执行阶段B", r["plan_hash"])
 
     def test_risk_hold_cannot_dispatch(self):
-        r = audit({
-            "shots": [{
-                "shot_id": "x",
-                "storyboard_order": 1,
-                "dialogue": "拒生词",
-            }]
-        }, CFG)
+        source = valid_source()
+        source["shots"][0]["dialogue"] = "拒生词"
+        r = audit(source, CFG)
         with self.assertRaises(PermissionError):
             dispatch(r, "确认执行阶段B", r["plan_hash"])
 

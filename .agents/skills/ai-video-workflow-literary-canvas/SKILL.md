@@ -14,13 +14,15 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - Style profiles may change aesthetic language, emotional register, texture, palette, lighting mood, and prose cadence only. They must never change axis, camera position/path, lens, screen direction, eyeline, blocking, prop identity/ownership/state/location, character identity, or shot order.
 - No real image generation, video generation, paid-model calls, or provider submissions are performed by this version.
 - Provider IDs, account permissions, entitlements, availability, quotas, and prices remain UNVERIFIED.
+- Namespace: `ai_video_workflow_literary_canvas`; environment-variable prefix: `AVW_LC_`; output root: `runs/literary-canvas/`.
+- Stage 1 actually imports and calls the frozen original `tools.continuity_engine.ContinuityEngine` read-only. A storyboard must provide `continuity_sequence` with complete states, shot specs, and shot contexts. Missing or partial structured coverage fails closed and blocks local dispatch.
 
 ## Four capability groups
 
 1. **Project/episode style mounting:** resolve project style first, then episode-level aesthetic overrides. Protected continuity fields are rejected by the local hard check; the frozen original continuity and shot-logic checks remain the final guardrail.
-2. **Dialogue-aware shot timing:** estimate dialogue character count and read duration first, including punctuation, breath, and emotional pauses. Then calculate total shot duration by adding head handle, tail handle, emotional reaction, and environmental silence. Do not compress these holds merely to fit spoken text.
+2. **Dialogue-aware shot timing:** dialogue and narration are timed separately at a default 130 spoken units/minute within the 120-140 planning range. Punctuation contributes pauses only and is not double-counted as speech. Silent shots use action scale, gaze shift, emotional pause, and environmental rhythm. Overlong speech receives an exact-concatenation split suggestion without changing story order.
 3. **Storyboard canvas governance:** group/collapse by episode, scene, and shot group; keep `active_candidate` separate from `history_versions`; use stable character, scene, and keyframe anchor IDs; align and sort nodes by `storyboard_order`. The only node states are `pending_confirm`, `flagged_hold`, `approved`, and `retry_needed`.
-4. **Risk pre-screening:** after drafting the storyboard, pre-screen configurable sensitive terms, prohibited-generation terms, and visual-breakdown terms. Create rewrite drafts, identify affected nodes, explain timing/style impact, and propose alternatives before presenting the risk notice. The order is **draft first, notify second, execute only after explicit confirmation**. A `flagged_hold` node cannot be dispatched.
+4. **Risk pre-screening:** the default sensitive, prohibited-generation, and visual-breakdown rule sets are non-empty and structured by rule ID, severity, match type, rewrite strategy, replacement, alternative direction, and human-confirmation requirement. Nested dialogue, narration, prompt, style, keyframe, and candidate fields are scanned. Node-specific rewrite drafts, affected nodes, timing/style impact, and alternatives are created before the risk notice. High-severity risks cannot be allowlisted. The order is **draft first, notify second, execute only after explicit confirmation**. A `flagged_hold` node cannot be dispatched.
 
 ## Two-phase confirmation gate
 

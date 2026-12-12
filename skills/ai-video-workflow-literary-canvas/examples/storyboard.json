@@ -1,1 +1,312 @@
-{"plan_number":1,"episode_id":"EP-001","shots":[{"shot_id":"EP001-S01-SH01","storyboard_order":1,"scene_id":"SC-001","shot_group_id":"SG-001","character_anchor_ids":["CHAR-001"],"scene_anchor_id":"SCENE-001","keyframe_anchor_id":"KF-001","dialogue":"你昨天说，门一直没有打开。可是我听见里面有人。","candidate":{"visual_prompt":"走廊尽头的门保持关闭。"},"history_versions":[]},{"shot_id":"EP001-S01-SH02","storyboard_order":2,"scene_id":"SC-001","shot_group_id":"SG-001","character_anchor_ids":["CHAR-001","CHAR-002"],"scene_anchor_id":"SCENE-001","keyframe_anchor_id":"KF-002","dialogue":"那不是声音。是你一直不肯承认的事。","candidate":{"visual_prompt":"手指停在门把手前。"},"history_versions":[]}]}
+{
+  "plan_number": 1,
+  "episode_id": "EP-001",
+  "project_id": "literary-canvas-demo",
+  "shots": [
+    {
+      "shot_id": "EP001-S01-SH01",
+      "storyboard_order": 1,
+      "scene_id": "SC-001",
+      "shot_group_id": "SG-001",
+      "character_anchor_ids": [
+        "CHAR-001"
+      ],
+      "scene_anchor_id": "SCENE-001",
+      "keyframe_anchor_id": "KF-001",
+      "dialogue": "你昨天说，门一直没有打开。可是我听见里面有人。",
+      "candidate": {
+        "visual_prompt": "走廊尽头的门保持关闭。"
+      },
+      "history_versions": []
+    },
+    {
+      "shot_id": "EP001-S01-SH02",
+      "storyboard_order": 2,
+      "scene_id": "SC-001",
+      "shot_group_id": "SG-001",
+      "character_anchor_ids": [
+        "CHAR-001",
+        "CHAR-002"
+      ],
+      "scene_anchor_id": "SCENE-001",
+      "keyframe_anchor_id": "KF-002",
+      "dialogue": "那不是声音。是你一直不肯承认的事。",
+      "candidate": {
+        "visual_prompt": "手指停在门把手前。"
+      },
+      "history_versions": []
+    }
+  ],
+  "continuity_sequence": {
+    "project_id": "literary-canvas-demo",
+    "shot_order": [
+      "EP001-S01-SH01",
+      "EP001-S01-SH02"
+    ],
+    "states": [
+      {
+        "project_id": "literary-canvas-demo",
+        "scene_id": "SC-001",
+        "shot_id": "EP001-S01-SH01",
+        "state_id": "CHAR001-SH01",
+        "character_id": "CHAR-001",
+        "identity_ref": "references/CHAR-001.png",
+        "appearance_revision": "v1",
+        "costume": {
+          "outfit_id": "OUTFIT-CHAR-001",
+          "garments": [
+            {
+              "item_id": "COAT-CHAR-001",
+              "description": "dark coat",
+              "color": "dark grey",
+              "state": "dry"
+            }
+          ]
+        },
+        "accessories": [],
+        "props": [],
+        "physical_condition": "healthy",
+        "action": "stands still",
+        "position_m": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "orientation_degrees": 0
+      },
+      {
+        "project_id": "literary-canvas-demo",
+        "scene_id": "SC-001",
+        "shot_id": "EP001-S01-SH02",
+        "state_id": "CHAR001-SH02",
+        "character_id": "CHAR-001",
+        "identity_ref": "references/CHAR-001.png",
+        "appearance_revision": "v1",
+        "costume": {
+          "outfit_id": "OUTFIT-CHAR-001",
+          "garments": [
+            {
+              "item_id": "COAT-CHAR-001",
+              "description": "dark coat",
+              "color": "dark grey",
+              "state": "dry"
+            }
+          ]
+        },
+        "accessories": [],
+        "props": [],
+        "physical_condition": "healthy",
+        "action": "stands still",
+        "position_m": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "orientation_degrees": 0,
+        "previous_state_id": "CHAR001-SH01"
+      }
+    ],
+    "events": [],
+    "shot_specs": [
+      {
+        "project_id": "literary-canvas-demo",
+        "scene_id": "SC-001",
+        "shot_id": "EP001-S01-SH01",
+        "duration_seconds": 6,
+        "frame_rate_fps": 24,
+        "framing": {
+          "shot_size": "medium",
+          "angle": "eye level",
+          "start_frame": "character in frame",
+          "end_frame": "character in frame"
+        },
+        "camera": {
+          "camera_id": "CAM-A",
+          "lens": {
+            "focal_length_mm": 35
+          },
+          "movement": {
+            "type": "static",
+            "start_position_m": {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            "end_position_m": {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            "path_m": [
+              {
+                "x": 0,
+                "y": 1.5,
+                "z": -4
+              },
+              {
+                "x": 0,
+                "y": 1.5,
+                "z": -4
+              }
+            ],
+            "speed_mps": 0,
+            "duration_seconds": 6
+          }
+        },
+        "lighting": {
+          "key_light_direction": "window left",
+          "continuity_notes": "stable daylight"
+        },
+        "blocking": [
+          {
+            "subject_id": "CHAR-001",
+            "start_position_m": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "end_position_m": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "action": "stands still",
+            "screen_direction": "static"
+          }
+        ],
+        "continuity_constraints": [
+          "Preserve axis, eyeline, position and identity"
+        ]
+      },
+      {
+        "project_id": "literary-canvas-demo",
+        "scene_id": "SC-001",
+        "shot_id": "EP001-S01-SH02",
+        "duration_seconds": 6,
+        "frame_rate_fps": 24,
+        "framing": {
+          "shot_size": "medium",
+          "angle": "eye level",
+          "start_frame": "character in frame",
+          "end_frame": "character in frame"
+        },
+        "camera": {
+          "camera_id": "CAM-A",
+          "lens": {
+            "focal_length_mm": 35
+          },
+          "movement": {
+            "type": "static",
+            "start_position_m": {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            "end_position_m": {
+              "x": 0,
+              "y": 1.5,
+              "z": -4
+            },
+            "path_m": [
+              {
+                "x": 0,
+                "y": 1.5,
+                "z": -4
+              },
+              {
+                "x": 0,
+                "y": 1.5,
+                "z": -4
+              }
+            ],
+            "speed_mps": 0,
+            "duration_seconds": 6
+          }
+        },
+        "lighting": {
+          "key_light_direction": "window left",
+          "continuity_notes": "stable daylight"
+        },
+        "blocking": [
+          {
+            "subject_id": "CHAR-001",
+            "start_position_m": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "end_position_m": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "action": "stands still",
+            "screen_direction": "static"
+          }
+        ],
+        "continuity_constraints": [
+          "Preserve axis, eyeline, position and identity"
+        ]
+      }
+    ],
+    "shot_contexts": [
+      {
+        "shot_id": "EP001-S01-SH01",
+        "scene_id": "SC-001",
+        "axis_id": "AXIS-01",
+        "camera_side": "A",
+        "screen_direction": {
+          "CHAR-001": "static"
+        },
+        "anchors": [
+          {
+            "anchor_id": "DOOR-01",
+            "position_m": {
+              "x": 4,
+              "y": 0,
+              "z": 0
+            }
+          }
+        ],
+        "eyelines": [
+          {
+            "subject_id": "CHAR-001",
+            "target_id": "DOOR-01",
+            "relation": "screen_right"
+          }
+        ]
+      },
+      {
+        "shot_id": "EP001-S01-SH02",
+        "scene_id": "SC-001",
+        "axis_id": "AXIS-01",
+        "camera_side": "A",
+        "screen_direction": {
+          "CHAR-001": "static"
+        },
+        "anchors": [
+          {
+            "anchor_id": "DOOR-01",
+            "position_m": {
+              "x": 4,
+              "y": 0,
+              "z": 0
+            }
+          }
+        ],
+        "eyelines": [
+          {
+            "subject_id": "CHAR-001",
+            "target_id": "DOOR-01",
+            "relation": "screen_right"
+          }
+        ],
+        "transition_from_previous": {
+          "type": "hard_cut",
+          "description": "Cut while character remains still",
+          "evidence_ref": "edit/SH01-to-SH02"
+        }
+      }
+    ]
+  }
+}

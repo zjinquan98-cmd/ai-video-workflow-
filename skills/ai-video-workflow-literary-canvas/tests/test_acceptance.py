@@ -61,11 +61,22 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(a.read_bytes(), b.read_bytes())
 
     def test_iso_03_namespace(self):
-        self.assertTrue((SKILL_DIR / "config/model-routing.json").is_file())
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["namespace"], "ai_video_workflow_literary_canvas")
+        self.assertEqual(config["environment_variable_prefix"], "AVW_LC_")
+        self.assertEqual(config["output_root"], "runs/literary-canvas/")
 
     def test_iso_04_read_only_boundary(self):
-        source = (SKILL_DIR / "tools/engine.py").read_text(encoding="utf-8")
-        self.assertNotIn("tools.continuity_engine", source)
+        sys.path.insert(0, str(TEST_FILE.parent))
+        from fixtures import mutated
+        report = audit(
+            mutated(lambda s: s["continuity_sequence"]["shot_contexts"][1].update(camera_side="B")),
+            {"project_id": "p"},
+        )
+        validation = report["plan"]["continuity_validation"]
+        self.assertTrue(validation["read_only"])
+        self.assertEqual(validation["engine"], "tools.continuity_engine.ContinuityEngine")
+        self.assertIn("LC-CONT-AXIS", {item["code"] for item in validation["errors"]})
 
     def test_iso_05_freeze(self):
         files = FREEZE.inventory(REPO_ROOT)
@@ -98,9 +109,14 @@ class Acceptance(unittest.TestCase):
         self.assertTrue(all(x["verification"] == "UNVERIFIED" for x in config["routes"]))
 
     def test_r_01_original_hard_rules(self):
-        skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("read-only", skill)
-        self.assertIn("axis", skill)
+        sys.path.insert(0, str(TEST_FILE.parent))
+        from fixtures import valid_source
+        report = audit(valid_source(), {"project_id": "p"})
+        self.assertEqual(report["plan"]["continuity_validation"]["status"], "PASS")
+        self.assertEqual(
+            report["plan"]["continuity_validation"]["coverage_status"],
+            "COMPLETE_STRUCTURED",
+        )
 
     def test_r_02_style_guard(self):
         with self.assertRaises(ValueError):

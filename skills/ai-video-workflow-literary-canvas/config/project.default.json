@@ -1,6 +1,1 @@
-{
-  "project_id":"literary-canvas-demo",
-  "style_profile":{"aesthetic":"写实、克制、文学性留白","emotional_register":"低饱和、含蓄、渐进","visual_texture":"自然光、真实材质","palette":["灰蓝","旧木色","低饱和暖白"]},
-  "dialogue_timing":{"characters_per_minute":240,"comma_pause_seconds":0.25,"breath_pause_seconds":0.35,"sentence_pause_seconds":0.5,"emotional_pause_seconds":0.8,"head_handle_seconds":0.4,"tail_handle_seconds":0.4,"reaction_seconds":0.7,"environmental_silence_seconds":0.5},
-  "risk_terms":{"sensitive":[],"prohibited_generation":[],"visual_breakdown":[]}
-}
+{"dialogue_timing":{"breath_pause_seconds":0.35,"characters_per_minute":130,"comma_pause_seconds":0.25,"emotional_pause_seconds":0.8,"environmental_silence_seconds":0.5,"head_handle_seconds":0.4,"max_shot_seconds":10,"reaction_seconds":0.7,"sentence_pause_seconds":0.5,"silent_emotional_pause_seconds":0.7,"tail_handle_seconds":0.4},"environment_variable_prefix":"AVW_LC_","namespace":"ai_video_workflow_literary_canvas","output_root":"runs/literary-canvas/","project_id":"literary-canvas-demo","risk":{"additional_rules":[],"allowlist":[],"disabled_rule_ids":[],"use_default_rules":true},"style_profile":{"aesthetic":"写实、克制、文学性留白","emotional_register":"低饱和、含蓄、渐进","palette":["灰蓝","旧木色","低饱和暖白"],"visual_texture":"自然光、真实材质"}}

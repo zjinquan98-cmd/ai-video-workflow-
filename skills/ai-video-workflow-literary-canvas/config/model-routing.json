@@ -1,5 +1,5 @@
 {
-  "namespace":"literary_canvas",
+  "namespace":"ai_video_workflow_literary_canvas","environment_variable_prefix":"AVW_LC_","output_root":"runs/literary-canvas/",
   "provider_verification":{"provider_model_ids":"UNVERIFIED","account_permissions":"UNVERIFIED","prices":"UNVERIFIED","live_connection":false},
   "routes":[
     {"capability":"character_anchors","display_name":"角色设定与一致性锚点：Nano Banana 3（Nano Banana 3 / gemini-nano-banana-2.1）","primary_model":"Nano Banana 3","variants":["Nano Banana 3","gemini-nano-banana-2.1"],"fallback":null,"input":["character_brief","identity_constraints"],"output":["character_id","identity_anchor"],"defaults":{"mode":"planning_only"},"provider_model_id":null,"verification":"UNVERIFIED"},
