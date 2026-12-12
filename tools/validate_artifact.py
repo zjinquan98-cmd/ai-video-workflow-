@@ -1118,6 +1118,27 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         check_ids = [item.get("check_id") for item in checks if isinstance(item, dict)]
         if len(check_ids) != len(set(check_ids)):
             errors.append("gate check IDs must be unique")
+        required_core_check_ids = {
+            "source_media_identity",
+            "structured_continuity",
+            "visual_review",
+            "audio_video_sync",
+            "technical_media_qc",
+        }
+        checks_by_id = {
+            item.get("check_id"): item for item in checks if isinstance(item, dict)
+        }
+        missing_core_check_ids = sorted(required_core_check_ids - set(checks_by_id))
+        if missing_core_check_ids:
+            errors.append(
+                "release decision is missing required core gate checks: "
+                + ", ".join(missing_core_check_ids)
+            )
+        for check_id in sorted(required_core_check_ids & set(checks_by_id)):
+            if not checks_by_id[check_id].get("required"):
+                errors.append(
+                    f"core gate check {check_id!r} must be marked required"
+                )
         for index, item in enumerate(checks):
             if (
                 isinstance(item, dict)
