@@ -126,6 +126,53 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         report["evidence_records"][0]["sha256"] = "not-a-digest"
         self.assertTrue(any("sha256" in e for e in validate("codex_runtime_acceptance", report)))
 
+    def test_structured_evidence_rejects_replacement_during_single_snapshot_read(self):
+        import hashlib
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence = root / "runtime.json"
+            replacement = root / "replacement.json"
+            payload = {
+                "event": "skill_invocation", "skill": "story",
+                "invocation_ref": "trace:story", "status": "PASS",
+                "raw_output": "Captured runtime output",
+            }
+            raw = json.dumps(payload, sort_keys=True).encode("utf-8")
+            evidence.write_bytes(raw)
+            replacement.write_bytes(b'{"event":"tampered"}')
+            record = {
+                "evidence_type": "runtime_trace", "uri": "runtime.json",
+                "sha256": hashlib.sha256(raw).hexdigest(), **payload,
+            }
+            original_read = evidence_snapshot.os.read
+            replaced = False
+
+            def read_then_replace(fd, size):
+                nonlocal replaced
+                result = original_read(fd, size)
+                if result and not replaced:
+                    os.replace(replacement, evidence)
+                    replaced = True
+                return result
+
+            with mock.patch("tools.evidence_snapshot.os.read", side_effect=read_then_replace):
+                errors = verify_evidence_files({"evidence_records": [record]}, root)
+
+            self.assertTrue(replaced, "the replacement must occur during the descriptor read")
+            self.assertTrue(
+                any("changed while being read" in error for error in errors),
+                errors,
+            )
+            self.assertNotEqual(errors, [], "a replaced evidence snapshot must never be accepted")
+
     def test_evidence_files_are_hash_verified(self):
         import hashlib
         import tempfile
@@ -281,7 +328,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "sha256": "0" * 64,
             }]}
             errors = verify_evidence_files(report, root)
-            self.assertTrue(any("cannot be resolved safely" in error for error in errors), errors)
+            self.assertTrue(any("cannot read" in error for error in errors), errors)
 
     def test_evidence_files_cannot_escape_root(self):
         import tempfile
@@ -533,7 +580,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
             }]}
             errors = verify_evidence_files(report, root)
-            self.assertTrue(any("escapes evidence root" in error for error in errors), errors)
+            self.assertTrue(any("cannot read" in error for error in errors), errors)
 
 
 if __name__ == "__main__":
