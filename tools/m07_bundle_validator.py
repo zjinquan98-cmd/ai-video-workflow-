@@ -494,7 +494,7 @@ def validate_m07_bundle(
                         "video_asset_id does not match its candidate edited_video source_asset_id"
                     )
                     continue
-                if must_bind_measurement and not payload.get("video_sha256"):
+                if (must_bind_measurement or must_bind_visual_json) and not payload.get("video_sha256"):
                     errors.append(
                         f"release gate {check['check_id']} evidence {item['evidence_id']} "
                         "must declare video_sha256"
