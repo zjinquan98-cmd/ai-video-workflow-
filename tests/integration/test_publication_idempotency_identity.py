@@ -171,8 +171,10 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
                     held = nested_dir.with_name(nested_dir.name + ".held")
                     os.rename(nested_dir, held)
                     nested_dir.mkdir()
-                    for filename, payload in original_entries.items():
-                        (nested_dir / filename).write_bytes(payload)
+                    for filename in original_entries:
+                        # Preserve file inode identities so this test isolates
+                        # the parent-directory replacement check.
+                        os.link(held / filename, nested_dir / filename)
                 return raw
 
             repository_fd = importer._open_directory_root_nofollow(repo)
