@@ -500,21 +500,19 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             repo = root / "repo"
             repo.mkdir()
             first_root = root / "first"
-            second_root = root / "second"
             first_root.mkdir()
-            second_root.mkdir()
             archive1, manifest_path1, _ = self._synthetic_package(first_root)
-            archive2, manifest_path2, _ = self._synthetic_package(second_root)
             verified1, manifest1 = self._verify_synthetic(archive1, manifest_path1)
-            verified2, manifest2 = self._verify_synthetic(archive2, manifest_path2)
+            manifest2 = json.loads(json.dumps(manifest1))
+            manifest2["package_variant"] = "different-reviewed-input"
             with mock.patch.object(importer, "verify_package", return_value=(verified1, manifest1)):
                 import_package(repo, archive1, manifest_path1)
             original_manifest = (repo / MANIFEST_REL).read_bytes()
             original_fixture = (repo / FIXTURE_REL / "media_frame_evidence/media_frame_evidence-00.json").read_bytes()
 
-            with mock.patch.object(importer, "verify_package", return_value=(verified2, manifest2)):
+            with mock.patch.object(importer, "verify_package", return_value=(verified1, manifest2)):
                 with self.assertRaisesRegex(FileExistsError, "differs from the requested package"):
-                    import_package(repo, archive2, manifest_path2)
+                    import_package(repo, archive1, manifest_path1)
 
             self.assertEqual((repo / MANIFEST_REL).read_bytes(), original_manifest)
             self.assertEqual(
