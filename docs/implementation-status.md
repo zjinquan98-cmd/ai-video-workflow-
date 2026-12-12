@@ -494,3 +494,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.204 seconds, zero errors. This is synthetic structured-data testing, not media-generation validation.
 - Re-enumerated the complete Library: 137 files across two pages, 19 ZIP files total, and exactly five `production-intake-37-record-ci-handoff-2026-12-12*.zip` outer packages (41,314; 43,368; 43,576; 42,210; 44,192 bytes). The previously mentioned 42,705-byte candidate is not present in the current inventory. Other ZIPs belong to separate review/previs packages and are not substitutes. Sixth outer handoff ZIP remains NOT FOUND.
 - This inventory refresh does not resolve the importer/README hash discrepancy. No production import was performed; official CLI validation against the actual 37 imported production fixtures remains NOT RUN.
+
+
+### Generated intake CI repository-root symlink hardening — Run #1994 PASS
+
+- Source commit: `2e6ef1212d3b3a7b4312da2d5b2cff4052b86ac1`; regression test commit: `b1a652c0e293c6ab28088a11cdbb87f3f9b82aed`.
+- The generated 37-record CI verifier now derives the repository root lexically with `os.path.abspath(__file__)` (without following symlinks) and checks every path component from the filesystem anchor before reading the manifest or fixtures.
+- Added `test_generated_ci_rejects_symlinked_repository_root_ancestor`, which constructs a symlinked repository-root alias and confirms the generated verifier rejects it. The test is explicitly visible in the passing log.
+- [Run #1994](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48947234244) passed for tested head `b1a652c0e293c6ab28088a11cdbb87f3f9b82aed`: 62 workflow/handoff, 603 unit/artifact, and 79 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.470 seconds, zero errors.
+- This verifies the repository-root symlink guard and full CI only. The missing sixth outer handoff ZIP and importer/README provenance mismatch remain unresolved; no production import or official CLI run against the actual 37 production fixtures has occurred.
