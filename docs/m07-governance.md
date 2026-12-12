@@ -110,3 +110,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - New regression `test_candidate_asset_hash_comparison_is_case_insensitive` passed. Candidate-asset evidence matching now normalizes SHA-256 hexadecimal case consistently with the evidence-byte and source-identity comparisons.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 0.989 seconds, zero errors.
 - This closes a false-rejection inconsistency for valid uppercase/lowercase representations of the same digest; it does not relax byte-integrity checks.
+
+### Candidate digest normalization documentation CI — Run #2032 PASS
+
+- [Run #2032](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48952655539) passed for documentation head `547655ef9e1a944c93dd6cb86dba627d348a6045`: 62 workflow/handoff, 608 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 1.200 seconds, zero errors.
+- Run #2031 directly validates digest normalization code/test; Run #2032 validates this documentation follow-up. Run #2033 is queued for the subsequent documentation head.
