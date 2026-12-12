@@ -394,9 +394,11 @@ def _open_regular_file_nofollow(path: Path, *, label: str, after_parent_open=Non
             raise ValueError(f"{label.capitalize()} input must be a regular file: {candidate}")
         yield file_fd
     finally:
-        if file_fd is not None:
-            os.close(file_fd)
-        os.close(directory_fd)
+        try:
+            if file_fd is not None:
+                os.close(file_fd)
+        finally:
+            os.close(directory_fd)
 
 
 def _read_fd_once(fd: int, *, label: str) -> bytes:
