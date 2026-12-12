@@ -676,3 +676,9 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - IN-008 has clear candidate scene transitions near 10, 20, 30, 40, and 50 seconds; continuity across cuts still requires the approved story/character map.
 - IN-003/009/010 are highly visually similar by timestamp-matched SSIM, but this does not establish shared generation provenance.
 - No human-review workbook cells were filled and no PASS/FAIL acceptance status was assigned. Detailed method and contact-sheet hashes are in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
+
+
+### Runbook reconciliation commit — pending CI association
+
+- Updated `docs/production-intake-37-record-runbook.md` in commit `6f6e1241f67a76b736b5fe01176c1bbf0ca1e435` with the Library source-video hash recheck, IN-007 correction, IN-008 limit, duplicate-copy findings, and human-review/provenance gates.
+- At the time this status note was prepared, GitHub Actions had no run associated with commit `6f6e1241...` (neither pull_request nor push event). Do not treat the runbook-only commit as CI-verified yet.
