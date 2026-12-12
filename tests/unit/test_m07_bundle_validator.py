@@ -61,7 +61,10 @@ class M07BundleValidatorTests(unittest.TestCase):
                  "source_commit": "d" * 40, "source_asset_id": "video-1"},
                 {"evidence_id": "video", "evidence_type": "video", "content_ref": "exports/video-1.mp4",
                  "media_type": "video/mp4", "sha256": "e" * 64, "description": "Candidate video bytes.",
-                 "source_commit": "d" * 40, "source_asset_id": "video-1"}
+                 "source_commit": "d" * 40, "source_asset_id": "video-1"},
+                {"evidence_id": "approval-1", "evidence_type": "risk_acceptance", "content_ref": "approvals/approval-1.json",
+                 "media_type": "application/json", "sha256": "9" * 64, "description": "Formal accepted-risk approval.",
+                 "source_commit": "d" * 40}
             ]
         }
         self.release = {
@@ -314,6 +317,26 @@ class M07BundleValidatorTests(unittest.TestCase):
             "release disposition severity LOW does not match defect record severity HIGH" in error
             for error in self.run_bundle()
         ))
+
+    def test_accepted_risk_disposition_requires_evidence_backed_approval(self):
+        approval_item = next(
+            item for item in self.evidence_bundle["items"]
+            if item["evidence_id"] == "approval-1"
+        )
+        self.evidence_bundle["items"].remove(approval_item)
+        missing_errors = self.run_bundle()
+        self.assertTrue(any(
+            "accepted-risk approval_ref must identify an evidence bundle item" in error
+            for error in missing_errors
+        ), missing_errors)
+
+        self.evidence_bundle["items"].append(approval_item)
+        approval_item["evidence_type"] = "inspection_note"
+        wrong_type_errors = self.run_bundle()
+        self.assertTrue(any(
+            "accepted-risk approval evidence must use evidence_type risk_acceptance" in error
+            for error in wrong_type_errors
+        ), wrong_type_errors)
 
     def test_accepted_risk_disposition_requires_accepted_risk_defect_status(self):
         self.defect["status"] = "OPEN"
