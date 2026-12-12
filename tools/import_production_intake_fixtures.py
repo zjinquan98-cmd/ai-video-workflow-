@@ -482,7 +482,16 @@ def _open_directory_path(path: Path, *, create: bool = False) -> tuple[int, str]
                     os.mkdir(part, mode=0o755, dir_fd=fd)
                 except FileExistsError:
                     pass
-                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                try:
+                    next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                except OSError as exc:
+                    raise ValueError(
+                        f"Symlinked input path component or non-directory is not permitted (output): {part}"
+                    ) from exc
+            except OSError as exc:
+                raise ValueError(
+                    f"Symlinked input path component or non-directory is not permitted (output): {part}"
+                ) from exc
             os.close(fd)
             fd = next_fd
         return fd, candidate.name
