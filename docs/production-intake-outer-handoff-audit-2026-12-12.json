@@ -1,0 +1,85 @@
+{
+  "audit": "production_intake_outer_handoff_reconciliation_v1",
+  "inspected_at_utc": "2026-12-12",
+  "scope": "Library inventory and byte-level comparison of five available outer handoff ZIPs, their embedded 37-record archive and manifest, plus source identity fields in all 37 JSON payloads and the visual review worksheet.",
+  "expected_outer_handoff_copies_per_existing_runbook": 6,
+  "observed_outer_handoff_copies": 5,
+  "outer_archives": [
+    {
+      "file": "production-intake-37-record-ci-handoff-2026-12-12.zip",
+      "bytes": 41314,
+      "sha256": "ab42ea524f021d64497e5ba9acb3c66c993faf340e7d6628ae997be7deabb5d7",
+      "embedded_importer_sha256": "8d4b0358fe74fa03b500d0a4add6a6b81695e796d567c6ba448ae81462a21995"
+    },
+    {
+      "file": "production-intake-37-record-ci-handoff-2026-12-12(1).zip",
+      "bytes": 43368,
+      "sha256": "01e06791e55a5ff18cbfa9a214eda3c24a824898001f7be556d19ea91c39b631",
+      "embedded_importer_sha256": "cffd582bad22ba878901c11beacf9fb9d3461e4c6502e46779094058ac660f4b"
+    },
+    {
+      "file": "production-intake-37-record-ci-handoff-2026-12-12(2).zip",
+      "bytes": 43576,
+      "sha256": "04249f57f8959dbbcdb0301da1eb6fce8c015370a9e0bdae02db62247261c188",
+      "embedded_importer_sha256": "cffd582bad22ba878901c11beacf9fb9d3461e4c6502e46779094058ac660f4b"
+    },
+    {
+      "file": "production-intake-37-record-ci-handoff-2026-12-12(3).zip",
+      "bytes": 42210,
+      "sha256": "3cd29b4647d64938b2f95f7e91f4085e4b499829c9bd4a298def69d0b8265ed6",
+      "embedded_importer_sha256": "6816925a8c8a0e7e132e19f04549bbd4e664ea0c43e50e39eb1b6b4e3d8279a9"
+    },
+    {
+      "file": "production-intake-37-record-ci-handoff-2026-12-12(4).zip",
+      "bytes": 44192,
+      "sha256": "868b781c3f1ea238e92fd8942051a8bb3bdf014265b938f61c638f223ef75c0d",
+      "embedded_importer_sha256": "139d089b6e8ead0d88c57b990c90ea55193a9c1496c368c6f0666b58d37144df"
+    }
+  ],
+  "embedded_content": {
+    "archive_file": "intake_cli_fixtures.zip",
+    "archive_bytes": 39022,
+    "archive_sha256": "e4645960a5ae820fbbf95cb881eae0a3213e5937473e2d49153943c47824f144",
+    "manifest_file": "intake-cli-fixture-import-manifest-2026-12-12.json",
+    "manifest_bytes": 10498,
+    "manifest_sha256": "0279ff8a0d817d3a8c94c6069e7676c907204b53c6ee93aa2ae253347291b111",
+    "result": "All five outer ZIPs contain byte-identical inner archive and manifest."
+  },
+  "inventory": {
+    "media_frame_evidence": 10,
+    "frame_sample_plan": 10,
+    "kling_asset_preflight": 8,
+    "media_technical_qc_report": 9,
+    "total": 37,
+    "paired_samples": 209
+  },
+  "source_identity": {
+    "project_id_placeholder": "UNASSIGNED_LIBRARY_INTAKE",
+    "affected_payloads_with_placeholder_project_id": 29,
+    "payloads_with_source_task_id": 0,
+    "payloads_with_task_id": 0,
+    "payloads_with_provider_task_id": 0,
+    "visual_review_workbook_project_id": "UNASSIGNED — replace only after source-project mapping is confirmed.",
+    "visual_review_status": "Reviewer and review-status cells remain blank; workbook explicitly states it is not an assessment or approval."
+  },
+  "isolated_dummy_importer_test": {
+    "importer_source": "embedded importer from outer ZIP (4)",
+    "imported_records": "37/37",
+    "generated_ci_module_py_compile": "PASS",
+    "focused_tests": 3,
+    "focused_tests_result": "PASS",
+    "tests": [
+      "manifest inventory and hashes",
+      "cross-record asset/sample/source-hash consistency",
+      "cross-record tampering rejection"
+    ],
+    "official_repository_cli_invocations": "NOT RUN",
+    "github_actions_on_real_imported_records": "NOT RUN",
+    "qualification": "Dummy-checkout validation only; not production import or acceptance."
+  },
+  "repository_importer": {
+    "source": "tools/import_production_intake_fixtures.py at commit 0a9ce645387def89c2e35d8eb69802f315502980",
+    "status": "Inspected; retain repository-pinned importer rather than replacing it with an embedded wrapper copy."
+  },
+  "status": "PACKAGE_BYTES_IDENTIFIED_SOURCE_PROVENANCE_BLOCKED"
+}
