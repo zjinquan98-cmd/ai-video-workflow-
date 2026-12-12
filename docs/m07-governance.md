@@ -35,7 +35,7 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - Code-execution evidence source commits match the tested commit.
 - Candidate assets are limited to the supported `edited_video`, `audio_mix`, and `audio_asset` types; each must have matching content-addressed evidence.
 - Every supplied defect has exactly one disposition. The disposition severity must match the defect record severity. VERIFIED defects must be RESOLVED; ACCEPTED_RISK dispositions are permitted only for defect records formally marked ACCEPTED_RISK and must retain the matching approval reference; an unverified defect cannot be silently marked RESOLVED.
-- APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. A CRITICAL/HIGH defect must be VERIFIED with a RESOLVED disposition, formally ACCEPTED_RISK with its evidence-backed approval, or explicitly REJECTED; OPEN, TRIAGED, IN_PROGRESS, and FIXED_PENDING_RETEST remain blocking. Non-required checks may remain REVIEW_REQUIRED or NOT RUN without blocking approval. Accepted risk requires a matching approval record.
+- APPROVE requires every test to PASS, every required gate check to PASS with evidence, and no unresolved CRITICAL/HIGH defect. The release-decision semantic validator permits CRITICAL/HIGH dispositions only when they are RESOLVED or ACCEPTED_RISK; accepted risk must carry a matching approval reference, and the bundle validator verifies the corresponding approval evidence bytes and fields. Non-required checks may remain REVIEW_REQUIRED or NOT RUN without blocking approval.
 
 ## Exit states
 
