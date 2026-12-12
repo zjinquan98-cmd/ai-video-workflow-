@@ -831,9 +831,7 @@ class M07BundleValidatorTests(unittest.TestCase):
                 "evidence root must not contain parent traversal" in error for error in errors
             ), errors)
 
-    def test_evidence_bytes_remain_bound_to_open_descriptor_during_path_replacement(self):
-        from tools import evidence_snapshot
-
+    def test_evidence_path_replacement_during_hashing_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.populate_evidence_root(root)
@@ -857,8 +855,9 @@ class M07BundleValidatorTests(unittest.TestCase):
                     and opened.st_dev == original_stat.st_dev
                     and opened.st_ino == original_stat.st_ino
                 ):
-                    # The evidence file descriptor is already open. Replace its
-                    # directory entry immediately before the first chunk is read.
+                    # Replacing the directory entry changes inode ctime on POSIX.
+                    # The validator must reject this metadata change rather than
+                    # accept evidence whose stable-read check no longer holds.
                     os.replace(replacement, approval_path)
                     replaced = True
                 return original_read(fd, size)
@@ -868,7 +867,11 @@ class M07BundleValidatorTests(unittest.TestCase):
                 side_effect=read_after_replacement,
             ):
                 errors = self.run_bundle(root)
-            self.assertEqual(errors, [], errors)
+            self.assertTrue(replaced, "the path replacement must occur after the FD is opened")
+            self.assertTrue(any(
+                "evidence file changed while being hashed" in error
+                for error in errors
+            ), errors)
             self.assertIn('"attacker"', approval_path.read_text(encoding="utf-8"))
 
     def test_evidence_root_directory_descriptor_survives_root_path_replacement(self):
