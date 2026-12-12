@@ -356,6 +356,17 @@
       "production-intake-37-record-ci-handoff-2026-12-12(4).zip"
     ],
     "sixth_copy_found": false,
-    "interpretation": "No sixth file matching the production-intake-37-record-ci-handoff naming pattern exists in the complete current Library inventory. The prior expected count of six is retained as an unverified runbook expectation because this audit record does not identify the runbook path or cite its source. Do not treat the absent sixth copy as a confirmed production blocker until that expectation is traced to an authoritative runbook."
-  }
+    "interpretation": "The six-copy expectation is authoritative because it is explicitly stated in the repository runbook. Five matching outer ZIPs are present in the complete Library inventory; the sixth is absent. All five present wrappers contain the same pinned inner archive and manifest digests. This is a confirmed handoff inventory discrepancy, but its production impact remains undetermined until the sender/source confirms whether the sixth wrapper was omitted, superseded, or contained distinct evidence.",
+    "expected_outer_archive_count": 6,
+    "expected_count_source": "docs/production-intake-37-record-runbook.md — section 'Expected inner archive identity' and 'Latest outer handoff reconciliation — 2026-12-12'; the runbook explicitly says 'The six outer handoff ZIP attachments'."
+  },
+  "cross_document_discrepancies": [
+    {
+      "id": "IN007_SOURCE_AVAILABILITY",
+      "status": "CONFLICTING_DOCUMENTATION",
+      "newer_authoritative_recheck": "docs/production-intake-37-record-runbook.md, section 'Source-video and visual-review recheck — 2026-12-12', states IN-007 source MP4 was found in Library and reverified.",
+      "older_screening_record": "docs/production-intake-eligibility-audio-review-2026-12-12.json states source_file_available_for_rehash=false and source_hash_reverification=NOT_POSSIBLE.",
+      "disposition": "Treat the eligibility JSON availability fields as stale pending an explicit regenerated screening record. Do not claim IN-007 source bytes are unavailable; do retain its local eligibility block for 1000x600 dimensions and 12 fps."
+    }
+  ]
 }
