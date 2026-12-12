@@ -62,8 +62,11 @@ class M07ArtifactValidationTests(unittest.TestCase):
             "candidate_asset_refs": [{"asset_id": "video-1", "asset_type": "edited_video", "version": "1.0.0", "sha256": "e" * 64}],
             "evidence_bundle_ref": "bundle-1", "test_report_refs": ["tests-1"],
             "gate_checks": [
-                {"check_id": "contracts", "required": True, "status": "PASS", "summary": "All contracts passed.", "evidence_refs": ["ci/contracts.txt"]},
-                {"check_id": "media-review", "required": True, "status": "PASS", "summary": "Reviewed source media.", "evidence_refs": ["review/media-review.json"]}
+                {"check_id": "source_media_identity", "required": True, "status": "PASS", "summary": "Source media identity verified.", "evidence_refs": ["evidence/source-media.json"]},
+                {"check_id": "structured_continuity", "required": True, "status": "PASS", "summary": "Structured continuity passed.", "evidence_refs": ["evidence/continuity.json"]},
+                {"check_id": "visual_review", "required": True, "status": "PASS", "summary": "Visual review passed.", "evidence_refs": ["evidence/visual-review.json"]},
+                {"check_id": "audio_video_sync", "required": True, "status": "PASS", "summary": "Audio/video synchronization passed.", "evidence_refs": ["evidence/sync.json"]},
+                {"check_id": "technical_media_qc", "required": True, "status": "PASS", "summary": "Technical media QC passed.", "evidence_refs": ["evidence/technical-qc.json"]}
             ],
             "defect_dispositions": [{"defect_id": "defect-1", "severity": "HIGH", "disposition": "ACCEPTED_RISK", "approval_ref": "approval-1"}],
             "decision": "APPROVE", "decision_rationale": "All mandatory gates passed and the documented high-severity exception is approved.",
@@ -125,6 +128,28 @@ class M07ArtifactValidationTests(unittest.TestCase):
         for check in data["gate_checks"]:
             check["required"] = False
         self.assertTrue(any("at least one mandatory gate" in error for error in validate("release_decision", data)))
+
+    def test_release_decision_requires_every_core_gate_and_marks_it_required(self):
+        missing = self.release()
+        missing["gate_checks"] = [
+            check for check in missing["gate_checks"]
+            if check["check_id"] != "visual_review"
+        ]
+        missing_errors = validate("release_decision", missing)
+        self.assertTrue(
+            any("missing required core gate checks: visual_review" in error for error in missing_errors),
+            missing_errors,
+        )
+
+        optional_core = self.release()
+        next(check for check in optional_core["gate_checks"]
+             if check["check_id"] == "audio_video_sync")["required"] = False
+        optional_errors = validate("release_decision", optional_core)
+        self.assertTrue(
+            any("core gate check 'audio_video_sync' must be marked required" in error
+                for error in optional_errors),
+            optional_errors,
+        )
 
     def test_release_reject_requires_an_executed_failed_gate(self):
         data = self.release()
