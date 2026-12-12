@@ -155,7 +155,7 @@ python -m tools.m07_bundle_validator \
   --evidence-root production/<project>/<release>/evidence
 ```
 
-Repeat `--defect-record` for each supplied defect. Omit it only when the release has no defect records. The test report and evidence bundle must identify the same exact tested commit. Every automated test/CLI/static-analysis PASS or FAIL needs code-execution evidence, and that evidence's `source_commit` must equal `tested_commit`.
+Repeat `--defect-record` for each supplied defect. Omit it only when the release has no defect records. The test report and evidence bundle must identify the same exact tested commit. Every automated test/CLI/static-analysis PASS or FAIL needs code-execution evidence, and that evidence's `source_commit` must equal `tested_commit`. JSON evidence used by the `visual_review` gate must bind both `video_asset_id` and `video_sha256` to the exact candidate edited-video asset; an asset ID alone is not sufficient to establish byte identity.
 
 For each evidence item:
 - `content_ref` is a unique, safe relative path; absolute paths, parent traversal and symbolic links are rejected.
