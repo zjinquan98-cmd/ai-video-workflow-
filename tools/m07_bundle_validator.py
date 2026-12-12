@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from datetime import datetime
 import json
 import sys
 from pathlib import Path
@@ -382,6 +383,31 @@ def validate_m07_bundle(
                         f"defect {defect['defect_id']} accepted-risk approval evidence {field} "
                         "does not match defect risk_acceptance"
                     )
+            try:
+                approved_at = datetime.fromisoformat(
+                    defect["risk_acceptance"]["approved_at"].replace("Z", "+00:00")
+                )
+                decided_at = datetime.fromisoformat(
+                    release_decision["decided_at"].replace("Z", "+00:00")
+                )
+                if approved_at > decided_at:
+                    errors.append(
+                        f"defect {defect['defect_id']} accepted-risk approval must not postdate "
+                        "the release decision"
+                    )
+                expiry = defect["risk_acceptance"].get("expiry")
+                if expiry is not None:
+                    expires_at = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+                    if expires_at <= decided_at:
+                        errors.append(
+                            f"defect {defect['defect_id']} accepted-risk approval was expired "
+                            "at the release decision time"
+                        )
+            except (KeyError, TypeError, ValueError) as exc:
+                errors.append(
+                    f"defect {defect['defect_id']} accepted-risk approval timestamps "
+                    f"cannot be compared: {exc}"
+                )
 
         candidate_video_by_id = {
             asset["asset_id"]: asset
