@@ -226,5 +226,43 @@
         ]
       }
     }
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "BLOCKED"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "required": [
+          "decision_rationale",
+          "decided_by",
+          "decided_at"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "NOT RUN"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "required": [
+          "decision_rationale",
+          "decided_by",
+          "decided_at"
+        ]
+      }
+    }
   ]
 }
