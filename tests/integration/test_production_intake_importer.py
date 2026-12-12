@@ -768,6 +768,45 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertFalse(destinations[1].exists())
             self.assertFalse(destinations[2].exists())
 
+    def test_import_preserves_staging_recovery_files_when_rollback_is_incomplete(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+            real_rename = importer._rename_noreplace
+            calls = 0
+
+            def fail_rollback(*args):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    return real_rename(*args)
+                raise OSError("injected rollback failure")
+
+            def fail_after_fixture(label):
+                if label == "fixture_directory":
+                    raise RuntimeError("injected publication failure")
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
+                 mock.patch.object(importer, "_rename_noreplace", side_effect=fail_rollback):
+                with self.assertRaisesRegex(
+                    importer.PublicationRollbackError,
+                    "recovery staging retained as",
+                ) as caught:
+                    import_package(repo, archive, manifest_path, failpoint=fail_after_fixture)
+
+            stage_name = caught.exception.args[0].split("recovery staging retained as ", 1)[1].split(" ", 1)[0]
+            retained_stage = repo / stage_name
+            self.assertTrue((repo / FIXTURE_REL).is_dir())
+            self.assertTrue((retained_stage / "full-inventory-manifest.json").is_file())
+            self.assertTrue((retained_stage / "test_full_production_intake_inventory.py").is_file())
+            self.assertFalse((retained_stage / "full-inventory").exists())
+
     def test_cli_reports_incomplete_rollback_without_traceback(self):
         import contextlib
         import io
