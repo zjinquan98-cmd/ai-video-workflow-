@@ -450,6 +450,28 @@ class M07BundleValidatorTests(unittest.TestCase):
                 for error in errors
             ), errors)
 
+    def test_approval_payload_is_parsed_from_the_same_bytes_that_were_hashed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            approval_item = next(
+                item for item in self.evidence_bundle["items"]
+                if item["evidence_type"] == "risk_acceptance"
+            )
+            approval_path = root / approval_item["content_ref"]
+            original_read_text = Path.read_text
+
+            def tampered_read_text(path, *args, **kwargs):
+                if path == approval_path:
+                    payload = json.loads(original_read_text(path, *args, **kwargs))
+                    payload["approver"] = "concurrent-tamper"
+                    return json.dumps(payload)
+                return original_read_text(path, *args, **kwargs)
+
+            with unittest.mock.patch.object(Path, "read_text", tampered_read_text):
+                errors = self.run_bundle(root)
+            self.assertEqual(errors, [])
+
     def test_accepted_risk_approval_must_precede_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
