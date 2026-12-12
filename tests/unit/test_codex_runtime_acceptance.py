@@ -472,6 +472,23 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
         self.assertTrue(any("'story' invocation status PASS" in e
                             for e in validate("codex_runtime_acceptance", report)))
 
+    def test_runtime_reference_lists_reject_duplicate_ids(self):
+        mutations = [
+            lambda report: report["discovery"]["evidence_refs"].append("trace:discovery"),
+            lambda report: report["skill_invocations"][0]["artifact_refs"].append(
+                report["skill_invocations"][0]["artifact_refs"][0]
+            ),
+            lambda report: report["skill_invocations"][1]["consumed_artifact_refs"].append(
+                report["skill_invocations"][1]["consumed_artifact_refs"][0]
+            ),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutate=mutate):
+                report = valid_report()
+                mutate(report)
+                errors = validate("codex_runtime_acceptance", report)
+                self.assertTrue(any(error.startswith("schema/") for error in errors), errors)
+
     def test_duplicate_skill_invocation_is_rejected(self):
         report = valid_report()
         report["skill_invocations"].append(dict(report["skill_invocations"][0]))
