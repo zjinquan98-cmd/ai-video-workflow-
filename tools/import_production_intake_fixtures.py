@@ -631,6 +631,18 @@ def _open_directory_at(root_fd: int, relative_path: str | PurePosixPath, *, crea
         raise
 
 
+def _open_directory_fd_at(root_fd: int, relative_path: str | PurePosixPath) -> int:
+    """Open the directory named by a relative path beneath a pinned descriptor."""
+    rel = PurePosixPath(relative_path)
+    if rel.is_absolute() or not rel.parts or any(part in {"", ".", ".."} for part in rel.parts):
+        raise ValueError(f"Unsafe descriptor-relative directory path: {relative_path!r}")
+    parent_fd, leaf = _open_directory_at(root_fd, rel)
+    try:
+        return os.open(leaf, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
 def _open_directory_root_nofollow(path: Path) -> int:
     """Open a directory root by walking every component without following symlinks."""
     candidate = Path(os.fspath(path))
@@ -832,9 +844,10 @@ def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: in
             try:
                 staged_present = _entry_identity(staged_parent_fd, record["staged"], record)
                 try:
-                    destination_parent_fd, destination_name = _open_directory_at(
+                    destination_parent_fd = _open_directory_fd_at(
                         repository_fd, PurePosixPath(record["destination"]).parent
                     )
+                    destination_name = PurePosixPath(record["destination"]).name
                 except FileNotFoundError:
                     destination_parent_fd = None
                     destination_name = PurePosixPath(record["destination"]).name
@@ -872,9 +885,10 @@ def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: in
     else:
         for record in records:
             try:
-                destination_parent_fd, destination_name = _open_directory_at(
+                destination_parent_fd = _open_directory_fd_at(
                     repository_fd, PurePosixPath(record["destination"]).parent
                 )
+                destination_name = PurePosixPath(record["destination"]).name
             except FileNotFoundError as exc:
                 raise OSError(f"Committed publication output is missing: {record['destination']}") from exc
             try:
