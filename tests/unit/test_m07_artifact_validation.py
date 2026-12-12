@@ -144,6 +144,28 @@ class M07ArtifactValidationTests(unittest.TestCase):
             errors,
         )
 
+    def test_all_release_dispositions_require_audit_metadata(self):
+        blocked = self.release()
+        blocked["decision"] = "BLOCKED"
+        blocked["gate_checks"][0]["status"] = "BLOCKED"
+        blocked.pop("decided_by")
+        blocked_errors = validate("release_decision", blocked)
+        self.assertTrue(
+            any("decided_by" in error for error in blocked_errors),
+            blocked_errors,
+        )
+
+        not_run = self.release()
+        not_run["decision"] = "NOT RUN"
+        for check in not_run["gate_checks"]:
+            check["status"] = "NOT RUN"
+        not_run.pop("decision_rationale")
+        not_run_errors = validate("release_decision", not_run)
+        self.assertTrue(
+            any("decision_rationale" in error for error in not_run_errors),
+            not_run_errors,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
