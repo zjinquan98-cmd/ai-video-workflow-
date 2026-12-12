@@ -239,8 +239,8 @@ def validate_m07_bundle(
         missing_candidate_video_ids = candidate_video_ids - bound_candidate_video_ids
         if missing_candidate_video_ids:
             errors.append(
-                f"required release gate {check['check_id']} needs evidence bound to every "
-                "candidate edited_video asset via source_asset_id; missing: "
+                f"required release gate {check['check_id']} needs evidence bound to a "
+                "candidate edited_video asset via source_asset_id for every candidate; missing: "
                 + ", ".join(sorted(missing_candidate_video_ids))
             )
         allowed_types = gate_evidence_types.get(check["check_id"], set())
@@ -276,7 +276,7 @@ def validate_m07_bundle(
             if missing_exact_candidate_ids:
                 errors.append(
                     "required release gate source_media_identity must reference the exact "
-                    "bytes for every candidate edited_video asset (source_asset_id and SHA-256); "
+                    "candidate edited_video bytes (source_asset_id and SHA-256) for every candidate; "
                     "missing: " + ", ".join(sorted(missing_exact_candidate_ids))
                 )
 
