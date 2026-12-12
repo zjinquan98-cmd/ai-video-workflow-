@@ -459,7 +459,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             root = Path(temporary)
             archive, manifest_path, manifest = self._synthetic_package(root)
             archive_raw = bytearray(archive.read_bytes())
-            central_header = archive_raw.index(b"PK\\x01\\x02")
+            central_header = archive_raw.index(bytes((0x50, 0x4B, 0x01, 0x02)))
             crc_offset = central_header + 16
             original_crc = struct.unpack_from("<I", archive_raw, crc_offset)[0]
             struct.pack_into("<I", archive_raw, crc_offset, original_crc ^ 1)
