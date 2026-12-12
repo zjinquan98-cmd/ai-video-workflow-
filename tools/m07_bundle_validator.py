@@ -6,6 +6,7 @@ import argparse
 import hashlib
 from datetime import datetime
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -326,11 +327,30 @@ def validate_m07_bundle(
         )
 
     if evidence_root is not None:
-        if evidence_root.is_symlink():
-            errors.append("evidence root must not be a symbolic link")
+        candidate_root = evidence_root if evidence_root.is_absolute() else Path.cwd() / evidence_root
+        if ".." in candidate_root.parts:
+            errors.append("evidence root must not contain parent traversal")
             root = None
         else:
-            root = evidence_root.resolve()
+            candidate_root = Path(os.path.abspath(candidate_root))
+            current = Path(candidate_root.anchor)
+            root = None
+            symlink_ancestor = False
+            for component in candidate_root.parts[1:]:
+                current = current / component
+                if current.is_symlink():
+                    errors.append("evidence root must not be a symbolic link")
+                    symlink_ancestor = True
+                    break
+            if not symlink_ancestor:
+                try:
+                    root = candidate_root.resolve(strict=True)
+                    if not root.is_dir():
+                        errors.append("evidence root must be an existing directory")
+                        root = None
+                except OSError as exc:
+                    errors.append(f"evidence root cannot be resolved: {exc}")
+                    root = None
         verified_evidence_bytes: dict[str, bytes] = {}
         for item in evidence_bundle["items"] if root is not None else []:
             relative = Path(item["content_ref"])
