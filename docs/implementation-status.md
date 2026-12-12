@@ -206,3 +206,14 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Stress test: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events (synthetic structured data).
 - This component guard reduces symlink traversal risk but does not eliminate TOCTOU races between checking and later filesystem operations; no dirfd/`O_NOFOLLOW` protection is claimed.
 - The external 37-record production archive remains unimported; official CLI validation of its 37 records and its real cross-record matrix remain NOT RUN.
+
+
+### Non-regular production intake input rejection — Runs #1885 and #1886
+
+- Commit `ff435684ab597056f4f90d3f2ac03c66165cbbe6` requires the Manifest and archive inputs to be regular files after the existing component-wise symlink/path checks and before reading/parsing. This prevents FIFO and other special-file inputs from entering blocking read paths.
+- [Run #1885](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48920658892) completed **SUCCESS**: 62 targeted workflow/handoff tests, 579 unit/artifact tests, 77 FFmpeg/FFprobe integration tests, and continuity scale stress test passed.
+- Commit `1fae18477d93e115fd700fc0bcaafb892b9f087d` adds a behavioral regression test using `os.mkfifo` for both Manifest and archive inputs. It asserts the expected `ValueError` for each before any read.
+- [Run #1886](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48920662273) completed **SUCCESS**: 62 targeted workflow/handoff tests, 579 unit/artifact tests, 78 FFmpeg/FFprobe integration tests, and continuity scale stress test passed. The new FIFO regression test is explicitly present and passed in the raw integration log.
+- The scale test remains synthetic structured-data validation (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events); it is not media or live-module integration.
+- This hardening does not eliminate TOCTOU races between path checks and subsequent filesystem operations, and it does not make multi-path publication crash-atomic.
+- The external production 37-record archive remains unimported. Its 37 official CLI validations and actual 10 frame-plan/evidence plus 8 preflight/QC cross-record checks remain **NOT RUN**. No live Codex runtime or provider-generated-media validation is implied.
