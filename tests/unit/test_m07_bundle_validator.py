@@ -90,16 +90,36 @@ class M07BundleValidatorTests(unittest.TestCase):
         )
 
     def populate_evidence_root(self, root):
-        for index, item in enumerate(self.evidence_bundle["items"]):
-            path = root / item["content_ref"]
-            path.parent.mkdir(parents=True, exist_ok=True)
-            payload = f"evidence-{index}".encode("utf-8")
-            path.write_bytes(payload)
-            item["sha256"] = hashlib.sha256(payload).hexdigest()
-        self.release["candidate_asset_refs"][0]["sha256"] = next(
-            item["sha256"] for item in self.evidence_bundle["items"]
+        video_item = next(
+            item for item in self.evidence_bundle["items"]
             if item["evidence_type"] == "video"
         )
+        video_path = root / video_item["content_ref"]
+        video_path.parent.mkdir(parents=True, exist_ok=True)
+        video_path.write_bytes(b"candidate-video-fixture")
+        video_item["sha256"] = hashlib.sha256(video_path.read_bytes()).hexdigest()
+        self.release["candidate_asset_refs"][0]["sha256"] = video_item["sha256"]
+
+        for index, item in enumerate(self.evidence_bundle["items"]):
+            if item is video_item:
+                continue
+            path = root / item["content_ref"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if item["evidence_type"] == "measurement_report":
+                payload = json.dumps({
+                    "project_id": self.evidence_bundle["project_id"],
+                    "video_asset_id": "video-1",
+                    "video_sha256": video_item["sha256"],
+                }).encode("utf-8")
+            elif item["evidence_type"] == "inspection_note" and item["media_type"] == "application/json":
+                payload = json.dumps({
+                    "project_id": self.evidence_bundle["project_id"],
+                    "video_asset_id": "video-1",
+                }).encode("utf-8")
+            else:
+                payload = f"evidence-{index}".encode("utf-8")
+            path.write_bytes(payload)
+            item["sha256"] = hashlib.sha256(payload).hexdigest()
 
     def test_valid_cross_artifact_release_bundle_passes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -463,15 +483,7 @@ class M07BundleValidatorTests(unittest.TestCase):
     def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for index, item in enumerate(self.evidence_bundle["items"]):
-                path = root / item["content_ref"]
-                path.parent.mkdir(parents=True, exist_ok=True)
-                payload = f"evidence-{index}".encode()
-                path.write_bytes(payload)
-                item["sha256"] = hashlib.sha256(payload).hexdigest()
-            self.release["candidate_asset_refs"][0]["sha256"] = next(
-                item["sha256"] for item in self.evidence_bundle["items"] if item["evidence_type"] == "video"
-            )
+            self.populate_evidence_root(root)
             self.assertEqual(self.run_bundle(root), [])
             (root / "logs" / "ci.txt").write_bytes(b"tampered")
             self.assertTrue(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
