@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
+from tools.evidence_snapshot import hash_file_snapshot, read_file_snapshot, sha256_bytes
 from tools.media_hash import sha256_file
 from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
@@ -19,14 +20,42 @@ class ReleaseGateError(RuntimeError):
     pass
 
 
-def _read_json(path: Path, label: str) -> dict[str, Any]:
+def _cache_key(path: Path) -> str:
+    return str(path.absolute())
+
+
+def _read_json(
+    path: Path, label: str, snapshot_cache: dict[str, bytes] | None = None
+) -> dict[str, Any]:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        key = _cache_key(path)
+        data = snapshot_cache.get(key) if snapshot_cache is not None else None
+        if data is None:
+            data = read_file_snapshot(path)
+            if snapshot_cache is not None:
+                snapshot_cache[key] = data
+        value = json.loads(data)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ReleaseGateError(f"cannot read {label}: {exc}") from exc
     if not isinstance(value, dict):
         raise ReleaseGateError(f"{label} root must be an object")
     return value
+
+
+def _evidence_digest(path: Path, snapshot_cache: dict[str, bytes]) -> str:
+    try:
+        return sha256_bytes(snapshot_cache[_cache_key(path)])
+    except KeyError as exc:
+        raise ReleaseGateError(f"evidence was not snapshotted before hashing: {path}") from exc
+
+
+def _media_digest(
+    path: Path, media_cache: dict[str, tuple[str, int]]
+) -> tuple[str, int]:
+    key = _cache_key(path)
+    if key not in media_cache:
+        media_cache[key] = hash_file_snapshot(path)
+    return media_cache[key]
 
 
 def aggregate_status(checks: list[dict[str, Any]]) -> str:
@@ -138,12 +167,14 @@ def evaluate_kling_acceptance_bundle(
     download_report_path: Path,
 ) -> tuple[str, str]:
     """Verify the bundle, its original provider evidence, and the exact release media."""
-    bundle = _read_json(bundle_path, "Kling acceptance bundle")
+    snapshot_cache: dict[str, bytes] = {}
+    media_cache: dict[str, tuple[str, int]] = {}
+    bundle = _read_json(bundle_path, "Kling acceptance bundle", snapshot_cache)
     errors = validate_artifact("kling_video_acceptance_bundle", bundle)
     if errors:
         raise ReleaseGateError("Kling acceptance bundle contract invalid: " + "; ".join(errors))
-    task_result = _read_json(task_result_path, "Kling task result")
-    download_report = _read_json(download_report_path, "Kling download report")
+    task_result = _read_json(task_result_path, "Kling task result", snapshot_cache)
+    download_report = _read_json(download_report_path, "Kling download report", snapshot_cache)
     for label, schema_name, payload in (
         ("Kling task result", "kling_task_result", task_result),
         ("Kling download report", "kling_video_download", download_report),
@@ -152,9 +183,9 @@ def evaluate_kling_acceptance_bundle(
         if errors:
             raise ReleaseGateError(label + " contract invalid: " + "; ".join(errors))
     evidence = bundle.get("evidence", {})
-    if evidence.get("task_result_sha256") != sha256_file(task_result_path):
+    if evidence.get("task_result_sha256") != _evidence_digest(task_result_path, snapshot_cache):
         return "FAIL", "Kling task-result evidence hash does not match the original task-result file."
-    if evidence.get("download_report_sha256") != sha256_file(download_report_path):
+    if evidence.get("download_report_sha256") != _evidence_digest(download_report_path, snapshot_cache):
         return "FAIL", "Kling download-report evidence hash does not match the original download-report file."
     outputs = [
         item for item in task_result.get("video_outputs", [])
@@ -174,27 +205,27 @@ def evaluate_kling_acceptance_bundle(
     )
     if not raw_provider_identity_ok:
         return "FAIL", "Original Kling task result and download report do not identify the same succeeded task/output."
-    actual_hash = sha256_file(video_path)
-    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest")
-    technical_qc = _read_json(technical_qc_path, "technical QC report")
+    actual_hash, actual_size = _media_digest(video_path, media_cache)
+    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest", snapshot_cache)
+    technical_qc = _read_json(technical_qc_path, "technical QC report", snapshot_cache)
     identity_ok = (
         bundle.get("provider") == "Kling"
         and bundle.get("project_id") == project_id
         and bundle.get("video_asset_id") == video_asset_id
         and bundle.get("video_file_name") == video_path.name
         and bundle.get("video_sha256") == actual_hash
-        and bundle.get("video_size_bytes") == video_path.stat().st_size
+        and bundle.get("video_size_bytes") == actual_size
         and bundle.get("frame_sample_count") == frame_manifest.get("sample_count")
         and bundle.get("technical_qc_status") == technical_qc.get("status")
         and download_report.get("sha256") == actual_hash
         and download_report.get("local_file_name") == video_path.name
         and download_report.get("container_format") == technical_qc.get("media", {}).get("container_format")
-        and download_report.get("size_bytes") == video_path.stat().st_size
+        and download_report.get("size_bytes") == actual_size
     )
     evidence = bundle.get("evidence", {})
     evidence_ok = (
-        evidence.get("technical_qc_report_sha256") == sha256_file(technical_qc_path)
-        and evidence.get("frame_manifest_sha256") == sha256_file(frame_manifest_path)
+        evidence.get("technical_qc_report_sha256") == _evidence_digest(technical_qc_path, snapshot_cache)
+        and evidence.get("frame_manifest_sha256") == _evidence_digest(frame_manifest_path, snapshot_cache)
     )
     duration_states = (
         bundle.get("provider_duration_match_status"),
@@ -252,15 +283,27 @@ def build_release_report(
         "sync_report": sync_report_path,
         "technical_qc": technical_qc_path,
     }
+    snapshot_cache: dict[str, bytes] = {}
+    media_cache: dict[str, tuple[str, int]] = {}
     for label, path in paths.items():
-        if not path.is_file():
-            raise ReleaseGateError(f"{label} input does not exist: {path}")
+        if label == "video":
+            try:
+                _media_digest(path, media_cache)
+            except OSError as exc:
+                raise ReleaseGateError(f"cannot safely read {label} input: {exc}") from exc
+        else:
+            try:
+                read_file_snapshot(path)
+            except OSError as exc:
+                raise ReleaseGateError(f"{label} input does not exist or is unsafe: {path}: {exc}") from exc
 
-    continuity = _read_json(continuity_path, "continuity sequence")
-    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest")
-    visual_review = _read_json(visual_review_path, "visual review report")
-    sync_report = _read_json(sync_report_path, "media sync report")
-    technical_qc = _read_json(technical_qc_path, "technical QC report")
+    continuity = _read_json(continuity_path, "continuity sequence", snapshot_cache)
+    frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest", snapshot_cache)
+    visual_review = _read_json(visual_review_path, "visual review report", snapshot_cache)
+    sync_report = _read_json(sync_report_path, "media sync report", snapshot_cache)
+    technical_qc = _read_json(technical_qc_path, "technical QC report", snapshot_cache)
+    # The first existence/safety pass above intentionally does not supply bytes;
+    # the semantic read below is the authoritative snapshot.
 
     for label, artifact_type, payload in (
         ("frame manifest", "media_frame_evidence", frame_manifest),
@@ -272,8 +315,13 @@ def build_release_report(
         if errors:
             raise ReleaseGateError(f"{label} contract invalid: " + "; ".join(errors))
 
+    # Snapshot the review input once; the validator parses and hashes these exact bytes.
+    _read_json(visual_review_input_path, "visual review input", snapshot_cache)
     independently_validated_review = validate_visual_review(
-        frame_manifest_path, visual_review_input_path
+        frame_manifest_path,
+        visual_review_input_path,
+        manifest_bytes=snapshot_cache[_cache_key(frame_manifest_path)],
+        review_bytes=snapshot_cache[_cache_key(visual_review_input_path)],
     )
     review_fields = (
         "report_version", "project_id", "video_asset_id", "reviewer_ref",
@@ -293,7 +341,7 @@ def build_release_report(
 
     project_id = continuity.get("project_id")
     video_asset_id = frame_manifest.get("video_asset_id")
-    actual_video_hash = sha256_file(video_path)
+    actual_video_hash, _actual_video_size = _media_digest(video_path, media_cache)
     identity_values = {
         "frame_manifest": frame_manifest.get("video_sha256"),
         "visual_review_project": visual_review.get("project_id"),
@@ -314,7 +362,7 @@ def build_release_report(
         and sync_report.get("video_asset_id") == video_asset_id
         and technical_qc.get("video_asset_id") == video_asset_id
         and all(value == actual_video_hash for key, value in identity_values.items() if key.endswith("hash") or key == "frame_manifest")
-        and visual_review.get("frame_manifest_sha256") == sha256_file(frame_manifest_path)
+        and visual_review.get("frame_manifest_sha256") == _evidence_digest(frame_manifest_path, snapshot_cache)
         and frame_manifest.get("video_file_name") == video_path.name
         and sync_report.get("video_file_name") == video_path.name
         and technical_qc.get("video_file_name") == video_path.name
@@ -363,12 +411,12 @@ def build_release_report(
         ),
     ]
     evidence_hashes = {
-        "continuity_sequence": sha256_file(continuity_path),
-        "frame_manifest": sha256_file(frame_manifest_path),
-        "visual_review_input": sha256_file(visual_review_input_path),
-        "visual_review_report": sha256_file(visual_review_path),
-        "media_sync_report": sha256_file(sync_report_path),
-        "technical_qc_report": sha256_file(technical_qc_path),
+        "continuity_sequence": _evidence_digest(continuity_path, snapshot_cache),
+        "frame_manifest": _evidence_digest(frame_manifest_path, snapshot_cache),
+        "visual_review_input": _evidence_digest(visual_review_input_path, snapshot_cache),
+        "visual_review_report": _evidence_digest(visual_review_path, snapshot_cache),
+        "media_sync_report": _evidence_digest(sync_report_path, snapshot_cache),
+        "technical_qc_report": _evidence_digest(technical_qc_path, snapshot_cache),
     }
     if kling_acceptance_bundle_path is not None:
         if kling_task_result_path is None or kling_download_report_path is None:
@@ -381,9 +429,15 @@ def build_release_report(
             kling_task_result_path, kling_download_report_path,
         )
         checks.append(_check("provider_output_acceptance", kling_status, kling_details))
-        evidence_hashes["kling_acceptance_bundle"] = sha256_file(kling_acceptance_bundle_path)
-        evidence_hashes["kling_task_result"] = sha256_file(kling_task_result_path)
-        evidence_hashes["kling_download_report"] = sha256_file(kling_download_report_path)
+        # Kling's own verifier binds each parsed payload to its digest; keep report
+        # digests sourced from the same cached bytes here as well.
+        for evidence_path in (
+            kling_acceptance_bundle_path, kling_task_result_path, kling_download_report_path,
+        ):
+            _read_json(evidence_path, "Kling evidence JSON", snapshot_cache)
+        evidence_hashes["kling_acceptance_bundle"] = _evidence_digest(kling_acceptance_bundle_path, snapshot_cache)
+        evidence_hashes["kling_task_result"] = _evidence_digest(kling_task_result_path, snapshot_cache)
+        evidence_hashes["kling_download_report"] = _evidence_digest(kling_download_report_path, snapshot_cache)
     statuses = [item["status"] for item in checks]
     return {
         "report_version": "1.0.0",

@@ -1,0 +1,100 @@
+"""Race-resistant reads for release evidence files.
+
+Files are opened component-by-component with directory descriptors and O_NOFOLLOW.
+The digest is always calculated from bytes read through the same open descriptor.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import stat
+from pathlib import Path
+
+
+def _open_regular_nofollow(path: str | os.PathLike[str]) -> int:
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise OSError("race-resistant evidence reads require POSIX dir_fd and O_NOFOLLOW support")
+
+    absolute = os.path.abspath(os.fspath(path))
+    parts = Path(absolute).parts
+    if not parts or parts[0] != "/" or len(parts) < 2:
+        raise OSError(f"invalid absolute evidence path: {path}")
+
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    current_fd = os.open("/", directory_flags)
+    try:
+        for component in parts[1:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=current_fd)
+    finally:
+        os.close(current_fd)
+
+    try:
+        info = os.fstat(file_fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError(f"evidence input is not a regular file: {path}")
+        return file_fd
+    except BaseException:
+        os.close(file_fd)
+        raise
+
+
+def _stable_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        info.st_dev, info.st_ino, info.st_size,
+        info.st_mtime_ns, info.st_ctime_ns,
+    )
+
+
+def read_file_snapshot(path: str | os.PathLike[str], *, max_bytes: int | None = None) -> bytes:
+    """Read one regular file from a pinned descriptor and reject in-place mutation."""
+    fd = _open_regular_nofollow(path)
+    try:
+        before = os.fstat(fd)
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if max_bytes is not None and total > max_bytes:
+                raise OSError(f"evidence file exceeds {max_bytes} byte limit: {path}")
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if _stable_identity(before) != _stable_identity(after):
+            raise OSError(f"evidence file changed while being read: {path}")
+        if total != before.st_size:
+            raise OSError(f"evidence file size changed while being read: {path}")
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def hash_file_snapshot(path: str | os.PathLike[str]) -> tuple[str, int]:
+    """Hash one regular file through a pinned descriptor; return digest and read size."""
+    fd = _open_regular_nofollow(path)
+    try:
+        before = os.fstat(fd)
+        digest = hashlib.sha256()
+        total = 0
+        while True:
+            chunk = os.read(fd, 1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+            total += len(chunk)
+        after = os.fstat(fd)
+        if _stable_identity(before) != _stable_identity(after):
+            raise OSError(f"evidence file changed while being hashed: {path}")
+        if total != before.st_size:
+            raise OSError(f"evidence file size changed while being hashed: {path}")
+        return digest.hexdigest(), total
+    finally:
+        os.close(fd)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()

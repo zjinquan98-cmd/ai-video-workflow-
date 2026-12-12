@@ -13,6 +13,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from tools.validate_artifact import validate as validate_artifact
+from tools.evidence_snapshot import read_file_snapshot, sha256_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEW_SCHEMA = ROOT / "contracts/visual-review-input.schema.json"
@@ -53,10 +54,16 @@ def _validate_schema(schema_path: Path, payload: dict[str, Any], label: str) -> 
 
 
 def validate_visual_review(
-    manifest_path: Path, review_path: Path
+    manifest_path: Path,
+    review_path: Path,
+    *,
+    manifest_bytes: bytes | None = None,
+    review_bytes: bytes | None = None,
 ) -> dict[str, Any]:
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    review = json.loads(review_path.read_text(encoding="utf-8"))
+    manifest_bytes = manifest_bytes if manifest_bytes is not None else read_file_snapshot(manifest_path)
+    review_bytes = review_bytes if review_bytes is not None else read_file_snapshot(review_path)
+    manifest = json.loads(manifest_bytes)
+    review = json.loads(review_bytes)
     manifest_errors = validate_artifact("media_frame_evidence", manifest)
     if manifest_errors:
         raise ValueError("frame manifest is invalid: " + "; ".join(manifest_errors))
@@ -90,9 +97,11 @@ def validate_visual_review(
         image_path = (manifest_path.parent / frame["image_file"]).resolve()
         if image_path.parent != manifest_path.parent.resolve():
             raise ValueError(f"frame path escapes manifest directory for sample_id {sample_id}")
-        if not image_path.is_file():
-            raise ValueError(f"frame evidence file missing for sample_id {sample_id}")
-        if sha256_file(image_path) != frame["sha256"]:
+        try:
+            image_bytes = read_file_snapshot(image_path)
+        except OSError as exc:
+            raise ValueError(f"frame evidence file missing or unsafe for sample_id {sample_id}: {exc}") from exc
+        if sha256_bytes(image_bytes) != frame["sha256"]:
             raise ValueError(f"on-disk frame hash mismatch for sample_id {sample_id}")
 
     counts = {
@@ -133,8 +142,8 @@ def validate_visual_review(
         "reviewer_ref": review["reviewer_ref"],
         "reviewed_at_utc": review["reviewed_at_utc"],
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "frame_manifest_sha256": sha256_file(manifest_path),
-        "review_input_sha256": sha256_file(review_path),
+        "frame_manifest_sha256": sha256_bytes(manifest_bytes),
+        "review_input_sha256": sha256_bytes(review_bytes),
         "sample_count": len(frame_entries),
         "assessment_count": len(review_entries),
         "category_summary": counts,
