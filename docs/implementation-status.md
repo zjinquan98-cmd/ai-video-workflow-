@@ -603,3 +603,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - The two new provider-output evidence-binding regression tests passed, and the end-to-end release-gate integration test passed after its evidence fixture was corrected in Run #2010.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.187 seconds, zero errors.
 - This run validates the documentation follow-up only; Run #2010 is the direct full validation of the code, tests, and corrected E2E fixture. No production ZIP import or actual 37-record official CLI validation has occurred.
+
+
+### Provider acceptance documentation CI — Run #2012 PASS
+
+- [Run #2012](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48950049312) passed for documentation head `7cec4b20a38f6443a4c1f25e993f61b8664f6b76`.
+- Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed; both provider-output evidence-binding regression tests passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.992 seconds, zero errors.
+- Run #2010 directly validates the provider acceptance code and corrected end-to-end fixture; Run #2012 validates this documentation follow-up. Production import and actual 37-record official CLI validation remain NOT RUN.
