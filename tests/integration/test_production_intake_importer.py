@@ -397,6 +397,49 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate member names"):
                 self._verify_synthetic(archive, manifest_path)
 
+    def test_verifier_preflights_all_zip_sizes_before_opening_members(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            manifest["records"]["files"][0]["bytes"] += 1
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with mock.patch("zipfile.ZipFile.open", side_effect=AssertionError("member decompressed before preflight")):
+                with self.assertRaisesRegex(ValueError, "ZIP member declared size mismatch"):
+                    self._verify_synthetic(archive, manifest_path)
+
+    def test_verifier_streams_members_with_manifest_limit_plus_one(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            real_open = zipfile.ZipFile.open
+            read_sizes = []
+
+            class TrackingMember:
+                def __init__(self, wrapped):
+                    self.wrapped = wrapped
+
+                def __enter__(self):
+                    self.wrapped.__enter__()
+                    return self
+
+                def __exit__(self, *args):
+                    return self.wrapped.__exit__(*args)
+
+                def read(self, size=-1):
+                    read_sizes.append(size)
+                    return self.wrapped.read(size)
+
+            def tracking_open(zf, name, mode="r", pwd=None, *, force_zip64=False):
+                return TrackingMember(real_open(zf, name, mode, pwd, force_zip64=force_zip64))
+
+            with mock.patch("zipfile.ZipFile.open", new=tracking_open):
+                verified, _ = self._verify_synthetic(archive, manifest_path)
+
+            self.assertEqual(len(verified), 37)
+            self.assertTrue(read_sizes)
+            self.assertLessEqual(max(read_sizes), 1024 * 1024)
+            self.assertTrue(all(size > 0 for size in read_sizes))
+
     def test_verifier_rejects_non_regular_zip_members(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(
