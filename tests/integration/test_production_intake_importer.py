@@ -307,6 +307,35 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertEqual(victim.read_text(encoding="utf-8"), '{"must":"stay"}')
             self.assertTrue(journal_path.is_file())
 
+    def test_new_publication_parent_directories_are_fsynced_when_created(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary) / "repo"
+            repo.mkdir()
+            root_fd = importer._open_directory_root_nofollow(repo)
+            synced = []
+            real_sync = importer._sync_directory
+
+            def record_sync(fd):
+                synced.append(stat.S_IMODE(os.fstat(fd).st_mode))
+                return real_sync(fd)
+
+            try:
+                with mock.patch.object(importer, "_sync_directory", side_effect=record_sync):
+                    parent_fd, leaf = importer._open_directory_at(
+                        root_fd, "new-parent/nested/output.json", create=True
+                    )
+                try:
+                    self.assertEqual(leaf, "output.json")
+                    self.assertTrue(stat.S_ISDIR(os.fstat(parent_fd).st_mode))
+                finally:
+                    os.close(parent_fd)
+                self.assertEqual(len(synced), 4)
+            finally:
+                os.close(root_fd)
+
     @unittest.skipUnless(hasattr(os, "fork"), "requires POSIX process locking")
     def test_import_lock_serializes_independent_processes_on_repository_directory(self):
         import fcntl
