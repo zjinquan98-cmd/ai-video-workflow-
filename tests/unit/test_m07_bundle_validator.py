@@ -181,7 +181,7 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.release["candidate_asset_refs"][0]["asset_type"] = "audio_mix"
         errors = self.run_bundle()
         self.assertTrue(any(
-            "release decision requires at least one candidate edited_video asset" in error
+            "asset_type must be edited_video" in error
             for error in errors
         ), errors)
 
