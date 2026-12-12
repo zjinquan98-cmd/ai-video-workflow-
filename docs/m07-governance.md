@@ -146,3 +146,11 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2038](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48953632138) passed for documentation head `3ab0b13b138e1b82bbda7c63123c87075ccca7a9`: 62 workflow/handoff, 608 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.411 seconds, zero errors.
 - This run validates documentation only; the next code/test change normalizes hexadecimal commit-ID comparisons and requires its own full CI acceptance.
+
+### Execution commit hash normalization and risk approval expiry binding — Run #2043 PASS
+
+- [Run #2043](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48954174427) passed for combined code/test head `d5a143d40839d5b4529bfd624b51a6218ef3a16c`: 62 workflow/handoff, 610 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- `test_automated_test_execution_commit_comparison_is_case_insensitive` passed; the existing mismatched-commit rejection remains in place.
+- `test_accepted_risk_expiry_must_match_approval_evidence` passed; an expiry changed in the defect record after the approval evidence bytes were created is rejected.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 2.019 seconds, zero errors.
+- Runs #2040 and #2041 separately passed the commit-hash normalization code/test and its following documentation head. Run #2043 validates the combined current code/test head.
