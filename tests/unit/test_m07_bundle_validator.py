@@ -177,6 +177,14 @@ class M07BundleValidatorTests(unittest.TestCase):
         self.defect["project_id"] = "other-project"
         self.assertTrue(any("share one project_id" in error for error in self.run_bundle()))
 
+    def test_release_decision_requires_an_edited_video_candidate(self):
+        self.release["candidate_asset_refs"][0]["asset_type"] = "audio_mix"
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "release decision requires at least one candidate edited_video asset" in error
+            for error in errors
+        ), errors)
+
     def test_automated_test_requires_code_execution_evidence_type(self):
         self.test_report["tests"][0]["evidence_refs"] = ["review/media-review.json"]
         self.assertTrue(any(
