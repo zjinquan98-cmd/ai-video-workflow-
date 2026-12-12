@@ -239,7 +239,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             "reports/release-gate-report.json", "application/json",
         )
         continuity_ref = add_evidence(
-            "continuity-sequence", "other", self.continuity_path,
+            "continuity-sequence", "continuity_sequence", self.continuity_path,
             "inputs/continuity-sequence.json", "application/json",
         )
         video_ref = add_evidence(
