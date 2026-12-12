@@ -44,3 +44,10 @@ Repeat `--defect-record` for each defect. Omit it when the release has no defect
 - **BLOCKED / exit 2** — an input cannot be read or parsed.
 
 A PASS means the submitted governance records are internally consistent and, when an evidence root is supplied, their referenced bytes match the declared hashes. It is not an independent re-execution of the tests or a judgment that the underlying creative work is good.
+
+### Latest governance documentation CI — Run #2016 PASS
+
+- [Run #2016](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48950580931) passed for tested commit `162570254bb7d874220cbedbc19280a0b223a687`: 62 workflow/handoff, 605 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Both provider-output acceptance regressions passed: typed candidate-video evidence is required, and measurement payload identity/hash must match the exact candidate video.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.182 seconds, zero errors. The runner explicitly labels this a synthetic structured-data scale test, not a media or live-module integration test.
+- Run #2010 remains the direct code/test acceptance for provider-output evidence binding; Run #2016 validates the documentation head. Production import and official CLI validation against the actual 37 records remain NOT RUN; the sixth outer ZIP and importer/README provenance mismatch remain unresolved.
