@@ -109,7 +109,22 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                 cursor = cursor.parent
             if not path.is_file():
                 raise ValueError(f"Fixture is not a regular file: {rel}")
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            raw = path.read_bytes()
+            expected_bytes = record.get("bytes")
+            if isinstance(expected_bytes, bool) or not isinstance(expected_bytes, int) or expected_bytes < 1:
+                raise ValueError(f"Invalid byte count in manifest for {rel}")
+            if len(raw) != expected_bytes:
+                raise ValueError(f"Fixture byte count mismatch before JSON parse: {rel}")
+            expected_digest = record.get("sha256")
+            if (not isinstance(expected_digest, str) or len(expected_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in expected_digest)):
+                raise ValueError(f"Invalid SHA-256 in manifest for {rel}")
+            actual_digest = hashlib.sha256(raw).hexdigest()
+            if actual_digest != expected_digest:
+                raise ValueError(f"Fixture SHA-256 mismatch before JSON parse: {rel}")
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError(f"Fixture root is not a JSON object: {rel}")
             cls.payloads[rel] = payload
             cls.by_schema[record["schema"]].append(payload)
 
