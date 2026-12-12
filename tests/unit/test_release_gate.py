@@ -145,6 +145,40 @@ class ReleaseGateUnitTests(unittest.TestCase):
         errors = validate_visual_review_semantics(report, manifest)
         self.assertTrue(any("category character_identity counts must sum" in error for error in errors))
 
+    def test_release_report_writer_cleans_staging_directory_when_temp_close_raises(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import release_gate
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real_open = release_gate.os.open
+            real_close = release_gate.os.close
+            temp_fd = None
+
+            def tracking_open(path, flags, *args, **kwargs):
+                nonlocal temp_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == "report.json" and kwargs.get("dir_fd") is not None:
+                    temp_fd = fd
+                return fd
+
+            def close_then_raise(fd):
+                real_close(fd)
+                if fd == temp_fd:
+                    raise OSError("injected temporary-file close failure")
+
+            with mock.patch("tools.release_gate.os.open", side_effect=tracking_open), \
+                 mock.patch("tools.release_gate.os.close", side_effect=close_then_raise):
+                with self.assertRaisesRegex(OSError, "injected temporary-file close failure"):
+                    release_gate._write_json_output(
+                        root / "report.json", {"status": "PASS"}, overwrite=False
+                    )
+
+            self.assertFalse((root / "report.json").exists())
+            self.assertEqual(list(root.iterdir()), [])
+
     def test_release_report_writer_does_not_follow_temp_symlink(self):
         import tempfile
         from pathlib import Path
