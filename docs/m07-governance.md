@@ -57,3 +57,10 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2017](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951110109) passed for documentation commit `aeee59ce7caab51a47902abb62093fea3ffc7256`: 62 workflow/handoff, 605 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - Both provider-output acceptance evidence-binding regressions passed. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.187 seconds, zero errors.
 - Run #2017 validates the Run #2016 documentation follow-up; it does not validate the subsequent evidence-reference namespace-collision hardening, which is tracked separately under Run #2019.
+
+### M07 evidence-reference namespace collision hardening — Run #2019 PASS
+
+- [Run #2019](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951404222) passed for test commit `a51e956026e3aece90ce0588c1ca79fd24713f8b`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- New regression `test_evidence_ids_cannot_collide_with_other_content_refs` passed. Evidence-bundle validation now rejects cross-namespace collisions between evidence IDs and content paths, preventing ambiguous resolution through M07's shared reference lookup.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.182 seconds, zero errors.
+- This is validator/test hardening; it does not change the unresolved production intake blockers or establish live provider generation.
