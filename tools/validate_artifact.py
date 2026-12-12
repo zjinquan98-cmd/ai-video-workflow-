@@ -1154,6 +1154,25 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
 
     elif schema_name == "release_gate_report":
         checks = data.get("checks", [])
+        check_ids = [item.get("check_id") for item in checks if isinstance(item, dict)]
+        required_check_ids = {
+            "source_media_identity",
+            "structured_continuity",
+            "visual_review",
+            "audio_video_sync",
+            "technical_media_qc",
+        }
+        seen_check_ids: set[str] = set()
+        for check_id in check_ids:
+            if check_id in seen_check_ids:
+                errors.append(f"release checks contain duplicate check_id {check_id!r}")
+            seen_check_ids.add(check_id)
+        missing_check_ids = sorted(required_check_ids - seen_check_ids)
+        if missing_check_ids:
+            errors.append(
+                "release checks are missing required check_id values: "
+                + ", ".join(missing_check_ids)
+            )
         statuses = [item.get("status") for item in checks if isinstance(item, dict)]
         if data.get("check_count") != len(checks):
             errors.append("check_count must equal the number of release checks")
