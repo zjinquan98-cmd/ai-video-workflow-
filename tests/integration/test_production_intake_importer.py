@@ -112,16 +112,45 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         type_guard = 'if not isinstance(rel, str) or not rel:'
         path_parse = 'pure = PurePosixPath(rel)'
         filesystem_access = 'path = root.joinpath(*pure.parts)'
-        file_read = 'payload = json.loads(path.read_text(encoding="utf-8"))'
+        raw_read = 'raw = path.read_bytes()'
+        digest_check = 'actual_digest = hashlib.sha256(raw).hexdigest()'
+        json_parse = 'payload = json.loads(raw)'
         self.assertIn(type_guard, CI_TEST_SOURCE)
         self.assertIn(path_parse, CI_TEST_SOURCE)
         self.assertIn(filesystem_access, CI_TEST_SOURCE)
-        self.assertIn(file_read, CI_TEST_SOURCE)
+        self.assertIn(raw_read, CI_TEST_SOURCE)
+        self.assertIn(digest_check, CI_TEST_SOURCE)
+        self.assertIn(json_parse, CI_TEST_SOURCE)
         self.assertLess(CI_TEST_SOURCE.index(type_guard), CI_TEST_SOURCE.index(path_parse))
         self.assertLess(CI_TEST_SOURCE.index(path_parse), CI_TEST_SOURCE.index(filesystem_access))
-        self.assertLess(CI_TEST_SOURCE.index(filesystem_access), CI_TEST_SOURCE.index(file_read))
+        self.assertLess(CI_TEST_SOURCE.index(filesystem_access), CI_TEST_SOURCE.index(raw_read))
+        self.assertLess(CI_TEST_SOURCE.index(raw_read), CI_TEST_SOURCE.index(digest_check))
+        self.assertLess(CI_TEST_SOURCE.index(digest_check), CI_TEST_SOURCE.index(json_parse))
         self.assertIn('if cursor.is_symlink():', CI_TEST_SOURCE)
         self.assertIn('if not path.is_file():', CI_TEST_SOURCE)
+
+    def test_generated_ci_rejects_fixture_tampering_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "tests/integration").mkdir(parents=True)
+            fixture_root = root / "tests/fixtures/production-intake/full-inventory"
+            (fixture_root / "media_frame_evidence").mkdir(parents=True)
+            original = b'{"a":1}'
+            record = {
+                "archive_path": "media_frame_evidence/asset.json",
+                "bytes": len(original),
+                "sha256": hashlib.sha256(original).hexdigest(),
+                "schema": "media_frame_evidence",
+            }
+            (fixture_root / record["archive_path"]).write_bytes(b"notjson")
+            manifest_raw = json.dumps({"records": {"files": [record]}}).encode("utf-8")
+            manifest = root / "tests/fixtures/production-intake/full-inventory-manifest.json"
+            manifest.write_bytes(manifest_raw)
+            rendered = _render_ci_test_source(manifest_raw)
+            namespace = {"__file__": str(root / "tests/integration/generated.py")}
+            exec(compile(rendered, "<generated-intake-ci>", "exec"), namespace)
+            with self.assertRaisesRegex(ValueError, "Fixture SHA-256 mismatch before JSON parse"):
+                namespace["FullProductionIntakeInventoryTests"].setUpClass()
 
     def test_generated_ci_rejects_symlinked_manifest_and_fixture_roots_before_read(self):
         manifest_guard = '_assert_no_symlink_path(MANIFEST, ROOT)'
