@@ -847,6 +847,8 @@ def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: in
                         os.close(destination_parent_fd)
                         raise
                 if staged_present and not destination_present:
+                    if destination_parent_fd is not None:
+                        os.close(destination_parent_fd)
                     continue
                 if not staged_present and destination_present:
                     try:
