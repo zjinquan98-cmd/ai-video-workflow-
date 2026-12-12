@@ -594,3 +594,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - The first CI attempts (Runs #2007–#2009) correctly exposed that the existing end-to-end fixture supplied raw Kling bundle/task/download notes but did not attach the release-gate measurement report to the candidate video. The fixture was corrected—not the validator requirement weakened—by binding the release report to `video-release-v1` and including it in the provider acceptance gate evidence references (commit `beb26db909aa756c27343abf5e158c27c5b1fd5e`).
 - [Run #2010](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48949740370) passed on the corrected full branch state: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.581 seconds, zero errors.
 - This verifies the M07 provider-output evidence-binding rule under unit, end-to-end integration, and full CI. It is not a live provider generation or production release. Production import and official CLI validation of the actual 37 intake records remain NOT RUN; the sixth outer handoff ZIP and importer/README provenance mismatch remain unresolved.
+
+
+### Provider acceptance evidence-binding documentation CI — Run #2011 PASS
+
+- [Run #2011](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48949869530) passed for documentation head `27c44369a17ca206a71eb3a944e355d991dfb491`.
+- Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed.
+- The two new provider-output evidence-binding regression tests passed, and the end-to-end release-gate integration test passed after its evidence fixture was corrected in Run #2010.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.187 seconds, zero errors.
+- This run validates the documentation follow-up only; Run #2010 is the direct full validation of the code, tests, and corrected E2E fixture. No production ZIP import or actual 37-record official CLI validation has occurred.
