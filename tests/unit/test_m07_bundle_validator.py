@@ -180,6 +180,30 @@ class M07BundleValidatorTests(unittest.TestCase):
                     else:
                         item["source_asset_id"] = original
 
+    def test_source_identity_gate_must_reference_exact_candidate_video_bytes(self):
+        original_video = next(
+            item for item in self.evidence_bundle["items"]
+            if item["evidence_id"] == "video"
+        )
+        wrong_video = dict(original_video)
+        wrong_video.update({
+            "evidence_id": "wrong-video",
+            "content_ref": "exports/wrong-video.mp4",
+            "sha256": "f" * 64,
+            "description": "Different video bytes with a reused asset identity.",
+        })
+        self.evidence_bundle["items"].append(wrong_video)
+        check = next(
+            gate for gate in self.release["gate_checks"]
+            if gate["check_id"] == "source_media_identity"
+        )
+        check["evidence_refs"] = ["exports/wrong-video.mp4"]
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "source_media_identity must reference the exact candidate edited_video bytes" in error
+            for error in errors
+        ), errors)
+
     def test_release_decision_rejects_unprovided_test_report_reference(self):
         self.release["test_report_refs"].append("tests-unprovided")
         self.assertTrue(any(
