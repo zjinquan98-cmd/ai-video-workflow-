@@ -128,7 +128,26 @@
               "minLength": 1
             }
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "evidence_type": {
+                  "const": "risk_acceptance"
+                }
+              },
+              "required": ["evidence_type"]
+            },
+            "then": {
+              "properties": {
+                "media_type": {
+                  "const": "application/json"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "retention_policy": {
