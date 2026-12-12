@@ -229,6 +229,48 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 guard(link / "fixture.json", root)
 
     @unittest.skipUnless(hasattr(os, "fork") and hasattr(os, "_exit"), "requires POSIX process termination")
+    def test_recovery_rejects_journal_paths_outside_fixed_publication_inventory(self):
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary) / "repo"
+            repo.mkdir()
+            stage = repo / ".production-intake-stage-forged"
+            stage.mkdir(mode=0o700)
+            outside = repo / "outside"
+            outside.mkdir()
+            victim = outside / "victim.json"
+            victim.write_text('{"must":"stay"}', encoding="utf-8")
+            records = []
+            for label, staged, destination, kind in importer._PUBLICATION_OUTPUTS:
+                records.append({
+                    "label": label,
+                    "staged": staged,
+                    "destination": destination,
+                    "kind": kind,
+                    "device": 1,
+                    "inode": 1,
+                })
+            records[0]["destination"] = "outside/victim.json"
+            journal = {
+                "schema": "production-intake-publication-journal/v1",
+                "state": "PREPARED",
+                "outputs": records,
+            }
+            journal_path = stage / ".publication-journal.json"
+            journal_path.write_text(json.dumps(journal), encoding="utf-8")
+            journal_path.chmod(0o600)
+
+            repository_fd = importer._open_directory_root_nofollow(repo)
+            try:
+                with self.assertRaisesRegex(OSError, "paths do not match the fixed inventory"):
+                    importer.recover_incomplete_publications(repository_fd)
+            finally:
+                os.close(repository_fd)
+
+            self.assertEqual(victim.read_text(encoding="utf-8"), '{"must":"stay"}')
+            self.assertTrue(journal_path.is_file())
+
     def test_import_recovers_prepared_transaction_after_unexpected_process_exit(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
