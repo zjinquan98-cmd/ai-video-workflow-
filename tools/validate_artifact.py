@@ -1092,6 +1092,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         content_refs = [item.get("content_ref") for item in items if isinstance(item, dict)]
         if len(content_refs) != len(set(content_refs)):
             errors.append("evidence content_ref values must be unique")
+        if set(ids).intersection(content_refs):
+            errors.append("evidence_id values must not collide with evidence content_ref values")
         for index, item in enumerate(items):
             if (
                 isinstance(item, dict)
