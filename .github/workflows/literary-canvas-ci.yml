@@ -29,6 +29,8 @@ jobs:
         run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
       - name: Generate and verify original SHA-256 freeze manifest
         run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+      - name: Generate Phase A sample audit JSON and Markdown
+        run: python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/sample-audit
       - name: Run original unit regression suite
         run: python -m unittest discover -s tests/unit -v
       - name: Run original media integration suite
