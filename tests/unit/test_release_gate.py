@@ -146,6 +146,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
         self.assertTrue(any("category character_identity counts must sum" in error for error in errors))
 
     def test_release_report_writer_cleans_staging_directory_when_temp_close_raises(self):
+        import os
         import tempfile
         from pathlib import Path
         from unittest import mock
