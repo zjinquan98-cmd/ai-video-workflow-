@@ -269,6 +269,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertTrue((repo / MANIFEST_REL).is_file())
             self.assertTrue((repo / TEST_REL).is_file())
             self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+            self.assertFalse((repo / ".production-intake-import.lock").exists())
 
     def test_import_recovers_committed_stage_left_by_cleanup_failure(self):
         from unittest import mock
