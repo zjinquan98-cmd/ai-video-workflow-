@@ -350,6 +350,47 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non-regular file entries"):
                 self._verify_synthetic(archive, manifest_path)
 
+    def test_publish_parent_replacement_cannot_redirect_rename_or_rollback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = self._staged(root)
+            destinations = self._destinations(root)
+            repo = destinations[0].parents[3]
+            external = root / "outside"
+            external.mkdir()
+            held_parent = repo / "tests"
+            # Ensure publication creates and holds the intended parent hierarchy.
+            fired = False
+            def swap_after_first_publish(label):
+                nonlocal fired
+                if label == "fixture_directory" and not fired:
+                    fired = True
+                    moved = repo / "tests-held"
+                    held_parent.rename(moved)
+                    held_parent.symlink_to(external, target_is_directory=True)
+                    raise RuntimeError("injected parent replacement")
+            with self.assertRaisesRegex(RuntimeError, "parent replacement"):
+                publish_staged_outputs(*staged, *destinations, failpoint=swap_after_first_publish)
+            self.assertTrue(fired)
+            self.assertEqual(list(external.iterdir()), [])
+            self.assertFalse((repo / "tests-held/fixtures/production-intake/full-inventory").exists())
+            self.assertTrue(staged[0].exists())
+
+    def test_publish_uses_noreplace_when_destination_appears_after_preflight(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = self._staged(root)
+            destinations = self._destinations(root)
+            original = destinations[1]
+            def create_collision(label):
+                if label == "fixture_directory":
+                    original.parent.mkdir(parents=True, exist_ok=True)
+                    original.write_text("attacker-owned", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                publish_staged_outputs(*staged, *destinations, failpoint=create_collision)
+            self.assertEqual(original.read_text(encoding="utf-8"), "attacker-owned")
+            self.assertFalse(destinations[0].exists())
+
     def test_failure_after_each_publish_step_rolls_back_every_output(self):
         for fail_label in ("fixture_directory", "manifest", "ci_test"):
             with self.subTest(failpoint=fail_label), tempfile.TemporaryDirectory() as temporary:
