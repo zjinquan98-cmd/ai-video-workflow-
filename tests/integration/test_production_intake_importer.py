@@ -294,8 +294,12 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             journal = json.loads((stage / ".publication-journal.json").read_text(encoding="utf-8"))
             self.assertEqual(journal["state"], "COMMITTED")
 
-            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
-                import_package(repo, archive, manifest_path)
+            repository_fd = importer._open_directory_root_nofollow(repo)
+            try:
+                recovered = importer.recover_incomplete_publications(repository_fd)
+            finally:
+                os.close(repository_fd)
+            self.assertEqual(recovered, [stage.name])
 
             self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
             self.assertTrue((repo / FIXTURE_REL).is_dir())
