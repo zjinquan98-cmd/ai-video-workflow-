@@ -269,3 +269,10 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed.
 - Continuity scale stress returned `PASS`: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; elapsed 1.398 seconds, no errors. The log explicitly scopes this as synthetic structured-data testing, not media or live-module integration.
 - The external 37-record production package remains unimported; its official CLI validations and real cross-record comparisons remain **NOT RUN**.
+
+### Run #1894 — documentation commit CI verification
+
+- Documentation commit `fbd1cc214f7cfdc94d2d91a6e473b199cf57a030` completed [Run #1894](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48923173827) with **SUCCESS**.
+- Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed.
+- Continuity scale stress returned `PASS`: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events; elapsed 1.191 seconds, no errors. The log explicitly scopes this as synthetic structured-data testing, not media or live-module integration.
+- The external 37-record production package remains unimported; official CLI validations and real cross-record comparisons remain **NOT RUN**.
