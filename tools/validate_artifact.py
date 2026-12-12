@@ -1098,7 +1098,8 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             if (
                 isinstance(item, dict)
                 and item.get("evidence_type") in {"test_log", "workflow_run", "schema_validation"}
-                and item.get("source_commit") != data.get("tested_commit")
+                and str(item.get("source_commit", "")).lower()
+                != str(data.get("tested_commit", "")).lower()
             ):
                 errors.append(
                     f"items[{index}].source_commit must match the bundle tested_commit "
