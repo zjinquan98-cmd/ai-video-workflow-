@@ -26,6 +26,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Assert checkout root and path invariants
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test "$(git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
+          printf 'PWD=%s\nGITHUB_WORKSPACE=%s\n' "$PWD" "$GITHUB_WORKSPACE"
       - name: Install original workflow test dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Run Literary Canvas isolated tests
