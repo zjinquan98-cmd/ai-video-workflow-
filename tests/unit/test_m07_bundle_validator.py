@@ -86,8 +86,29 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.test_report, self.evidence_bundle, self.release, [self.defect], root
         )
 
+    def populate_evidence_root(self, root):
+        for index, item in enumerate(self.evidence_bundle["items"]):
+            path = root / item["content_ref"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = f"evidence-{index}".encode("utf-8")
+            path.write_bytes(payload)
+            item["sha256"] = hashlib.sha256(payload).hexdigest()
+        self.release["candidate_asset_refs"][0]["sha256"] = next(
+            item["sha256"] for item in self.evidence_bundle["items"]
+            if item["evidence_type"] == "video"
+        )
+
     def test_valid_cross_artifact_release_bundle_passes(self):
-        self.assertEqual(self.run_bundle(), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.assertEqual(self.run_bundle(root), [])
+
+    def test_approve_requires_evidence_root_for_byte_verification(self):
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "APPROVE requires evidence_root" in error for error in errors
+        ), errors)
 
     def test_bundle_rejects_project_mismatch(self):
         self.defect["project_id"] = "other-project"
@@ -137,10 +158,13 @@ class M07BundleValidatorTests(unittest.TestCase):
             if gate["check_id"] == "structured_continuity"
         )
         check["evidence_refs"] = ["inputs/continuity-sequence.json"]
-        self.assertEqual(self.run_bundle(), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.assertEqual(self.run_bundle(root), [])
 
-        item["evidence_type"] = "other"
-        errors = self.run_bundle()
+            item["evidence_type"] = "other"
+            errors = self.run_bundle(root)
         self.assertTrue(any(
             "required release gate structured_continuity needs evidence_type" in error
             for error in errors
@@ -315,7 +339,10 @@ class M07BundleValidatorTests(unittest.TestCase):
         )
         optional_gate["required"] = False
         optional_gate["status"] = "REVIEW_REQUIRED"
-        self.assertEqual(self.run_bundle(), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            self.assertEqual(self.run_bundle(root), [])
 
     def test_test_report_rejects_executed_fail_without_timestamp_or_evidence(self):
         from tools.validate_artifact import validate
