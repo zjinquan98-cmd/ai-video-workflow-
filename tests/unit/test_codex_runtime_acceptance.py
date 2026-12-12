@@ -336,9 +336,6 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "consumption_evidence_ref": "read:audio-engineering:video-prompt:dialogue_track_plan"
             }]
         })
-        report["skill_invocations"][3]["consumed_artifact_refs"].append(
-            "artifact:audio-engineering:dialogue_track_plan"
-        )
         report["evidence_records"].append(
             {
                 "evidence_id": "read:audio-engineering:video-prompt:dialogue_track_plan",
