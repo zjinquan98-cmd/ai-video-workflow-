@@ -76,3 +76,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2021](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951609918) passed for documentation head `64f2d875fe24bc6a8f511bcb9ae62808b127b3b7`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - The new evidence-ID/content-ref collision regression passed again. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.991 seconds, zero errors.
 - Run #2019 directly validates the code change; Run #2021 validates the documentation head. Run #2022 is queued for the subsequent documentation commit.
+
+### Evidence-reference collision follow-up documentation CI — Runs #2022–#2023 PASS
+
+- [Run #2022](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951701664) passed for documentation head `6c91b5a856d4ba6f160bf9b8460ac487e29490c8`: 62 workflow/handoff, 606 unit/artifact, and 80 FFmpeg/FFprobe integration tests; collision regression passed; synthetic stress 200 shots / 20 characters / 4,000 states / 12,000 prop snapshots / 140 transitions / 1.209s / zero errors.
+- [Run #2023](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951784364) passed for documentation head `3bc3c33dfeeb9d245ea09201a42e1283e979dca4`: the same 62/606/80 test stages; collision regression passed; synthetic stress completed in 1.382s with zero errors.
+- Runs #2019 and #2021 directly validated the collision implementation/test commit and its first documentation follow-up. Runs #2022–#2023 validate subsequent documentation heads only.
