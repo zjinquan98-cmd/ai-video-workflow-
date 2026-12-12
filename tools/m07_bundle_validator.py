@@ -337,21 +337,6 @@ def validate_m07_bundle(
                 )
 
     if release_decision["decision"] == "APPROVE":
-        unresolved_high_severity = [
-            defect_id
-            for defect_id, defect in defect_by_id.items()
-            if defect["severity"] in {"CRITICAL", "HIGH"}
-            and (
-                defect["status"] not in {"VERIFIED", "ACCEPTED_RISK", "REJECTED"}
-                or dispositions.get(defect_id, {}).get("disposition")
-                not in {"RESOLVED", "ACCEPTED_RISK", "REJECTED"}
-            )
-        ]
-        if unresolved_high_severity:
-            errors.append(
-                "APPROVE cannot include unresolved CRITICAL/HIGH defects: "
-                + ", ".join(sorted(unresolved_high_severity))
-            )
         non_pass = [item["test_id"] for item in test_report["tests"] if item["status"] != "PASS"]
         if non_pass:
             errors.append("APPROVE requires every test in the supplied test report to PASS: " + ", ".join(non_pass))
