@@ -87,6 +87,12 @@ def _validate_source(source):
     shots = source.get("shots")
     if not isinstance(shots, list) or not shots:
         raise ValueError("shots must be a non-empty list")
+    plan_number = source.get("plan_number", 1)
+    if isinstance(plan_number, bool) or not isinstance(plan_number, int) or plan_number < 1:
+        raise ValueError("plan_number must be a positive integer")
+    for key in ("episode_id",):
+        if key in source and (not isinstance(source[key], str) or not source[key].strip()):
+            raise ValueError(f"{key} must be a non-empty string")
     seen_ids, seen_orders = set(), set()
     for index, shot in enumerate(shots):
         label = f"shots[{index}]"
@@ -224,7 +230,7 @@ def audit(source, cfg):
         nodes.append(node)
     plan = {
         "schema_version": "1.0",
-        "plan_number": int(source.get("plan_number", 1)),
+        "plan_number": source.get("plan_number", 1),
         "project_id": cfg.get("project_id"),
         "episode_id": source.get("episode_id", "EP-001"),
         "canvas": {
