@@ -133,9 +133,9 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
                         importer._existing_publication_matches(
                             repository_fd,
                             verified,
-                            (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\\n").encode(),
+                            (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\n").encode(),
                             importer._render_ci_test_source(
-                                (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\\n").encode()
+                                (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\n").encode()
                             ).encode(),
                         )
             finally:
@@ -182,9 +182,9 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
                         importer._existing_publication_matches(
                             repository_fd,
                             verified,
-                            (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\\n").encode(),
+                            (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\n").encode(),
                             importer._render_ci_test_source(
-                                (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\\n").encode()
+                                (json.dumps(checked_manifest, ensure_ascii=False, indent=2) + "\n").encode()
                             ).encode(),
                         )
             finally:
