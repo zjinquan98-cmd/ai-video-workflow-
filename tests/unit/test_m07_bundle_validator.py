@@ -129,6 +129,7 @@ class M07BundleValidatorTests(unittest.TestCase):
             "sha256": "f" * 64,
             "description": "Structured continuity sequence.",
             "source_commit": "d" * 40,
+            "source_asset_id": "video-1",
         }
         self.evidence_bundle["items"].append(item)
         check = next(
@@ -155,21 +156,29 @@ class M07BundleValidatorTests(unittest.TestCase):
         }
         for check_id, evidence_id in gate_evidence.items():
             with self.subTest(check_id=check_id):
-                item = next(
-                    evidence for evidence in self.evidence_bundle["items"]
-                    if evidence["evidence_id"] == evidence_id
+                check = next(
+                    gate for gate in self.release["gate_checks"]
+                    if gate["check_id"] == check_id
                 )
-                original = item.get("source_asset_id")
-                item["source_asset_id"] = "unrelated-video"
+                refs = set(check["evidence_refs"])
+                items = [
+                    evidence for evidence in self.evidence_bundle["items"]
+                    if evidence["evidence_id"] in refs or evidence["content_ref"] in refs
+                ]
+                self.assertTrue(items)
+                originals = [item.get("source_asset_id") for item in items]
+                for item in items:
+                    item["source_asset_id"] = "unrelated-video"
                 errors = self.run_bundle()
                 self.assertTrue(any(
                     f"required release gate {check_id} needs evidence bound to" in error
                     for error in errors
                 ), errors)
-                if original is None:
-                    item.pop("source_asset_id", None)
-                else:
-                    item["source_asset_id"] = original
+                for item, original in zip(items, originals):
+                    if original is None:
+                        item.pop("source_asset_id", None)
+                    else:
+                        item["source_asset_id"] = original
 
     def test_release_decision_rejects_unprovided_test_report_reference(self):
         self.release["test_report_refs"].append("tests-unprovided")
