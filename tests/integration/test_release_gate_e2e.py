@@ -235,6 +235,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
         log_source = self.root / "synthetic-ci.log"
         log_source.write_text("M07 end-to-end release gate integration passed.\\n", encoding="utf-8")
         ci_ref = add_evidence("ci-log", "test_log", log_source, "logs/ci.txt", "text/plain")
+        evidence_items[-1]["related_test_ids"] = ["release-gate-e2e"]
         release_ref = add_evidence(
             "release-report", "measurement_report", cli_output_path,
             "reports/release-gate-report.json", "application/json", "video-release-v1",
