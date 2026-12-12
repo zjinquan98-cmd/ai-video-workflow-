@@ -403,7 +403,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             archive, manifest_path, manifest = self._synthetic_package(root)
-            manifest["records"]["files"][0]["bytes"] += 1
+            manifest["records"]["files"][-1]["bytes"] += 1
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with mock.patch("zipfile.ZipFile.open", side_effect=AssertionError("member decompressed before preflight")):
                 with self.assertRaisesRegex(ValueError, "ZIP member declared size mismatch"):
@@ -419,8 +419,10 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             read_sizes = []
 
             class TrackingMember:
-                def __init__(self, wrapped):
+                def __init__(self, wrapped, expected_size):
                     self.wrapped = wrapped
+                    self.expected_size = expected_size
+                    self.total = 0
 
                 def __enter__(self):
                     self.wrapped.__enter__()
@@ -430,19 +432,44 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     return self.wrapped.__exit__(*args)
 
                 def read(self, size=-1):
-                    read_sizes.append(size)
-                    return self.wrapped.read(size)
+                    read_sizes.append((size, self.expected_size - self.total + 1))
+                    chunk = self.wrapped.read(size)
+                    self.total += len(chunk)
+                    return chunk
 
             def tracking_open(zf, name, mode="r", pwd=None, *, force_zip64=False):
-                return TrackingMember(real_open(zf, name, mode, pwd, force_zip64=force_zip64))
+                info = name if isinstance(name, zipfile.ZipInfo) else zf.getinfo(name)
+                return TrackingMember(
+                    real_open(zf, name, mode, pwd, force_zip64=force_zip64),
+                    info.file_size,
+                )
 
             with mock.patch("zipfile.ZipFile.open", new=tracking_open):
                 verified, _ = self._verify_synthetic(archive, manifest_path)
 
             self.assertEqual(len(verified), 37)
             self.assertTrue(read_sizes)
-            self.assertLessEqual(max(read_sizes), 1024 * 1024)
-            self.assertTrue(all(size > 0 for size in read_sizes))
+            self.assertTrue(all(size > 0 for size, _ in read_sizes))
+            self.assertTrue(all(size <= min(1024 * 1024, remaining) for size, remaining in read_sizes))
+
+    def test_verifier_checks_member_crc_while_streaming_after_preflight(self):
+        import struct
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, manifest_path, manifest = self._synthetic_package(root)
+            archive_raw = bytearray(archive.read_bytes())
+            central_header = archive_raw.index(b"PK\\x01\\x02")
+            crc_offset = central_header + 16
+            original_crc = struct.unpack_from("<I", archive_raw, crc_offset)[0]
+            struct.pack_into("<I", archive_raw, crc_offset, original_crc ^ 1)
+            archive.write_bytes(archive_raw)
+            manifest["archive"]["bytes"] = len(archive_raw)
+            manifest["archive"]["sha256"] = hashlib.sha256(archive_raw).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            with self.assertRaisesRegex(zipfile.BadZipFile, "Bad CRC-32"):
+                self._verify_synthetic(archive, manifest_path)
 
     def test_verifier_rejects_non_regular_zip_members(self):
         with tempfile.TemporaryDirectory() as temporary:
