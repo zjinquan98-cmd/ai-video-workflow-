@@ -750,17 +750,6 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
     try:
         verified, manifest = verify_package(archive, manifest_path)
         target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
-        for relative in (PurePosixPath(FIXTURE_REL), PurePosixPath(MANIFEST_REL), PurePosixPath(TEST_REL)):
-            parent_fd, leaf = _open_directory_at(repository_fd, relative)
-            try:
-                try:
-                    os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
-                except FileNotFoundError:
-                    pass
-                else:
-                    raise FileExistsError(f"Refusing to overwrite existing output: {relative}")
-            finally:
-                os.close(parent_fd)
 
         # /proc/self/fd keeps TemporaryDirectory creation anchored to the
         # already-open repository inode even if its pathname is concurrently
