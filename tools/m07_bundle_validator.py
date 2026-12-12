@@ -448,7 +448,7 @@ def validate_m07_bundle(
                 errors.append(
                     f"defect {defect['defect_id']} accepted-risk approval evidence defect_id does not match"
                 )
-            for field in ("approval_id", "approver", "rationale", "approved_at"):
+            for field in ("approval_id", "approver", "rationale", "approved_at", "expiry"):
                 if approval_payload.get(field) != defect["risk_acceptance"].get(field):
                     errors.append(
                         f"defect {defect['defect_id']} accepted-risk approval evidence {field} "
