@@ -168,6 +168,15 @@ def validate_m07_bundle(
             approval = defect.get("risk_acceptance", {}).get("approval_id")
             if disposition.get("approval_ref") != approval:
                 errors.append(f"defect {defect_id} release approval_ref must match its risk_acceptance approval_id")
+            approval_evidence = evidence_by_id.get(disposition.get("approval_ref"))
+            if approval_evidence is None:
+                errors.append(
+                    f"defect {defect_id} accepted-risk approval_ref must identify an evidence bundle item"
+                )
+            elif approval_evidence.get("evidence_type") != "risk_acceptance":
+                errors.append(
+                    f"defect {defect_id} accepted-risk approval evidence must use evidence_type risk_acceptance"
+                )
         if status not in {"VERIFIED", "ACCEPTED_RISK"} and selected == "RESOLVED":
             errors.append(f"defect {defect_id} cannot be marked RESOLVED without verified retest")
 
