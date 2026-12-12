@@ -59,9 +59,8 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
                 archive, manifest_path,
                 expected_manifest_sha256=hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
             )
-            importer.import_package(
-                repo, archive, manifest_path,
-            )
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                importer.import_package(repo, archive, manifest_path)
             manifest_output = repo / importer.MANIFEST_REL
             original = manifest_output.read_bytes()
             real_read = importer._read_regular_entry_at
