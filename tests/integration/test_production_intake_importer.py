@@ -226,12 +226,16 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertEqual(list(moved_repo.glob(".production-intake-stage-*")), [])
 
     def test_import_rolls_back_if_repository_path_is_replaced_after_first_publish(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             repo = root / "repo"
             repo.mkdir()
             moved_repo = root / "repo-original-inode"
             archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
             swapped = False
 
             def replace_after_first_publish(label):
@@ -241,8 +245,9 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     repo.mkdir()
                     swapped = True
 
-            with self.assertRaisesRegex(OSError, "Repository path changed during publication"):
-                import_package(repo, archive, manifest_path, failpoint=replace_after_first_publish)
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                with self.assertRaisesRegex(OSError, "Repository path changed during publication"):
+                    import_package(repo, archive, manifest_path, failpoint=replace_after_first_publish)
 
             self.assertTrue(swapped)
             for output_root in (repo, moved_repo):
