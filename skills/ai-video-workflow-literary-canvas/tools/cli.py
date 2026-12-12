@@ -1,6 +1,6 @@
 import argparse,json
 from pathlib import Path
-from .engine import audit,markdown,dispatch
+import sys\nHERE=Path(__file__).resolve().parents[1]\nsys.path.insert(0,str(HERE))\nfrom tools.engine import audit,markdown,dispatch
 def read(p): return json.loads(Path(p).read_text(encoding="utf-8"))
 def main():
  p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="cmd",required=True)
