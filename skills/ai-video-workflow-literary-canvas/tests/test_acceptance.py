@@ -127,6 +127,45 @@ class Acceptance(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ENGINE.validate_model_routing(changed)
 
+
+    def test_canvas_version_lineage_rejects_duplicates_and_invalid_parents(self):
+        source = {"shots": [{
+            "shot_id": "s", "storyboard_order": 1,
+            "candidate": {"version_id": "v3"},
+            "history_versions": [
+                {"version_id": "v1"},
+                {"version_id": "v2", "parent_version_id": "v1"},
+            ],
+        }]}
+        self.assertEqual(
+            audit(source, {})["plan"]["nodes"][0]["history_versions"][1]["version_id"],
+            "v2",
+        )
+        duplicate = json.loads(json.dumps(source))
+        duplicate["shots"][0]["history_versions"].append({"version_id": "v3"})
+        with self.assertRaises(ValueError):
+            audit(duplicate, {})
+        broken_parent = json.loads(json.dumps(source))
+        broken_parent["shots"][0]["history_versions"][1]["parent_version_id"] = "missing"
+        with self.assertRaises(ValueError):
+            audit(broken_parent, {})
+        malformed = json.loads(json.dumps(source))
+        malformed["shots"][0]["history_versions"][0] = "not-an-object"
+        with self.assertRaises(ValueError):
+            audit(malformed, {})
+
+    def test_canvas_candidates_and_history_are_copied_into_the_audit(self):
+        source = {"shots": [{
+            "shot_id": "s", "storyboard_order": 1,
+            "candidate": {"prompt": "original"},
+            "history_versions": [{"version_id": "v1", "prompt": "old"}],
+        }]}
+        report = audit(source, {})
+        report["plan"]["nodes"][0]["active_candidate"]["prompt"] = "changed"
+        report["plan"]["nodes"][0]["history_versions"][0]["prompt"] = "changed"
+        self.assertEqual(source["shots"][0]["candidate"]["prompt"], "original")
+        self.assertEqual(source["shots"][0]["history_versions"][0]["prompt"], "old")
+
     def test_r_01_original_hard_rules(self):
         skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("read-only", skill)
