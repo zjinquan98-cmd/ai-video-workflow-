@@ -27,6 +27,53 @@ class EvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(size, len(payload))
         self.assertIsNone(retained)
 
+    def test_relative_readers_pin_nested_directory_across_path_replacement(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+
+        for reader_name in ("read_file_at", "hash_file_at"):
+            with self.subTest(reader=reader_name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                nested = root / "nested"
+                nested.mkdir()
+                (nested / "payload.bin").write_bytes(b"original directory")
+                outside = root / "outside"
+                outside.mkdir()
+                (outside / "payload.bin").write_bytes(b"attacker directory")
+                moved = root / "nested-held"
+                root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                original_open = evidence_snapshot.os.open
+                replaced = False
+
+                def open_then_replace(path, flags, *args, **kwargs):
+                    nonlocal replaced
+                    fd = original_open(path, flags, *args, **kwargs)
+                    if path == "nested" and not replaced:
+                        nested.rename(moved)
+                        nested.symlink_to(outside, target_is_directory=True)
+                        replaced = True
+                    return fd
+
+                try:
+                    with mock.patch("tools.evidence_snapshot.os.open", side_effect=open_then_replace):
+                        if reader_name == "read_file_at":
+                            result = evidence_snapshot.read_file_at(root_fd, "nested/payload.bin")
+                            self.assertEqual(result, b"original directory")
+                        else:
+                            digest, size, retained = evidence_snapshot.hash_file_at(
+                                root_fd, "nested/payload.bin"
+                            )
+                            self.assertEqual(digest, hashlib.sha256(b"original directory").hexdigest())
+                            self.assertEqual(size, len(b"original directory"))
+                            self.assertIsNone(retained)
+                    self.assertTrue(replaced)
+                    self.assertEqual((outside / "payload.bin").read_bytes(), b"attacker directory")
+                finally:
+                    os.close(root_fd)
+
     def test_all_evidence_readers_reject_fifo_without_blocking(self):
         import tempfile
         from pathlib import Path
