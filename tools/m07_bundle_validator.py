@@ -52,7 +52,7 @@ def validate_m07_bundle(
     if len(project_ids) != 1:
         errors.append("all M07 governance artifacts must share one project_id")
 
-    if test_report["tested_commit"] != evidence_bundle["tested_commit"]:
+    if str(test_report["tested_commit"]).lower() != str(evidence_bundle["tested_commit"]).lower():
         errors.append("test report tested_commit must match evidence bundle tested_commit")
     if release_decision["evidence_bundle_ref"] != evidence_bundle["bundle_id"]:
         errors.append("release decision evidence_bundle_ref must identify the supplied evidence bundle")
