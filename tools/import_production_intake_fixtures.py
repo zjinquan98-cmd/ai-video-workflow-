@@ -354,8 +354,13 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     # Read each untrusted input exactly once from a no-follow descriptor.
     # Hashing and parsing operate on the same immutable byte buffers, so a path
     # replacement cannot switch the object between validation and consumption.
+    # Open both untrusted inputs before parsing either one, so an invalid
+    # manifest cannot mask an unsafe archive path or file type.
     with _open_regular_file_nofollow(manifest_path, label="manifest") as manifest_fd:
         manifest_raw = _read_fd_once(manifest_fd, label="manifest")
+    with _open_regular_file_nofollow(archive, label="archive") as archive_fd:
+        archive_stat = os.fstat(archive_fd)
+        archive_raw = _read_fd_once(archive_fd, label="archive")
     actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
     if actual_manifest_hash != expected_manifest_sha256:
         raise ValueError(
@@ -374,9 +379,6 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     archive_bytes = archive_metadata.get("bytes")
     if isinstance(archive_bytes, bool) or not isinstance(archive_bytes, int) or archive_bytes < 1:
         raise ValueError("Manifest archive.bytes must be a positive integer")
-    with _open_regular_file_nofollow(archive, label="archive") as archive_fd:
-        archive_stat = os.fstat(archive_fd)
-        archive_raw = _read_fd_once(archive_fd, label="archive")
     actual_bytes = archive_stat.st_size
     if len(archive_raw) != actual_bytes:
         raise ValueError("Archive changed while being read from its open descriptor")
@@ -529,9 +531,9 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
     published = []
     try:
         for label, staged, destination in pairs:
-            src_fd, src_name = _open_directory_path(staged.parent)
+            src_fd, src_name = _open_directory_path(staged)
             opened.append(src_fd)
-            dst_fd, dst_name = _open_directory_path(destination.parent, create=True)
+            dst_fd, dst_name = _open_directory_path(destination, create=True)
             opened.append(dst_fd)
             try:
                 staged_stat = os.stat(src_name, dir_fd=src_fd, follow_symlinks=False)
