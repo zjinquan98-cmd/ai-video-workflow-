@@ -169,3 +169,10 @@ A PASS means the submitted governance records are internally consistent and, whe
 - [Run #2051](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48955416081) passed for documentation commit `cc88023cf71f61e2cf28f153b08f46f4e36699c0`: 62 workflow/handoff, 611 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.990 seconds, zero errors.
 - Run #2049 (not #2048) is the actual workflow run for edited-video candidate validation; the earlier duplicate Run #2048 heading has been corrected in this record.
+
+### M07 test-report commit digest normalization — Run #2053 PASS
+
+- [Run #2053](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48955630243) passed for code/test head `e051b7a5c45275a4753b8f2f900e94a4ddaf9311`: 62 workflow/handoff, 612 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Regression `test_test_report_commit_comparison_is_case_insensitive` passed. The existing mismatch rejection remains intact.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.046 seconds, zero errors.
+- This closes the remaining case-sensitive M07 graph-level comparison between `test_report.tested_commit` and `evidence_bundle.tested_commit`. The separate evidence-item `source_commit` comparison was normalized and accepted earlier in Run #2043.
