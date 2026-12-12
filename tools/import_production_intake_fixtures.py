@@ -905,24 +905,9 @@ def _recover_publication_stage(repository_fd: int, stage_name: str, stage_fd: in
 
 
 def _acquire_import_lock(repository_fd: int) -> int:
-    fd = os.open(
-        ".production-intake-import.lock",
-        os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW,
-        0o600,
-        dir_fd=repository_fd,
-    )
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
-            raise OSError("Importer lock must be a regular file owned by the importer user")
-        if stat.S_IMODE(info.st_mode) & 0o077:
-            raise OSError("Importer lock permissions are too broad")
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        return fd
-    except BaseException:
-        os.close(fd)
-        raise
-
+    """Serialize imports by flocking the pinned repository directory itself."""
+    fcntl.flock(repository_fd, fcntl.LOCK_EX)
+    return repository_fd
 
 def recover_incomplete_publications(repository_fd: int) -> list[str]:
     """Recover or finalize importer stages left by process termination.
@@ -1158,8 +1143,6 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             if lock_fd is not None:
                 fcntl.flock(lock_fd, fcntl.LOCK_UN)
         finally:
-            if lock_fd is not None:
-                os.close(lock_fd)
             os.close(repository_fd)
 
 
