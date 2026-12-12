@@ -782,12 +782,13 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
             raise OSError("Pinned repository staging requires /proc/self/fd support")
         temporary = tempfile.mkdtemp(prefix=".production-intake-stage-", dir=pinned_repo_path)
         stage_name = Path(temporary).name
-        stage_fd = os.open(
-            stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-            dir_fd=repository_fd,
-        )
+        stage_fd = None
         preserve_staging = False
         try:
+            stage_fd = os.open(
+                stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=repository_fd,
+            )
             stage = Path(f"/proc/self/fd/{stage_fd}")
             staged_fixture = stage / "full-inventory"
             staged_fixture.mkdir()
@@ -800,7 +801,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                 if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
                     raise ValueError(f"Staging verification failed: {rel}")
             staged_manifest = stage / "full-inventory-manifest.json"
-            staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+            staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             staged_manifest.write_bytes(staged_manifest_bytes)
             staged_test = stage / "test_full_production_intake_inventory.py"
             staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
@@ -818,7 +819,8 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                     "inside the pinned repository directory"
                 ) from exc
         finally:
-            os.close(stage_fd)
+            if stage_fd is not None:
+                os.close(stage_fd)
             if not preserve_staging:
                 if not shutil.rmtree.avoids_symlink_attacks:
                     raise OSError("Safe staging cleanup requires symlink-attack-resistant rmtree support")
