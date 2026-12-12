@@ -650,6 +650,18 @@ class M07BundleValidatorTests(unittest.TestCase):
                 "evidence root must not be a symbolic link" in error for error in errors
             ), errors)
 
+    def test_evidence_root_rejects_parent_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            actual_root = base / "actual-evidence"
+            actual_root.mkdir()
+            self.populate_evidence_root(actual_root)
+            supplied_root = base / "unused" / ".." / "actual-evidence"
+            errors = self.run_bundle(supplied_root)
+            self.assertTrue(any(
+                "evidence root must not contain parent traversal" in error for error in errors
+            ), errors)
+
     def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
