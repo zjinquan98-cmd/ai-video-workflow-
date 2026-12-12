@@ -188,6 +188,7 @@ def validate_m07_bundle(
         "visual_review": {"inspection_note", "media_frame"},
         "audio_video_sync": {"measurement_report"},
         "technical_media_qc": {"measurement_report"},
+        "provider_output_acceptance": {"measurement_report"},
     }
     evidence_by_ref = {
         ref: item
@@ -220,6 +221,7 @@ def validate_m07_bundle(
         "visual_review",
         "audio_video_sync",
         "technical_media_qc",
+        "provider_output_acceptance",
     }
     for check in release_decision["gate_checks"]:
         if not check["required"] or check["check_id"] not in media_bound_gate_ids:
@@ -457,7 +459,8 @@ def validate_m07_bundle(
         }
         for check in release_decision["gate_checks"]:
             if check["check_id"] not in {
-                "audio_video_sync", "technical_media_qc", "visual_review"
+                "audio_video_sync", "technical_media_qc", "visual_review",
+                "provider_output_acceptance",
             }:
                 continue
             for ref in check["evidence_refs"]:
@@ -466,7 +469,10 @@ def validate_m07_bundle(
                     continue
                 evidence_type = item["evidence_type"]
                 must_bind_measurement = (
-                    check["check_id"] in {"audio_video_sync", "technical_media_qc"}
+                    check["check_id"] in {
+                        "audio_video_sync", "technical_media_qc",
+                        "provider_output_acceptance",
+                    }
                     and evidence_type == "measurement_report"
                 )
                 must_bind_visual_json = (
