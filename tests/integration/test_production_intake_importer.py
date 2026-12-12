@@ -239,6 +239,39 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Archive input must be a regular file"):
                 verify_package(archive_fifo, manifest, expected_manifest_sha256=manifest_digest)
 
+    def test_input_dirfd_survives_parent_replacement_before_final_open(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            parent = root / "input"
+            parent.mkdir()
+            target = parent / "archive.zip"
+            target.write_bytes(b"original-object")
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "archive.zip").write_bytes(b"attacker-object")
+            moved = root / "moved-input"
+
+            def replace_parent_path():
+                parent.rename(moved)
+                parent.symlink_to(outside, target_is_directory=True)
+
+            with _open_regular_file_nofollow(
+                target, label="archive", after_parent_open=replace_parent_path
+            ) as fd:
+                self.assertEqual(os.read(fd, 100), b"original-object")
+            self.assertEqual((outside / "archive.zip").read_bytes(), b"attacker-object")
+
+    def test_input_dirfd_rejects_final_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real = root / "real.bin"
+            real.write_bytes(b"safe")
+            link = root / "linked.bin"
+            link.symlink_to(real)
+            with self.assertRaises(OSError):
+                with _open_regular_file_nofollow(link, label="archive"):
+                    pass
+
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive, manifest_path, _ = self._synthetic_package(Path(temporary))
