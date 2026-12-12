@@ -170,3 +170,12 @@ Frame extraction proves which frame bytes were captured. The release gate indepe
 - This run validates importer/verifier code paths and synthetic tests only. The external 37-record production archive remains **not imported**; its 37 official CLI validations and real 10-pair/8-pair cross-record checks remain pending. No live Codex runtime or provider-generated media execution is implied.
 
 PR remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### Run #1872 — Manifest trust-anchor regression suite (2026-12-12)
+
+- GitHub Actions [Run #1872](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48863885591) completed **SUCCESS** for the PR head commit `173256087cb0e03ebdf834be77a3a057f107eccf`.
+- Raw job logs confirm **62** targeted workflow/handoff tests, **579** unit/artifact tests, and **74** FFmpeg/FFprobe integration tests passed. The continuity scale stress test returned `PASS`: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events (synthetic structured data).
+- The generated-verifier Manifest tampering-before-JSON-parse test and symlink-path guard behavior test both passed. Importer transaction rollback and synthetic exact-37-record verifier tests also passed.
+- Run #1872 validates repository code and synthetic importer fixtures only. The external production 37-record archive remains **not imported**; 37 official CLI executions and real 10-pair/8-pair cross-record checks remain **NOT RUN**. No live Codex runtime or provider-generated media execution is implied.
+- The PR remains Draft/Open/Unmerged; no merge or change to `main` was performed.
