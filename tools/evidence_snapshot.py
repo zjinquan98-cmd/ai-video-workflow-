@@ -110,6 +110,52 @@ def read_file_at(
         os.close(file_fd)
 
 
+def hash_file_at(
+    directory_fd: int,
+    relative_path: str | os.PathLike[str],
+    *,
+    include_bytes: bool = False,
+    max_bytes: int | None = None,
+) -> tuple[str, int, bytes | None]:
+    """Stream-hash a file beneath a pinned directory; optionally retain bounded bytes."""
+    relative = Path(relative_path)
+    if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+        raise OSError(f"unsafe relative evidence path: {relative_path}")
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    parent_fd = os.dup(directory_fd)
+    try:
+        for component in relative.parts[:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = next_fd
+        file_fd = os.open(relative.parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
+    try:
+        before = os.fstat(file_fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise OSError(f"evidence input is not a regular file: {relative_path}")
+        digest = hashlib.sha256()
+        chunks: list[bytes] | None = [] if include_bytes else None
+        total = 0
+        while True:
+            chunk = os.read(file_fd, 1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if include_bytes and max_bytes is not None and total > max_bytes:
+                raise OSError(f"structured evidence exceeds {max_bytes} byte limit: {relative_path}")
+            digest.update(chunk)
+            if chunks is not None:
+                chunks.append(chunk)
+        after = os.fstat(file_fd)
+        if _stable_identity(before) != _stable_identity(after) or total != before.st_size:
+            raise OSError(f"evidence file changed while being hashed: {relative_path}")
+        return digest.hexdigest(), total, b"".join(chunks) if chunks is not None else None
+    finally:
+        os.close(file_fd)
+
+
 def _stable_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
     return (
         info.st_dev, info.st_ino, info.st_size,

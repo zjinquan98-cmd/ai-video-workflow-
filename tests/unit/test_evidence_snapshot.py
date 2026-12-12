@@ -10,6 +10,40 @@ from tools.evidence_snapshot import hash_file_snapshot, read_file_snapshot
 
 
 class EvidenceSnapshotTests(unittest.TestCase):
+    def test_hash_file_at_streams_without_retaining_large_payload(self):
+        from tools.evidence_snapshot import hash_file_at
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "large.bin").write_bytes(b"x" * (3 * 1024 * 1024 + 17))
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                digest, size, retained = hash_file_at(root_fd, "large.bin")
+            finally:
+                os.close(root_fd)
+        payload = b"x" * (3 * 1024 * 1024 + 17)
+        self.assertEqual(digest, hashlib.sha256(payload).hexdigest())
+        self.assertEqual(size, len(payload))
+        self.assertIsNone(retained)
+
+    def test_hash_file_at_retains_only_bounded_requested_bytes(self):
+        from tools.evidence_snapshot import hash_file_at
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = b'{"approval":"valid"}'
+            (root / "approval.json").write_bytes(payload)
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                digest, size, retained = hash_file_at(
+                    root_fd, "approval.json", include_bytes=True, max_bytes=1024
+                )
+            finally:
+                os.close(root_fd)
+        self.assertEqual(digest, hashlib.sha256(payload).hexdigest())
+        self.assertEqual(size, len(payload))
+        self.assertEqual(retained, payload)
+
     def test_read_and_hash_match_exact_file_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "evidence.json"

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tools.evidence_snapshot import open_directory_nofollow, read_file_at
+from tools.evidence_snapshot import hash_file_at, open_directory_nofollow
 from tools.validate_artifact import validate
 
 SCHEMAS = {
@@ -405,22 +405,25 @@ def validate_m07_bundle(
                 errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
                 continue
             try:
-                # All content paths are resolved relative to the pinned evidence-root fd.
-                evidence_bytes = read_file_at(root_fd, relative)
+                # Stream large media/log evidence. Retain only bounded approval JSON,
+                # and hash + retain it from the same opened descriptor and read pass.
+                retain_approval = item["evidence_type"] == "risk_acceptance"
+                digest, _size, evidence_bytes = hash_file_at(
+                    root_fd,
+                    relative,
+                    include_bytes=retain_approval,
+                    max_bytes=1024 * 1024 if retain_approval else None,
+                )
             except OSError as exc:
                 errors.append(
                     f"evidence {item['evidence_id']} content_ref traverses a symbolic link "
-                    f"or cannot be safely opened beneath evidence root: {exc}"
+                    f"or cannot be safely read beneath evidence root: {exc}"
                 )
                 continue
-            digest = hashlib.sha256(evidence_bytes).hexdigest()
             if digest.lower() != item["sha256"].lower():
                 errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")
                 continue
-            if (
-                item["media_type"] == "application/json"
-                or item["evidence_type"] in {"risk_acceptance", "measurement_report"}
-            ):
+            if evidence_bytes is not None:
                 verified_evidence_bytes[item["evidence_id"]] = evidence_bytes
 
         if root_fd is not None:
