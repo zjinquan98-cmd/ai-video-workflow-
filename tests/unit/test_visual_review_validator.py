@@ -27,7 +27,7 @@ class VisualReviewValidatorTests(unittest.TestCase):
             "review_boundary":"test fixture"
         }
         review = {
-            "project_id":"p1","video_asset_id":"v1","reviewer_ref":"reviewer-test",
+            "project_id":"p1","video_asset_id":"v1","video_sha256":"b"*64,"reviewer_ref":"reviewer-test",
             "reviewed_at_utc":"2026-12-10T00:00:00+00:00",
             "assessments":[{
                 "sample_id":"s01","sha256":digest,
@@ -46,6 +46,7 @@ class VisualReviewValidatorTests(unittest.TestCase):
             report = validate_visual_review(manifest_path, review_path)
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["sample_count"], 1)
+        self.assertEqual(report["video_sha256"], "b"*64)
         self.assertEqual(report["category_summary"]["wardrobe"]["PASS"], 1)
 
     def test_missing_frame_assessment_blocks_review(self):
@@ -54,6 +55,14 @@ class VisualReviewValidatorTests(unittest.TestCase):
             review["assessments"] = []
             review_path.write_text(json.dumps(review), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "schema validation failed"):
+                validate_visual_review(manifest_path, review_path)
+
+    def test_video_hash_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, review_path, _, review = self.make_fixture(Path(directory))
+            review["video_sha256"] = "c" * 64
+            review_path.write_text(json.dumps(review), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "video_sha256 mismatch"):
                 validate_visual_review(manifest_path, review_path)
 
     def test_frame_hash_mismatch_is_rejected(self):
