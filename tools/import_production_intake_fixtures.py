@@ -530,8 +530,16 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
     try:
         for label, staged, destination in pairs:
             src_fd, src_name = _open_directory_path(staged.parent)
+            opened.append(src_fd)
             dst_fd, dst_name = _open_directory_path(destination.parent, create=True)
-            opened.extend((src_fd, dst_fd))
+            opened.append(dst_fd)
+            try:
+                staged_stat = os.stat(src_name, dir_fd=src_fd, follow_symlinks=False)
+            except FileNotFoundError as exc:
+                raise FileNotFoundError(f"Staged output is missing: {staged}") from exc
+            expected_type = stat.S_ISDIR if label == "fixture_directory" else stat.S_ISREG
+            if not expected_type(staged_stat.st_mode):
+                raise ValueError(f"Staged output has an unsafe file type: {staged}")
             try:
                 os.stat(dst_name, dir_fd=dst_fd, follow_symlinks=False)
             except FileNotFoundError:
