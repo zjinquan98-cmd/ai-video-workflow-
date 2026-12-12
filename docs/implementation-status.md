@@ -477,3 +477,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Its publication routine stages outputs and rolls back newly published outputs after exceptions. The corresponding integration test file contains 19 test methods, including failure injection after each of the three publication steps, tampering, unsafe paths, symlink ancestors, duplicate ZIP entries, and refusal to overwrite existing destinations.
 - This is a source-level code audit, **not** evidence that the real 37-record package was imported or that these tests passed in isolation during this audit. CI Run #1988 passed the current importer-related integration stage as part of the full suite (78 integration tests), but the generated 37-record production verifier has not yet been run against the actual imported production inventory.
 - The earlier provenance warning remains: the Library importer copy and ZIP-embedded importer copy do not match the repository implementation by the recorded hashes, and README revisions declare inconsistent importer hashes. The repository code's richer behavior does not identify which handoff README/hash is authoritative; the exact package importer provenance must still be reconciled before production import.
+
+
+### Production-intake importer source-audit documentation — Run #1990 PASS
+
+- [Run #1990](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48946679185) passed for source-audit documentation commit `5cd40648e38130d35db8ec44ecdbf32445237f9e`.
+- Full CI passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.409 seconds, zero errors. This remains synthetic structured-data testing only.
+- Run #1990 validates the documentation follow-up and repository test suite. It does not constitute a production ZIP import or a run of the generated 37-record verifier against production-imported files. The sixth outer ZIP and importer/README provenance mismatch remain unresolved; all 37 official CLI checks on imported production fixtures remain NOT RUN.
