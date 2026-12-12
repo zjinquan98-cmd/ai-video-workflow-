@@ -192,6 +192,13 @@ class M07BundleValidatorTests(unittest.TestCase):
             for error in self.run_bundle()
         ))
 
+    def test_test_report_commit_mismatch_is_rejected(self):
+        self.test_report["tested_commit"] = "f" * 40
+        self.assertTrue(any(
+            "test report tested_commit must match evidence bundle tested_commit" in error
+            for error in self.run_bundle()
+        ))
+
     def test_automated_test_requires_code_execution_evidence_type(self):
         self.test_report["tests"][0]["evidence_refs"] = ["review/media-review.json"]
         self.assertTrue(any(
