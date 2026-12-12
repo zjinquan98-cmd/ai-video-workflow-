@@ -730,6 +730,29 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
 
 
+    def test_cli_reports_incomplete_rollback_without_traceback(self):
+        import contextlib
+        import io
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        output = io.StringIO()
+        with mock.patch.object(
+            importer,
+            "import_package",
+            side_effect=importer.PublicationRollbackError("rollback incomplete"),
+        ), mock.patch("sys.argv", [
+            "import_production_intake_fixtures.py",
+            "--repo", "/repo",
+            "--archive", "/archive.zip",
+            "--manifest", "/manifest.json",
+        ]), contextlib.redirect_stdout(output):
+            result = importer.main()
+
+        self.assertEqual(result, 2)
+        self.assertIn("ERROR: rollback incomplete", output.getvalue())
+        self.assertNotIn("Traceback", output.getvalue())
+
     def test_generated_ci_direct_source_binding_helpers_reject_identity_tampering(self):
         namespace = {
             "__file__": str(Path.cwd() / "tests/integration/generated-production-intake.py")
