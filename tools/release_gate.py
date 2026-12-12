@@ -22,13 +22,34 @@ class ReleaseGateError(RuntimeError):
 
 
 
+def _open_or_create_output_parent(path: Path) -> int:
+    """Create missing parent components without following any symlink."""
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
+        raise OSError("race-resistant release output requires POSIX dir_fd, O_NOFOLLOW and O_DIRECTORY support")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current_fd = os.open("/", flags)
+    try:
+        for component in absolute.parts[1:]:
+            try:
+                next_fd = os.open(component, flags, dir_fd=current_fd)
+            except FileNotFoundError:
+                os.mkdir(component, 0o777, dir_fd=current_fd)
+                next_fd = os.open(component, flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        return current_fd
+    except BaseException:
+        os.close(current_fd)
+        raise
+
+
 def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -> None:
     """Atomically publish a JSON report from a private directory pinned by dirfd."""
     output = Path(path)
     if not output.name or output.name in {".", ".."}:
         raise ValueError(f"output path must identify a file: {output}")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    parent_fd = open_directory_nofollow(output.parent)
+    parent_fd = _open_or_create_output_parent(output.parent)
     staging_name = f".{output.name}.{secrets.token_hex(12)}.stage"
     staging_fd: int | None = None
     staging_identity: tuple[int, int] | None = None
