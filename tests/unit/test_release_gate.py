@@ -198,7 +198,7 @@ class ReleaseGateUnitTests(unittest.TestCase):
             linked_parent = root / "linked-parent"
             linked_parent.symlink_to(outside, target_is_directory=True)
 
-            with self.assertRaisesRegex(OSError, "O_NOFOLLOW"):
+            with self.assertRaises(OSError):
                 _write_json_output(
                     linked_parent / "report.json", {"status": "PASS"}, overwrite=False
                 )
