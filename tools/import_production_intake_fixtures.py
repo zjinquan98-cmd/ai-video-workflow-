@@ -305,18 +305,28 @@ def _open_regular_file_nofollow(path: Path, *, label: str, after_parent_open=Non
     file_fd = None
     try:
         for part in candidate.parts[1:-1]:
-            next_fd = os.open(
-                part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                dir_fd=directory_fd,
-            )
+            try:
+                next_fd = os.open(
+                    part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=directory_fd,
+                )
+            except OSError as exc:
+                raise ValueError(
+                    f"Symlinked input path component or non-directory is not permitted ({label}): {part}"
+                ) from exc
             os.close(directory_fd)
             directory_fd = next_fd
         if after_parent_open is not None:
             after_parent_open()
-        file_fd = os.open(
-            candidate.name, os.O_RDONLY | os.O_NOFOLLOW,
-            dir_fd=directory_fd,
-        )
+        try:
+            file_fd = os.open(
+                candidate.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                dir_fd=directory_fd,
+            )
+        except OSError as exc:
+            raise ValueError(
+                f"Symlinked input path component or non-regular object is not permitted ({label}): {candidate.name}"
+            ) from exc
         if not stat.S_ISREG(os.fstat(file_fd).st_mode):
             raise ValueError(f"{label.capitalize()} input must be a regular file: {candidate}")
         yield file_fd
