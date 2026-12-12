@@ -215,6 +215,25 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
             self.assertEqual(exit_code, 2)
             self.assertIn("changed while being read", stderr.getvalue())
 
+    def test_evidence_verifier_reports_malformed_records_without_crashing(self):
+        import tempfile
+        from pathlib import Path
+        from tools.validate_artifact import verify_evidence_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            malformed_records = [
+                None,
+                {"uri": None, "sha256": "0" * 64},
+                {"uri": 7, "sha256": "0" * 64},
+                {"uri": "", "sha256": "0" * 64},
+            ]
+            errors = verify_evidence_files(
+                {"evidence_records": malformed_records}, Path(directory)
+            )
+
+        self.assertEqual(len(errors), len(malformed_records))
+        self.assertTrue(all("must be" in error for error in errors), errors)
+
     def test_evidence_files_are_hash_verified(self):
         import hashlib
         import tempfile
