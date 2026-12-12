@@ -1090,6 +1090,94 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                 pass
 
 
+def _read_regular_entry_at(parent_fd: int, name: str, *, max_bytes: int) -> bytes:
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise OSError(f"Existing publication entry is not a regular file: {name}")
+        chunks = []
+        total = 0
+        while True:
+            chunk = os.read(fd, min(1024 * 1024, max_bytes - total + 1))
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise OSError(f"Existing publication entry exceeds expected size: {name}")
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
+        ):
+            raise OSError(f"Existing publication entry changed while being read: {name}")
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: bytes, test_bytes: bytes) -> bool:
+    """Return True for an exact prior publication; reject partial or differing collisions."""
+    output_paths = (FIXTURE_REL, MANIFEST_REL, TEST_REL)
+    present = []
+    for relative in output_paths:
+        try:
+            parent_fd, leaf = _open_directory_at(repository_fd, relative)
+        except FileNotFoundError:
+            present.append(False)
+            continue
+        try:
+            try:
+                os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                present.append(False)
+            else:
+                present.append(True)
+        finally:
+            os.close(parent_fd)
+    if not any(present):
+        return False
+    if not all(present):
+        raise FileExistsError("Existing production-intake publication is incomplete; refusing to overwrite any output")
+
+    expected_files = {rel.as_posix(): raw for rel, raw in verified}
+    fixture_fd = _open_directory_fd_at(repository_fd, FIXTURE_REL)
+    try:
+        actual_files = set()
+        def raise_walk_error(error):
+            raise error
+        for directory, dirnames, filenames, directory_fd in os.fwalk(
+            ".", topdown=True, follow_symlinks=False, dir_fd=fixture_fd, onerror=raise_walk_error
+        ):
+            for dirname in dirnames:
+                info = os.stat(dirname, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISDIR(info.st_mode):
+                    raise OSError(f"Unsafe existing publication directory: {dirname}")
+            for filename in filenames:
+                info = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    raise OSError(f"Unsafe existing publication file: {filename}")
+                actual_files.add(PurePosixPath(directory, filename).as_posix())
+        if actual_files != set(expected_files):
+            raise FileExistsError("Existing production-intake fixture inventory differs from the requested package")
+        from tools.evidence_snapshot import read_file_at
+        for relative, expected in expected_files.items():
+            if read_file_at(fixture_fd, relative, max_bytes=len(expected)) != expected:
+                raise FileExistsError(f"Existing production-intake fixture differs from the requested package: {relative}")
+    finally:
+        os.close(fixture_fd)
+
+    for relative, expected in ((MANIFEST_REL, manifest_bytes), (TEST_REL, test_bytes)):
+        parent_fd, leaf = _open_directory_at(repository_fd, relative)
+        try:
+            actual = _read_regular_entry_at(parent_fd, leaf, max_bytes=len(expected))
+        finally:
+            os.close(parent_fd)
+        if actual != expected:
+            raise FileExistsError(f"Existing production-intake output differs from the requested package: {relative}")
+    return True
+
+
 def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=None):
     repo = _reject_symlink_components(repo, label="repository")
     archive = _reject_symlink_components(archive, label="archive")
@@ -1101,6 +1189,10 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
         recover_incomplete_publications(repository_fd)
         verified, manifest = verify_package(archive, manifest_path)
         target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
+        manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        generated_test_bytes = _render_ci_test_source(manifest_bytes).encode("utf-8")
+        if _existing_publication_matches(repository_fd, verified, manifest_bytes, generated_test_bytes):
+            return target_fixture, target_manifest, target_test
 
         # /proc/self/fd keeps TemporaryDirectory creation anchored to the
         # already-open repository inode even if its pathname is concurrently
@@ -1153,10 +1245,10 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                 if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
                     raise ValueError(f"Staging verification failed: {rel}")
             staged_manifest = stage / "full-inventory-manifest.json"
-            staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            staged_manifest_bytes = manifest_bytes
             staged_manifest.write_bytes(staged_manifest_bytes)
             staged_test = stage / "test_full_production_intake_inventory.py"
-            staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
+            staged_test.write_bytes(generated_test_bytes)
             # Ensure staged payload bytes and nested directory entries reach the
             # filesystem before PREPARED makes them eligible for publication.
             _fsync_staged_tree(stage_fd)
