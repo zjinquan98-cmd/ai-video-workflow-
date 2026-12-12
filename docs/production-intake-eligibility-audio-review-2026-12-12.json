@@ -19,7 +19,7 @@
     "eligible_preflight_assets": 8,
     "source_hash_matches_preflight": 8,
     "blocked_screening_assets": 2,
-    "blocked_source_files_available": 1,
+    "blocked_source_files_available": 2,
     "qc_audio_reports": 9,
     "low_mean_volume_review_candidates": [
       "IN-005",
@@ -34,8 +34,11 @@
         "dimensions below minimum",
         "frame rate below minimum"
       ],
-      "source_file_available_for_rehash": false,
-      "source_hash_reverification": "NOT_POSSIBLE"
+      "source_file_available_for_rehash": true,
+      "source_hash_reverification": "MATCH",
+      "verified_source_file": "lamp_still_on_blockout_v0_7.mp4",
+      "verified_source_bytes": 108523,
+      "verified_source_sha256": "dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb"
     },
     {
       "asset_id": "IN-008",
@@ -65,7 +68,7 @@
     "Mean volume is not LUFS and sample peak is not true peak.",
     "IN-005 and IN-008 are listening/loudness review candidates, not automatic failures.",
     "No speech intelligibility, dialogue balance, music balance, clipping audition, or creative audio acceptance was performed.",
-    "IN-007 source MP4 was not present in the current local source_videos directory; its screening-record hash could not be independently reverified in this turn."
+    "IN-007 source MP4 was absent only from the previously inspected local source_videos directory; it was subsequently found in Library and its SHA-256 was independently reverified against frame-evidence and QC records."
   ],
   "status": "PASS_WITH_AUDIO_REVIEW_CANDIDATES",
   "loudness_measurements": {
@@ -1103,5 +1106,14 @@
       }
     ],
     "scope_limit": "Library source-video bytes were rehashed and compared to the 37-record frame-evidence, QC, and available preflight records. This does not assign source project/task IDs, prove provider account ownership, or constitute human visual/audio acceptance."
+  },
+  "source_availability_correction": {
+    "status": "RECONCILED",
+    "evidence": "docs/production-intake-37-record-runbook.md, section 'Source-video and visual-review recheck — 2026-12-12', cross-checked against docs/production-intake-outer-handoff-audit-2026-12-12.json.",
+    "asset_id": "IN-007",
+    "filename": "lamp_still_on_blockout_v0_7.mp4",
+    "bytes": 108523,
+    "sha256": "dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb",
+    "qualification": "Source availability and byte identity are verified; Kling eligibility remains BLOCKED because dimensions are 1000x600 and frame rate is 12 fps."
   }
 }
