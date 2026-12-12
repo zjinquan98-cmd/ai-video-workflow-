@@ -117,6 +117,7 @@ class M07BundleValidatorTests(unittest.TestCase):
                 payload = json.dumps({
                     "project_id": self.evidence_bundle["project_id"],
                     "video_asset_id": "video-1",
+                    "video_sha256": video_item["sha256"],
                 }).encode("utf-8")
             elif item["evidence_type"] == "risk_acceptance":
                 payload = json.dumps({
@@ -278,6 +279,23 @@ class M07BundleValidatorTests(unittest.TestCase):
             "source_media_identity must reference the exact candidate edited_video bytes" in error
             for error in errors
         ), errors)
+
+    def test_visual_json_evidence_must_bind_exact_video_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            item = next(item for item in self.evidence_bundle["items"] if item["evidence_id"] == "review")
+            path = root / item["content_ref"]
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload.pop("video_sha256")
+            raw = json.dumps(payload).encode("utf-8")
+            path.write_bytes(raw)
+            item["sha256"] = hashlib.sha256(raw).hexdigest()
+            errors = self.run_bundle(root)
+            self.assertTrue(any(
+                "evidence review must declare video_sha256" in error
+                for error in errors
+            ), errors)
 
     def test_media_measurement_payload_must_match_candidate_video_identity(self):
         cases = (
