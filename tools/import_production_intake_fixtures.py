@@ -674,10 +674,15 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                            target_fixture: Path, target_manifest: Path, target_test: Path,
                            failpoint: Callable[[str], None] | None = None, *,
                            staging_root_fd: int | None = None,
-                           repository_root_fd: int | None = None) -> None:
+                           repository_root_fd: int | None = None,
+                           repository_path: Path | None = None) -> None:
     """Publish through held directory descriptors; rollback by renaming to held staging dirs."""
     if (staging_root_fd is None) != (repository_root_fd is None):
         raise ValueError("Both pinned staging and repository descriptors must be supplied together")
+    if repository_root_fd is not None and repository_path is None:
+        raise ValueError("Pinned publication requires the repository path for identity verification")
+    if repository_root_fd is None and repository_path is not None:
+        raise ValueError("Repository path identity verification requires pinned directory descriptors")
     if staging_root_fd is None:
         pairs = (
             ("fixture_directory", staged_fixture, target_fixture),
@@ -722,6 +727,18 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                 completed.append((src_fd, src_name, dst_fd, dst_name))
                 if failpoint is not None:
                     failpoint(label)
+            if repository_root_fd is not None:
+                current_root_fd = _open_directory_root_nofollow(repository_path)
+                try:
+                    pinned = os.fstat(repository_root_fd)
+                    current = os.fstat(current_root_fd)
+                    if (pinned.st_dev, pinned.st_ino) != (current.st_dev, current.st_ino):
+                        raise OSError(
+                            "Repository path changed during publication; "
+                            "all published outputs were rolled back"
+                        )
+                finally:
+                    os.close(current_root_fd)
         except BaseException as publish_error:
             rollback_errors = []
             for src_fd, src_name, dst_fd, dst_name in reversed(completed):
@@ -785,6 +802,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                     staged_fixture, staged_manifest, staged_test,
                     target_fixture, target_manifest, target_test, failpoint,
                     staging_root_fd=stage_fd, repository_root_fd=repository_fd,
+                    repository_path=repo,
                 )
             finally:
                 os.close(stage_fd)
