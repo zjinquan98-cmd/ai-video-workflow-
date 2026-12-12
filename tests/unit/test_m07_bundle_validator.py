@@ -120,6 +120,31 @@ class M07BundleValidatorTests(unittest.TestCase):
                 ))
                 check["evidence_refs"] = original
 
+    def test_structured_continuity_requires_typed_continuity_evidence(self):
+        item = {
+            "evidence_id": "continuity-sequence",
+            "evidence_type": "continuity_sequence",
+            "content_ref": "inputs/continuity-sequence.json",
+            "media_type": "application/json",
+            "sha256": "f" * 64,
+            "description": "Structured continuity sequence.",
+            "source_commit": "d" * 40,
+        }
+        self.evidence_bundle["items"].append(item)
+        check = next(
+            gate for gate in self.release["gate_checks"]
+            if gate["check_id"] == "structured_continuity"
+        )
+        check["evidence_refs"] = ["inputs/continuity-sequence.json"]
+        self.assertEqual(self.run_bundle(), [])
+
+        item["evidence_type"] = "other"
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "required release gate structured_continuity needs evidence_type" in error
+            for error in errors
+        ))
+
     def test_release_decision_rejects_unprovided_test_report_reference(self):
         self.release["test_report_refs"].append("tests-unprovided")
         self.assertTrue(any(
