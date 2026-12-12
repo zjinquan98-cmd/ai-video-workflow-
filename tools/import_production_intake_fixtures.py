@@ -1090,12 +1090,14 @@ def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_t
                 pass
 
 
-def _read_regular_entry_at(parent_fd: int, name: str, *, max_bytes: int) -> bytes:
+def _read_regular_entry_at(parent_fd: int, name: str, *, max_bytes: int, expected_identity=None) -> bytes:
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode):
             raise OSError(f"Existing publication entry is not a regular file: {name}")
+        if expected_identity is not None and (before.st_dev, before.st_ino) != expected_identity:
+            raise OSError(f"Existing publication entry was replaced before reading: {name}")
         chunks = []
         total = 0
         while True:
@@ -1117,8 +1119,9 @@ def _read_regular_entry_at(parent_fd: int, name: str, *, max_bytes: int) -> byte
 
 
 def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: bytes, test_bytes: bytes) -> bool:
-    """Return True for an exact prior publication; reject partial or differing collisions."""
+    """Return True only when the complete existing publication is byte-identical and path-stable."""
     output_paths = (FIXTURE_REL, MANIFEST_REL, TEST_REL)
+    identities = {}
     present = []
     for relative in output_paths:
         try:
@@ -1128,10 +1131,14 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
             continue
         try:
             try:
-                os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+                info = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
             except FileNotFoundError:
                 present.append(False)
             else:
+                expected_type = stat.S_ISDIR if relative == FIXTURE_REL else stat.S_ISREG
+                if not expected_type(info.st_mode):
+                    raise OSError(f"Existing publication output has an unsafe type: {relative}")
+                identities[relative] = (info.st_dev, info.st_ino)
                 present.append(True)
         finally:
             os.close(parent_fd)
@@ -1143,6 +1150,9 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
     expected_files = {rel.as_posix(): raw for rel, raw in verified}
     fixture_fd = _open_directory_fd_at(repository_fd, FIXTURE_REL)
     try:
+        fixture_info = os.fstat(fixture_fd)
+        if (fixture_info.st_dev, fixture_info.st_ino) != identities[FIXTURE_REL]:
+            raise OSError("Existing fixture directory was replaced before inspection")
         actual_files = set()
         def raise_walk_error(error):
             raise error
@@ -1170,13 +1180,29 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
     for relative, expected in ((MANIFEST_REL, manifest_bytes), (TEST_REL, test_bytes)):
         parent_fd, leaf = _open_directory_at(repository_fd, relative)
         try:
-            actual = _read_regular_entry_at(parent_fd, leaf, max_bytes=len(expected))
+            actual = _read_regular_entry_at(
+                parent_fd, leaf, max_bytes=len(expected), expected_identity=identities[relative]
+            )
         finally:
             os.close(parent_fd)
         if actual != expected:
             raise FileExistsError(f"Existing production-intake output differs from the requested package: {relative}")
-    return True
 
+    # Re-resolve all three published names from the pinned repository root.
+    # This prevents an inode that was read successfully but unlinked/replaced
+    # during comparison from being mistaken for the current publication.
+    for relative, expected_identity in identities.items():
+        parent_fd, leaf = _open_directory_at(repository_fd, relative)
+        try:
+            try:
+                current = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+            except FileNotFoundError as exc:
+                raise OSError(f"Existing publication output disappeared during comparison: {relative}") from exc
+            if (current.st_dev, current.st_ino) != expected_identity:
+                raise OSError(f"Existing publication output path changed during comparison: {relative}")
+        finally:
+            os.close(parent_fd)
+    return True
 
 def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=None):
     repo = _reject_symlink_components(repo, label="repository")
