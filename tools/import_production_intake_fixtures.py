@@ -44,7 +44,7 @@ import unittest
 from pathlib import Path
 from pathlib import PurePosixPath
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.path.abspath(__file__)).parents[2]
 FIXTURE_ROOT = ROOT / "tests/fixtures/production-intake/full-inventory"
 MANIFEST = ROOT / "tests/fixtures/production-intake/full-inventory-manifest.json"
 EXPECTED_IMPORTED_MANIFEST_SHA256 = "__EXPECTED_IMPORTED_MANIFEST_SHA256__"
@@ -69,6 +69,9 @@ def _assert_no_symlink_path(path, root):
         cursor = cursor / part
         if cursor.is_symlink():
             raise ValueError(f"Symlinked path component is not permitted: {cursor}")
+
+
+_assert_no_symlink_path(ROOT, Path(ROOT.anchor))
 
 
 class FullProductionIntakeInventoryTests(unittest.TestCase):
