@@ -186,6 +186,28 @@ class ReleaseGateUnitTests(unittest.TestCase):
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"status": "PASS"})
             self.assertEqual(outside.read_text(encoding="utf-8"), '{"status":"KEEP"}')
 
+    def test_release_report_writer_does_not_create_children_through_symlink_parent(self):
+        import tempfile
+        from pathlib import Path
+        from tools.release_gate import _write_json_output
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outside = root / "outside"
+            outside.mkdir()
+            linked_parent = root / "linked-parent"
+            linked_parent.symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaises(OSError):
+                _write_json_output(
+                    linked_parent / "new-child" / "report.json",
+                    {"status": "PASS"},
+                    overwrite=False,
+                )
+
+            self.assertFalse((outside / "new-child").exists())
+            self.assertEqual(list(outside.iterdir()), [])
+
     def test_release_report_writer_rejects_symlinked_parent_directory(self):
         import tempfile
         from pathlib import Path
