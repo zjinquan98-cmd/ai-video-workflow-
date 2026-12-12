@@ -153,24 +153,19 @@ class ReleaseGateUnitTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            real_open = release_gate.os.open
+            import stat
             real_close = release_gate.os.close
-            temp_fd = None
-
-            def tracking_open(path, flags, *args, **kwargs):
-                nonlocal temp_fd
-                fd = real_open(path, flags, *args, **kwargs)
-                if path == "report.json" and kwargs.get("dir_fd") is not None:
-                    temp_fd = fd
-                return fd
+            failed_once = False
 
             def close_then_raise(fd):
+                nonlocal failed_once
+                is_regular_file = stat.S_ISREG(os.fstat(fd).st_mode)
                 real_close(fd)
-                if fd == temp_fd:
+                if is_regular_file and not failed_once:
+                    failed_once = True
                     raise OSError("injected temporary-file close failure")
 
-            with mock.patch("tools.release_gate.os.open", side_effect=tracking_open), \
-                 mock.patch("tools.release_gate.os.close", side_effect=close_then_raise):
+            with mock.patch("tools.release_gate.os.close", side_effect=close_then_raise):
                 with self.assertRaisesRegex(OSError, "injected temporary-file close failure"):
                     release_gate._write_json_output(
                         root / "report.json", {"status": "PASS"}, overwrite=False
