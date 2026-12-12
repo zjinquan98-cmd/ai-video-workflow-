@@ -5,25 +5,29 @@ description: "Isolated literary visual style, dialogue-aware timing, storyboard-
 
 # AI Video Workflow — Literary Canvas
 
-This additive Skill preserves the frozen original workflow. It does not replace or modify the original continuity engine, axis rules, camera geometry, prop-state lineage, shot structure, or shot-logic validation. Those checks remain authoritative and read-only.
+This additive Skill preserves the frozen original workflow. It does not replace or modify the original continuity engine, axis rules, camera geometry, prop-state lineage, shot structure, or shot-logic validation. Those checks remain authoritative, read-only, and are the final continuity guardrail.
 
 ## Hard boundaries
 
 - Frozen original commit: 21953b70a26c57596e32c225f4042f9758269b19.
+- All work is additive and isolated to this Skill, its mirrored discovery file, and its independent acceptance outputs.
 - Style profiles may change aesthetic language, emotional register, texture, palette, lighting mood, and prose cadence only. They must never change axis, camera position/path, lens, screen direction, eyeline, blocking, prop identity/ownership/state/location, character identity, or shot order.
-- No real image generation, video generation, paid-model calls, or provider submissions.
-- Provider IDs, account permissions, entitlements, and prices remain UNVERIFIED.
+- No real image generation, video generation, paid-model calls, or provider submissions are performed by this version.
+- Provider IDs, account permissions, entitlements, availability, quotas, and prices remain UNVERIFIED.
 
-## Workflow
+## Four capability groups
 
-1. Resolve project style followed by episode overrides. Reject protected continuity keys.
-2. Draft the storyboard first. Then pre-screen configurable sensitive, prohibited-generation, and visual-breakdown terms. Present rewrite drafts, affected nodes, timing/style impacts, and alternatives before the risk notice.
-3. Estimate dialogue read duration using character count, delivery rate, breath/punctuation/emotional pauses. Then add head/tail handles, emotional reaction, and environmental silence. Report estimated count, pause points, recommended read time, and total shot time.
-4. Group canvas nodes by episode, scene, and shot group. Keep active_candidate separate from history_versions; use stable character/scene/keyframe anchor IDs; sort by storyboard_order.
-5. Node states are limited to pending_confirm, flagged_hold, approved, retry_needed.
-6. Phase A only audits and writes JSON/Markdown. It never dispatches.
-7. Phase B requires exact phrase 确认执行阶段B or 确认执行方案 N and the exact audited SHA-256. “好的”, “确认”, “继续” are not confirmations. Any plan mutation invalidates the old hash.
-8. Phase B writes a local queue only; provider submission is not implemented.
+1. **Project/episode style mounting:** resolve project style first, then episode-level aesthetic overrides. Protected continuity fields are rejected by the local hard check; the frozen original continuity and shot-logic checks remain the final guardrail.
+2. **Dialogue-aware shot timing:** estimate dialogue character count and read duration first, including punctuation, breath, and emotional pauses. Then calculate total shot duration by adding head handle, tail handle, emotional reaction, and environmental silence. Do not compress these holds merely to fit spoken text.
+3. **Storyboard canvas governance:** group/collapse by episode, scene, and shot group; keep `active_candidate` separate from `history_versions`; use stable character, scene, and keyframe anchor IDs; align and sort nodes by `storyboard_order`. The only node states are `pending_confirm`, `flagged_hold`, `approved`, and `retry_needed`.
+4. **Risk pre-screening:** after drafting the storyboard, pre-screen configurable sensitive terms, prohibited-generation terms, and visual-breakdown terms. Create rewrite drafts, identify affected nodes, explain timing/style impact, and propose alternatives before presenting the risk notice. The order is **draft first, notify second, execute only after explicit confirmation**. A `flagged_hold` node cannot be dispatched.
+
+## Two-phase confirmation gate
+
+- **Phase A:** audit, draft, risk notice, and proposal only. It may write local JSON/Markdown audit artifacts. It must not dispatch jobs or call providers.
+- **Phase B:** execute only after the user explicitly replies with exactly `确认执行阶段B` or `确认执行方案 N`, and the request is bound to the exact SHA-256 hash of the audited plan.
+- “好的”, “确认”, and “继续” are not valid confirmations. Any plan mutation invalidates the previous hash. A risk-held node must be rewritten and re-audited before dispatch.
+- In this version Phase B writes a local queue only. Provider submission remains disabled; successful local queue creation is not evidence of real provider execution.
 
 ## Model routing (names preserved verbatim)
 
@@ -34,12 +38,28 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - 分镜图/关键帧：GPT Image 2.5（GPT-Image-2.5 Flare 快版 / GPT-Image-2.5 Sunburst seedance5.5精修版；可选升级 GPT Image 2.6）
 - 视频生成与运镜：Seedance 2.5 主用，Seedance 2.0 备选/降级
 
-See config/model-routing.json for structured contracts and explicit UNVERIFIED provider status.
+See `config/model-routing.json` for structured contracts and explicit UNVERIFIED provider status.
 
 ## CLI and acceptance
 
-From repository root: python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/demo
+All relative CLI paths are resolved against the repository root, not the process's incidental current directory.
 
-Phase B: python -m skills.ai_video_workflow_literary_canvas.tools.cli dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash HASH
+Phase A, from any working directory:
 
-Tests: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
+```bash
+python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/demo
+```
+
+Phase B, only after explicit approval and binding the exact audit hash:
+
+```bash
+python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash HASH
+```
+
+Tests, from the repository root:
+
+```bash
+python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
+```
+
+The mirrored file at `.agents/skills/ai-video-workflow-literary-canvas/SKILL.md` must remain byte-identical to this file.
