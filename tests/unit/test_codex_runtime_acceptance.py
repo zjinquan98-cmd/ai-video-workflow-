@@ -336,23 +336,10 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "consumption_evidence_ref": "read:audio-engineering:video-prompt:dialogue_track_plan"
             }]
         })
-        report["skill_invocations"][4]["artifact_refs"].append(
-            "artifact:audio-engineering:dialogue_track_plan"
-        )
         report["skill_invocations"][3]["consumed_artifact_refs"].append(
             "artifact:audio-engineering:dialogue_track_plan"
         )
-        report["evidence_records"].extend([
-            {
-                "evidence_id": "artifact:audio-engineering:dialogue_track_plan",
-                "evidence_type": "artifact",
-                "uri": "artifacts/audio-dialogue-track-plan.json",
-                "sha256": "d" * 64,
-                "captured_at": "2026-12-11T10:00:00Z",
-                "producer_skill": "audio-engineering",
-                "producer_invocation_ref": "trace:audio-engineering",
-                "artifact_type": "dialogue_track_plan"
-            },
+        report["evidence_records"].append(
             {
                 "evidence_id": "read:audio-engineering:video-prompt:dialogue_track_plan",
                 "evidence_type": "handoff_trace",
@@ -365,7 +352,7 @@ class CodexRuntimeAcceptanceTests(unittest.TestCase):
                 "event": "artifact_read",
                 "content_sha256": "d" * 64
             }
-        ])
+        )
         report["handoffs"].append(conditional)
         self.assertTrue(any("requires selected=true and capability_verified=true" in e
                             for e in validate("codex_runtime_acceptance", report)))
