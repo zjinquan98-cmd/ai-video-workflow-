@@ -23,24 +23,36 @@ class ReleaseGateError(RuntimeError):
 
 
 def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -> None:
-    """Atomically publish a JSON report relative to a pinned, no-follow parent dirfd."""
+    """Atomically publish a JSON report from a private directory pinned by dirfd."""
     output = Path(path)
     if not output.name or output.name in {".", ".."}:
         raise ValueError(f"output path must identify a file: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     parent_fd = open_directory_nofollow(output.parent)
-    temporary_name = f".{output.name}.{secrets.token_hex(12)}.tmp"
+    staging_name = f".{output.name}.{secrets.token_hex(12)}.stage"
+    staging_fd: int | None = None
     temporary_fd: int | None = None
+    staging_created = False
     temporary_created = False
+    temporary_name = "report.json"
     try:
+        # A private staging directory prevents another directory writer from
+        # replacing the temporary file between close and atomic publication.
+        os.mkdir(staging_name, 0o700, dir_fd=parent_fd)
+        staging_created = True
+        staging_fd = os.open(
+            staging_name,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=parent_fd,
+        )
         temporary_fd = os.open(
             temporary_name,
             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
             0o666,
-            dir_fd=parent_fd,
+            dir_fd=staging_fd,
         )
         temporary_created = True
-        payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        payload = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
         remaining = memoryview(payload)
         while remaining:
             written = os.write(temporary_fd, remaining)
@@ -54,26 +66,37 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
         if overwrite:
             os.replace(
                 temporary_name, output.name,
-                src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                src_dir_fd=staging_fd, dst_dir_fd=parent_fd,
             )
         else:
             # link() is an atomic no-replace publication on the same filesystem.
             os.link(
                 temporary_name, output.name,
-                src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                src_dir_fd=staging_fd, dst_dir_fd=parent_fd,
                 follow_symlinks=False,
             )
-            os.unlink(temporary_name, dir_fd=parent_fd)
-        temporary_name = ""
+            os.unlink(temporary_name, dir_fd=staging_fd)
         temporary_created = False
         os.fsync(parent_fd)
     finally:
         if temporary_fd is not None:
             os.close(temporary_fd)
-        if temporary_created:
+        if temporary_created and staging_fd is not None:
             try:
-                os.unlink(temporary_name, dir_fd=parent_fd)
+                os.unlink(temporary_name, dir_fd=staging_fd)
             except FileNotFoundError:
+                pass
+        if staging_fd is not None:
+            os.close(staging_fd)
+        if staging_created:
+            try:
+                current = os.stat(staging_name, dir_fd=parent_fd, follow_symlinks=False)
+                # Remove only the exact private directory opened above.
+                if staging_fd is not None and (current.st_dev, current.st_ino) == (
+                    os.fstat(staging_fd).st_dev, os.fstat(staging_fd).st_ino
+                ):
+                    os.rmdir(staging_name, dir_fd=parent_fd)
+            except (FileNotFoundError, NotADirectoryError):
                 pass
         os.close(parent_fd)
 
