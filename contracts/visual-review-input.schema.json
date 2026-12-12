@@ -7,6 +7,7 @@
   "required": [
     "project_id",
     "video_asset_id",
+    "video_sha256",
     "reviewer_ref",
     "reviewed_at_utc",
     "assessments"
@@ -19,6 +20,10 @@
     "video_asset_id": {
       "type": "string",
       "minLength": 1
+    },
+    "video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     },
     "reviewer_ref": {
       "type": "string",
