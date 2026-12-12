@@ -744,5 +744,14 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.assertTrue(any("SHA-256 does not match" in error for error in self.run_bundle(root)))
 
 
+    def test_evidence_ids_cannot_collide_with_other_content_refs(self):
+        self.evidence_bundle["items"][0]["evidence_id"] = self.evidence_bundle["items"][1]["content_ref"]
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "evidence_id values must not collide with evidence content_ref values" in error
+            for error in errors
+        ), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
