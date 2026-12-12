@@ -213,6 +213,8 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             linked_parent.symlink_to(root, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "Symlinked input path component.*archive"):
                 verify_package(linked_parent / archive.name, manifest)
+            with self.assertRaisesRegex(ValueError, "Parent traversal is not permitted"):
+                verify_package(root / "linked-parent" / ".." / archive.name, manifest)
 
     def test_verifier_accepts_exact_synthetic_37_record_inventory(self):
         with tempfile.TemporaryDirectory() as temporary:
