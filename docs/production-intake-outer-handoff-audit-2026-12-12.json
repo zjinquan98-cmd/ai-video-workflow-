@@ -249,5 +249,57 @@
     "project_id": "UNASSIGNED — replace only after source-project mapping is confirmed.",
     "result": "HUMAN_REVIEW_NOT_PERFORMED",
     "interpretation": "The workbook is a prepared review instrument, not a completed assessment. Frame references and SHA-256 values are present, but no human visual status or reviewer attestation is recorded."
+  },
+  "ai_visual_spot_check": {
+    "date": "2026-12-12",
+    "status": "PRELIMINARY_AI_FRAME_SPOT_CHECK_ONLY",
+    "source_contact_sheets": [
+      {
+        "file": "continuity-review-contact-sheets-2026-12-11.zip",
+        "sha256": "d7df118b8734e15810ec18491c994b0be75a8ad6bee4ceb4bfeacc32148b75b3"
+      },
+      {
+        "file": "continuity-review-IN003-IN009-IN010-2026-12-12.zip",
+        "sha256": "57576b952fd2f99a3eb2eef934a1a47025988e87a4cc46488d4ca9a058fd5c35"
+      },
+      {
+        "file": "in008-dense-boundary-review-2026-12-12.zip",
+        "sha256": "0af349de1d77382824ab085440bdca32d8f51585842cade03509b20b985e9db8"
+      }
+    ],
+    "observations": [
+      {
+        "asset_id": "IN-001",
+        "finding": "Selected frames show the older man interacting with a tabletop mobile device. The contact sheet alone cannot establish device model/identity continuity or full action continuity.",
+        "status": "REVIEW_REQUIRED"
+      },
+      {
+        "asset_id": "IN-004",
+        "finding": "The candidate sheet shows the train present immediately before 10 seconds, an empty-track image immediately after, and a small train visible again around 11.967 seconds. Treat as a candidate continuity discontinuity requiring full-motion review, not an adjudicated defect.",
+        "status": "REVIEW_REQUIRED"
+      },
+      {
+        "asset_id": "IN-006",
+        "finding": "Selected frames show the man remaining outside while the bus door is open; later frames show the bus moving away while he remains on the roadside. No boarding is visible in these samples.",
+        "status": "REVIEW_REQUIRED"
+      },
+      {
+        "asset_id": "IN-003_IN-009_IN-010",
+        "finding": "Contact sheets depict highly similar railway scene composition and train progression. Independent timestamp-matched SSIM at 640x360 grayscale: IN-003 vs IN-009 mean 0.973975 (20 samples, 0.5-second interval); IN-003 vs IN-010 mean 0.973905 (10 samples); IN-009 vs IN-010 mean 0.978042 (10 samples). These metrics do not prove common generation or task identity.",
+        "status": "SOURCE_RELATION_UNRESOLVED"
+      },
+      {
+        "asset_id": "IN-008",
+        "finding": "Dense boundary sheets show clear scene changes near 10, 20, 30, 40, and 50 seconds. These are candidate editorial transitions; character/story continuity across them requires the approved character and scene map.",
+        "status": "REVIEW_REQUIRED"
+      }
+    ],
+    "method_limitations": [
+      "This is an AI-assisted inspection of selected contact-sheet frames, not a full real-time playback or frame-by-frame review of all 209 samples.",
+      "No human reviewer attestation was made.",
+      "No workbook status fields were changed.",
+      "No PASS or FAIL acceptance decision is assigned from these observations."
+    ],
+    "visual_review_workbook_sha256": "c3d69291188f4886bc1db0afdb88d3f5cb3513d7853720bc569309f2ca389d0e"
   }
 }
