@@ -920,6 +920,21 @@ class ModuleHandoffIntegrationTests(unittest.TestCase):
                 elif item["evidence_type"] == "audio":
                     evidence_bytes = audio_mix_bytes
                     item["source_asset_id"] = "audio-1"
+                elif item["evidence_type"] == "measurement_report":
+                    evidence_bytes = json.dumps({
+                        "project_id": "p",
+                        "video_asset_id": video_record["artifact_id"],
+                        "video_sha256": video_hash,
+                    }).encode("utf-8")
+                elif (
+                    item["evidence_type"] in {"inspection_note", "media_frame"}
+                    and item["media_type"] == "application/json"
+                ):
+                    evidence_bytes = json.dumps({
+                        "project_id": "p",
+                        "video_asset_id": video_record["artifact_id"],
+                        "video_sha256": video_hash,
+                    }).encode("utf-8")
                 else:
                     evidence_bytes = f"INT-007 evidence fixture {index}".encode("utf-8")
                 evidence_path.write_bytes(evidence_bytes)
