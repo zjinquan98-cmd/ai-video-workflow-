@@ -165,10 +165,12 @@ def evaluate_kling_acceptance_bundle(
     technical_qc_path: Path,
     task_result_path: Path,
     download_report_path: Path,
+    snapshot_cache: dict[str, bytes] | None = None,
+    media_cache: dict[str, tuple[str, int]] | None = None,
 ) -> tuple[str, str]:
     """Verify the bundle, its original provider evidence, and the exact release media."""
-    snapshot_cache: dict[str, bytes] = {}
-    media_cache: dict[str, tuple[str, int]] = {}
+    snapshot_cache = snapshot_cache if snapshot_cache is not None else {}
+    media_cache = media_cache if media_cache is not None else {}
     bundle = _read_json(bundle_path, "Kling acceptance bundle", snapshot_cache)
     errors = validate_artifact("kling_video_acceptance_bundle", bundle)
     if errors:
@@ -285,17 +287,10 @@ def build_release_report(
     }
     snapshot_cache: dict[str, bytes] = {}
     media_cache: dict[str, tuple[str, int]] = {}
-    for label, path in paths.items():
-        if label == "video":
-            try:
-                _media_digest(path, media_cache)
-            except OSError as exc:
-                raise ReleaseGateError(f"cannot safely read {label} input: {exc}") from exc
-        else:
-            try:
-                read_file_snapshot(path)
-            except OSError as exc:
-                raise ReleaseGateError(f"{label} input does not exist or is unsafe: {path}: {exc}") from exc
+    try:
+        _media_digest(video_path, media_cache)
+    except OSError as exc:
+        raise ReleaseGateError(f"cannot safely read video input: {exc}") from exc
 
     continuity = _read_json(continuity_path, "continuity sequence", snapshot_cache)
     frame_manifest = _read_json(frame_manifest_path, "frame evidence manifest", snapshot_cache)
@@ -427,6 +422,8 @@ def build_release_report(
             kling_acceptance_bundle_path, video_path, project_id, video_asset_id,
             frame_manifest_path, technical_qc_path,
             kling_task_result_path, kling_download_report_path,
+            snapshot_cache=snapshot_cache,
+            media_cache=media_cache,
         )
         checks.append(_check("provider_output_acceptance", kling_status, kling_details))
         # Kling's own verifier binds each parsed payload to its digest; keep report

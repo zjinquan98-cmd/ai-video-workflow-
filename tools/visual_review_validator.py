@@ -94,9 +94,10 @@ def validate_visual_review(
             raise ValueError(f"frame hash mismatch for sample_id {sample_id}")
         if not HASH_RE.fullmatch(assessment["sha256"]):
             raise ValueError(f"invalid SHA-256 for sample_id {sample_id}")
-        image_path = (manifest_path.parent / frame["image_file"]).resolve()
-        if image_path.parent != manifest_path.parent.resolve():
+        image_relative = Path(frame["image_file"])
+        if image_relative.is_absolute() or ".." in image_relative.parts or not image_relative.parts:
             raise ValueError(f"frame path escapes manifest directory for sample_id {sample_id}")
+        image_path = manifest_path.parent / image_relative
         try:
             image_bytes = read_file_snapshot(image_path)
         except OSError as exc:
