@@ -186,10 +186,41 @@ def _validate_source(source):
         seen_orders.add(order)
         if not isinstance(shot.get("dialogue", ""), str):
             raise ValueError(f"{label}.dialogue must be a string")
-        if not isinstance(shot.get("candidate", {}), dict):
+        candidate = shot.get("candidate", {})
+        if not isinstance(candidate, dict):
             raise ValueError(f"{label}.candidate must be an object")
-        if not isinstance(shot.get("history_versions", []), list):
+        history = shot.get("history_versions", [])
+        if not isinstance(history, list):
             raise ValueError(f"{label}.history_versions must be a list")
+        version_ids = set()
+        candidate_version = candidate.get("version_id")
+        if candidate_version is not None:
+            if not isinstance(candidate_version, str) or not candidate_version.strip():
+                raise ValueError(f"{label}.candidate.version_id must be a non-empty string")
+            version_ids.add(candidate_version)
+        for version_index, version in enumerate(history):
+            version_label = f"{label}.history_versions[{version_index}]"
+            if not isinstance(version, dict):
+                raise ValueError(f"{version_label} must be an object")
+            version_id = version.get("version_id")
+            if version_id is not None:
+                if not isinstance(version_id, str) or not version_id.strip():
+                    raise ValueError(f"{version_label}.version_id must be a non-empty string")
+                if version_id in version_ids:
+                    raise ValueError(f"duplicate canvas version_id: {version_id}")
+                version_ids.add(version_id)
+            parent_id = version.get("parent_version_id")
+            if parent_id is not None:
+                if not isinstance(parent_id, str) or not parent_id.strip():
+                    raise ValueError(f"{version_label}.parent_version_id must be a non-empty string")
+                prior_ids = {
+                    item.get("version_id") for item in history[:version_index]
+                    if isinstance(item, dict) and isinstance(item.get("version_id"), str)
+                }
+                if parent_id not in prior_ids:
+                    raise ValueError(
+                        f"{version_label}.parent_version_id must reference an earlier history version"
+                    )
         for key in ("character_anchor_ids",):
             values = shot.get(key, [])
             if not isinstance(values, list) or any(
