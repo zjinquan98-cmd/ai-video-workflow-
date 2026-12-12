@@ -809,17 +809,18 @@ class M07BundleValidatorTests(unittest.TestCase):
             approval_path = root / approval_item["content_ref"]
             replacement = root / "replacement-approval.json"
             replacement.write_text('{"approver":"attacker"}', encoding="utf-8")
-            original_open = evidence_snapshot._open_regular_nofollow
+            original_read = evidence_snapshot._read_open_fd
 
-            def open_then_replace(candidate):
-                fd = original_open(candidate)
-                if Path(candidate) == approval_path:
+            def read_after_replacement(fd, relative_path, max_bytes=None):
+                if Path(relative_path) == Path(approval_item["content_ref"]):
+                    # The file descriptor is already open. Replace the directory entry
+                    # before reading; the verifier must still consume the pinned inode.
                     os.replace(replacement, approval_path)
-                return fd
+                return original_read(fd, relative_path, max_bytes)
 
             with mock.patch(
-                "tools.evidence_snapshot._open_regular_nofollow",
-                side_effect=open_then_replace,
+                "tools.evidence_snapshot._read_open_fd",
+                side_effect=read_after_replacement,
             ):
                 errors = self.run_bundle(root)
             self.assertEqual(errors, [], errors)
