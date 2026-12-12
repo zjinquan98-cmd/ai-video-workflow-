@@ -31,6 +31,7 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
     parent_fd = open_directory_nofollow(output.parent)
     staging_name = f".{output.name}.{secrets.token_hex(12)}.stage"
     staging_fd: int | None = None
+    staging_identity: tuple[int, int] | None = None
     temporary_fd: int | None = None
     staging_created = False
     temporary_created = False
@@ -45,6 +46,8 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
             dir_fd=parent_fd,
         )
+        staging_info = os.fstat(staging_fd)
+        staging_identity = (staging_info.st_dev, staging_info.st_ino)
         temporary_fd = os.open(
             temporary_name,
             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
@@ -92,9 +95,7 @@ def _write_json_output(path: Path, report: dict[str, Any], *, overwrite: bool) -
             try:
                 current = os.stat(staging_name, dir_fd=parent_fd, follow_symlinks=False)
                 # Remove only the exact private directory opened above.
-                if staging_fd is not None and (current.st_dev, current.st_ino) == (
-                    os.fstat(staging_fd).st_dev, os.fstat(staging_fd).st_ino
-                ):
+                if staging_identity == (current.st_dev, current.st_ino):
                     os.rmdir(staging_name, dir_fd=parent_fd)
             except (FileNotFoundError, NotADirectoryError):
                 pass
