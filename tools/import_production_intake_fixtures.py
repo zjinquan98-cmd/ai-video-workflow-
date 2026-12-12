@@ -801,7 +801,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                 if primary_error is not None:
                     primary_error.add_note(f"Additional staging cleanup failure: {detail}")
                 else:
-                    raise OSError(f"Publication completed or failed, but staging cleanup failed: {detail}")
+                    raise OSError(f"Publication succeeded, but staging cleanup failed: {detail}")
 
         try:
             stage_fd = os.open(
