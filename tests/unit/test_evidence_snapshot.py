@@ -144,6 +144,40 @@ class EvidenceSnapshotTests(unittest.TestCase):
             finally:
                 os.close(root_fd)
 
+    def test_all_evidence_readers_bound_read_size_to_limit_plus_one(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from tools import evidence_snapshot
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = b"x" * 4096
+            target = root / "large.bin"
+            target.write_bytes(payload)
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            real_read = evidence_snapshot.os.read
+
+            for reader in (
+                lambda: evidence_snapshot.read_file_snapshot(target, max_bytes=1024),
+                lambda: evidence_snapshot.read_file_at(root_fd, "large.bin", max_bytes=1024),
+                lambda: evidence_snapshot.hash_file_at(root_fd, "large.bin", max_bytes=1024),
+            ):
+                requested_sizes = []
+
+                def bounded_read(fd, size):
+                    requested_sizes.append(size)
+                    return real_read(fd, size)
+
+                try:
+                    with mock.patch("tools.evidence_snapshot.os.read", side_effect=bounded_read):
+                        with self.assertRaisesRegex(OSError, "1024 byte limit"):
+                            reader()
+                    self.assertEqual(requested_sizes, [1025])
+                finally:
+                    requested_sizes.clear()
+            os.close(root_fd)
+
     def test_hash_file_at_enforces_limit_when_streaming_without_retaining_bytes(self):
         from tools.evidence_snapshot import hash_file_at
 
