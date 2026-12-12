@@ -97,6 +97,36 @@ class Acceptance(unittest.TestCase):
         self.assertFalse(config["provider_verification"]["live_connection"])
         self.assertTrue(all(x["verification"] == "UNVERIFIED" for x in config["routes"]))
 
+
+    def test_model_routing_contract_is_complete_and_non_executable(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        self.assertTrue(ENGINE.validate_model_routing(config))
+
+    def test_model_routing_rejects_missing_and_duplicate_capabilities(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        missing = json.loads(json.dumps(config))
+        missing["routes"].pop()
+        with self.assertRaises(ValueError):
+            ENGINE.validate_model_routing(missing)
+        duplicate = json.loads(json.dumps(config))
+        duplicate["routes"][-1]["capability"] = duplicate["routes"][0]["capability"]
+        with self.assertRaises(ValueError):
+            ENGINE.validate_model_routing(duplicate)
+
+    def test_model_routing_rejects_provider_activation_or_unverified_claims(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        for mutate in (
+            lambda value: value["provider_verification"].update(live_connection=True),
+            lambda value: value["evolution"]["adapter"].update(submit_enabled=True),
+            lambda value: value["routes"][0].update(verification="VERIFIED"),
+            lambda value: value["routes"][0].update(provider_model_id="invented-id"),
+            lambda value: value["routes"][0].update(primary_model=" "),
+        ):
+            changed = json.loads(json.dumps(config))
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                ENGINE.validate_model_routing(changed)
+
     def test_r_01_original_hard_rules(self):
         skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("read-only", skill)
