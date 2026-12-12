@@ -363,3 +363,9 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - [Run #1947](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930790000) passed the schema rule. [Run #1948](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930810623) exposed a workflow-engine fixture that had not yet written the approval payload; [Run #1949](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930833963) exposed the corresponding INT-007 fixture gap. Both failures are retained.
 - [Run #1950](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48930849094) completed **SUCCESS** on `18be4472fe7e3aa8d13664abb338d654819d5e0e`: 62 workflow/handoff, 594 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed. Continuity stress passed with 200 shots, 20 characters, 4,000 state records, 12,000 prop snapshots, and 140 transitions in 1.987 seconds with zero errors (synthetic structured data only).
 - This verifies consistency of the approval JSON with the defect record and project ID; it does not cryptographically authenticate the approver or validate a digital signature. Production ZIP import, live Codex, and provider-generated media remain unverified.
+
+
+### Accepted-risk approval payload documentation CI — Run #1951
+
+- The documentation follow-up completed [Run #1951](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48931017413) with **SUCCESS** on `60ece9f95566d3cd087639ba128c7a97364dbd26`: 62 workflow/handoff, 594 unit/artifact, and 78 FFmpeg/FFprobe integration tests passed.
+- Continuity stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transitions in 1.176 seconds with zero errors. Synthetic structured data only.
