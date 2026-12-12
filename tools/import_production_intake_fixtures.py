@@ -48,11 +48,12 @@ import json
 import math
 import os
 import subprocess
+import stat
 import sys
 import unittest
 from pathlib import Path
 from pathlib import PurePosixPath
-from tools.evidence_snapshot import read_file_snapshot
+from tools.evidence_snapshot import open_directory_nofollow, read_file_at, read_file_snapshot
 
 ROOT = Path(os.path.abspath(__file__)).parents[2]
 FIXTURE_ROOT = ROOT / "tests/fixtures/production-intake/full-inventory"
@@ -94,6 +95,8 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         _assert_no_symlink_path(FIXTURE_ROOT, ROOT)
         if not FIXTURE_ROOT.is_dir():
             raise ValueError(f"Fixture root is not a directory: {FIXTURE_ROOT}")
+        cls.fixture_root_fd = open_directory_nofollow(FIXTURE_ROOT)
+        cls.addClassCleanup(os.close, cls.fixture_root_fd)
         manifest_raw = read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)
         actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
         if actual_manifest_hash != EXPECTED_IMPORTED_MANIFEST_SHA256:
@@ -116,17 +119,10 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                     or "\\" in rel or ":" in pure.parts[0]):
                 raise ValueError(f"Unsafe manifest archive_path: {rel!r}")
             path = root.joinpath(*pure.parts)
-            cursor = path
-            while cursor != root:
-                if cursor.is_symlink():
-                    raise ValueError(f"Symlinked fixture path is not permitted: {cursor}")
-                cursor = cursor.parent
             expected_bytes = record.get("bytes")
             if isinstance(expected_bytes, bool) or not isinstance(expected_bytes, int) or expected_bytes < 1:
                 raise ValueError(f"Invalid byte count in manifest for {rel}")
-            if not path.is_file():
-                raise ValueError(f"Fixture is not a regular file: {rel}")
-            raw = read_file_snapshot(path, max_bytes=expected_bytes)
+            raw = read_file_at(cls.fixture_root_fd, rel, max_bytes=expected_bytes)
             if len(raw) != expected_bytes:
                 raise ValueError(f"Fixture byte count mismatch before JSON parse: {rel}")
             expected_digest = record.get("sha256")
@@ -159,25 +155,24 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
             self.assertNotIn(":", pure.parts[0], rel)
             self.assertNotIn(rel, declared)
             declared.add(rel)
-            path = FIXTURE_ROOT / rel
-            self.assertTrue(path.is_file() and not path.is_symlink(), rel)
-            raw = read_file_snapshot(path, max_bytes=record["bytes"])
+            raw = read_file_at(self.fixture_root_fd, rel, max_bytes=record["bytes"])
             self.assertEqual(len(raw), record["bytes"], rel)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), record["sha256"], rel)
             self.assertIsInstance(json.loads(raw), dict, rel)
         actual = set()
-        for directory, dirnames, filenames in os.walk(FIXTURE_ROOT, followlinks=False):
-            base = Path(directory)
+        def raise_walk_error(error):
+            raise error
+        for directory, dirnames, filenames, directory_fd in os.fwalk(
+            ".", follow_symlinks=False, dir_fd=self.fixture_root_fd, onerror=raise_walk_error
+        ):
             for dirname in dirnames:
-                entry = base / dirname
-                self.assertFalse(entry.is_symlink(), f"Symlink directory is not permitted: {entry}")
-                self.assertTrue(entry.is_dir(), f"Non-directory entry in directory list: {entry}")
+                info = os.stat(dirname, dir_fd=directory_fd, follow_symlinks=False)
+                self.assertTrue(stat.S_ISDIR(info.st_mode), f"Symlink or non-directory entry: {directory}/{dirname}")
             for filename in filenames:
-                entry = base / filename
-                self.assertFalse(entry.is_symlink(), f"Symlink file is not permitted: {entry}")
-                self.assertTrue(entry.is_file(), f"Non-regular file is not permitted: {entry}")
-                self.assertEqual(entry.suffix, ".json", f"Unexpected non-JSON file: {entry}")
-                actual.add(entry.relative_to(FIXTURE_ROOT).as_posix())
+                info = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                self.assertTrue(stat.S_ISREG(info.st_mode), f"Symlink or non-regular file: {directory}/{filename}")
+                self.assertTrue(filename.endswith(".json"), f"Unexpected non-JSON file: {directory}/{filename}")
+                actual.add(PurePosixPath(directory, filename).as_posix())
         self.assertEqual(actual, declared)
 
     def test_manifest_asset_ids_match_each_record_payload(self):
