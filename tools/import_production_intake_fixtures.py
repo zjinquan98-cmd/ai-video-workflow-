@@ -232,6 +232,36 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                 self.assertTrue(math.isclose(meta["duration_seconds"], media["duration_seconds"], rel_tol=0.0, abs_tol=0.000001))
                 self.assertEqual(Fraction(str(meta["frame_rate"])), Fraction(video["frame_rate"]))
 
+    def _assert_preflight_matches_frame_manifest(self, preflight, manifest):
+        self.assertEqual(preflight["asset_id"], manifest["video_asset_id"])
+        self.assertEqual(preflight["file_name"], manifest["video_file_name"])
+        self.assertEqual(preflight["sha256"], manifest["video_sha256"])
+
+    def test_preflight_identity_is_directly_bound_to_frame_manifest_and_rejects_tampering(self):
+        preflights = {p["asset_id"]: p for p in self.by_schema["kling_asset_preflight"]}
+        manifests = {p["video_asset_id"]: p for p in self.by_schema["media_frame_evidence"]}
+        self.assertEqual(len(preflights), 8)
+        self.assertEqual(len(manifests), 10)
+        self.assertTrue(set(preflights).issubset(manifests))
+        for asset_id, preflight in preflights.items():
+            manifest = manifests[asset_id]
+            with self.subTest(asset_id=asset_id):
+                self._assert_preflight_matches_frame_manifest(preflight, manifest)
+
+        asset_id = sorted(preflights)[0]
+        original = preflights[asset_id]
+        manifest = manifests[asset_id]
+        for field, tampered_value in (
+            ("asset_id", "TAMPERED_ASSET_ID"),
+            ("file_name", "tampered-source.mp4"),
+            ("sha256", "0" * 64),
+        ):
+            with self.subTest(tampered_field=field):
+                tampered = dict(original)
+                tampered[field] = tampered_value
+                with self.assertRaises(AssertionError):
+                    self._assert_preflight_matches_frame_manifest(tampered, manifest)
+
     def test_all_37_real_intake_records_pass_official_validate_artifact_cli(self):
         for record in self.records:
             schema = record["schema"]
