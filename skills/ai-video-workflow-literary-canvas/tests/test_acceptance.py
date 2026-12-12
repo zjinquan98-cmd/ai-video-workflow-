@@ -1,6 +1,9 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 TEST_FILE = Path(__file__).resolve()
@@ -23,6 +26,31 @@ audit = ENGINE.audit
 
 
 class Acceptance(unittest.TestCase):
+
+    def test_cli_relative_paths_are_repository_root_anchored(self):
+        with tempfile.TemporaryDirectory() as outside_cwd:
+            output_dir = Path(outside_cwd) / "audit-output"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(SKILL_DIR / "tools" / "cli.py"),
+                    "audit",
+                    "--input",
+                    "skills/ai-video-workflow-literary-canvas/examples/storyboard.json",
+                    "--output-dir",
+                    str(output_dir),
+                ],
+                cwd=outside_cwd,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertFalse(payload["dispatch"])
+            self.assertTrue((output_dir / "audit.json").is_file())
+            self.assertTrue((output_dir / "audit.md").is_file())
+
     def test_iso_01_frozen_commit(self):
         self.assertEqual(FREEZE.ORIGINAL_COMMIT, "21953b70a26c57596e32c225f4042f9758269b19")
 
