@@ -27,6 +27,29 @@ class EvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(size, len(payload))
         self.assertIsNone(retained)
 
+    def test_all_evidence_readers_reject_fifo_without_blocking(self):
+        import tempfile
+        from pathlib import Path
+        from tools.evidence_snapshot import hash_file_at, read_file_at, read_file_snapshot
+
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFO creation is unavailable on this platform")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fifo = root / "evidence.fifo"
+            os.mkfifo(fifo)
+            root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                with self.assertRaisesRegex(OSError, "not a regular file"):
+                    read_file_snapshot(fifo)
+                with self.assertRaisesRegex(OSError, "not a regular file"):
+                    read_file_at(root_fd, "evidence.fifo")
+                with self.assertRaisesRegex(OSError, "not a regular file"):
+                    hash_file_at(root_fd, "evidence.fifo")
+            finally:
+                os.close(root_fd)
+
     def test_relative_read_helpers_close_all_owned_descriptors_on_open_failure(self):
         import errno
         import tempfile
