@@ -60,7 +60,9 @@
     "payloads_with_task_id": 0,
     "payloads_with_provider_task_id": 0,
     "visual_review_workbook_project_id": "UNASSIGNED — replace only after source-project mapping is confirmed.",
-    "visual_review_status": "Reviewer and review-status cells remain blank; workbook explicitly states it is not an assessment or approval."
+    "visual_review_status": "Reviewer and review-status cells remain blank; workbook explicitly states it is not an assessment or approval.",
+    "in_007_candidate_project_title": "灯还亮着 V0.7 (candidate only; not a confirmed stable project_id)",
+    "in_007_provider_task_id": "NOT_FOUND"
   },
   "isolated_dummy_importer_test": {
     "importer_source": "embedded importer from outer ZIP (4)",
@@ -233,7 +235,21 @@
       "Hash matches establish byte identity with the evidence/QC records, not original provider task attribution or human creative acceptance.",
       "IN-007 is available in Library but remains technically blocked.",
       "IN-008 remains over the current 30-second preflight limit."
-    ]
+    ],
+    "in_007_project_context": {
+      "project_title": "灯还亮着 V0.7",
+      "source_package": "lamp_still_on_previs_v0_7.zip",
+      "source_package_bytes": 963749,
+      "source_package_sha256": "b3ebe7c0eb1cc478b95cf9ab3894b875507dafd053ed16b54cecfa6ed3203679",
+      "embedded_mp4_path": "lamp_still_on_previs_v0_7/animatic/lamp_still_on_blockout_v0_7.mp4",
+      "embedded_mp4_bytes": 108523,
+      "embedded_mp4_sha256": "dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb",
+      "classification": "schematic top-down blockout animatic",
+      "evidence_boundary": "Package README explicitly states this is a 30-second schematic top-down animatic, not a cinematic 3D preview; the report explicitly excludes real body/hand animation, physics, camera perspective, lens, exposure, realistic lighting, occlusion, and final visual quality.",
+      "production_disposition": "NOT_A_FINAL_PRODUCTION_VIDEO",
+      "project_mapping": "Candidate title match only; do not replace UNASSIGNED_LIBRARY_INTAKE without an authoritative project registry mapping.",
+      "provider_task_id": "NOT_FOUND"
+    }
   },
   "visual_review_workbook_recheck": {
     "file": "visual-review-worksheet-2026-12-11.xlsx",
