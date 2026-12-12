@@ -179,3 +179,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - The generated-verifier Manifest tampering-before-JSON-parse test and symlink-path guard behavior test both passed. Importer transaction rollback and synthetic exact-37-record verifier tests also passed.
 - Run #1872 validates repository code and synthetic importer fixtures only. The external production 37-record archive remains **not imported**; 37 official CLI executions and real 10-pair/8-pair cross-record checks remain **NOT RUN**. No live Codex runtime or provider-generated media execution is implied.
 - The PR remains Draft/Open/Unmerged; no merge or change to `main` was performed.
+
+
+### Run #1879 — importer input-path symlink and traversal hardening (2026-12-12)
+
+- Commit `70be3704b0f7608b3997312a78c3ea5e62b23e4e` completed [GitHub Actions Run #1879](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48919456076) with **SUCCESS**.
+- Raw job logs confirm **62** targeted workflow/handoff tests, **579** unit/artifact tests, and **76** FFmpeg/FFprobe integration tests passed. The continuity scale stress test returned **PASS** for 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events (synthetic structured data).
+- The new importer regression test for symlinked repository, archive, manifest, and parent components plus parent-traversal input paths passed. Generated-verifier fixture/Manifest tampering-before-JSON-parse tests and the synthetic exact-37-record inventory test also passed.
+- This run verifies repository code and synthetic test packages only. The external production 37-record archive remains **not imported**; its 37 official CLI executions and real 10-pair/8-pair cross-record comparisons remain **NOT RUN**. No live Codex runtime or provider-generated media execution is implied.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
