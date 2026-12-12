@@ -627,3 +627,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed; both provider-output acceptance evidence-binding regressions passed.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.012 seconds, zero errors.
 - Run #2010 remains the direct validation of the provider evidence-binding implementation and corrected end-to-end fixture; Run #2014 validates the documentation/archive-audit follow-up. Production import and official CLI validation against actual imported 37 records remain NOT RUN.
+
+
+### Latest archive-audit documentation CI — Run #2015 PASS
+
+- [Run #2015](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48950457953) passed for documentation head `dad64c19aa1950c75cf2f5559cd81e9f60ea55d1`.
+- Full CI: 62 workflow/handoff tests, 605 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests passed. Both provider-output acceptance regressions passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.747 seconds, zero errors.
+- This validates the archive-audit documentation follow-up only. Run #2010 remains the direct full validation of provider evidence-binding code and E2E fixture. Production import and official CLI validation of actual imported 37 records remain NOT RUN.
