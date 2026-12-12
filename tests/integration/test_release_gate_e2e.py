@@ -240,6 +240,7 @@ class ReleaseGateIntegrationTests(unittest.TestCase):
             "release-report", "measurement_report", cli_output_path,
             "reports/release-gate-report.json", "application/json", "video-release-v1",
         )
+        evidence_items[-1]["related_test_ids"] = ["release-gate-e2e"]
         continuity_ref = add_evidence(
             "continuity-sequence", "continuity_sequence", self.continuity_path,
             "inputs/continuity-sequence.json", "application/json", "video-release-v1",
