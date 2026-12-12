@@ -203,6 +203,7 @@ class MediaSyncCliIntegrationTests(unittest.TestCase):
         review_path.write_text(json.dumps({
             "project_id": manifest["project_id"],
             "video_asset_id": manifest["video_asset_id"],
+            "video_sha256": manifest["video_sha256"],
             "reviewer_ref": "integration-reviewer",
             "reviewed_at_utc": "2026-12-10T00:00:00+00:00",
             "assessments": [{
