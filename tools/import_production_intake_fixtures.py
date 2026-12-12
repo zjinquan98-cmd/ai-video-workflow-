@@ -72,6 +72,7 @@ def _assert_no_symlink_path(path, root):
 
 
 _assert_no_symlink_path(ROOT, Path(ROOT.anchor))
+_assert_no_symlink_path(Path(__file__), ROOT)
 
 
 class FullProductionIntakeInventoryTests(unittest.TestCase):
