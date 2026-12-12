@@ -226,6 +226,22 @@ def validate_m07_bundle(
                 f"required release gate {check['check_id']} needs evidence bound to "
                 "a candidate edited_video asset via source_asset_id"
             )
+        if check["check_id"] == "source_media_identity":
+            exact_candidate_video_refs = {
+                (asset["asset_id"], asset["sha256"].lower())
+                for asset in release_decision["candidate_asset_refs"]
+                if asset["asset_type"] == "edited_video"
+            }
+            if not any(
+                item.get("evidence_type") == "video"
+                and (item.get("source_asset_id"), item.get("sha256", "").lower())
+                in exact_candidate_video_refs
+                for item in referenced_items
+            ):
+                errors.append(
+                    "required release gate source_media_identity must reference the exact "
+                    "candidate edited_video bytes (source_asset_id and SHA-256)"
+                )
 
     candidate_evidence = {
         (item.get("source_asset_id"), item.get("sha256"), item.get("evidence_type"))
