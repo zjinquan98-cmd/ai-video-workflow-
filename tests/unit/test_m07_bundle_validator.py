@@ -53,6 +53,12 @@ class M07BundleValidatorTests(unittest.TestCase):
                 {"evidence_id": "review", "evidence_type": "inspection_note", "content_ref": "review/media-review.json",
                  "media_type": "application/json", "sha256": "1" * 64, "description": "Media review notes.",
                  "source_commit": "d" * 40},
+                {"evidence_id": "sync-report", "evidence_type": "measurement_report", "content_ref": "reports/sync.json",
+                 "media_type": "application/json", "sha256": "2" * 64, "description": "Measured A/V sync report.",
+                 "source_commit": "d" * 40, "source_asset_id": "video-1"},
+                {"evidence_id": "qc-report", "evidence_type": "measurement_report", "content_ref": "reports/technical-qc.json",
+                 "media_type": "application/json", "sha256": "3" * 64, "description": "Measured technical QC report.",
+                 "source_commit": "d" * 40, "source_asset_id": "video-1"},
                 {"evidence_id": "video", "evidence_type": "video", "content_ref": "exports/video-1.mp4",
                  "media_type": "video/mp4", "sha256": "e" * 64, "description": "Candidate video bytes.",
                  "source_commit": "d" * 40, "source_asset_id": "video-1"}
@@ -66,8 +72,8 @@ class M07BundleValidatorTests(unittest.TestCase):
                 {"check_id": "source_media_identity", "required": True, "status": "PASS", "summary": "Source media identity verified.", "evidence_refs": ["exports/video-1.mp4"]},
                 {"check_id": "structured_continuity", "required": True, "status": "PASS", "summary": "Structured continuity verified.", "evidence_refs": ["frames/shot-1-end.png", "frames/shot-2-start.png"]},
                 {"check_id": "visual_review", "required": True, "status": "PASS", "summary": "Visual review completed.", "evidence_refs": ["review/media-review.json"]},
-                {"check_id": "audio_video_sync", "required": True, "status": "PASS", "summary": "Audio/video sync verified.", "evidence_refs": ["logs/ci.txt"]},
-                {"check_id": "technical_media_qc", "required": True, "status": "PASS", "summary": "Technical media QC verified.", "evidence_refs": ["logs/ci.txt"]},
+                {"check_id": "audio_video_sync", "required": True, "status": "PASS", "summary": "Audio/video sync verified.", "evidence_refs": ["reports/sync.json"]},
+                {"check_id": "technical_media_qc", "required": True, "status": "PASS", "summary": "Technical media QC verified.", "evidence_refs": ["reports/technical-qc.json"]},
                 {"check_id": "contracts", "required": False, "status": "PASS", "summary": "Additional contract checks passed.", "evidence_refs": ["ci/contracts.txt"]}
             ],
             "defect_dispositions": [{"defect_id": "defect-1", "severity": "HIGH", "disposition": "ACCEPTED_RISK", "approval_ref": "approval-1"}],
@@ -100,6 +106,19 @@ class M07BundleValidatorTests(unittest.TestCase):
             "items[0].source_commit must match the bundle tested_commit for code-execution evidence" in error
             for error in self.run_bundle()
         ))
+
+    def test_required_media_gates_reject_generic_ci_log_as_evidence(self):
+        for check_id in ("audio_video_sync", "technical_media_qc"):
+            with self.subTest(check_id=check_id):
+                check = next(item for item in self.release["gate_checks"] if item["check_id"] == check_id)
+                original = list(check["evidence_refs"])
+                check["evidence_refs"] = ["logs/ci.txt"]
+                errors = self.run_bundle()
+                self.assertTrue(any(
+                    f"required release gate {check_id} needs evidence_type" in error
+                    for error in errors
+                ))
+                check["evidence_refs"] = original
 
     def test_release_decision_rejects_unprovided_test_report_reference(self):
         self.release["test_report_refs"].append("tests-unprovided")
