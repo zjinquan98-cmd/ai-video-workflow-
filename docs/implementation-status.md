@@ -2,9 +2,9 @@
 
 **Repository:** `zjinquan98-cmd/ai-video-workflow-`  
 **Branch:** `creator-first-refactor` (PR #1 remains Draft; not merged)  
-**Latest fully verified CI run:** [Run #1753](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48796361423) — completed successfully on 2026-12-11.  
-**Commit tested by Run #1753:** `e74508b626c36a84c39da2774157b32d558bc28e`  
-**Post-verification updates:** documentation-only updates after Run #1753; source and test files are unchanged from the tested commit.  
+**Latest fully verified code/test CI run:** [Run #2093](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48965396563) — completed successfully on 2026-12-12.  
+**Commit tested by Run #2093:** `56e1f6c719a632ad1354755e2a8ff560f11b431b`  
+**Post-verification updates:** documentation-only updates after Run #2093; source and test files are unchanged from the tested commit.  
 **Latest typed evidence schema:** `ca1428c77f49be793e8fbe5747829e7a967cc284`; schema and regression fixtures were introduced and verified in Run #1583; Run #1532 re-ran the complete workflow on the commit identified above.
 
 ## Implemented
@@ -789,4 +789,16 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Synthetic continuity scale stress test: PASS; 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.435 seconds, zero errors.
 - Stress-test scope is synthetic structured data, not real-media/provider acceptance. This run did not perform production intake, source provenance verification, or human visual review.
 - Importer filesystem TOCTOU remains an open security item. Existing static symlink and rollback tests do not exercise concurrent path replacement; no race-hardening claim is made.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
+
+### Importer descriptor-relative publication and dual-input preflight — Run #2093 PASS — 2026-12-12
+
+- Tested commit: `56e1f6c719a632ad1354755e2a8ff560f11b431b`; [Run #2093](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48965396563) completed successfully.
+- Workflow/handoff contract tests: 62 passed.
+- Unit/artifact tests: 615 passed.
+- FFmpeg/FFprobe integration tests: 87 passed, including production-intake importer transaction and filesystem-safety regression coverage.
+- Synthetic continuity scale stress test completed successfully. Its scope is synthetic structured data, not live media, live creative-module execution, or provider acceptance.
+- Importer publication now resolves staged source and destination parents through directory descriptors and validates the staged leaf type without following symlinks. Package verification safely opens both manifest and archive before parsing the manifest.
+- This run verifies the importer implementation and regression suite only. It does not execute the 37 external production-record CLI invocations, import production records into the repository, establish source project/provider task provenance, or perform human visual review. Production acceptance remains BLOCKED.
+- The separate filesystem crash-consistency limitation remains: exception rollback tests do not establish recovery after process termination or power loss. Do not claim crash-atomic multi-path publication.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
