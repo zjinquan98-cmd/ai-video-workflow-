@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
-from tools.evidence_snapshot import hash_file_snapshot, open_directory_nofollow, read_file_snapshot, sha256_bytes
+from tools.evidence_snapshot import hash_file_snapshot, read_file_snapshot, sha256_bytes
 from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
 
