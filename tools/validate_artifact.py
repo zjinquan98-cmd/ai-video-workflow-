@@ -1520,7 +1520,7 @@ def main() -> int:
     try:
         data = json.loads(read_file_snapshot(args.input).decode("utf-8"))
         errors = validate(args.schema, data)
-        if args.evidence_root is not None and args.schema == "codex_runtime_acceptance":
+        if args.evidence_root is not None and args.schema == "codex_runtime_acceptance" and not errors:
             errors.extend(verify_evidence_files(data, args.evidence_root))
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
