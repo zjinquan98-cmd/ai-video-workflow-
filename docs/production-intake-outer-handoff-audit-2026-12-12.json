@@ -318,5 +318,30 @@
       "IN-002 was added to the railway similarity comparison after inspecting its dense contact sheet; all pairwise metrics are timestamp-matched SSIM spot samples, not a complete provenance test."
     ],
     "visual_review_workbook_sha256": "c3d69291188f4886bc1db0afdb88d3f5cb3513d7853720bc569309f2ca389d0e"
+  },
+  "cross_archive_reconciliation": {
+    "corrected_evidence_archive": {
+      "file": "production-intake-evidence-2026-12-11-corrected.zip",
+      "bytes": 28131883,
+      "sha256": "3199cf95f13b01eda3a24324862b6a638c79278e859fb102780ac5aeedd36962",
+      "crc": "PASS",
+      "entries": 254
+    },
+    "original_evidence_archive": {
+      "file": "production-intake-evidence-2026-12-11.zip",
+      "bytes": 30054860,
+      "sha256": "2d7d7216e31b60cb66fdac0a56814dae837d28235fda1478cf2181a0cdd2f621",
+      "crc": "PASS"
+    },
+    "canonical_json_records_compared": 37,
+    "canonical_json_records_byte_identical": 37,
+    "mismatches": 0,
+    "original_vs_corrected_json_differences": 3,
+    "differences": [
+      "preflight/summary.json",
+      "screening/in-007-blocked-local-screening.json",
+      "screening/in-008-blocked-local-screening.json"
+    ],
+    "interpretation": "The 37 canonical JSON records in the corrected evidence archive are byte-identical to the 37 records in intake_cli_fixtures.zip. The original and corrected full evidence archives differ only in the two blocked-screening records and the preflight summary among their common JSON files. This reconciles the record payloads but does not supply project/task provenance or establish official repository CLI execution."
   }
 }
