@@ -1122,5 +1122,37 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
 
 
 
+    def test_staged_tree_is_fsynced_bottom_up_before_prepare_and_rejects_symlinks(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary) / "stage"
+            nested = stage / "full-inventory" / "schema"
+            nested.mkdir(parents=True)
+            (nested / "record.json").write_text('{"ok":true}', encoding="utf-8")
+            (stage / "manifest.json").write_text('{"manifest":true}', encoding="utf-8")
+            root_fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            real_fsync = os.fsync
+            synced_modes = []
+
+            def record_fsync(fd):
+                synced_modes.append(os.fstat(fd).st_mode)
+                return real_fsync(fd)
+
+            try:
+                with mock.patch.object(importer.os, "fsync", side_effect=record_fsync):
+                    importer._fsync_staged_tree(root_fd)
+                regular_syncs = sum(stat.S_ISREG(mode) for mode in synced_modes)
+                directory_syncs = sum(stat.S_ISDIR(mode) for mode in synced_modes)
+                self.assertEqual(regular_syncs, 2)
+                self.assertGreaterEqual(directory_syncs, 3)
+
+                (stage / "linked-directory").symlink_to(nested, target_is_directory=True)
+                with self.assertRaisesRegex(OSError, "Unsafe staged directory entry"):
+                    importer._fsync_staged_tree(root_fd)
+            finally:
+                os.close(root_fd)
+
 if __name__ == "__main__":
     unittest.main()
