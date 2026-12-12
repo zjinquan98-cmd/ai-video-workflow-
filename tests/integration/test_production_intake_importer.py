@@ -735,6 +735,39 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
 
 
+    def test_publish_surfaces_a_distinct_error_when_rollback_itself_fails(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = self._staged(root)
+            destinations = self._destinations(root)
+            real_rename = importer._rename_noreplace
+            calls = 0
+
+            def fail_rollback(*args):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    return real_rename(*args)
+                raise OSError("injected rollback failure")
+
+            def fail_after_first_publish(label):
+                if label == "fixture_directory":
+                    raise RuntimeError("injected publication failure")
+
+            with mock.patch.object(importer, "_rename_noreplace", side_effect=fail_rollback):
+                with self.assertRaisesRegex(
+                    importer.PublicationRollbackError,
+                    "descriptor-relative rollback was incomplete.*injected rollback failure",
+                ):
+                    publish_staged_outputs(*staged, *destinations, failpoint=fail_after_first_publish)
+
+            self.assertTrue(destinations[0].is_dir())
+            self.assertFalse(destinations[1].exists())
+            self.assertFalse(destinations[2].exists())
+
     def test_cli_reports_incomplete_rollback_without_traceback(self):
         import contextlib
         import io
