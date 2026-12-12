@@ -304,6 +304,24 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     self.assertFalse(destination.exists(), f"partial output remains: {destination}")
                     self.assertFalse(destination.is_symlink(), f"partial symlink remains: {destination}")
 
+    def test_publish_rejects_nested_symlinked_output_ancestor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = self._staged(root)
+            destinations = self._destinations(root)
+            repo = destinations[0].parents[3]
+            external = root / "external-output"
+            external.mkdir()
+            tests_link = repo / "tests"
+            tests_link.symlink_to(external, target_is_directory=True)
+
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component.*output"):
+                publish_staged_outputs(*staged, *destinations)
+
+            self.assertEqual(list(external.iterdir()), [])
+            self.assertFalse((external / "fixtures").exists())
+            self.assertFalse((external / "integration").exists())
+
     def test_success_publishes_all_three_outputs(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
