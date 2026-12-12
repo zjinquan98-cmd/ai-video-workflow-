@@ -409,6 +409,42 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                     self.assertFalse(destination.exists(), f"partial output remains: {destination}")
                     self.assertFalse(destination.is_symlink(), f"partial symlink remains: {destination}")
 
+    def test_publish_rejects_symlinked_or_wrong_type_staged_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = list(self._staged(root))
+            destinations = self._destinations(root)
+            outside = root / "outside-manifest.json"
+            outside.write_text('{"attacker":true}', encoding="utf-8")
+            staged[1].unlink()
+            staged[1].symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "unsafe file type"):
+                publish_staged_outputs(*staged, *destinations)
+            self.assertEqual(outside.read_text(encoding="utf-8"), '{"attacker":true}')
+            self.assertFalse(destinations[0].exists())
+            self.assertFalse(destinations[1].exists())
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = list(self._staged(root))
+            destinations = self._destinations(root)
+            staged[0].rename(root / "fixture-held")
+            staged[0].symlink_to(root / "fixture-held", target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "unsafe file type"):
+                publish_staged_outputs(*staged, *destinations)
+            self.assertFalse(destinations[0].exists())
+
+    def test_publish_rejects_non_regular_staged_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = list(self._staged(root))
+            destinations = self._destinations(root)
+            staged[1].unlink()
+            staged[1].mkdir()
+            with self.assertRaisesRegex(ValueError, "unsafe file type"):
+                publish_staged_outputs(*staged, *destinations)
+            self.assertFalse(destinations[0].exists())
+
     def test_publish_rejects_nested_symlinked_output_ancestor(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
