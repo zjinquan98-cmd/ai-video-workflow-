@@ -678,10 +678,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - No human-review workbook cells were filled and no PASS/FAIL acceptance status was assigned. Detailed method and contact-sheet hashes are in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
 
 
-### Runbook reconciliation commit — pending CI association
+### Runbook and IN-007 classification CI — Runs #2069 and #2070 PASS
 
-- Updated `docs/production-intake-37-record-runbook.md` in commit `6f6e1241f67a76b736b5fe01176c1bbf0ca1e435` with the Library source-video hash recheck, IN-007 correction, IN-008 limit, duplicate-copy findings, and human-review/provenance gates.
-- At the time this status note was prepared, GitHub Actions had no run associated with commit `6f6e1241...` (neither pull_request nor push event). Do not treat the runbook-only commit as CI-verified yet.
+- Runbook reconciliation commit `6f6e1241f67a76b736b5fe01176c1bbf0ca1e435` was included in [Run #2069](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48959484974), which passed.
+- [Run #2070](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48959669365) passed after the IN-007 blockout-animatic classification update.
+- Both full CI runs passed 62 workflow/handoff tests, 615 unit/artifact tests, and 80 FFmpeg/FFprobe integration tests. Run #2070 synthetic continuity stress completed in 1.426 seconds with zero errors.
+- The expanded four-asset railway similarity comparison is recorded in the latest audit/status commits; [Run #2071](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48959856422) is QUEUED for that follow-up.
 
 
 ### IN-007 source package classification — 2026-12-12
