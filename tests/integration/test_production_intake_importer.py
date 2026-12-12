@@ -11,7 +11,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, EXPECTED_IMPORTED_MANIFEST_SHA256, _render_ci_test_source, import_package, publish_staged_outputs, verify_package
+from tools.import_production_intake_fixtures import CI_TEST_SOURCE, EXPECTED_COUNTS, EXPECTED_MANIFEST_SHA256, EXPECTED_IMPORTED_MANIFEST_SHA256, _open_regular_file_nofollow, _render_ci_test_source, import_package, publish_staged_outputs, verify_package
 
 
 class ProductionIntakeImporterTransactionTests(unittest.TestCase):
@@ -268,7 +268,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             real.write_bytes(b"safe")
             link = root / "linked.bin"
             link.symlink_to(real)
-            with self.assertRaises(OSError):
+            with self.assertRaisesRegex(ValueError, "Symlinked input path component"):
                 with _open_regular_file_nofollow(link, label="archive"):
                     pass
 
