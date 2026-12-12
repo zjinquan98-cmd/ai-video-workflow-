@@ -1051,8 +1051,9 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
     archive = _reject_symlink_components(archive, label="archive")
     manifest_path = _reject_symlink_components(manifest_path, label="manifest")
     repository_fd = _open_directory_root_nofollow(repo)
-    lock_fd = _acquire_import_lock(repository_fd)
+    lock_fd = None
     try:
+        lock_fd = _acquire_import_lock(repository_fd)
         recover_incomplete_publications(repository_fd)
         verified, manifest = verify_package(archive, manifest_path)
         target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
@@ -1138,9 +1139,11 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
         return target_fixture, target_manifest, target_test
     finally:
         try:
-            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            if lock_fd is not None:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
         finally:
-            os.close(lock_fd)
+            if lock_fd is not None:
+                os.close(lock_fd)
             os.close(repository_fd)
 
 
@@ -1152,7 +1155,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         outputs = import_package(args.repo, args.archive, args.manifest)
-    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError, PublicationRollbackError) as exc:
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError, PublicationRollbackError, PublicationCommitUncertainError) as exc:
         print(f"ERROR: {exc}")
         return 2
     for output in outputs:
