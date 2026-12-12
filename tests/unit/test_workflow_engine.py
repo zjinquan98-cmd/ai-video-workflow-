@@ -749,15 +749,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 "evidence_bundle": fixture.evidence_bundle,
                 "release_decision": fixture.release,
             }
-            for index, item in enumerate(fixture.evidence_bundle["items"]):
-                evidence_path = root / item["content_ref"]
-                evidence_path.parent.mkdir(parents=True, exist_ok=True)
-                content = f"evidence-{index}".encode("utf-8")
-                evidence_path.write_bytes(content)
-                item["sha256"] = hashlib.sha256(content).hexdigest()
-            fixture.release["candidate_asset_refs"][0]["sha256"] = next(
-                item["sha256"] for item in fixture.evidence_bundle["items"] if item["evidence_type"] == "video"
-            )
+            fixture.populate_evidence_root(root)
             for artifact_type, payload in payloads.items():
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
             result = engine._validate_artifact_contents(envelope)
@@ -785,15 +777,7 @@ class WorkflowEngineTests(unittest.TestCase):
                 "evidence_bundle": fixture.evidence_bundle,
                 "release_decision": fixture.release,
             }
-            for index, item in enumerate(fixture.evidence_bundle["items"]):
-                evidence_path = root / item["content_ref"]
-                evidence_path.parent.mkdir(parents=True, exist_ok=True)
-                content = f"evidence-{index}".encode("utf-8")
-                evidence_path.write_bytes(content)
-                item["sha256"] = hashlib.sha256(content).hexdigest()
-            fixture.release["candidate_asset_refs"][0]["sha256"] = next(
-                item["sha256"] for item in fixture.evidence_bundle["items"] if item["evidence_type"] == "video"
-            )
+            fixture.populate_evidence_root(root)
             (root / "logs" / "ci.txt").write_bytes(b"tampered")
             for artifact_type, payload in payloads.items():
                 (artifacts_dir / f"{artifact_type}.json").write_text(json.dumps(payload), encoding="utf-8")
