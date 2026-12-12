@@ -123,7 +123,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         type_guard = 'if not isinstance(rel, str) or not rel:'
         path_parse = 'pure = PurePosixPath(rel)'
         filesystem_access = 'path = root.joinpath(*pure.parts)'
-        raw_read = 'raw = path.read_bytes()'
+        raw_read = 'raw = read_file_snapshot(path, max_bytes=expected_bytes)'
         digest_check = 'actual_digest = hashlib.sha256(raw).hexdigest()'
         json_parse = 'payload = json.loads(raw)'
         self.assertIn(type_guard, CI_TEST_SOURCE)
@@ -166,7 +166,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
     def test_generated_ci_rejects_symlinked_manifest_and_fixture_roots_before_read(self):
         manifest_guard = '_assert_no_symlink_path(MANIFEST, ROOT)'
         fixture_guard = '_assert_no_symlink_path(FIXTURE_ROOT, ROOT)'
-        manifest_read = 'manifest_raw = MANIFEST.read_bytes()'
+        manifest_read = 'manifest_raw = read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)'
         self.assertIn('def _assert_no_symlink_path(path, root):', CI_TEST_SOURCE)
         self.assertIn(manifest_guard, CI_TEST_SOURCE)
         self.assertIn(fixture_guard, CI_TEST_SOURCE)
