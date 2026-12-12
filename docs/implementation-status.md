@@ -485,3 +485,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Full CI passed: 62 workflow/handoff tests, 603 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.409 seconds, zero errors. This remains synthetic structured-data testing only.
 - Run #1990 validates the documentation follow-up and repository test suite. It does not constitute a production ZIP import or a run of the generated 37-record verifier against production-imported files. The sixth outer ZIP and importer/README provenance mismatch remain unresolved; all 37 official CLI checks on imported production fixtures remain NOT RUN.
+
+
+### Latest documentation CI and complete Library ZIP inventory — Run #1991 PASS
+
+- [Run #1991](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48946832613) passed for tested documentation head `f9def3f71b15cf3267b4176564785f8667ca9142`.
+- Full CI: 62 workflow/handoff tests, 603 unit/artifact tests, and 78 FFmpeg/FFprobe integration tests passed.
+- Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.204 seconds, zero errors. This is synthetic structured-data testing, not media-generation validation.
+- Re-enumerated the complete Library: 137 files across two pages, 19 ZIP files total, and exactly five `production-intake-37-record-ci-handoff-2026-12-12*.zip` outer packages (41,314; 43,368; 43,576; 42,210; 44,192 bytes). The previously mentioned 42,705-byte candidate is not present in the current inventory. Other ZIPs belong to separate review/previs packages and are not substitutes. Sixth outer handoff ZIP remains NOT FOUND.
+- This inventory refresh does not resolve the importer/README hash discrepancy. No production import was performed; official CLI validation against the actual 37 imported production fixtures remains NOT RUN.
