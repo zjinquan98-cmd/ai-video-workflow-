@@ -331,7 +331,7 @@ def validate_m07_bundle(
             root = None
         else:
             root = evidence_root.resolve()
-        verified_evidence_paths: dict[str, Path] = {}
+        verified_evidence_bytes: dict[str, bytes] = {}
         for item in evidence_bundle["items"] if root is not None else []:
             relative = Path(item["content_ref"])
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
@@ -352,11 +352,12 @@ def validate_m07_bundle(
             if not path.resolve().is_relative_to(root) or not path.is_file():
                 errors.append(f"evidence {item['evidence_id']} content_ref does not resolve inside evidence root")
                 continue
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            evidence_bytes = path.read_bytes()
+            digest = hashlib.sha256(evidence_bytes).hexdigest()
             if digest.lower() != item["sha256"].lower():
                 errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")
                 continue
-            verified_evidence_paths[item["evidence_id"]] = path
+            verified_evidence_bytes[item["evidence_id"]] = evidence_bytes
 
         for disposition in release_decision["defect_dispositions"]:
             if disposition["disposition"] != "ACCEPTED_RISK":
@@ -365,8 +366,8 @@ def validate_m07_bundle(
             approval_item = evidence_by_id.get(disposition.get("approval_ref"))
             if defect is None or approval_item is None:
                 continue
-            approval_path = verified_evidence_paths.get(approval_item["evidence_id"])
-            if approval_path is None:
+            approval_bytes = verified_evidence_bytes.get(approval_item["evidence_id"])
+            if approval_bytes is None:
                 continue
             if approval_item["media_type"] != "application/json":
                 errors.append(
@@ -374,7 +375,7 @@ def validate_m07_bundle(
                 )
                 continue
             try:
-                approval_payload = json.loads(approval_path.read_text(encoding="utf-8"))
+                approval_payload = json.loads(approval_bytes.decode("utf-8"))
             except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 errors.append(
                     f"defect {defect['defect_id']} accepted-risk approval evidence must contain valid JSON: {exc}"
@@ -451,8 +452,8 @@ def validate_m07_bundle(
                 )
                 if not (must_bind_measurement or must_bind_visual_json):
                     continue
-                path = verified_evidence_paths.get(item["evidence_id"])
-                if path is None:
+                evidence_bytes = verified_evidence_bytes.get(item["evidence_id"])
+                if evidence_bytes is None:
                     continue
                 if must_bind_measurement and item["media_type"] != "application/json":
                     errors.append(
@@ -461,7 +462,7 @@ def validate_m07_bundle(
                     )
                     continue
                 try:
-                    payload = json.loads(path.read_text(encoding="utf-8"))
+                    payload = json.loads(evidence_bytes.decode("utf-8"))
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                     errors.append(
                         f"release gate {check['check_id']} evidence {item['evidence_id']} "
