@@ -51,3 +51,9 @@ A PASS means the submitted governance records are internally consistent and, whe
 - Both provider-output acceptance regressions passed: typed candidate-video evidence is required, and measurement payload identity/hash must match the exact candidate video.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.182 seconds, zero errors. The runner explicitly labels this a synthetic structured-data scale test, not a media or live-module integration test.
 - Run #2010 remains the direct code/test acceptance for provider-output evidence binding; Run #2016 validates the documentation head. Production import and official CLI validation against the actual 37 records remain NOT RUN; the sixth outer ZIP and importer/README provenance mismatch remain unresolved.
+
+### Run #2017 — governance documentation follow-up PASS
+
+- [Run #2017](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48951110109) passed for documentation commit `aeee59ce7caab51a47902abb62093fea3ffc7256`: 62 workflow/handoff, 605 unit/artifact, and 80 FFmpeg/FFprobe integration tests.
+- Both provider-output acceptance evidence-binding regressions passed. Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.187 seconds, zero errors.
+- Run #2017 validates the Run #2016 documentation follow-up; it does not validate the subsequent evidence-reference namespace-collision hardening, which is tracked separately under Run #2019.
