@@ -798,5 +798,14 @@ class M07BundleValidatorTests(unittest.TestCase):
         ), errors)
 
 
+    def test_candidate_asset_hash_comparison_is_case_insensitive(self):
+        self.release["candidate_asset_refs"][0]["sha256"] = "E" * 64
+        errors = self.run_bundle()
+        self.assertFalse(any(
+            "lacks matching content-addressed video evidence" in error
+            for error in errors
+        ), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
