@@ -691,27 +691,32 @@ def _sync_directory(fd: int) -> None:
 def _publication_journal_bytes(stage_fd: int, state: str) -> bytes:
     if state not in {"PREPARED", "COMMITTED"}:
         raise ValueError(f"Invalid publication journal state: {state}")
-    outputs = []
-    for label, staged, destination, kind in _PUBLICATION_OUTPUTS:
-        info = os.stat(staged, dir_fd=stage_fd, follow_symlinks=False)
-        expected = stat.S_ISDIR if kind == "directory" else stat.S_ISREG
-        if not expected(info.st_mode):
-            raise ValueError(f"Unsafe staged output while journaling: {staged}")
-        outputs.append({
-            "label": label,
-            "staged": staged,
-            "destination": destination,
-            "kind": kind,
-            "device": info.st_dev,
-            "inode": info.st_ino,
-        })
-    payload = {
-        "schema": "production-intake-publication-journal/v1",
-        "state": state,
-        "outputs": outputs,
-    }
-    return (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-
+    if state == "COMMITTED":
+        payload = _read_publication_journal(stage_fd)
+        if payload["state"] != "PREPARED":
+            raise OSError("Only a prepared publication journal can be committed")
+        payload["state"] = "COMMITTED"
+    else:
+        outputs = []
+        for label, staged, destination, kind in _PUBLICATION_OUTPUTS:
+            info = os.stat(staged, dir_fd=stage_fd, follow_symlinks=False)
+            expected = stat.S_ISDIR if kind == "directory" else stat.S_ISREG
+            if not expected(info.st_mode):
+                raise ValueError(f"Unsafe staged output while journaling: {staged}")
+            outputs.append({
+                "label": label,
+                "staged": staged,
+                "destination": destination,
+                "kind": kind,
+                "device": info.st_dev,
+                "inode": info.st_ino,
+            })
+        payload = {
+            "schema": "production-intake-publication-journal/v1",
+            "state": state,
+            "outputs": outputs,
+        }
+    return (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
 
 def _write_publication_journal(stage_fd: int, state: str) -> None:
     raw = _publication_journal_bytes(stage_fd, state)
