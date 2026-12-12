@@ -16,6 +16,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from tools.evidence_snapshot import hash_file_at, open_directory_nofollow, read_file_at
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = {
     "module_envelope": ROOT / "contracts/module-envelope.schema.json",
@@ -1426,56 +1428,80 @@ def validate(schema_name: str, data: Any) -> list[str]:
 
 
 def verify_evidence_files(data: dict[str, Any], evidence_root: Path) -> list[str]:
-    """Verify evidence files, their digests, and structured handoff-read payloads."""
-    root = evidence_root.resolve()
+    """Verify evidence beneath a pinned root; hash and parse identical bytes."""
     errors: list[str] = []
-    for index, record in enumerate(data.get("evidence_records", [])):
-        uri = record.get("uri", "")
-        try:
-            candidate = (root / uri).resolve()
-        except (OSError, RuntimeError, ValueError) as exc:
-            errors.append(f"evidence_records[{index}].uri cannot be resolved safely: {exc}")
-            continue
-        if not candidate.is_relative_to(root):
-            errors.append(f"evidence_records[{index}].uri escapes evidence root")
-            continue
-        if not candidate.is_file():
-            errors.append(f"evidence_records[{index}] evidence file not found: {uri}")
-            continue
-        digest = hashlib.sha256()
-        try:
-            with candidate.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    digest.update(chunk)
-        except OSError as exc:
-            errors.append(f"evidence_records[{index}] cannot read {uri}: {exc}")
-            continue
-        actual = digest.hexdigest()
-        if actual != record.get("sha256"):
-            errors.append(f"evidence_records[{index}] SHA-256 mismatch for {uri}: expected {record.get('sha256')}, got {actual}")
-            continue
-        evidence_type = record.get("evidence_type")
-        if evidence_type in {"discovery_log", "runtime_trace", "handoff_trace"}:
-            try:
-                payload = json.loads(candidate.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                errors.append(f"evidence_records[{index}] {evidence_type} must be valid JSON: {exc}")
-                continue
-            if not isinstance(payload, dict):
-                errors.append(f"evidence_records[{index}] {evidence_type} payload must be a JSON object")
-                continue
-            fields = {
-                "discovery_log": ("event", "scanned_paths", "discovered_skills", "raw_output"),
-                "runtime_trace": ("event", "skill", "invocation_ref", "condition_id", "status", "raw_output"),
-                "handoff_trace": ("event", "artifact_ref", "producer_invocation_ref", "consumer_invocation_ref", "content_sha256"),
-            }[evidence_type]
-            for field in fields:
-                if field in record and payload.get(field) != record.get(field):
-                    errors.append(f"evidence_records[{index}] {evidence_type} payload {field} does not match its declared evidence record")
-                elif field in record and field not in payload:
-                    errors.append(f"evidence_records[{index}] {evidence_type} payload is missing {field}")
-    return errors
+    try:
+        root_fd = open_directory_nofollow(evidence_root)
+    except (OSError, ValueError) as exc:
+        return [f"evidence root cannot be opened safely: {exc}"]
 
+    try:
+        for index, record in enumerate(data.get("evidence_records", [])):
+            uri = record.get("uri", "")
+            relative = Path(uri)
+            if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+                errors.append(f"evidence_records[{index}].uri escapes evidence root")
+                continue
+
+            evidence_type = record.get("evidence_type")
+            structured = evidence_type in {"discovery_log", "runtime_trace", "handoff_trace"}
+            payload_bytes: bytes | None = None
+            try:
+                if structured:
+                    # The digest and JSON parser consume this exact immutable snapshot.
+                    payload_bytes = read_file_at(root_fd, relative)
+                    actual = hashlib.sha256(payload_bytes).hexdigest()
+                else:
+                    actual, _, _ = hash_file_at(root_fd, relative)
+            except FileNotFoundError:
+                errors.append(f"evidence_records[{index}] evidence file not found: {uri}")
+                continue
+            except (OSError, ValueError) as exc:
+                errors.append(f"evidence_records[{index}] cannot read {uri}: {exc}")
+                continue
+
+            if actual != record.get("sha256"):
+                errors.append(
+                    f"evidence_records[{index}] SHA-256 mismatch for {uri}: "
+                    f"expected {record.get('sha256')}, got {actual}"
+                )
+                continue
+
+            if structured:
+                try:
+                    assert payload_bytes is not None
+                    payload = json.loads(payload_bytes.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    errors.append(
+                        f"evidence_records[{index}] {evidence_type} must be valid JSON: {exc}"
+                    )
+                    continue
+                if not isinstance(payload, dict):
+                    errors.append(
+                        f"evidence_records[{index}] {evidence_type} payload must be a JSON object"
+                    )
+                    continue
+                fields = {
+                    "discovery_log": ("event", "scanned_paths", "discovered_skills", "raw_output"),
+                    "runtime_trace": ("event", "skill", "invocation_ref", "condition_id", "status", "raw_output"),
+                    "handoff_trace": (
+                        "event", "artifact_ref", "producer_invocation_ref",
+                        "consumer_invocation_ref", "content_sha256",
+                    ),
+                }[evidence_type]
+                for field in fields:
+                    if field in record and payload.get(field) != record.get(field):
+                        errors.append(
+                            f"evidence_records[{index}] {evidence_type} payload {field} "
+                            "does not match its declared evidence record"
+                        )
+                    elif field in record and field not in payload:
+                        errors.append(
+                            f"evidence_records[{index}] {evidence_type} payload is missing {field}"
+                        )
+    finally:
+        os.close(root_fd)
+    return errors
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
