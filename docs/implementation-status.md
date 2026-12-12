@@ -717,3 +717,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Therefore the existing CI proves that these six committed intake-derived fixtures pass the official CLI, and that the importer/verifier has synthetic 37-record regression coverage. It does not prove that the 37 external canonical records have been imported into this repository or individually passed the official CLI. The generated `test_full_production_intake_inventory.py` is still absent from the repository fixture tree until the controlled production import is performed.
 - This is a scope clarification, not a CI failure and not a relaxation of the 37-record acceptance gate. Keep the external 37-record import, all 37 official CLI invocations, full 209-sample reconciliation in the repository checkout, source project/task provenance, and human visual review marked **NOT RUN / BLOCKED** until the exact production package and required provenance are authorized and reconciled.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched. No production fixture import was performed in this follow-up.
+
+
+### ZIP special-file member rejection — Run #2076 PASS — 2026-12-12
+
+- The production-intake ZIP verifier now rejects ZIP members whose Unix file-type metadata identifies anything other than a regular file or an unspecified type; the existing symlink-specific rejection remains in place.
+- Added `test_verifier_rejects_non_regular_zip_members`, which constructs a synthetic FIFO-marked ZIP member and verifies that package validation fails closed.
+- [Run #2076](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48961251976) passed the full workflow: 62 workflow/handoff tests, 615 unit/artifact tests, and 81 FFmpeg/FFprobe integration tests. The new special-file regression executed successfully. Synthetic continuity stress passed for 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events in 2.026 seconds with zero errors.
+- This closes the tested ZIP special-file metadata gap; it does not claim to eliminate filesystem path-check/open TOCTOU races. The stress test is synthetic structured-data testing, not live media/provider acceptance.
+- No production fixtures were imported. The missing sixth outer handoff ZIP, importer/README provenance reconciliation, source project/task provenance, all 37 official CLI invocations against imported production records, 209-sample repository reconciliation, human visual review, live Codex runtime, and provider-generated media acceptance remain NOT RUN / BLOCKED.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
