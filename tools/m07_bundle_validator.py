@@ -357,7 +357,11 @@ def validate_m07_bundle(
             if digest.lower() != item["sha256"].lower():
                 errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")
                 continue
-            verified_evidence_bytes[item["evidence_id"]] = evidence_bytes
+            if (
+                item["media_type"] == "application/json"
+                or item["evidence_type"] in {"risk_acceptance", "measurement_report"}
+            ):
+                verified_evidence_bytes[item["evidence_id"]] = evidence_bytes
 
         for disposition in release_decision["defect_dispositions"]:
             if disposition["disposition"] != "ACCEPTED_RISK":
