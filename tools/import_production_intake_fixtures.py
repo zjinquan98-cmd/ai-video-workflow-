@@ -982,8 +982,16 @@ def _cleanup_staging_directory(repository_fd: int, stage_name: str, expected_ide
             os.close(quarantine_fd)
     if not shutil.rmtree.avoids_symlink_attacks:
         raise OSError("Safe staging cleanup requires symlink-attack-resistant rmtree support")
-    shutil.rmtree(Path(f"/proc/self/fd/{repository_fd}") / quarantine_name, ignore_errors=False)
-    _sync_directory(repository_fd)
+    try:
+        shutil.rmtree(Path(f"/proc/self/fd/{repository_fd}") / quarantine_name, ignore_errors=False)
+        _sync_directory(repository_fd)
+    except BaseException:
+        # Keep failed cleanup recoverable under the original stage prefix.
+        try:
+            _rename_noreplace(repository_fd, quarantine_name, repository_fd, stage_name)
+        except OSError:
+            pass
+        raise
 
 
 def recover_incomplete_publications(repository_fd: int) -> list[str]:
