@@ -792,7 +792,7 @@ class M07BundleValidatorTests(unittest.TestCase):
 
         errors = self.run_bundle()
         self.assertTrue(any(
-            "release gate audio_video_sync needs evidence bound to every candidate edited_video asset"
+            "release gate audio_video_sync needs evidence bound to a candidate edited_video asset via source_asset_id for every candidate"
             in error and "video-2" in error
             for error in errors
         ), errors)
