@@ -1109,8 +1109,14 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
         if len(check_ids) != len(set(check_ids)):
             errors.append("gate check IDs must be unique")
         for index, item in enumerate(checks):
-            if isinstance(item, dict) and item.get("status") == "PASS" and not item.get("evidence_refs"):
-                errors.append(f"gate_checks[{index}] PASS requires evidence_refs")
+            if (
+                isinstance(item, dict)
+                and item.get("status") in {"PASS", "FAIL"}
+                and not item.get("evidence_refs")
+            ):
+                errors.append(
+                    f"gate_checks[{index}] {item.get('status')} requires evidence_refs"
+                )
 
         required = [item for item in checks if isinstance(item, dict) and item.get("required")]
         dispositions = data.get("defect_dispositions", [])
