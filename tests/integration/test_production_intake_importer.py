@@ -83,11 +83,18 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return archive, manifest_path, manifest
 
-    def test_generated_ci_uses_descriptor_snapshot_reads_for_manifest_and_fixtures(self):
-        self.assertIn("from tools.evidence_snapshot import read_file_snapshot", CI_TEST_SOURCE)
+    def test_generated_ci_uses_pinned_descriptor_reads_and_walks_for_fixtures(self):
+        self.assertIn(
+            "from tools.evidence_snapshot import open_directory_nofollow, read_file_at, read_file_snapshot",
+            CI_TEST_SOURCE,
+        )
         self.assertIn("read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)", CI_TEST_SOURCE)
-        self.assertIn("read_file_snapshot(path, max_bytes=expected_bytes)", CI_TEST_SOURCE)
-        self.assertIn('read_file_snapshot(path, max_bytes=record["bytes"])', CI_TEST_SOURCE)
+        self.assertIn("cls.fixture_root_fd = open_directory_nofollow(FIXTURE_ROOT)", CI_TEST_SOURCE)
+        self.assertIn("read_file_at(cls.fixture_root_fd, rel, max_bytes=expected_bytes)", CI_TEST_SOURCE)
+        self.assertIn('read_file_at(self.fixture_root_fd, rel, max_bytes=record["bytes"])', CI_TEST_SOURCE)
+        self.assertIn("os.fwalk(", CI_TEST_SOURCE)
+        self.assertIn("dir_fd=self.fixture_root_fd", CI_TEST_SOURCE)
+        self.assertNotIn("os.walk(", CI_TEST_SOURCE)
         self.assertNotIn(".read_bytes()", CI_TEST_SOURCE)
 
     def test_generated_ci_test_module_compiles(self):
@@ -123,7 +130,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         type_guard = 'if not isinstance(rel, str) or not rel:'
         path_parse = 'pure = PurePosixPath(rel)'
         filesystem_access = 'path = root.joinpath(*pure.parts)'
-        raw_read = 'raw = read_file_snapshot(path, max_bytes=expected_bytes)'
+        raw_read = 'raw = read_file_at(cls.fixture_root_fd, rel, max_bytes=expected_bytes)'
         digest_check = 'actual_digest = hashlib.sha256(raw).hexdigest()'
         json_parse = 'payload = json.loads(raw)'
         self.assertIn(type_guard, CI_TEST_SOURCE)
@@ -138,7 +145,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         self.assertLess(CI_TEST_SOURCE.index(raw_read), CI_TEST_SOURCE.index(digest_check))
         self.assertLess(CI_TEST_SOURCE.index(digest_check), CI_TEST_SOURCE.index(json_parse))
         self.assertIn('if cursor.is_symlink():', CI_TEST_SOURCE)
-        self.assertIn('if not path.is_file():', CI_TEST_SOURCE)
+        self.assertIn('cls.fixture_root_fd = open_directory_nofollow(FIXTURE_ROOT)', CI_TEST_SOURCE)
 
     def test_generated_ci_rejects_fixture_tampering_before_json_parse(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -167,6 +174,7 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         manifest_guard = '_assert_no_symlink_path(MANIFEST, ROOT)'
         fixture_guard = '_assert_no_symlink_path(FIXTURE_ROOT, ROOT)'
         manifest_read = 'manifest_raw = read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)'
+        fixture_fd_open = 'cls.fixture_root_fd = open_directory_nofollow(FIXTURE_ROOT)'
         self.assertIn('def _assert_no_symlink_path(path, root):', CI_TEST_SOURCE)
         self.assertIn(manifest_guard, CI_TEST_SOURCE)
         self.assertIn(fixture_guard, CI_TEST_SOURCE)
@@ -174,6 +182,35 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
         self.assertIn('if not FIXTURE_ROOT.is_dir():', CI_TEST_SOURCE)
         self.assertLess(CI_TEST_SOURCE.index(manifest_guard), CI_TEST_SOURCE.index(manifest_read))
         self.assertLess(CI_TEST_SOURCE.index(fixture_guard), CI_TEST_SOURCE.index(manifest_read))
+        self.assertLess(CI_TEST_SOURCE.index(fixture_guard), CI_TEST_SOURCE.index(fixture_fd_open))
+
+    def test_generated_ci_fixture_traversal_stays_anchored_after_root_path_replacement(self):
+        from tools.evidence_snapshot import open_directory_nofollow, read_file_at
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "fixtures"
+            moved = Path(temporary) / "fixtures-original"
+            root.mkdir()
+            (root / "original.json").write_text('{"source":"pinned"}', encoding="utf-8")
+            pinned_fd = open_directory_nofollow(root)
+            try:
+                os.rename(root, moved)
+                root.mkdir()
+                (root / "replacement.json").write_text('{"source":"replacement"}', encoding="utf-8")
+                observed = set()
+                for directory, _, filenames, directory_fd in os.fwalk(
+                    ".", follow_symlinks=False, dir_fd=pinned_fd
+                ):
+                    for filename in filenames:
+                        info = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                        self.assertTrue(stat.S_ISREG(info.st_mode))
+                        observed.add(Path(directory, filename).as_posix().removeprefix("./"))
+                self.assertEqual(observed, {"original.json"})
+                self.assertEqual(read_file_at(pinned_fd, "original.json"), b'{"source":"pinned"}')
+                with self.assertRaises(OSError):
+                    read_file_at(pinned_fd, "replacement.json")
+            finally:
+                os.close(pinned_fd)
 
     def test_generated_ci_symlink_path_guard_behavior(self):
         namespace = {"__file__": str(Path.cwd() / "tests/integration/test_full_production_intake_inventory.py")}
