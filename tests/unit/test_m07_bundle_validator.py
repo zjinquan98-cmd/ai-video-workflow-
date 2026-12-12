@@ -753,5 +753,50 @@ class M07BundleValidatorTests(unittest.TestCase):
         ), errors)
 
 
+    def test_required_media_gates_must_cover_every_candidate_video(self):
+        from copy import deepcopy
+
+        second_video_sha = "a" * 64
+        self.release["candidate_asset_refs"].append({
+            "asset_id": "video-2", "asset_type": "edited_video",
+            "version": "1.0.0", "sha256": second_video_sha,
+        })
+        video_evidence = deepcopy(next(
+            item for item in self.evidence_bundle["items"]
+            if item["evidence_type"] == "video"
+        ))
+        video_evidence.update({
+            "evidence_id": "video-2",
+            "content_ref": "exports/video-2.mp4",
+            "sha256": second_video_sha,
+            "source_asset_id": "video-2",
+        })
+        self.evidence_bundle["items"].append(video_evidence)
+
+        for gate in self.release["gate_checks"]:
+            if gate["check_id"] in {"audio_video_sync", "contracts"}:
+                continue
+            original_ref = gate["evidence_refs"][0]
+            original = next(
+                item for item in self.evidence_bundle["items"]
+                if item["content_ref"] == original_ref
+            )
+            clone = deepcopy(original)
+            clone["evidence_id"] = f"{original['evidence_id']}-video-2"
+            clone["content_ref"] = f"video-2/{original['content_ref'].split('/')[-1]}"
+            clone["source_asset_id"] = "video-2"
+            if clone["evidence_type"] == "video":
+                clone["sha256"] = second_video_sha
+            self.evidence_bundle["items"].append(clone)
+            gate["evidence_refs"].append(clone["content_ref"])
+
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "release gate audio_video_sync needs evidence bound to every candidate edited_video asset"
+            in error and "video-2" in error
+            for error in errors
+        ), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
