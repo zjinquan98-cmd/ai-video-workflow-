@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.evidence_snapshot import read_file_snapshot
 from tools.validate_artifact import validate
 
 SCHEMAS = {
@@ -402,22 +403,17 @@ def validate_m07_bundle(
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
                 errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
                 continue
-            path = root
-            symlink_found = False
-            for component in relative.parts:
-                path = path / component
-                if path.is_symlink():
-                    errors.append(
-                        f"evidence {item['evidence_id']} content_ref traverses a symbolic link"
-                    )
-                    symlink_found = True
-                    break
-            if symlink_found:
+            path = root / relative
+            try:
+                # Open every path component relative to pinned directory descriptors.
+                # This makes the no-symlink and regular-file checks atomic with the read.
+                evidence_bytes = read_file_snapshot(path)
+            except OSError as exc:
+                errors.append(
+                    f"evidence {item['evidence_id']} content_ref traverses a symbolic link "
+                    f"or cannot be safely opened beneath evidence root: {exc}"
+                )
                 continue
-            if not path.resolve().is_relative_to(root) or not path.is_file():
-                errors.append(f"evidence {item['evidence_id']} content_ref does not resolve inside evidence root")
-                continue
-            evidence_bytes = path.read_bytes()
             digest = hashlib.sha256(evidence_bytes).hexdigest()
             if digest.lower() != item["sha256"].lower():
                 errors.append(f"evidence {item['evidence_id']} SHA-256 does not match actual bytes")

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -794,6 +795,35 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.assertTrue(any(
                 "evidence root must not contain parent traversal" in error for error in errors
             ), errors)
+
+    def test_evidence_bytes_remain_bound_to_open_descriptor_during_path_replacement(self):
+        from tools import evidence_snapshot
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.populate_evidence_root(root)
+            approval_item = next(
+                item for item in self.evidence_bundle["items"]
+                if item["evidence_type"] == "risk_acceptance"
+            )
+            approval_path = root / approval_item["content_ref"]
+            replacement = root / "replacement-approval.json"
+            replacement.write_text('{"approver":"attacker"}', encoding="utf-8")
+            original_open = evidence_snapshot._open_regular_nofollow
+
+            def open_then_replace(candidate):
+                fd = original_open(candidate)
+                if Path(candidate) == approval_path:
+                    os.replace(replacement, approval_path)
+                return fd
+
+            with mock.patch(
+                "tools.evidence_snapshot._open_regular_nofollow",
+                side_effect=open_then_replace,
+            ):
+                errors = self.run_bundle(root)
+            self.assertEqual(errors, [], errors)
+            self.assertIn('"attacker"', approval_path.read_text(encoding="utf-8"))
 
     def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
