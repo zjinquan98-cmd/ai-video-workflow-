@@ -120,6 +120,7 @@ class SemanticValidationTests(unittest.TestCase):
             "report_version": "1.0.0",
             "project_id": "demo",
             "video_asset_id": "video-1",
+            "video_sha256": "c" * 64,
             "reviewer_ref": "reviewer-1",
             "reviewed_at_utc": "2026-12-11T00:00:00Z",
             "generated_at_utc": "2026-12-11T00:00:01Z",
