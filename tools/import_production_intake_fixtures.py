@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import shutil
 import stat
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -282,15 +284,66 @@ def _reject_symlink_components(path: Path, *, label: str) -> Path:
     return candidate
 
 
+@contextmanager
+def _open_regular_file_nofollow(path: Path, *, label: str, after_parent_open=None):
+    """Open one regular file through held no-follow directory descriptors.
+
+    Each path component is opened relative to the already-held parent dirfd.
+    The final file descriptor is the sole source for fstat, hashing and reading.
+    POSIX dir_fd + O_NOFOLLOW support is required; unsupported platforms fail closed.
+    """
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise OSError("Race-resistant importer requires POSIX dir_fd, O_NOFOLLOW and O_DIRECTORY support")
+    candidate = Path(os.fspath(path))
+    if any(part == ".." for part in candidate.parts):
+        raise ValueError(f"Parent traversal is not permitted in {label} path: {candidate}")
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    if not candidate.name or candidate.name in {".", ".."}:
+        raise ValueError(f"{label} path must identify a regular file: {candidate}")
+    directory_fd = os.open(candidate.anchor, os.O_RDONLY | os.O_DIRECTORY)
+    file_fd = None
+    try:
+        for part in candidate.parts[1:-1]:
+            next_fd = os.open(
+                part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=directory_fd,
+            )
+            os.close(directory_fd)
+            directory_fd = next_fd
+        if after_parent_open is not None:
+            after_parent_open()
+        file_fd = os.open(
+            candidate.name, os.O_RDONLY | os.O_NOFOLLOW,
+            dir_fd=directory_fd,
+        )
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            raise ValueError(f"{label.capitalize()} input must be a regular file: {candidate}")
+        yield file_fd
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        os.close(directory_fd)
+
+
+def _read_fd_once(fd: int, *, label: str) -> bytes:
+    """Read from the already-open descriptor without reopening its pathname."""
+    chunks = []
+    while True:
+        chunk = os.read(fd, 1024 * 1024)
+        if not chunk:
+            break
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha256: str = EXPECTED_MANIFEST_SHA256):
     """Verify the pinned manifest, archive hash, exact inventory, ZIP safety and record bytes."""
-    archive = _reject_symlink_components(archive, label="archive")
-    manifest_path = _reject_symlink_components(manifest_path, label="manifest")
-    if not stat.S_ISREG(manifest_path.stat().st_mode):
-        raise ValueError(f"Manifest input must be a regular file: {manifest_path}")
-    if not stat.S_ISREG(archive.stat().st_mode):
-        raise ValueError(f"Archive input must be a regular file: {archive}")
-    manifest_raw = manifest_path.read_bytes()
+    # Read each untrusted input exactly once from a no-follow descriptor.
+    # Hashing and parsing operate on the same immutable byte buffers, so a path
+    # replacement cannot switch the object between validation and consumption.
+    with _open_regular_file_nofollow(manifest_path, label="manifest") as manifest_fd:
+        manifest_raw = _read_fd_once(manifest_fd, label="manifest")
     actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
     if actual_manifest_hash != expected_manifest_sha256:
         raise ValueError(
@@ -309,10 +362,15 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
     archive_bytes = archive_metadata.get("bytes")
     if isinstance(archive_bytes, bool) or not isinstance(archive_bytes, int) or archive_bytes < 1:
         raise ValueError("Manifest archive.bytes must be a positive integer")
-    actual_bytes = archive.stat().st_size
+    with _open_regular_file_nofollow(archive, label="archive") as archive_fd:
+        archive_stat = os.fstat(archive_fd)
+        archive_raw = _read_fd_once(archive_fd, label="archive")
+    actual_bytes = archive_stat.st_size
+    if len(archive_raw) != actual_bytes:
+        raise ValueError("Archive changed while being read from its open descriptor")
     if actual_bytes != archive_bytes:
         raise ValueError(f"Archive byte count mismatch: {actual_bytes} != {archive_bytes}")
-    actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
+    actual_hash = hashlib.sha256(archive_raw).hexdigest()
     expected_hash = archive_metadata.get("sha256")
     if not isinstance(expected_hash, str) or len(expected_hash) != 64 or any(ch not in "0123456789abcdef" for ch in expected_hash):
         raise ValueError("Manifest archive.sha256 must be a lowercase SHA-256 digest")
@@ -340,7 +398,7 @@ def verify_package(archive: Path, manifest_path: Path, *, expected_manifest_sha2
             raise ValueError("Every record must declare a non-empty asset_id")
 
     verified, declared = [], set()
-    with zipfile.ZipFile(archive) as zf:
+    with zipfile.ZipFile(io.BytesIO(archive_raw)) as zf:
         bad = zf.testzip()
         if bad:
             raise ValueError(f"ZIP CRC failure: {bad}")
