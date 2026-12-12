@@ -133,6 +133,17 @@ class M07ArtifactValidationTests(unittest.TestCase):
         data["gate_checks"][1]["status"] = "PASS"
         self.assertTrue(any("REJECT requires at least one executed failed gate" in error for error in validate("release_decision", data)))
 
+    def test_release_reject_requires_evidence_for_failed_gate(self):
+        data = self.release()
+        data["decision"] = "REJECT"
+        data["gate_checks"][0]["status"] = "FAIL"
+        data["gate_checks"][0]["evidence_refs"] = []
+        errors = validate("release_decision", data)
+        self.assertTrue(
+            any("gate_checks[0] FAIL requires evidence_refs" in error for error in errors),
+            errors,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
