@@ -228,6 +228,80 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Symlinked path component"):
                 guard(link / "fixture.json", root)
 
+    @unittest.skipUnless(hasattr(os, "fork") and hasattr(os, "_exit"), "requires POSIX process termination")
+    def test_import_recovers_prepared_transaction_after_unexpected_process_exit(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                        def terminate_after_first_rename(label):
+                            if label == "fixture_directory":
+                                os._exit(73)
+                        import_package(repo, archive, manifest_path, failpoint=terminate_after_first_rename)
+                except BaseException:
+                    os._exit(74)
+                os._exit(0)
+
+            waited_pid, status = os.waitpid(pid, 0)
+            self.assertEqual(waited_pid, pid)
+            self.assertTrue(os.WIFEXITED(status))
+            self.assertEqual(os.WEXITSTATUS(status), 73)
+            self.assertTrue((repo / FIXTURE_REL).is_dir())
+            self.assertFalse((repo / MANIFEST_REL).exists())
+            self.assertFalse((repo / TEST_REL).exists())
+            abandoned = list(repo.glob(".production-intake-stage-*"))
+            self.assertEqual(len(abandoned), 1)
+            self.assertTrue((abandoned[0] / ".publication-journal.json").is_file())
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                import_package(repo, archive, manifest_path)
+
+            self.assertTrue((repo / FIXTURE_REL).is_dir())
+            self.assertTrue((repo / MANIFEST_REL).is_file())
+            self.assertTrue((repo / TEST_REL).is_file())
+            self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+
+    def test_import_recovers_committed_stage_left_by_cleanup_failure(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+
+            def fail_cleanup(*args, **kwargs):
+                raise OSError("injected staging cleanup failure")
+            fail_cleanup.avoids_symlink_attacks = True
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)), \
+                 mock.patch.object(importer.shutil, "rmtree", side_effect=fail_cleanup):
+                with self.assertRaisesRegex(OSError, "Publication succeeded, but staging cleanup failed"):
+                    import_package(repo, archive, manifest_path)
+
+            stage = next(repo.glob(".production-intake-stage-*"))
+            journal = json.loads((stage / ".publication-journal.json").read_text(encoding="utf-8"))
+            self.assertEqual(journal["state"], "COMMITTED")
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                import_package(repo, archive, manifest_path)
+
+            self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+            self.assertTrue((repo / FIXTURE_REL).is_dir())
+            self.assertTrue((repo / MANIFEST_REL).is_file())
+            self.assertTrue((repo / TEST_REL).is_file())
+
     def test_import_staging_and_publication_stay_anchored_when_repo_path_is_replaced(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
