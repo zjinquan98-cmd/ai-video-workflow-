@@ -134,6 +134,16 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.populate_evidence_root(root)
             self.assertEqual(self.run_bundle(root), [])
 
+    def test_accepted_risk_approval_requires_evidence_root(self):
+        for check in self.release["gate_checks"]:
+            check["evidence_refs"] = []
+            check["required"] = False
+        errors = self.run_bundle()
+        self.assertTrue(any(
+            "accepted-risk approval evidence requires evidence_root" in error
+            for error in errors
+        ), errors)
+
     def test_release_evidence_requires_root_for_byte_verification(self):
         errors = self.run_bundle()
         self.assertTrue(any(
