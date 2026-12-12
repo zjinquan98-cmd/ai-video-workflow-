@@ -196,3 +196,13 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Raw job logs confirm **579** unit/artifact tests and **76** FFmpeg/FFprobe integration tests passed; the targeted workflow/handoff step and continuity scale stress step both completed successfully. The stress test uses synthetic structured data (200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events).
 - This run validates the documentation-bearing commit and repeats the importer path-security regression coverage; it does not change the production-intake boundary below. The external 37-record production ZIP remains unimported, and its 37 official CLI validations remain **NOT RUN**.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### Standalone publisher symlink-ancestor hardening — Run #1883 (2026-12-12)
+
+- Source review found that `import_package()` checked all output ancestors, while the lower-level `publish_staged_outputs()` helper checked only the immediate parent. The helper now applies the component-by-component symlink guard to each complete destination path itself.
+- A direct-helper regression test creates a nested symlinked `tests` ancestor and verifies that publication is rejected without writing into the external target.
+- HEAD `4b4103c54d4dec6ea0930efa98da1382d41a6343` completed [Run #1883](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48920065990) with **SUCCESS**. Raw logs confirm 62 targeted workflow/handoff tests, 579 unit/artifact tests, 77 FFmpeg/FFprobe integration tests, and continuity scale stress all passed.
+- Stress test: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events (synthetic structured data).
+- This component guard reduces symlink traversal risk but does not eliminate TOCTOU races between checking and later filesystem operations; no dirfd/`O_NOFOLLOW` protection is claimed.
+- The external 37-record production archive remains unimported; official CLI validation of its 37 records and its real cross-record matrix remain NOT RUN.
