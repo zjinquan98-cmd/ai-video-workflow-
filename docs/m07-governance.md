@@ -154,3 +154,12 @@ A PASS means the submitted governance records are internally consistent and, whe
 - `test_accepted_risk_expiry_must_match_approval_evidence` passed; an expiry changed in the defect record after the approval evidence bytes were created is rejected.
 - Synthetic continuity stress passed: 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 2.019 seconds, zero errors.
 - Runs #2040 and #2041 separately passed the commit-hash normalization code/test and its following documentation head. Run #2043 validates the combined current code/test head.
+
+### Risk approval, execution commit, and release candidate semantics — Runs #2043–#2049
+
+- [Run #2043](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48954174427) passed: 62 workflow/handoff, 610 unit/artifact, and 80 FFmpeg/FFprobe integration tests. It validates approval-evidence expiry binding and case-insensitive execution commit SHA comparison; synthetic stress 2.019s / zero errors.
+- [Run #2044](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48954439808) passed for the documentation follow-up: 62/610/80 tests; synthetic stress 1.403s / zero errors.
+- Runs #2046 and #2047 are retained as failed intermediate attempts. They exposed diagnostic-precedence and existing integration assertion compatibility issues; the release rule was retained and diagnostic behavior corrected.
+- [Run #2049](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48955009318) passed for the corrected release-candidate rule: 62 workflow/handoff, 611 unit/artifact, and 80 FFmpeg/FFprobe integration tests. The new regression requiring at least one `edited_video` candidate passed, as did the existing unsupported-asset diagnostic regression and M01–M06-to-M07 integration handoff. Synthetic stress: 200 shots, 20 characters, 4,000 states, 12,000 prop snapshots, 140 transitions, 1.420s, zero errors.
+- M07 release decisions now require at least one candidate edited video because all mandatory core release gates are video-specific. Audio mix/source assets remain valid additional candidate assets.
+- These are governance-code and integration-test results, not real provider generation or production release acceptance.
