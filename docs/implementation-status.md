@@ -241,3 +241,10 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed. The integration log explicitly includes `test_verifier_rejects_non_regular_manifest_and_archive_inputs`, the synthetic exact-37-record verifier, frame-sample semantic checks, preflight/QC measurement drift checks, and importer rollback/no-overwrite coverage.
 - Continuity scale stress passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events. The log explicitly scopes this as synthetic structured-data testing, not media or live-module integration.
 - **Production acceptance boundary unchanged:** the external production archive remains unimported; 37 official CLI checks and real 10 frame-plan/evidence plus 8 preflight/QC cross-record comparisons remain **NOT RUN**.
+
+### Run #1890 — full repository CI verification
+
+- Commit `954f27fc2678a81e5b461ec10e0698d30ff200bc` completed [Run #1890](https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48921972958) with **SUCCESS**.
+- Raw job logs confirm **62** workflow/handoff tests, **579** unit/artifact tests, and **78** FFmpeg/FFprobe integration tests passed. The continuity scale stress test passed with 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, and 140 transition events.
+- The integration log explicitly records passing FIFO/non-regular input rejection, synthetic exact-37-record verifier coverage, frame-sample semantics, preflight/QC measurement-drift checks, and importer rollback/no-overwrite tests.
+- The stress test is synthetic structured-data testing, not live media or live-module integration. The external production 37-record package remains unimported; its official CLI checks and real cross-record comparisons remain **NOT RUN**.
