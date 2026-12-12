@@ -459,6 +459,70 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertTrue((repo / MANIFEST_REL).is_file())
             self.assertTrue((repo / TEST_REL).is_file())
 
+    def test_reimport_of_identical_committed_package_is_idempotent(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._synthetic_package(root)
+            verified, manifest = self._verify_synthetic(archive, manifest_path)
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                first = import_package(repo, archive, manifest_path)
+            manifest_before = (repo / MANIFEST_REL).read_bytes()
+            fixture_before = {
+                path.relative_to(repo / FIXTURE_REL).as_posix(): path.read_bytes()
+                for path in (repo / FIXTURE_REL).rglob("*.json")
+            }
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified, manifest)):
+                second = import_package(repo, archive, manifest_path)
+
+            self.assertEqual(first, second)
+            self.assertEqual((repo / MANIFEST_REL).read_bytes(), manifest_before)
+            self.assertEqual(
+                {
+                    path.relative_to(repo / FIXTURE_REL).as_posix(): path.read_bytes()
+                    for path in (repo / FIXTURE_REL).rglob("*.json")
+                },
+                fixture_before,
+            )
+            self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+
+    def test_reimport_of_different_package_fails_closed_without_overwriting_outputs(self):
+        from unittest import mock
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            first_root = root / "first"
+            second_root = root / "second"
+            first_root.mkdir()
+            second_root.mkdir()
+            archive1, manifest_path1, _ = self._synthetic_package(first_root)
+            archive2, manifest_path2, _ = self._synthetic_package(second_root)
+            verified1, manifest1 = self._verify_synthetic(archive1, manifest_path1)
+            verified2, manifest2 = self._verify_synthetic(archive2, manifest_path2)
+            with mock.patch.object(importer, "verify_package", return_value=(verified1, manifest1)):
+                import_package(repo, archive1, manifest_path1)
+            original_manifest = (repo / MANIFEST_REL).read_bytes()
+            original_fixture = (repo / FIXTURE_REL / "media_frame_evidence/media_frame_evidence-00.json").read_bytes()
+
+            with mock.patch.object(importer, "verify_package", return_value=(verified2, manifest2)):
+                with self.assertRaisesRegex(FileExistsError, "differs from the requested package"):
+                    import_package(repo, archive2, manifest_path2)
+
+            self.assertEqual((repo / MANIFEST_REL).read_bytes(), original_manifest)
+            self.assertEqual(
+                (repo / FIXTURE_REL / "media_frame_evidence/media_frame_evidence-00.json").read_bytes(),
+                original_fixture,
+            )
+            self.assertEqual(list(repo.glob(".production-intake-stage-*")), [])
+
     def test_import_staging_and_publication_stay_anchored_when_repo_path_is_replaced(self):
         from unittest import mock
         from tools import import_production_intake_fixtures as importer
