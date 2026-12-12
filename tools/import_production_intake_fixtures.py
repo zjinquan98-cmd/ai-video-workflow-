@@ -600,6 +600,59 @@ def _open_directory_path(path: Path, *, create: bool = False) -> tuple[int, str]
         raise
 
 
+def _open_directory_at(root_fd: int, relative_path: str | PurePosixPath, *, create: bool = False) -> tuple[int, str]:
+    """Open a relative output path beneath a pinned directory descriptor."""
+    rel = PurePosixPath(relative_path)
+    if rel.is_absolute() or not rel.parts or any(part in {"", ".", ".."} for part in rel.parts):
+        raise ValueError(f"Unsafe descriptor-relative output path: {relative_path!r}")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
+        raise OSError("Descriptor-relative publication requires POSIX dir_fd and no-follow support")
+    fd = os.dup(root_fd)
+    try:
+        for part in rel.parts[:-1]:
+            try:
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(part, mode=0o755, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            previous_fd = fd
+            fd = next_fd
+            os.close(previous_fd)
+        return fd, rel.parts[-1]
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_directory_root_nofollow(path: Path) -> int:
+    """Open a directory root by walking every component without following symlinks."""
+    candidate = Path(os.fspath(path))
+    if any(part == ".." for part in candidate.parts):
+        raise ValueError(f"Parent traversal is not permitted in repository path: {candidate}")
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    if not candidate.name:
+        raise ValueError(f"Repository path must identify a directory: {candidate}")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
+        raise OSError("Race-resistant importer requires POSIX dir_fd, O_NOFOLLOW and O_DIRECTORY support")
+    fd = os.open(candidate.anchor, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in candidate.parts[1:]:
+            next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            previous_fd = fd
+            fd = next_fd
+            os.close(previous_fd)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def _rename_noreplace(src_fd: int, src_name: str, dst_fd: int, dst_name: str) -> None:
     """Use Linux renameat2(RENAME_NOREPLACE); fail closed where unavailable."""
     libc = ctypes.CDLL(None, use_errno=True)
@@ -618,21 +671,35 @@ def _rename_noreplace(src_fd: int, src_name: str, dst_fd: int, dst_name: str) ->
 
 def publish_staged_outputs(staged_fixture: Path, staged_manifest: Path, staged_test: Path,
                            target_fixture: Path, target_manifest: Path, target_test: Path,
-                           failpoint: Callable[[str], None] | None = None) -> None:
+                           failpoint: Callable[[str], None] | None = None, *,
+                           staging_root_fd: int | None = None,
+                           repository_root_fd: int | None = None) -> None:
     """Publish through held directory descriptors; rollback by renaming to held staging dirs."""
-    pairs = (
-        ("fixture_directory", staged_fixture, target_fixture),
-        ("manifest", staged_manifest, target_manifest),
-        ("ci_test", staged_test, target_test),
-    )
+    if (staging_root_fd is None) != (repository_root_fd is None):
+        raise ValueError("Both pinned staging and repository descriptors must be supplied together")
+    if staging_root_fd is None:
+        pairs = (
+            ("fixture_directory", staged_fixture, target_fixture),
+            ("manifest", staged_manifest, target_manifest),
+            ("ci_test", staged_test, target_test),
+        )
+    else:
+        pairs = (
+            ("fixture_directory", PurePosixPath("full-inventory"), PurePosixPath(FIXTURE_REL)),
+            ("manifest", PurePosixPath("full-inventory-manifest.json"), PurePosixPath(MANIFEST_REL)),
+            ("ci_test", PurePosixPath("test_full_production_intake_inventory.py"), PurePosixPath(TEST_REL)),
+        )
     opened = []
     published = []
     try:
         for label, staged, destination in pairs:
-            src_fd, src_name = _open_directory_path(staged)
-            opened.append(src_fd)
-            dst_fd, dst_name = _open_directory_path(destination, create=True)
-            opened.append(dst_fd)
+            if staging_root_fd is None:
+                src_fd, src_name = _open_directory_path(staged)
+                dst_fd, dst_name = _open_directory_path(destination, create=True)
+            else:
+                src_fd, src_name = _open_directory_at(staging_root_fd, staged)
+                dst_fd, dst_name = _open_directory_at(repository_root_fd, destination, create=True)
+            opened.extend((src_fd, dst_fd))
             try:
                 staged_stat = os.stat(src_name, dir_fd=src_fd, follow_symlinks=False)
             except FileNotFoundError as exc:
@@ -679,39 +746,61 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
     repo = _reject_symlink_components(repo, label="repository")
     archive = _reject_symlink_components(archive, label="archive")
     manifest_path = _reject_symlink_components(manifest_path, label="manifest")
-    if not repo.is_dir():
-        raise ValueError(f"Repository path is not a directory: {repo}")
-    verified, manifest = verify_package(archive, manifest_path)
-    target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
-    for output in (target_fixture, target_manifest, target_test):
-        if output.exists() or output.is_symlink():
-            raise FileExistsError(f"Refusing to overwrite existing output: {output}")
-        cursor = output.parent
-        while cursor != repo and repo in cursor.parents:
-            if cursor.is_symlink():
-                raise ValueError(f"Refusing symlinked output ancestor: {cursor}")
-            cursor = cursor.parent
+    repository_fd = _open_directory_root_nofollow(repo)
+    try:
+        verified, manifest = verify_package(archive, manifest_path)
+        target_fixture, target_manifest, target_test = repo / FIXTURE_REL, repo / MANIFEST_REL, repo / TEST_REL
+        for relative in (PurePosixPath(FIXTURE_REL), PurePosixPath(MANIFEST_REL), PurePosixPath(TEST_REL)):
+            parent_fd, leaf = _open_directory_at(repository_fd, relative)
+            try:
+                try:
+                    os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise FileExistsError(f"Refusing to overwrite existing output: {relative}")
+            finally:
+                os.close(parent_fd)
 
-    with tempfile.TemporaryDirectory(prefix=".production-intake-stage-", dir=repo) as temporary:
-        stage = Path(temporary)
-        staged_fixture = stage / "full-inventory"
-        staged_fixture.mkdir()
-        for rel, raw in verified:
-            output = staged_fixture.joinpath(*rel.parts)
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_bytes(raw)
-        for rel, raw in verified:
-            staged_raw = staged_fixture.joinpath(*rel.parts).read_bytes()
-            if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
-                raise ValueError(f"Staging verification failed: {rel}")
-        staged_manifest = stage / "full-inventory-manifest.json"
-        staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        staged_manifest.write_bytes(staged_manifest_bytes)
-        staged_test = stage / "test_full_production_intake_inventory.py"
-        staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
-        publish_staged_outputs(staged_fixture, staged_manifest, staged_test,
-                               target_fixture, target_manifest, target_test, failpoint)
-    return target_fixture, target_manifest, target_test
+        # /proc/self/fd keeps TemporaryDirectory creation anchored to the
+        # already-open repository inode even if its pathname is concurrently
+        # renamed or replaced. This importer already requires Linux renameat2.
+        pinned_repo_path = Path(f"/proc/self/fd/{repository_fd}")
+        if not pinned_repo_path.is_dir():
+            raise OSError("Pinned repository staging requires /proc/self/fd support")
+        with tempfile.TemporaryDirectory(prefix=".production-intake-stage-", dir=pinned_repo_path) as temporary:
+            stage_name = Path(temporary).name
+            stage_fd = os.open(
+                stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=repository_fd,
+            )
+            try:
+                stage = Path(f"/proc/self/fd/{stage_fd}")
+                staged_fixture = stage / "full-inventory"
+                staged_fixture.mkdir()
+                for rel, raw in verified:
+                    output = staged_fixture.joinpath(*rel.parts)
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(raw)
+                for rel, raw in verified:
+                    staged_raw = staged_fixture.joinpath(*rel.parts).read_bytes()
+                    if len(staged_raw) != len(raw) or hashlib.sha256(staged_raw).digest() != hashlib.sha256(raw).digest():
+                        raise ValueError(f"Staging verification failed: {rel}")
+                staged_manifest = stage / "full-inventory-manifest.json"
+                staged_manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                staged_manifest.write_bytes(staged_manifest_bytes)
+                staged_test = stage / "test_full_production_intake_inventory.py"
+                staged_test.write_text(_render_ci_test_source(staged_manifest_bytes), encoding="utf-8")
+                publish_staged_outputs(
+                    staged_fixture, staged_manifest, staged_test,
+                    target_fixture, target_manifest, target_test, failpoint,
+                    staging_root_fd=stage_fd, repository_root_fd=repository_fd,
+                )
+            finally:
+                os.close(stage_fd)
+        return target_fixture, target_manifest, target_test
+    finally:
+        os.close(repository_fd)
 
 
 def main() -> int:
