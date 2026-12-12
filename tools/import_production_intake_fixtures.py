@@ -15,6 +15,7 @@ import fcntl
 import json
 import os
 import shutil
+import secrets
 import stat
 import tempfile
 import zipfile
@@ -952,6 +953,39 @@ def _acquire_import_lock(repository_fd: int) -> int:
     fcntl.flock(repository_fd, fcntl.LOCK_EX)
     return repository_fd
 
+def _cleanup_staging_directory(repository_fd: int, stage_name: str, expected_identity: tuple[int, int]) -> None:
+    """Quarantine a stage by dirfd, verify its inode, then clean only that entry.
+
+    A pathname replacement before quarantine is detected and restored rather
+    than recursively deleting the replacement directory.
+    """
+    quarantine_name = f".production-intake-cleanup-{secrets.token_hex(16)}"
+    _rename_noreplace(repository_fd, stage_name, repository_fd, quarantine_name)
+    quarantine_fd = None
+    try:
+        quarantine_fd = os.open(
+            quarantine_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=repository_fd,
+        )
+        actual = os.fstat(quarantine_fd)
+        if (actual.st_dev, actual.st_ino) != expected_identity:
+            os.close(quarantine_fd)
+            quarantine_fd = None
+            _rename_noreplace(repository_fd, quarantine_name, repository_fd, stage_name)
+            raise OSError(f"Staging directory identity changed before cleanup: {stage_name}")
+    except BaseException:
+        if quarantine_fd is not None:
+            os.close(quarantine_fd)
+        raise
+    finally:
+        if quarantine_fd is not None:
+            os.close(quarantine_fd)
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise OSError("Safe staging cleanup requires symlink-attack-resistant rmtree support")
+    shutil.rmtree(Path(f"/proc/self/fd/{repository_fd}") / quarantine_name, ignore_errors=False)
+    _sync_directory(repository_fd)
+
+
 def recover_incomplete_publications(repository_fd: int) -> list[str]:
     """Recover or finalize importer stages left by process termination.
 
@@ -970,6 +1004,7 @@ def recover_incomplete_publications(repository_fd: int) -> list[str]:
         )
         try:
             stage_info = os.fstat(stage_fd)
+            stage_identity = (stage_info.st_dev, stage_info.st_ino)
             if stage_info.st_uid != os.geteuid() or stat.S_IMODE(stage_info.st_mode) & 0o077:
                 raise OSError(f"Unsafe ownership or permissions on recovery staging: {stage_name}")
             try:
@@ -983,10 +1018,7 @@ def recover_incomplete_publications(repository_fd: int) -> list[str]:
             recovered.append(stage_name)
         finally:
             os.close(stage_fd)
-        if not shutil.rmtree.avoids_symlink_attacks:
-            raise OSError("Safe recovery cleanup requires symlink-attack-resistant rmtree support")
-        shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
-        _sync_directory(repository_fd)
+        _cleanup_staging_directory(repository_fd, stage_name, stage_identity)
     return recovered
 
 
@@ -1294,6 +1326,7 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
         temporary = tempfile.mkdtemp(prefix=".production-intake-stage-", dir=pinned_repo_path)
         stage_name = Path(temporary).name
         stage_fd = None
+        stage_identity = None
         preserve_staging = False
 
         def finalize_staging(primary_error=None):
@@ -1305,11 +1338,9 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                 except OSError as exc:
                     cleanup_errors.append(f"could not close staging descriptor: {exc}")
                 stage_fd = None
-            if not preserve_staging:
+            if not preserve_staging and stage_identity is not None:
                 try:
-                    if not shutil.rmtree.avoids_symlink_attacks:
-                        raise OSError("safe cleanup requires symlink-attack-resistant rmtree support")
-                    shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
+                    _cleanup_staging_directory(repository_fd, stage_name, stage_identity)
                 except OSError as exc:
                     cleanup_errors.append(f"staging directory {stage_name} was not removed: {exc}")
             if cleanup_errors:
@@ -1324,6 +1355,8 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                 stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
                 dir_fd=repository_fd,
             )
+            stage_info = os.fstat(stage_fd)
+            stage_identity = (stage_info.st_dev, stage_info.st_ino)
             stage = Path(f"/proc/self/fd/{stage_fd}")
             staged_fixture = stage / "full-inventory"
             staged_fixture.mkdir()
