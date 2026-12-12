@@ -682,3 +682,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 
 - Updated `docs/production-intake-37-record-runbook.md` in commit `6f6e1241f67a76b736b5fe01176c1bbf0ca1e435` with the Library source-video hash recheck, IN-007 correction, IN-008 limit, duplicate-copy findings, and human-review/provenance gates.
 - At the time this status note was prepared, GitHub Actions had no run associated with commit `6f6e1241...` (neither pull_request nor push event). Do not treat the runbook-only commit as CI-verified yet.
+
+
+### IN-007 source package classification — 2026-12-12
+
+- Inspected `lamp_still_on_previs_v0_7.zip`. Its embedded MP4 is byte-identical to Library `lamp_still_on_blockout_v0_7.mp4` (108,523 bytes; SHA-256 `dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb`).
+- The package README explicitly classifies the MP4 as a 30-second schematic top-down blockout animatic, not a cinematic 3D preview. Its report states that realistic body/hand animation, physics, camera perspective, lens, exposure, lighting, occlusion, and final visual quality were not verified.
+- IN-007 is therefore not a final production video candidate, in addition to failing the current minimum-side and frame-rate preflight constraints. Do not attempt to make it eligible by merely upscaling or frame-rate conversion.
+- The package title `灯还亮着 V0.7` is a candidate project context only. No authoritative stable project ID or provider task ID was found, so `UNASSIGNED_LIBRARY_INTAKE` remains unchanged.
+- Package SHA-256 and the exact embedded MP4 identity are recorded in the outer-handoff audit JSON.
