@@ -59,7 +59,7 @@ class Tests(unittest.TestCase):
 
     def test_timing(self):
         x = dialogue_time("等一下，我们再说。", CFG["dialogue_timing"])
-        self.assertEqual(x["estimated_character_count"], 10)
+        self.assertEqual(x["estimated_character_count"], 9)
         self.assertEqual(len(x["pause_points"]), 2)
 
     def test_protected_style(self):
