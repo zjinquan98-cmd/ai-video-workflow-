@@ -345,6 +345,44 @@ def validate_m07_bundle(
                 continue
             verified_evidence_paths[item["evidence_id"]] = path
 
+        for disposition in release_decision["defect_dispositions"]:
+            if disposition["disposition"] != "ACCEPTED_RISK":
+                continue
+            defect = defect_by_id.get(disposition["defect_id"])
+            approval_item = evidence_by_id.get(disposition.get("approval_ref"))
+            if defect is None or approval_item is None:
+                continue
+            approval_path = verified_evidence_paths.get(approval_item["evidence_id"])
+            if approval_path is None:
+                continue
+            if approval_item["media_type"] != "application/json":
+                errors.append(
+                    f"defect {defect['defect_id']} accepted-risk approval evidence must be application/json"
+                )
+                continue
+            try:
+                approval_payload = json.loads(approval_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                errors.append(
+                    f"defect {defect['defect_id']} accepted-risk approval evidence must contain valid JSON: {exc}"
+                )
+                continue
+            if not isinstance(approval_payload, dict):
+                errors.append(
+                    f"defect {defect['defect_id']} accepted-risk approval evidence must contain a JSON object"
+                )
+                continue
+            if approval_payload.get("project_id") != evidence_bundle["project_id"]:
+                errors.append(
+                    f"defect {defect['defect_id']} accepted-risk approval evidence project_id does not match"
+                )
+            for field in ("approval_id", "approver", "rationale", "approved_at"):
+                if approval_payload.get(field) != defect["risk_acceptance"].get(field):
+                    errors.append(
+                        f"defect {defect['defect_id']} accepted-risk approval evidence {field} "
+                        "does not match defect risk_acceptance"
+                    )
+
         candidate_video_by_id = {
             asset["asset_id"]: asset
             for asset in release_decision["candidate_asset_refs"]
