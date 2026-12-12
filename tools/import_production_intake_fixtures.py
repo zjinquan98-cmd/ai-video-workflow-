@@ -1154,6 +1154,8 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
         if (fixture_info.st_dev, fixture_info.st_ino) != identities[FIXTURE_REL]:
             raise OSError("Existing fixture directory was replaced before inspection")
         actual_files = set()
+        directory_identities = {".": (fixture_info.st_dev, fixture_info.st_ino)}
+        file_identities = {}
         def raise_walk_error(error):
             raise error
         for directory, dirnames, filenames, directory_fd in os.fwalk(
@@ -1162,18 +1164,60 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
             for dirname in dirnames:
                 info = os.stat(dirname, dir_fd=directory_fd, follow_symlinks=False)
                 if not stat.S_ISDIR(info.st_mode):
-                    raise OSError(f"Unsafe existing publication directory: {dirname}")
+                    raise OSError(f"Unsafe existing publication directory: {directory}/{dirname}")
+                relative_directory = PurePosixPath(directory, dirname).as_posix()
+                directory_identities[relative_directory] = (info.st_dev, info.st_ino)
             for filename in filenames:
                 info = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
                 if not stat.S_ISREG(info.st_mode):
-                    raise OSError(f"Unsafe existing publication file: {filename}")
-                actual_files.add(PurePosixPath(directory, filename).as_posix())
+                    raise OSError(f"Unsafe existing publication file: {directory}/{filename}")
+                relative_file = PurePosixPath(directory, filename).as_posix()
+                actual_files.add(relative_file)
+                file_identities[relative_file] = (info.st_dev, info.st_ino)
         if actual_files != set(expected_files):
             raise FileExistsError("Existing production-intake fixture inventory differs from the requested package")
-        from tools.evidence_snapshot import read_file_at
+        if set(file_identities) != set(expected_files):
+            raise FileExistsError("Existing production-intake fixture inventory changed during inspection")
+
+        # Read each payload through its pinned parent descriptor and require the
+        # opened inode to match the identity recorded by the inventory walk.
         for relative, expected in expected_files.items():
-            if read_file_at(fixture_fd, relative, max_bytes=len(expected)) != expected:
+            parent_fd, leaf = _open_directory_at(fixture_fd, PurePosixPath(relative))
+            try:
+                actual = _read_regular_entry_at(
+                    parent_fd, leaf, max_bytes=len(expected),
+                    expected_identity=file_identities[relative],
+                )
+            finally:
+                os.close(parent_fd)
+            if actual != expected:
                 raise FileExistsError(f"Existing production-intake fixture differs from the requested package: {relative}")
+
+        # Re-resolve every nested directory and file from the pinned fixture
+        # root. This detects same-byte replacement and directory swaps during
+        # the comparison, not merely content mutation through an old FD.
+        for relative, expected_identity in directory_identities.items():
+            if relative == ".":
+                current_fd = os.dup(fixture_fd)
+            else:
+                current_fd = _open_directory_fd_at(fixture_fd, PurePosixPath(relative))
+            try:
+                current = os.fstat(current_fd)
+                if (current.st_dev, current.st_ino) != expected_identity:
+                    raise OSError(f"Existing fixture directory path changed during comparison: {relative}")
+            finally:
+                os.close(current_fd)
+        for relative, expected_identity in file_identities.items():
+            parent_fd, leaf = _open_directory_at(fixture_fd, PurePosixPath(relative))
+            try:
+                try:
+                    current = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError as exc:
+                    raise OSError(f"Existing fixture file disappeared during comparison: {relative}") from exc
+                if (current.st_dev, current.st_ino) != expected_identity:
+                    raise OSError(f"Existing fixture file path changed during comparison: {relative}")
+            finally:
+                os.close(parent_fd)
     finally:
         os.close(fixture_fd)
 
