@@ -171,8 +171,32 @@ def validate_m07_bundle(
         if status not in {"VERIFIED", "ACCEPTED_RISK"} and selected == "RESOLVED":
             errors.append(f"defect {defect_id} cannot be marked RESOLVED without verified retest")
 
+    gate_evidence_types = {
+        "source_media_identity": {"video", "hash_record"},
+        "structured_continuity": {"media_frame", "inspection_note"},
+        "visual_review": {"inspection_note", "media_frame"},
+        "audio_video_sync": {"measurement_report"},
+        "technical_media_qc": {"measurement_report"},
+    }
+    evidence_by_ref = {
+        ref: item
+        for item in evidence_bundle["items"]
+        for ref in (item["evidence_id"], item["content_ref"])
+    }
     for check in release_decision["gate_checks"]:
         require_evidence(check["evidence_refs"], f"release gate {check['check_id']}")
+        allowed_types = gate_evidence_types.get(check["check_id"])
+        if check["required"] and allowed_types:
+            matched_items = [
+                evidence_by_ref[ref]
+                for ref in check["evidence_refs"]
+                if ref in evidence_by_ref
+            ]
+            if not any(item["evidence_type"] in allowed_types for item in matched_items):
+                errors.append(
+                    f"required release gate {check['check_id']} needs evidence_type "
+                    f"one of {', '.join(sorted(allowed_types))}"
+                )
 
     candidate_evidence = {
         (item.get("source_asset_id"), item.get("sha256"), item.get("evidence_type"))
