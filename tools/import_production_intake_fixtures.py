@@ -779,6 +779,30 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
         stage_name = Path(temporary).name
         stage_fd = None
         preserve_staging = False
+
+        def finalize_staging(primary_error=None):
+            nonlocal stage_fd
+            cleanup_errors = []
+            if stage_fd is not None:
+                try:
+                    os.close(stage_fd)
+                except OSError as exc:
+                    cleanup_errors.append(f"could not close staging descriptor: {exc}")
+                stage_fd = None
+            if not preserve_staging:
+                try:
+                    if not shutil.rmtree.avoids_symlink_attacks:
+                        raise OSError("safe cleanup requires symlink-attack-resistant rmtree support")
+                    shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
+                except OSError as exc:
+                    cleanup_errors.append(f"staging directory {stage_name} was not removed: {exc}")
+            if cleanup_errors:
+                detail = "; ".join(cleanup_errors)
+                if primary_error is not None:
+                    primary_error.add_note(f"Additional staging cleanup failure: {detail}")
+                else:
+                    raise OSError(f"Publication completed or failed, but staging cleanup failed: {detail}")
+
         try:
             stage_fd = os.open(
                 stage_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
@@ -813,13 +837,11 @@ def import_package(repo: Path, archive: Path, manifest_path: Path, failpoint=Non
                     f"{exc}; recovery staging retained as {stage_name} "
                     "inside the pinned repository directory"
                 ) from exc
-        finally:
-            if stage_fd is not None:
-                os.close(stage_fd)
-            if not preserve_staging:
-                if not shutil.rmtree.avoids_symlink_attacks:
-                    raise OSError("Safe staging cleanup requires symlink-attack-resistant rmtree support")
-                shutil.rmtree(pinned_repo_path / stage_name, ignore_errors=False)
+        except BaseException as primary_error:
+            finalize_staging(primary_error)
+            raise
+        else:
+            finalize_staging()
         return target_fixture, target_manifest, target_test
     finally:
         os.close(repository_fd)
