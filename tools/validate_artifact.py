@@ -1117,7 +1117,9 @@ def semantic_errors(schema_name: str, data: dict[str, Any]) -> list[str]:
             and all(asset_type in supported_candidate_types for asset_type in candidate_types)
             and "edited_video" not in candidate_types
         ):
-            errors.append("release decision requires at least one candidate edited_video asset")
+            errors.append(
+                "release decision requires at least one candidate with asset_type must be edited_video"
+            )
         candidate_asset_ids = [
             item.get("asset_id") for item in candidate_assets if isinstance(item, dict)
         ]
