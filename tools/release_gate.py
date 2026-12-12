@@ -11,7 +11,6 @@ from typing import Any
 
 from tools.continuity_engine import ContinuityEngine
 from tools.evidence_snapshot import hash_file_snapshot, read_file_snapshot, sha256_bytes
-from tools.media_hash import sha256_file
 from tools.visual_review_validator import validate_visual_review
 from tools.validate_artifact import validate as validate_artifact
 
@@ -297,8 +296,6 @@ def build_release_report(
     visual_review = _read_json(visual_review_path, "visual review report", snapshot_cache)
     sync_report = _read_json(sync_report_path, "media sync report", snapshot_cache)
     technical_qc = _read_json(technical_qc_path, "technical QC report", snapshot_cache)
-    # The first existence/safety pass above intentionally does not supply bytes;
-    # the semantic read below is the authoritative snapshot.
 
     for label, artifact_type, payload in (
         ("frame manifest", "media_frame_evidence", frame_manifest),

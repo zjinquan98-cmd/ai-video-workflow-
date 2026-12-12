@@ -1,6 +1,6 @@
 """Unit tests for release gate status aggregation."""
 import unittest
-from tools.release_gate import aggregate_status
+from tools.release_gate import aggregate_status, _read_json, _evidence_digest
 from tools.validate_artifact import validate
 
 
@@ -144,6 +144,22 @@ class ReleaseGateUnitTests(unittest.TestCase):
         manifest = {"sample_count": 2, "samples": [{"sample_id": "s1"}, {"sample_id": "s2"}]}
         errors = validate_visual_review_semantics(report, manifest)
         self.assertTrue(any("category character_identity counts must sum" in error for error in errors))
+
+    def test_release_gate_hash_uses_the_exact_json_bytes_that_were_parsed(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.json"
+            original = b'{"decision":"APPROVE"}'
+            path.write_bytes(original)
+            cache = {}
+            payload = _read_json(path, "test evidence", cache)
+            path.write_bytes(b'{"decision":"REJECT"}')
+            self.assertEqual(payload, {"decision": "APPROVE"})
+            self.assertEqual(_evidence_digest(path, cache), hashlib.sha256(original).hexdigest())
 
     def test_all_pass_is_release_pass(self):
         self.assertEqual(aggregate_status([{"status":"PASS"}] * 5), "PASS")

@@ -120,6 +120,23 @@ class VisualReviewValidatorTests(unittest.TestCase):
         self.assertEqual(report["status"], "FAIL")
         self.assertEqual(report["failed_assessments"][0]["category"], "wardrobe")
 
+    def test_supplied_manifest_and_review_bytes_are_the_hashed_bytes(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, review_path, _, _ = self.make_fixture(Path(directory))
+            manifest_bytes = manifest_path.read_bytes()
+            review_bytes = review_path.read_bytes()
+            manifest_path.write_text('{"changed": true}', encoding="utf-8")
+            review_path.write_text('{"changed": true}', encoding="utf-8")
+            report = validate_visual_review(
+                manifest_path, review_path,
+                manifest_bytes=manifest_bytes, review_bytes=review_bytes,
+            )
+        self.assertEqual(report["frame_manifest_sha256"], hashlib.sha256(manifest_bytes).hexdigest())
+        self.assertEqual(report["review_input_sha256"], hashlib.sha256(review_bytes).hexdigest())
+        self.assertEqual(report["status"], "PASS")
+
     def test_manifest_image_bytes_are_verified_not_just_declared_hash(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest_path, review_path, _, _ = self.make_fixture(Path(directory))
