@@ -517,6 +517,47 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
                 exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
 
 
+    def test_generated_ci_direct_source_binding_helpers_reject_identity_tampering(self):
+        namespace = {
+            "__file__": str(Path.cwd() / "tests/integration/generated-production-intake.py")
+        }
+        exec(compile(CI_TEST_SOURCE, "<generated-intake-ci>", "exec"), namespace)
+        generated_case = namespace["FullProductionIntakeInventoryTests"]()
+        manifests = []
+        preflights = []
+        reports = []
+        for index in range(10):
+            asset_id = f"ASSET-{index:02d}"
+            digest = f"{index + 1:064x}"
+            file_name = f"{asset_id}.mp4"
+            manifests.append({
+                "video_asset_id": asset_id,
+                "project_id": "PROJECT-1",
+                "video_file_name": file_name,
+                "video_sha256": digest,
+            })
+            if index < 8:
+                preflights.append({
+                    "asset_id": asset_id,
+                    "file_name": file_name,
+                    "sha256": digest,
+                })
+            if index < 9:
+                reports.append({
+                    "video_asset_id": asset_id,
+                    "project_id": "PROJECT-1",
+                    "video_file_name": file_name,
+                    "video_sha256": digest,
+                })
+        generated_case.by_schema = {
+            "media_frame_evidence": manifests,
+            "kling_asset_preflight": preflights,
+            "media_technical_qc_report": reports,
+        }
+        generated_case.test_preflight_identity_is_directly_bound_to_frame_manifest_and_rejects_tampering()
+        generated_case.test_qc_identity_is_directly_bound_to_frame_manifest_and_rejects_tampering()
+
+
 
 if __name__ == "__main__":
     unittest.main()
