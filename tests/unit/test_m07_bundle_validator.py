@@ -305,6 +305,7 @@ class M07BundleValidatorTests(unittest.TestCase):
             ("technical_media_qc", "qc-report", "video_asset_id", "unrelated-video"),
             ("technical_media_qc", "qc-report", "video_sha256", "f" * 64),
             ("visual_review", "review", "video_asset_id", "unrelated-video"),
+            ("visual_review", "review", "video_sha256", "f" * 64),
         )
         for check_id, evidence_id, field, wrong_value in cases:
             with self.subTest(check_id=check_id, field=field):
