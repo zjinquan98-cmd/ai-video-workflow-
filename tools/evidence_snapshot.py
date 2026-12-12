@@ -68,8 +68,11 @@ def _read_open_fd(fd: int, path: object, max_bytes: int | None = None) -> bytes:
         raise OSError(f"evidence input is not a regular file: {path}")
     chunks: list[bytes] = []
     total = 0
+    if max_bytes is not None and max_bytes < 0:
+        raise ValueError("max_bytes must be non-negative")
     while True:
-        chunk = os.read(fd, 1024 * 1024)
+        read_size = 1024 * 1024 if max_bytes is None else min(1024 * 1024, max_bytes - total + 1)
+        chunk = os.read(fd, max(1, read_size))
         if not chunk:
             break
         total += len(chunk)
@@ -138,8 +141,11 @@ def hash_file_at(
         digest = hashlib.sha256()
         chunks: list[bytes] | None = [] if include_bytes else None
         total = 0
+        if max_bytes is not None and max_bytes < 0:
+            raise ValueError("max_bytes must be non-negative")
         while True:
-            chunk = os.read(file_fd, 1024 * 1024)
+            read_size = 1024 * 1024 if max_bytes is None else min(1024 * 1024, max_bytes - total + 1)
+            chunk = os.read(file_fd, max(1, read_size))
             if not chunk:
                 break
             total += len(chunk)
