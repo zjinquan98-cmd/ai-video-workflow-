@@ -16,7 +16,7 @@
 
 python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
 
-python -m skills.ai_video_workflow_literary_canvas.tools.cli audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/demo
+python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/demo
 
 python -m skills.ai_video_workflow_literary_canvas.tools.cli dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash HASH
 
