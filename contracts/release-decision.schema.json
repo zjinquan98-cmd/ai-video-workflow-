@@ -225,7 +225,7 @@
           "decided_at"
         ]
       }
-    }
+    },
     {
       "if": {
         "properties": {
