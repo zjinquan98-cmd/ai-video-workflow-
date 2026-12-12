@@ -727,3 +727,11 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - This closes the tested ZIP special-file metadata gap; it does not claim to eliminate filesystem path-check/open TOCTOU races. The stress test is synthetic structured-data testing, not live media/provider acceptance.
 - No production fixtures were imported. The missing sixth outer handoff ZIP, importer/README provenance reconciliation, source project/task provenance, all 37 official CLI invocations against imported production records, 209-sample repository reconciliation, human visual review, live Codex runtime, and provider-generated media acceptance remain NOT RUN / BLOCKED.
 - PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
+
+
+### Importer filesystem TOCTOU review — open security item — 2026-12-12
+
+- Follow-up review of `_reject_symlink_components`, `import_package`, and `publish_staged_outputs` found that output ancestry is checked before directory creation and `os.replace`. A concurrent process able to mutate the checkout path between validation and publication could invalidate the earlier path checks (TOCTOU window).
+- This is a code-path security finding, not evidence of exploitation. Existing symlink-path tests verify static symlink conditions; they do not establish race resistance.
+- Do not describe importer path safety as race-free or fully closed. Production import remains blocked. Before relying on this importer in a concurrently mutable checkout, evaluate descriptor-relative operations with no-follow semantics (and platform-specific behavior), or enforce an independently controlled, non-writable checkout during import; add deterministic race-oriented tests for the selected design.
+- No change was made to the importer's publication behavior in this review. PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
