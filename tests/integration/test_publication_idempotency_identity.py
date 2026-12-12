@@ -1,0 +1,99 @@
+"""Regression tests for publication idempotency path-identity races."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+from tools import import_production_intake_fixtures as importer
+
+
+class PublicationIdempotencyIdentityTests(unittest.TestCase):
+    def _package(self, root: Path):
+        archive = root / "records.zip"
+        records = []
+        with zipfile.ZipFile(archive, "w") as zf:
+            for schema, count in importer.EXPECTED_COUNTS.items():
+                for index in range(count):
+                    asset_id = f"{schema}-{index:02d}"
+                    name = f"{schema}/{asset_id}.json"
+                    field = "asset_id" if schema == "kling_asset_preflight" else "video_asset_id"
+                    raw = json.dumps({field: asset_id}).encode()
+                    zf.writestr(name, raw)
+                    records.append({
+                        "archive_path": name,
+                        "bytes": len(raw),
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                        "schema": schema,
+                        "asset_id": asset_id,
+                    })
+        manifest = {
+            "archive": {
+                "bytes": archive.stat().st_size,
+                "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+                "entry_count": 37,
+            },
+            "records": {
+                "total": 37,
+                "by_schema": importer.EXPECTED_COUNTS,
+                "files": records,
+            },
+        }
+        manifest_path = root / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        return archive, manifest_path, manifest
+
+    def test_manifest_replacement_after_read_is_not_accepted_as_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            archive, manifest_path, _ = self._package(root)
+            verified, manifest = importer.verify_package(
+                archive, manifest_path,
+                expected_manifest_sha256=hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            )
+            importer.import_package(
+                repo, archive, manifest_path,
+            )
+            manifest_output = repo / importer.MANIFEST_REL
+            original = manifest_output.read_bytes()
+            real_read = importer._read_regular_entry_at
+            replaced = False
+
+            def read_then_replace(parent_fd, name, *, max_bytes, expected_identity=None):
+                nonlocal replaced
+                raw = real_read(
+                    parent_fd, name, max_bytes=max_bytes,
+                    expected_identity=expected_identity,
+                )
+                if name == importer.MANIFEST_REL.name and not replaced:
+                    replaced = True
+                    held = repo / "manifest-held.json"
+                    os.rename(manifest_output, held)
+                    manifest_output.write_bytes(original)
+                return raw
+
+            with mock.patch.object(importer, "_read_regular_entry_at", side_effect=read_then_replace):
+                with self.assertRaisesRegex(OSError, "path changed during comparison"):
+                    importer._existing_publication_matches(
+                        importer._open_directory_root_nofollow(repo),
+                        verified,
+                        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode(),
+                        importer._render_ci_test_source(
+                            (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()
+                        ).encode(),
+                    )
+            self.assertTrue(replaced)
+            self.assertEqual(manifest_output.read_bytes(), original)
+            self.assertTrue((repo / "manifest-held.json").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
