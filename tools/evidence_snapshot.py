@@ -25,8 +25,9 @@ def _open_regular_nofollow(path: str | os.PathLike[str]) -> int:
     try:
         for component in parts[1:-1]:
             next_fd = os.open(component, directory_flags, dir_fd=current_fd)
-            os.close(current_fd)
+            previous_fd = current_fd
             current_fd = next_fd
+            os.close(previous_fd)
         file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=current_fd)
     finally:
         os.close(current_fd)
@@ -54,8 +55,9 @@ def open_directory_nofollow(path: str | os.PathLike[str]) -> int:
     try:
         for component in parts[1:]:
             next_fd = os.open(component, directory_flags, dir_fd=current_fd)
-            os.close(current_fd)
+            previous_fd = current_fd
             current_fd = next_fd
+            os.close(previous_fd)
         return current_fd
     except BaseException:
         os.close(current_fd)
@@ -102,8 +104,9 @@ def read_file_at(
     try:
         for component in relative.parts[:-1]:
             next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
-            os.close(parent_fd)
+            previous_fd = parent_fd
             parent_fd = next_fd
+            os.close(previous_fd)
         file_fd = os.open(relative.parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
     finally:
         os.close(parent_fd)
@@ -129,8 +132,9 @@ def hash_file_at(
     try:
         for component in relative.parts[:-1]:
             next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
-            os.close(parent_fd)
+            previous_fd = parent_fd
             parent_fd = next_fd
+            os.close(previous_fd)
         file_fd = os.open(relative.parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
     finally:
         os.close(parent_fd)
