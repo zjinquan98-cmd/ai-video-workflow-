@@ -47,6 +47,7 @@ import sys
 import unittest
 from pathlib import Path
 from pathlib import PurePosixPath
+from tools.evidence_snapshot import read_file_snapshot
 
 ROOT = Path(os.path.abspath(__file__)).parents[2]
 FIXTURE_ROOT = ROOT / "tests/fixtures/production-intake/full-inventory"
@@ -88,7 +89,7 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
         _assert_no_symlink_path(FIXTURE_ROOT, ROOT)
         if not FIXTURE_ROOT.is_dir():
             raise ValueError(f"Fixture root is not a directory: {FIXTURE_ROOT}")
-        manifest_raw = MANIFEST.read_bytes()
+        manifest_raw = read_file_snapshot(MANIFEST, max_bytes=1024 * 1024)
         actual_manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
         if actual_manifest_hash != EXPECTED_IMPORTED_MANIFEST_SHA256:
             raise ValueError(
@@ -117,7 +118,7 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                 cursor = cursor.parent
             if not path.is_file():
                 raise ValueError(f"Fixture is not a regular file: {rel}")
-            raw = path.read_bytes()
+            raw = read_file_snapshot(path, max_bytes=expected_bytes)
             expected_bytes = record.get("bytes")
             if isinstance(expected_bytes, bool) or not isinstance(expected_bytes, int) or expected_bytes < 1:
                 raise ValueError(f"Invalid byte count in manifest for {rel}")
@@ -155,7 +156,7 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
             declared.add(rel)
             path = FIXTURE_ROOT / rel
             self.assertTrue(path.is_file() and not path.is_symlink(), rel)
-            raw = path.read_bytes()
+            raw = read_file_snapshot(path, max_bytes=record["bytes"])
             self.assertEqual(len(raw), record["bytes"], rel)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), record["sha256"], rel)
             self.assertIsInstance(json.loads(raw), dict, rel)
