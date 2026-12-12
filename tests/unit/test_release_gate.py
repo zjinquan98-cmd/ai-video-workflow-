@@ -156,8 +156,8 @@ class ReleaseGateUnitTests(unittest.TestCase):
             outside = root / "outside.txt"
             outside.write_text("keep-original", encoding="utf-8")
             output = root / "report.json"
-            predictable_temp = root / ".report.json.fixed.tmp"
-            predictable_temp.symlink_to(outside)
+            predictable_temp = root / ".report.json.fixed.stage"
+            predictable_temp.symlink_to(outside, target_is_directory=True)
 
             with mock.patch("tools.release_gate.secrets.token_hex", return_value="fixed"):
                 with self.assertRaises(FileExistsError):
