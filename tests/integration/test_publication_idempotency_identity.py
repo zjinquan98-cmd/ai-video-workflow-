@@ -159,6 +159,7 @@ class PublicationIdempotencyIdentityTests(unittest.TestCase):
 
             relative = verified[0][0]
             nested_dir = repo / importer.FIXTURE_REL / Path(*relative.parts[:-1])
+            target = nested_dir / relative.name
             original_entries = {p.name: p.read_bytes() for p in nested_dir.iterdir() if p.is_file()}
             real_read = importer._read_regular_entry_at
             replaced = False
