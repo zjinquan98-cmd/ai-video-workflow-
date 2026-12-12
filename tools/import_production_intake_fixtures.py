@@ -262,6 +262,36 @@ class FullProductionIntakeInventoryTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self._assert_preflight_matches_frame_manifest(tampered, manifest)
 
+    def _assert_qc_matches_frame_manifest(self, qc, manifest):
+        self.assertEqual(qc["project_id"], manifest["project_id"])
+        self.assertEqual(qc["video_file_name"], manifest["video_file_name"])
+        self.assertEqual(qc["video_sha256"], manifest["video_sha256"])
+
+    def test_qc_identity_is_directly_bound_to_frame_manifest_and_rejects_tampering(self):
+        reports = {p["video_asset_id"]: p for p in self.by_schema["media_technical_qc_report"]}
+        manifests = {p["video_asset_id"]: p for p in self.by_schema["media_frame_evidence"]}
+        self.assertEqual(len(reports), 9)
+        self.assertEqual(len(manifests), 10)
+        self.assertTrue(set(reports).issubset(manifests))
+        for asset_id, qc in reports.items():
+            manifest = manifests[asset_id]
+            with self.subTest(asset_id=asset_id):
+                self._assert_qc_matches_frame_manifest(qc, manifest)
+
+        asset_id = sorted(reports)[0]
+        original = reports[asset_id]
+        manifest = manifests[asset_id]
+        for field, tampered_value in (
+            ("project_id", "TAMPERED_PROJECT_ID"),
+            ("video_file_name", "tampered-source.mp4"),
+            ("video_sha256", "0" * 64),
+        ):
+            with self.subTest(tampered_field=field):
+                tampered = dict(original)
+                tampered[field] = tampered_value
+                with self.assertRaises(AssertionError):
+                    self._assert_qc_matches_frame_manifest(tampered, manifest)
+
     def test_all_37_real_intake_records_pass_official_validate_artifact_cli(self):
         for record in self.records:
             schema = record["schema"]
