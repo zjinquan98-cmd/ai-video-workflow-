@@ -778,3 +778,15 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - FFmpeg/FFprobe media synchronization integration tests: 81 passed in 16.674 seconds.
 - Synthetic continuity scale stress test: PASS; 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.376 seconds, zero errors.
 - This is synthetic structured-data stress coverage, not real-video/provider acceptance. No production intake, provenance verification, or human visual review was performed. The filesystem TOCTOU security item remains open; no race-hardening claim is made.
+
+
+### Documentation-triggered CI — Run #2082 PASS — 2026-12-12
+
+- Run: https://github.com/zjinquan98-cmd/ai-video-workflow-/actions/runs/48963398020
+- Workflow/handoff contract tests: 62 passed.
+- Unit/artifact tests: 615 passed.
+- FFmpeg/FFprobe media synchronization integration tests: 81 passed in 18.819 seconds.
+- Synthetic continuity scale stress test: PASS; 200 shots, 20 characters, 4,000 character-state records, 12,000 prop snapshots, 140 transition events, 1.435 seconds, zero errors.
+- Stress-test scope is synthetic structured data, not real-media/provider acceptance. This run did not perform production intake, source provenance verification, or human visual review.
+- Importer filesystem TOCTOU remains an open security item. Existing static symlink and rollback tests do not exercise concurrent path replacement; no race-hardening claim is made.
+- PR #1 remains Draft/Open/Unmerged; `main` remains untouched.
