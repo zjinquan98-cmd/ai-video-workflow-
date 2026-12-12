@@ -700,3 +700,12 @@ PR remains Draft/Open/Unmerged; `main` remains untouched.
 - Inspected the IN-002 dense contact sheet and compared it against IN-003, IN-009, and IN-010 at timestamp-matched 0.5-second intervals, resizing frames to 640x360 grayscale.
 - IN-002 vs IN-003 mean SSIM is 0.990745 across ten samples; IN-002 vs IN-009 is 0.975489; IN-002 vs IN-010 is 0.978005. Previously recorded comparisons remain: IN-003/IN-009 0.973975, IN-003/IN-010 0.973905, IN-009/IN-010 0.978042.
 - This expands the unresolved railway similarity group to IN-002/003/009/010. These are similarity indicators only, not proof of same-generation provenance or duplicate files. Preserve all four asset IDs and require source-task records to resolve their relationship.
+
+
+### Corrected evidence archive cross-check — 2026-12-12
+
+- Inspected `production-intake-evidence-2026-12-11-corrected.zip` (28,131,883 bytes; SHA-256 `3199cf95...`; ZIP CRC PASS; 254 entries) and the earlier original archive (30,054,860 bytes; SHA-256 `2d7d7216...`; ZIP CRC PASS).
+- Compared all 37 canonical JSON records in the corrected evidence archive against the 37 JSON payloads in `intake_cli_fixtures.zip`: 37/37 byte-identical, zero mismatches.
+- Between the original and corrected evidence archives, only three common JSON files differ: preflight summary and the two blocked screening records for IN-007/IN-008. The canonical 37 CLI records are unchanged.
+- This confirms the CLI handoff records are exactly the same canonical JSON records as the corrected evidence package. It does not supply the missing source project/task IDs and does not replace the repository's official 37 CLI invocations.
+- Hashes and comparison result are recorded in `docs/production-intake-outer-handoff-audit-2026-12-12.json`.
