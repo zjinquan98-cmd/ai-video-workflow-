@@ -1218,6 +1218,27 @@ def _existing_publication_matches(repository_fd: int, verified, manifest_bytes: 
                     raise OSError(f"Existing fixture file path changed during comparison: {relative}")
             finally:
                 os.close(parent_fd)
+
+        # Re-scan the complete tree after payload reads. This closes the gap
+        # where a new or removed entry could appear after the first inventory
+        # walk while all previously recorded file identities remain intact.
+        final_directories = {".": directory_identities["."]}
+        final_files = {}
+        for directory, dirnames, filenames, directory_fd in os.fwalk(
+            ".", topdown=True, follow_symlinks=False, dir_fd=fixture_fd, onerror=raise_walk_error
+        ):
+            for dirname in dirnames:
+                info = os.stat(dirname, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISDIR(info.st_mode):
+                    raise OSError(f"Unsafe existing publication directory: {directory}/{dirname}")
+                final_directories[PurePosixPath(directory, dirname).as_posix()] = (info.st_dev, info.st_ino)
+            for filename in filenames:
+                info = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    raise OSError(f"Unsafe existing publication file: {directory}/{filename}")
+                final_files[PurePosixPath(directory, filename).as_posix()] = (info.st_dev, info.st_ino)
+        if final_directories != directory_identities or final_files != file_identities:
+            raise OSError("Existing fixture inventory or path identities changed during comparison")
     finally:
         os.close(fixture_fd)
 
