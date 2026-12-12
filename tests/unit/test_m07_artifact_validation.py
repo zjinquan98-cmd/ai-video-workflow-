@@ -166,6 +166,28 @@ class M07ArtifactValidationTests(unittest.TestCase):
             not_run_errors,
         )
 
+    def test_release_decision_rejects_duplicate_candidate_and_test_refs(self):
+        duplicate_asset = self.release()
+        duplicate_asset["candidate_asset_refs"].append({
+            "asset_id": "video-1",
+            "asset_type": "edited_video",
+            "version": "1.0.1",
+            "sha256": "f" * 64,
+        })
+        asset_errors = validate("release_decision", duplicate_asset)
+        self.assertTrue(
+            any("candidate asset IDs must be unique" in error for error in asset_errors),
+            asset_errors,
+        )
+
+        duplicate_report = self.release()
+        duplicate_report["test_report_refs"].append("tests-1")
+        report_errors = validate("release_decision", duplicate_report)
+        self.assertTrue(
+            any("test_report_refs must be unique" in error for error in report_errors),
+            report_errors,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
