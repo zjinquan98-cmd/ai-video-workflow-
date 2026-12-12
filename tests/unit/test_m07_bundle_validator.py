@@ -825,6 +825,34 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.assertEqual(errors, [], errors)
             self.assertIn('"attacker"', approval_path.read_text(encoding="utf-8"))
 
+    def test_evidence_root_directory_descriptor_survives_root_path_replacement(self):
+        from tools import evidence_snapshot
+
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = base / "evidence"
+            root.mkdir()
+            self.populate_evidence_root(root)
+            moved_root = base / "evidence-original"
+            external_root = base / "external"
+            external_root.mkdir()
+            self.populate_evidence_root(external_root)
+            original_open = evidence_snapshot.open_directory_nofollow
+
+            def open_then_replace(candidate):
+                fd = original_open(candidate)
+                if Path(candidate) == root:
+                    os.rename(root, moved_root)
+                    root.symlink_to(external_root, target_is_directory=True)
+                return fd
+
+            with mock.patch(
+                "tools.m07_bundle_validator.open_directory_nofollow",
+                side_effect=open_then_replace,
+            ):
+                errors = self.run_bundle(root)
+            self.assertEqual(errors, [], errors)
+
     def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

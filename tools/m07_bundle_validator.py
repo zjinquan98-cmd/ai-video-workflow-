@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tools.evidence_snapshot import read_file_snapshot
+from tools.evidence_snapshot import open_directory_nofollow, read_file_at
 from tools.validate_artifact import validate
 
 SCHEMAS = {
@@ -374,13 +374,13 @@ def validate_m07_bundle(
 
     if evidence_root is not None:
         candidate_root = evidence_root if evidence_root.is_absolute() else Path.cwd() / evidence_root
+        root_fd = None
+        root = None
         if ".." in candidate_root.parts:
             errors.append("evidence root must not contain parent traversal")
-            root = None
         else:
             candidate_root = Path(os.path.abspath(candidate_root))
             current = Path(candidate_root.anchor)
-            root = None
             symlink_ancestor = False
             for component in candidate_root.parts[1:]:
                 current = current / component
@@ -390,24 +390,23 @@ def validate_m07_bundle(
                     break
             if not symlink_ancestor:
                 try:
-                    root = candidate_root.resolve(strict=True)
-                    if not root.is_dir():
-                        errors.append("evidence root must be an existing directory")
-                        root = None
+                    # Pin the root directory itself. The descriptor remains bound to
+                    # this directory even if its pathname is replaced after this point.
+                    root_fd = open_directory_nofollow(candidate_root)
+                    root = candidate_root
                 except OSError as exc:
-                    errors.append(f"evidence root cannot be resolved: {exc}")
-                    root = None
+                    errors.append(
+                        f"evidence root must not be a symbolic link and must be safely openable: {exc}"
+                    )
         verified_evidence_bytes: dict[str, bytes] = {}
-        for item in evidence_bundle["items"] if root is not None else []:
+        for item in evidence_bundle["items"] if root_fd is not None else []:
             relative = Path(item["content_ref"])
             if relative.is_absolute() or not relative.parts or ".." in relative.parts:
                 errors.append(f"evidence {item['evidence_id']} has unsafe content_ref {item['content_ref']!r}")
                 continue
-            path = root / relative
             try:
-                # Open every path component relative to pinned directory descriptors.
-                # This makes the no-symlink and regular-file checks atomic with the read.
-                evidence_bytes = read_file_snapshot(path)
+                # All content paths are resolved relative to the pinned evidence-root fd.
+                evidence_bytes = read_file_at(root_fd, relative)
             except OSError as exc:
                 errors.append(
                     f"evidence {item['evidence_id']} content_ref traverses a symbolic link "
@@ -423,6 +422,9 @@ def validate_m07_bundle(
                 or item["evidence_type"] in {"risk_acceptance", "measurement_report"}
             ):
                 verified_evidence_bytes[item["evidence_id"]] = evidence_bytes
+
+        if root_fd is not None:
+            os.close(root_fd)
 
         for disposition in release_decision["defect_dispositions"]:
             if disposition["disposition"] != "ACCEPTED_RISK":
