@@ -104,11 +104,20 @@ class M07BundleValidatorTests(unittest.TestCase):
             self.populate_evidence_root(root)
             self.assertEqual(self.run_bundle(root), [])
 
-    def test_approve_requires_evidence_root_for_byte_verification(self):
+    def test_release_evidence_requires_root_for_byte_verification(self):
         errors = self.run_bundle()
         self.assertTrue(any(
-            "APPROVE requires evidence_root" in error for error in errors
+            "release decisions with evidence_refs require evidence_root" in error
+            for error in errors
         ), errors)
+
+        self.release["decision"] = "REJECT"
+        self.release["gate_checks"][0]["status"] = "FAIL"
+        reject_errors = self.run_bundle()
+        self.assertTrue(any(
+            "release decisions with evidence_refs require evidence_root" in error
+            for error in reject_errors
+        ), reject_errors)
 
     def test_bundle_rejects_project_mismatch(self):
         self.defect["project_id"] = "other-project"
@@ -428,7 +437,7 @@ class M07BundleValidatorTests(unittest.TestCase):
                 "evidence root must not be a symbolic link" in error for error in errors
             ))
 
-    def test_optional_evidence_root_rehashes_actual_bytes(self):
+    def test_evidence_root_rehashes_actual_bytes_for_release_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for index, item in enumerate(self.evidence_bundle["items"]):
