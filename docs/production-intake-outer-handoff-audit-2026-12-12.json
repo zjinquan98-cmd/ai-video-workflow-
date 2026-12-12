@@ -81,5 +81,158 @@
     "source": "tools/import_production_intake_fixtures.py at commit 0a9ce645387def89c2e35d8eb69802f315502980",
     "status": "Inspected; retain repository-pinned importer rather than replacing it with an embedded wrapper copy."
   },
-  "status": "PACKAGE_BYTES_IDENTIFIED_SOURCE_PROVENANCE_BLOCKED"
+  "status": "SOURCE_VIDEO_BYTES_REVERIFIED_PROVENANCE_AND_HUMAN_REVIEW_BLOCKED",
+  "source_video_library_recheck": {
+    "inspected_files": 13,
+    "expected_assets": 10,
+    "frame_evidence_sha256_matches": 10,
+    "qc_sha256_matches": 9,
+    "kling_preflight_sha256_matches": 8,
+    "records": [
+      {
+        "asset_id": "IN-001",
+        "file": "11796.mp4",
+        "bytes": 1383132,
+        "sha256": "3d0c7a110f4bc31573abaae849f5a06a0304b6c25daa19bcd7b13c76f800d194",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "834x1112",
+        "fps": "24",
+        "duration_seconds": 10.08
+      },
+      {
+        "asset_id": "IN-002",
+        "file": "12449.mp4",
+        "bytes": 2220536,
+        "sha256": "20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "24",
+        "duration_seconds": 5
+      },
+      {
+        "asset_id": "IN-003",
+        "file": "12450.mp4",
+        "bytes": 10530457,
+        "sha256": "6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "24",
+        "duration_seconds": 10
+      },
+      {
+        "asset_id": "IN-004",
+        "file": "12473.mp4",
+        "bytes": 7119022,
+        "sha256": "71840eb77c0a13661005ab99589def7528b1a82c15c5a0454e76bf272b8eadff",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "30",
+        "duration_seconds": 15
+      },
+      {
+        "asset_id": "IN-005",
+        "file": "12529.mp4",
+        "bytes": 3326329,
+        "sha256": "84b6e9646a2368c60de9eebbb012078cbb6ccf1a6b9cfe998a9e27d29e14b48a",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1080x1916",
+        "fps": "24",
+        "duration_seconds": 5.06195
+      },
+      {
+        "asset_id": "IN-006",
+        "file": "12551.mp4",
+        "bytes": 20933070,
+        "sha256": "f2c411d2404da7fecaa5a171a73059caf809ffa081c63415f302a83de9ea6338",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "24",
+        "duration_seconds": 15.041995
+      },
+      {
+        "asset_id": "IN-007",
+        "file": "lamp_still_on_blockout_v0_7.mp4",
+        "bytes": 108523,
+        "sha256": "dbb4aebe82fbea7eca36e16aed9016bd4744d32a99fa4f986d1818a5a4106ddb",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "NOT_PRESENT",
+        "dimensions": "1000x600",
+        "fps": "12",
+        "duration_seconds": 30,
+        "availability_correction": "Found in Library; absent only from the previously inspected local source_videos directory. Still blocked by minimum-side and frame-rate constraints."
+      },
+      {
+        "asset_id": "IN-008",
+        "file": "lv_0_20261208111553.mp4",
+        "bytes": 42575192,
+        "sha256": "7d7dfcf105e88ea87e0f12a33fceedaf3a798b57b2c6ee1eeeaeb2aad8a3303c",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "NOT_PRESENT",
+        "dimensions": "1280x720",
+        "fps": "30",
+        "duration_seconds": 60
+      },
+      {
+        "asset_id": "IN-009",
+        "file": "sample_10s.mp4",
+        "bytes": 6169256,
+        "sha256": "5c282ac7d7d99e6d3ffdc28d451dc202d8ce5f27c849a2f7ce3545457dd50e77",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "30",
+        "duration_seconds": 10
+      },
+      {
+        "asset_id": "IN-010",
+        "file": "sample_5s.mp4",
+        "bytes": 2041010,
+        "sha256": "64e0cef55c19fbb3368708e13cd6b180831badd8a7eaddc3a2c96ab52ab2b6c4",
+        "frame_evidence": "MATCH",
+        "qc": "MATCH",
+        "preflight": "MATCH",
+        "dimensions": "1280x720",
+        "fps": "30",
+        "duration_seconds": 5
+      }
+    ],
+    "duplicate_byte_identical_copies": [
+      {
+        "files": [
+          "12449.mp4",
+          "12449(1).mp4"
+        ],
+        "sha256": "20d530b6774329308fba191edbbe225e9072546f84abedaa575219a42d233f65"
+      },
+      {
+        "files": [
+          "12450.mp4",
+          "12450(1).mp4",
+          "12450(2).mp4"
+        ],
+        "sha256": "6dd416f04ef3104a470b40ea3eb3f209acff6b7c63a236d6cdc6563ea022234a"
+      }
+    ],
+    "container_metadata_note": "11796.mp4 contains a comment tag beginning vid:; this opaque tag is not accepted as a provider task ID without independent provider provenance. Other inspected MP4s exposed encoder/container metadata but no validated provider task ID.",
+    "limitations": [
+      "Hash matches establish byte identity with the evidence/QC records, not original provider task attribution or human creative acceptance.",
+      "IN-007 is available in Library but remains technically blocked.",
+      "IN-008 remains over the current 30-second preflight limit."
+    ]
+  }
 }
