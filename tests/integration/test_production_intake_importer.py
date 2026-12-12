@@ -265,6 +265,39 @@ class ProductionIntakeImporterTransactionTests(unittest.TestCase):
             self.assertTrue((stage / "full-inventory").is_dir())
             self.assertTrue((stage / ".publication-journal.json").is_file())
 
+    def test_staging_cleanup_quarantines_and_refuses_replaced_directory(self):
+        from tools import import_production_intake_fixtures as importer
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary) / "repo"
+            repo.mkdir()
+            stage = repo / ".production-intake-stage-race"
+            stage.mkdir(mode=0o700)
+            (stage / "owned.json").write_text('{"owner":"transaction"}', encoding="utf-8")
+            stage_fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(stage_fd)
+                expected = (info.st_dev, info.st_ino)
+            finally:
+                os.close(stage_fd)
+
+            moved = repo / ".production-intake-stage-original"
+            os.rename(stage, moved)
+            stage.mkdir(mode=0o700)
+            marker = stage / "attacker-owned.json"
+            marker.write_text('{"keep":"attacker"}', encoding="utf-8")
+
+            repository_fd = importer._open_directory_root_nofollow(repo)
+            try:
+                with self.assertRaisesRegex(OSError, "identity changed before cleanup"):
+                    importer._cleanup_staging_directory(repository_fd, stage.name, expected)
+            finally:
+                os.close(repository_fd)
+
+            self.assertEqual(marker.read_text(encoding="utf-8"), '{"keep":"attacker"}')
+            self.assertTrue(stage.is_dir())
+            self.assertTrue((moved / "owned.json").is_file())
+
     def test_recovery_rejects_journal_paths_outside_fixed_publication_inventory(self):
         from tools import import_production_intake_fixtures as importer
 
