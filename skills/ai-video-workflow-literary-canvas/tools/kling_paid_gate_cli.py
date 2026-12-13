@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     submit.add_argument("--approval-hash", required=True)
     submit.add_argument("--plan-budget-cap-units", required=True, type=str)
     submit.add_argument("--account-budget-cap-units", required=True, type=str)
-    submit.add_argument("--account-units-attested", required=True, type=str)
+    submit.add_argument("--account-units-attested", required=True, type=str, help="eligible Kling 4.0 video resource package units manually checked; not cash balance")
     submit.add_argument("--account-attestation-timestamp", required=True)
     submit.add_argument("--budget-period", required=True)
 
