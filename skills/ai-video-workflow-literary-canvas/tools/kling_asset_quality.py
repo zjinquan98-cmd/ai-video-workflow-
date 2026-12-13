@@ -328,8 +328,8 @@ def evaluate_asset(
                              "observed": observed, "expected": expected, "message": message})
         add("sha256", digest == manifest["sha256"], digest, manifest["sha256"],
             "Media bytes match the provenance sidecar.")
-        add("duration", expected_duration is None or abs(media["duration_seconds"] - float(expected_duration))
-            <= max(0.5, float(expected_duration) * 0.02), media["duration_seconds"], expected_duration,
+        add("duration", expected_duration is None or abs(media["video_duration_seconds"] - float(expected_duration))
+            <= max(0.5, float(expected_duration) * 0.02), media["video_duration_seconds"], expected_duration,
             "Duration matches the planned duration within 0.5 seconds or 2%.")
         add("resolution", (expected_width is None or media["width"] == expected_width)
             and (expected_height is None or media["height"] == expected_height),
