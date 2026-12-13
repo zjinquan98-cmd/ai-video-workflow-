@@ -685,7 +685,25 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(polled["status"], "processing")
             self.assertEqual(ledger.get(submitted["idempotency_key"])["status"], "processing")
 
-    def test_poll_treats_terminal_status_as_immutable(self):
+    def test_poll_terminal_status_can_refresh_delayed_output_metadata(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="succeeded",
+                          video_url=None, billing=[])
+            transport.job_status = "succeeded"
+            transport.video_url = "https://media.example/final.mp4"
+            transport.billing = [{"amount": "15"}]
+            result = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(result["billing"], transport.billing)
+
+    def test_poll_cannot_regress_a_terminal_status_from_stale_provider_data(self):
         report = _report()
         request = _request(report)
         with tempfile.TemporaryDirectory() as tmp:
@@ -694,11 +712,9 @@ class ApprovalTests(unittest.TestCase):
             submitted = self._submit(report, request, transport, ledger)
             ledger.update(submitted["idempotency_key"], status="succeeded",
                           video_url="https://media.example/final.mp4")
-            class MustNotPoll:
-                def get_job(self, external_task_id):
-                    raise AssertionError("terminal tasks must not be polled again")
+            transport.job_status = "processing"
             result = GATE.poll_task(
-                submitted["idempotency_key"], transport=MustNotPoll(), ledger=ledger)
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
             self.assertEqual(result["status"], "succeeded")
             self.assertEqual(result["video_url"], "https://media.example/final.mp4")
 
