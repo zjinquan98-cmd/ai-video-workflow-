@@ -374,9 +374,12 @@ class Ledger:
                 "budget_period": entry["budget_period"],
                 "account_units_attested": str(Decimal(str(entry["account_units_attested"])).quantize(Decimal("0.01"))),
                 "account_attestation_timestamp": entry["account_attestation_timestamp"],
-                "tariff_version": TARIFF_VERSION, "tariff_source": TARIFF_SOURCE,
+                "tariff_version": entry.get("tariff_version"),
+                "tariff_source": entry.get("tariff_source"),
             })
-            if entry["approval_hash"] != expected_approval:
+            if (not isinstance(entry.get("tariff_version"), str)
+                    or not isinstance(entry.get("tariff_source"), str)
+                    or entry["approval_hash"] != expected_approval):
                 raise KlingGateError("Kling ledger paid-approval evidence does not match its budget fields")
             created_at = entry.get("created_at_utc")
             try:
