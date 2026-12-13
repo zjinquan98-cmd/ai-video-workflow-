@@ -297,6 +297,13 @@ def dispatch(
         or set(report["audit_inputs"]) != {"source", "config", "routing"}
     ):
         raise ValueError("invalid Phase A audit report or missing audit inputs")
+    VALIDATE.check_json_value(report)
+    if (
+        not isinstance(plan_hash, str)
+        or len(plan_hash) != 64
+        or any(char not in "0123456789abcdef" for char in plan_hash)
+    ):
+        raise ValueError("plan_hash must be a 64-character lowercase SHA-256 hex string")
     routing_snapshot = report["audit_inputs"]["routing"]
     validate_model_routing(routing_snapshot)
     if current_routing is None:
@@ -323,15 +330,30 @@ def dispatch(
         raise PermissionError(
             "original continuity hard validation must PASS before dispatch"
         )
+    if continuity.get("errors"):
+        raise PermissionError("continuity validation carries errors")
+    if any(node.get("status") not in STATES for node in report["plan"]["nodes"]):
+        raise PermissionError("plan contains an invalid node state")
+    for node in report["plan"]["nodes"]:
+        blocking_hits = [
+            hit for hit in node.get("risk_hits", [])
+            if hit.get("severity") in {"medium", "high"}
+        ]
+        if blocking_hits:
+            raise PermissionError("node carries unresolved medium/high risk hits")
     if any(node["status"] == "flagged_hold" for node in report["plan"]["nodes"]):
         raise PermissionError("flagged_hold nodes require rewrite and re-audit")
     if any(node["status"] == "retry_needed" for node in report["plan"]["nodes"]):
         raise PermissionError("retry_needed nodes require correction and re-audit")
     canvas = report["plan"].get("canvas") or {}
-    if canvas.get("status") == "FAIL":
+    if canvas.get("issues"):
+        raise PermissionError("canvas governance carries unresolved issues")
+    if canvas.get("status") != "PASS":
         raise PermissionError("canvas governance validation must PASS before dispatch")
     routing = (report["plan"].get("model_routing") or {}).get("validation") or {}
-    if routing.get("status") == "FAIL":
+    if routing.get("errors"):
+        raise PermissionError("model routing validation carries errors")
+    if routing.get("status") != "PASS":
         raise PermissionError("model routing validation must PASS before dispatch")
     jobs = [
         {
