@@ -121,7 +121,7 @@ class AssetQualityCliTests(unittest.TestCase):
              redirect_stdout(output):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
-                "--input", "/tmp/clip.mp4",
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
                 "--expected-duration", "10", "--expected-width", "1920",
                 "--expected-height", "1080", "--expected-fps", "24",
                 "--audio-policy", "required",
@@ -147,7 +147,7 @@ class AssetQualityCliTests(unittest.TestCase):
              redirect_stdout(output):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
-                "--input", "/tmp/clip.mp4",
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
             ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
