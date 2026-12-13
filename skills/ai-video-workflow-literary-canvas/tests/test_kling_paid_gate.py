@@ -175,10 +175,8 @@ class ApprovalTests(unittest.TestCase):
             ledger = GATE.Ledger(Path(tmp) / "kling.json")
             transport = FakeTransport()
             stale = "2020-01-01T00:00:00+00:00"
-            kwargs = _approval(report, request, timestamp=stale)
-            kwargs["approval_hash"] = GATE.approval_digest(
-                report["plan_hash"], "S1", request, 100, 200,
-                kwargs["budget_period"], 200, stale)
+            kwargs = _approval(report, request)
+            kwargs["account_attestation_timestamp"] = stale
             with self.assertRaisesRegex(GATE.KlingGateError, "15 minutes"):
                 self._submit(report, request, transport, ledger, **kwargs)
             kwargs = _approval(report, request, plan_cap=1)
@@ -240,8 +238,8 @@ class ApprovalTests(unittest.TestCase):
             recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
             self.assertEqual(recovered["job_id"], "kling-job-recovered")
             self.assertEqual(recovered["status"], "processing")
-            with self.assertRaisesRegex(PermissionError, "unresolved"):
-                self._submit(report, request, transport, ledger)
+            replay = self._submit(report, request, transport, ledger)
+            self.assertTrue(replay["idempotent_replay"])
             self.assertEqual(len(transport.submit_calls), 1)
 
     def test_plan_and_account_period_caps_are_aggregate(self):
