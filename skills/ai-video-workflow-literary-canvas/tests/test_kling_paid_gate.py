@@ -101,6 +101,12 @@ class AssetQualityCliTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher
 
+    def _report_patch(self):
+        patcher = patch.object(CLI.GATE.CLI, "write_text_secure")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return patcher
+
     def _ledger_patches(self):
         ledger = patch.object(CLI.GATE, "Ledger")
         validator = patch.object(CLI.GATE, "validate_ledger_entry")
@@ -116,12 +122,14 @@ class AssetQualityCliTests(unittest.TestCase):
         output = io.StringIO()
         ledger, validator = self._ledger_patches()
         self._request_patch()
+        self._report_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
                 "--expected-width", "1920",
                 "--expected-height", "1080", "--expected-fps", "24",
                 "--audio-policy", "required",
@@ -134,6 +142,9 @@ class AssetQualityCliTests(unittest.TestCase):
         self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
         self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
         self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
+        ledger.return_value.update.assert_called_once()
+        self.assertEqual(ledger.return_value.update.call_args.kwargs["quality_status"], "PASS")
+        self.assertEqual(ledger.return_value.update.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
         ledger.assert_called_once()
         validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
 
@@ -141,6 +152,7 @@ class AssetQualityCliTests(unittest.TestCase):
         output = io.StringIO()
         self._ledger_patches()
         self._request_patch()
+        self._report_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
                           return_value={"status": "FAIL", "failed_checks": ["black_frames"]}) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
@@ -148,6 +160,7 @@ class AssetQualityCliTests(unittest.TestCase):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
             ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
@@ -179,7 +192,7 @@ class AssetQualityCliTests(unittest.TestCase):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
-                "--expected-duration", "8",
+                "--report", "/tmp/quality-report.json", "--expected-duration", "8",
             ])
         self.assertEqual(result, 2)
         self.assertIn("conflicts with the approved", output.getvalue())
@@ -195,6 +208,7 @@ class AssetQualityCliTests(unittest.TestCase):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
             ])
         self.assertEqual(result, 2)
         self.assertIn("succeeded Kling 4.0", output.getvalue())
