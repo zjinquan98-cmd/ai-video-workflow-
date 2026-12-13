@@ -232,6 +232,51 @@ class QualityGateTests(unittest.TestCase):
             with self.assertRaisesRegex(QUALITY.AssetQualityError, "invalid JSON"):
                 QUALITY.evaluate_asset(media)
 
+    def test_multiple_audio_streams_fail_closed_until_every_track_is_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            multi_audio = dict(fake_probe())
+            multi_audio.update({
+                "audio_streams": 2,
+                "audio_codecs": ["aac", "aac"],
+                "audio_channels": [2, 2],
+                "sample_rates": ["48000", "48000"],
+                "audio_duration_seconds": [10.0, 10.0],
+            })
+            with patch.object(QUALITY, "_probe", return_value=multi_audio), \
+                 patch.object(QUALITY, "_run_content_scan") as scan:
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "multi-track audio"):
+                    QUALITY.evaluate_asset(media)
+            scan.assert_not_called()
+
+    def test_open_ended_silence_uses_audio_stream_duration_not_container_duration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media, media_meta={
+                "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+                "duration_seconds": 12.0, "width": 1920, "height": 1080,
+            })
+            probe = dict(fake_probe())
+            probe.update({
+                "duration_seconds": 12.0,
+                "video_duration_seconds": 10.0,
+                "audio_duration_seconds": [11.0],
+            })
+            open_silence = {
+                "black_intervals": [], "freeze_intervals": [],
+                "silence_intervals": [{"start": 10.5, "end": None, "duration": None}],
+            }
+            with patch.object(QUALITY, "_probe", return_value=probe), \
+                 patch.object(QUALITY, "_run_content_scan", return_value=open_silence):
+                result = QUALITY.evaluate_asset(media, max_silence_seconds=1.0)
+            finding = next(item for item in result["findings"]
+                           if item["code"] == "audio_silence")
+            self.assertEqual(finding["observed"], 0.5)
+            self.assertEqual(finding["status"], "PASS")
+
     def test_audio_video_duration_mismatch_fails_quality_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             media = Path(tmp) / "shot.mp4"
