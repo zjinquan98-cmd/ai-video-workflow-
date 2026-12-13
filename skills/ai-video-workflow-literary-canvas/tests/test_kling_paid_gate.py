@@ -148,6 +148,8 @@ class AssetQualityCliTests(unittest.TestCase):
         expected_state = ledger.return_value.update_if_matches.call_args.args[1]
         self.assertEqual(expected_state["status"], "succeeded")
         self.assertEqual(expected_state["request_digest"], self.entry["request_digest"])
+        self.assertIn("quality_report_path", expected_state)
+        self.assertIn("quality_failed_checks", expected_state)
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["quality_status"], "PASS")
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PENDING")
