@@ -329,6 +329,11 @@ def evaluate_asset(
             raise AssetQualityError("audio is required but no audio stream exists")
         if audio_policy == "forbidden" and media["audio_streams"] > 0:
             raise AssetQualityError("audio is forbidden but an audio stream exists")
+        # The current FFmpeg filter graph analyzes the default audio stream only.
+        # Refuse multi-track assets rather than silently accepting uninspected tracks.
+        if media["audio_streams"] > 1:
+            raise AssetQualityError(
+                "multi-track audio is not supported by this quality scanner; refusing partial audio coverage")
         scan = _run_content_scan(
             fd, ffmpeg, media["audio_streams"] > 0,
             media["video_duration_seconds"],
@@ -368,8 +373,12 @@ def evaluate_asset(
             media["fps"], expected_fps, "Frame rate matches the requested frame rate.")
         max_black = max((x["duration"] for x in scan["black_intervals"]), default=0.0)
         max_freeze = max((x["duration"] for x in scan["freeze_intervals"]), default=0.0)
+        audio_duration = (media["audio_duration_seconds"][0]
+                          if media["audio_streams"] and media["audio_duration_seconds"] else None)
+        silence_scan_duration = (float(audio_duration) if audio_duration is not None
+                                 else media["video_duration_seconds"])
         max_silence = max((x["duration"] if x["duration"] is not None else
-                            max(0.0, media["duration_seconds"] - x["start"])
+                            max(0.0, silence_scan_duration - x["start"])
                             for x in scan["silence_intervals"]), default=0.0)
         add("black_frames", max_black <= max_black_seconds, max_black, max_black_seconds,
             "Longest detected black interval is within the configured limit.")
