@@ -42,6 +42,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - Operator sequence (the prepare command is offline; submit is the only command that can create a paid task):
 
 ```bash
+# kling-options.json must explicitly include duration and resolution, e.g. {"duration": 10, "resolution": "1080p"}.
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py prepare \
   --audit runs/literary-canvas/PROJECT/audit.json --shot-id S1 \
   --options-json kling-options.json \
