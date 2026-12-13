@@ -101,6 +101,67 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(result["status"], "FAIL", cfg)
             self.assertTrue(result["errors"])
 
+    def test_malformed_nested_types_fail_closed_without_runtime_errors(self):
+        mutations = (
+            lambda cfg: cfg["routes"][0]["fallback"].__setitem__(-1, "not-an-object"),
+            lambda cfg: cfg["routes"][0]["fallback"][0].__setitem__("mode", []),
+            lambda cfg: cfg["routes"][0].__setitem__("capability", []),
+            lambda cfg: cfg.__setitem__("provider_verification", []),
+            lambda cfg: cfg.__setitem__("evolution", []),
+            lambda cfg: cfg["routes"][0].__setitem__("input", ["valid", []]),
+            lambda cfg: cfg["routes"][0].__setitem__(42, True),
+            lambda cfg: cfg["routes"][0]["fallback"][0].__setitem__(42, True),
+        )
+        for mutate in mutations:
+            broken = deepcopy(self.config)
+            mutate(broken)
+            result = ROUTING.validate_routing(broken)
+            self.assertEqual(result["status"], "FAIL", broken)
+            self.assertTrue(result["errors"])
+            with self.assertRaises(ValueError):
+                ROUTING.resolve_route(broken, "video")
+
+    def test_unavailable_models_must_be_string_collection(self):
+        for invalid in (None, 7, ["Seedance 2.5", []]):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    ROUTING.resolve_route(self.config, "video", invalid)
+
+    def test_helper_validator_matches_authoritative_schema(self):
+        mutations = (
+            lambda cfg: cfg["provider_verification"].pop("account_permissions"),
+            lambda cfg: cfg["routes"][0]["fallback"][0].pop("trigger"),
+            lambda cfg: cfg["routes"][0]["defaults"].__setitem__("unexpected", True),
+            lambda cfg: cfg["routes"][0]["input"].append(cfg["routes"][0]["input"][0]),
+            lambda cfg: cfg["evolution"]["adapter"].pop("contract"),
+        )
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                broken = deepcopy(self.config)
+                mutate(broken)
+                result = ROUTING.validate_routing(broken)
+                self.assertEqual(result["status"], "FAIL", result)
+                self.assertTrue(result["errors"])
+                with self.assertRaises(ValueError):
+                    ROUTING.resolve_route(broken, "video")
+
+    def test_extremely_large_numeric_values_fail_closed(self):
+        broken = deepcopy(self.config)
+        broken["routes"][5]["defaults"]["duration_seconds"] = 10 ** 10000
+        result = ROUTING.validate_routing(broken)
+        self.assertEqual(result["status"], "FAIL", result)
+        self.assertTrue(result["errors"])
+        with self.assertRaises(ValueError):
+            ROUTING.resolve_route(broken, "video")
+
+        with self.assertRaises(ValueError):
+            ENGINE.audit(
+                valid_source(),
+                {"project_id": "p",
+                 "dialogue_timing": {"characters_per_minute": 10 ** 10000}},
+            )
+
+
     def test_engine_audit_routing_and_dispatch_gate(self):
         report = ENGINE.audit(valid_source(), {"project_id": "p"})
         self.assertEqual(
