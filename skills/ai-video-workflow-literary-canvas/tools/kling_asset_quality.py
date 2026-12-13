@@ -28,6 +28,19 @@ class AssetQualityError(RuntimeError):
     pass
 
 
+def _unique_json_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _run(command: list[str], fd: int, timeout: float) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(command, check=True, capture_output=True, text=True,
@@ -84,7 +97,9 @@ def _load_manifest(directory_fd: int, name: str) -> dict:
                 raise AssetQualityError("asset provenance sidecar changed while being read")
             chunks.append(chunk)
             remaining -= len(chunk)
-        payload = json.loads(b"".join(chunks).decode("utf-8"))
+        payload = json.loads(b"".join(chunks).decode("utf-8"),
+                             object_pairs_hook=_unique_json_pairs,
+                             parse_constant=_reject_json_constant)
     except AssetQualityError:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -92,7 +107,7 @@ def _load_manifest(directory_fd: int, name: str) -> dict:
     finally:
         if fd is not None:
             os.close(fd)
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload.get("schema_version") != 1:
         raise AssetQualityError("unsupported asset provenance schema")
     if payload.get("provider") != "kling" or payload.get("model_id") != "kling-4.0":
         raise AssetQualityError("asset provenance provider/model mismatch")
@@ -262,6 +277,18 @@ def evaluate_asset(
         if digest != manifest["sha256"] or size != manifest.get("size_bytes"):
             raise AssetQualityError("media bytes do not match the provenance sidecar")
         media = _probe(fd, ffprobe)
+        recorded_media = manifest.get("media")
+        if not isinstance(recorded_media, dict):
+            raise AssetQualityError("provenance sidecar has no verified media metadata")
+        for field in ("format_name", "width", "height"):
+            if recorded_media.get(field) != media.get(field):
+                raise AssetQualityError(f"provenance sidecar media metadata mismatch: {field}")
+        try:
+            recorded_duration = float(recorded_media.get("duration_seconds"))
+        except (TypeError, ValueError) as exc:
+            raise AssetQualityError("provenance sidecar duration metadata is invalid") from exc
+        if not math.isfinite(recorded_duration) or abs(recorded_duration - media["duration_seconds"]) > 0.05:
+            raise AssetQualityError("provenance sidecar media metadata mismatch: duration_seconds")
         if media["format_name"] is None or not any(
             item in {"mp4", "mov"} for item in str(media["format_name"]).lower().split(",")
         ):
