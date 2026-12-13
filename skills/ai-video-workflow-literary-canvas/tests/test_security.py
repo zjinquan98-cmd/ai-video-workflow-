@@ -308,6 +308,11 @@ class SecurityContractTests(unittest.TestCase):
                 current_routing=CONFIG,
             )
 
+    def test_extremely_large_integer_is_rejected_as_unrepresentable(self):
+        with self.assertRaisesRegex(ValueError, "finite, representable"):
+            SECURITY.finite_nonnegative(10 ** 10000, "duration_seconds")
+
+
     def test_config_rejects_nonfinite_timing_and_invisible_empty_risk_terms(self):
         for value in (True, float("nan"), float("inf"), -1):
             with self.subTest(value=value):

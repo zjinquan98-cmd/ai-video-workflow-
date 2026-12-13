@@ -9,6 +9,7 @@ UNVERIFIED with null provider IDs.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -108,56 +109,88 @@ def _validate_fallback(route, errors):
                                     "note", "trigger"}
         if unknown_step:
             errors.append(
-                f"{capability}: fallback step unknown fields {sorted(unknown_step)}")
-        if step.get("mode") not in FALLBACK_MODES:
-            errors.append(f"{capability}: unknown fallback mode {step.get('mode')}")
-        if step.get("mode") in ("variant_degrade", "model_degrade") \
-                and not step.get("model"):
-            errors.append(f"{capability}: degrade step missing model")
-        expected_step = EXPECTED_FALLBACK_PROVIDER.get(step.get("model"))
-        if step.get("mode") in ("variant_degrade", "model_degrade"):
+                f"{capability}: fallback step unknown fields {sorted(map(str, unknown_step))}")
+        mode = step.get("mode")
+        if not isinstance(mode, str) or mode not in FALLBACK_MODES:
+            errors.append(f"{capability}: unknown fallback mode {mode!r}")
+        degrade = mode in ("variant_degrade", "model_degrade")
+        model = step.get("model")
+        if degrade and (not isinstance(model, str) or not model.strip()):
+            errors.append(f"{capability}: degrade step missing a valid model name")
+        expected_step = (
+            EXPECTED_FALLBACK_PROVIDER.get(model)
+            if isinstance(model, str) else None
+        )
+        if degrade:
             want = expected_step or (None, None, "UNVERIFIED")
             got = (step.get("provider"), step.get("provider_model_id"),
                    step.get("verification"))
             if got != want:
                 errors.append(
-                    f"{capability}: fallback step {step.get('model')} provider "
+                    f"{capability}: fallback step {model!r} provider "
                     f"binding must be exactly {want}, got {got}")
-    if fallback[-1].get("mode") not in ("manual_handoff", "pause_for_confirmation"):
+    last_step = fallback[-1]
+    if not isinstance(last_step, dict) or last_step.get("mode") not in (
+        "manual_handoff", "pause_for_confirmation"
+    ):
         errors.append(
             f"{capability}: fallback chain must end in manual handoff or pause"
         )
-    expected = EXPECTED.get(capability, {})
+    expected = EXPECTED.get(capability, {}) if isinstance(capability, str) else {}
     if capability == "video":
         models = [s.get("model") for s in fallback if isinstance(s, dict)]
-        if expected["fallback_model"] not in models:
+        if expected.get("fallback_model") not in models:
             errors.append("video: fallback chain must include Seedance 2.0")
     allowed = set(expected.get("variants", []))
-    allowed.add(expected.get("primary_model"))
+    if expected.get("primary_model"):
+        allowed.add(expected["primary_model"])
     if expected.get("fallback_model"):
         allowed.add(expected["fallback_model"])
     if expected.get("optional_upgrade"):
         allowed.add(expected["optional_upgrade"])
     for step in fallback:
-        if isinstance(step, dict) \
-                and step.get("mode") in ("variant_degrade", "model_degrade") \
-                and step.get("model") not in allowed:
-            errors.append(
-                f"{capability}: degrade to unlisted model "
-                f"{step.get('model')} (no invented model names)")
+        if isinstance(step, dict) and step.get("mode") in (
+            "variant_degrade", "model_degrade"
+        ):
+            model = step.get("model")
+            if not isinstance(model, str) or model not in allowed:
+                errors.append(
+                    f"{capability}: degrade to unlisted model "
+                    f"{model!r} (no invented model names)")
 
+
+def _strict_schema_errors(config: Any) -> list[str]:
+    """Apply the authoritative Phase A schema before helper routing."""
+    path = Path(__file__).with_name("security.py")
+    spec = importlib.util.spec_from_file_location(
+        "literary_canvas_routing_security", path
+    )
+    if spec is None or spec.loader is None:
+        return ["strict routing schema validator could not be loaded"]
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+        module.validate_model_routing(config, EXPECTED)
+    except (ValueError, TypeError, AttributeError, KeyError, OverflowError) as exc:
+        return [
+            f"strict routing schema rejected config: {type(exc).__name__}: {exc}"
+        ]
+    return []
 
 def validate_routing(config: Any) -> dict[str, Any]:
-    errors: list[str] = []
     if not isinstance(config, dict):
         return {"status": "FAIL", "errors": ["routing config must be an object"]}
+    errors: list[str] = _strict_schema_errors(config)
     if config.get("namespace") != "ai_video_workflow_literary_canvas":
         errors.append("namespace must be ai_video_workflow_literary_canvas")
     if config.get("environment_variable_prefix") != "AVW_LC_":
         errors.append("environment_variable_prefix must be AVW_LC_")
     if config.get("output_root") != "runs/literary-canvas/":
         errors.append("output_root must be runs/literary-canvas/")
-    verification = config.get("provider_verification") or {}
+    verification = config.get("provider_verification")
+    if not isinstance(verification, dict):
+        errors.append("provider_verification must be an object")
+        verification = {}
     # Catalog verification is recorded, but a config cannot self-certify
     # live connection or a successful live test.
     if verification.get("live_connection"):
@@ -181,12 +214,16 @@ def validate_routing(config: Any) -> dict[str, Any]:
             errors.append("route must be an object")
             continue
         capability = route.get("capability")
+        if not isinstance(capability, str) or not capability.strip():
+            errors.append("route capability must be a non-empty string")
+            continue
         if capability in seen:
             errors.append(f"duplicate capability: {capability}")
         seen.add(capability)
         unknown = set(route) - ROUTE_FIELDS
         if unknown:
-            errors.append(f"{capability}: unknown fields {sorted(unknown)}")
+            errors.append(
+                f"{capability}: unknown fields {sorted(map(str, unknown))}")
         missing = [f for f in REQUIRED_ROUTE_FIELDS if f not in route]
         if missing:
             errors.append(f"{capability}: missing fields {sorted(missing)}")
@@ -211,8 +248,13 @@ def validate_routing(config: Any) -> dict[str, Any]:
                 f"{capability}: provider binding must be exactly {want}, "
                 f"got {got} (no invented IDs, no self-claimed LIVE_TESTED)")
         for field in ("input", "output"):
-            if not isinstance(route.get(field), list) or not route[field]:
-                errors.append(f"{capability}: {field} contract must be a non-empty list")
+            values = route.get(field)
+            if not isinstance(values, list) or not values or any(
+                not isinstance(value, str) or not value.strip()
+                for value in values
+            ):
+                errors.append(
+                    f"{capability}: {field} contract must be a non-empty string list")
         if not isinstance(route.get("defaults"), dict):
             errors.append(f"{capability}: defaults must be an object")
         else:
@@ -223,7 +265,7 @@ def validate_routing(config: Any) -> dict[str, Any]:
             if secret_keys:
                 errors.append(
                     f"{capability}: defaults must not contain secret fields "
-                    f"{sorted(secret_keys)}")
+                    f"{sorted(map(str, secret_keys))}")
         for field in ("failure_handling", "human_handoff", "config_name"):
             if not isinstance(route.get(field), str) or not route[field].strip():
                 errors.append(f"{capability}: {field} must be a non-empty string")
@@ -232,15 +274,24 @@ def validate_routing(config: Any) -> dict[str, Any]:
         if capability not in seen:
             errors.append(f"missing capability route: {capability}")
 
-    evolution = config.get("evolution") or {}
-    levels = evolution.get("levels") or []
+    evolution = config.get("evolution")
+    if not isinstance(evolution, dict):
+        errors.append("evolution must be an object")
+        evolution = {}
+    levels = evolution.get("levels")
+    if not isinstance(levels, list):
+        errors.append("evolution.levels must be a list")
+        levels = []
     names = [level.get("level") for level in levels if isinstance(level, dict)]
     if names != list(EVOLUTION_LEVELS):
         errors.append(f"evolution levels must be {list(EVOLUTION_LEVELS)}")
     for level in levels:
         if isinstance(level, dict) and not level.get("gate"):
             errors.append(f"evolution level {level.get('level')} missing gate")
-    adapter = evolution.get("adapter") or {}
+    adapter = evolution.get("adapter")
+    if not isinstance(adapter, dict):
+        errors.append("evolution.adapter must be an object")
+        adapter = {}
     if adapter.get("submit_enabled"):
         errors.append("adapter submit_enabled must stay false in config; "
                       "submission is enabled per-call by the gated adapter "
@@ -255,7 +306,6 @@ def validate_routing(config: Any) -> dict[str, Any]:
         "provider_verification": deepcopy(verification),
     }
 
-
 def resolve_route(config, capability, unavailable_models=()):
     """Walk primary -> fallback chain; end at manual handoff, never invent."""
     result = validate_routing(config)
@@ -267,7 +317,17 @@ def resolve_route(config, capability, unavailable_models=()):
         raise ValueError(f"unknown capability: {capability}")
     if isinstance(unavailable_models, (str, bytes)):
         raise ValueError("unavailable_models must be a collection of model names")
-    unavailable = set(unavailable_models)
+    try:
+        unavailable_values = list(unavailable_models)
+    except TypeError as exc:
+        raise ValueError(
+            "unavailable_models must be a collection of model names"
+        ) from exc
+    if any(not isinstance(model, str) for model in unavailable_values):
+        raise ValueError(
+            "unavailable_models must contain only model-name strings"
+        )
+    unavailable = set(unavailable_values)
     if route["primary_model"] not in unavailable:
         return {"capability": capability, "model": route["primary_model"],
                 "mode": "primary", "provider": route.get("provider"),
