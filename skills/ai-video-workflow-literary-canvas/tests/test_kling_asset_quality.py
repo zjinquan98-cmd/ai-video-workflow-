@@ -220,6 +220,11 @@ class QualityGateTests(unittest.TestCase):
                 result = QUALITY.evaluate_asset(media)
             self.assertEqual(result["status"], "FAIL")
             self.assertIn("audio_video_duration", result["failed_checks"])
+            duration_finding = next(item for item in result["findings"]
+                                    if item["code"] == "duration")
+            self.assertEqual(duration_finding["observed"], 10.0)
+            self.assertEqual(duration_finding["expected"], 10.0)
+            self.assertEqual(duration_finding["status"], "PASS")
             finding = next(item for item in result["findings"]
                            if item["code"] == "audio_video_duration")
             self.assertEqual(finding["observed"], [2.0])
