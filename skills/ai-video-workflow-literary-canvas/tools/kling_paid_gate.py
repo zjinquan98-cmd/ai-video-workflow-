@@ -325,6 +325,8 @@ class Ledger:
             expected_key = _canonical_hash({
                 "plan_hash": entry["plan_hash"], "shot_id": shot_id,
                 "request_digest": request_digest, "model_id": MODEL_ID,
+                "estimated_units": str(entry.get("estimated_units")),
+                "budget_period": entry.get("budget_period"),
             })
             if (entry.get("idempotency_key") != expected_key
                     or entry.get("external_task_id") != expected_key
@@ -385,7 +387,13 @@ class Ledger:
         with self._locked() as lock:
             data = self._read(lock.dir_fd)
             for existing in data["entries"]:
-                if existing.get("idempotency_key") == key:
+                same_request = (
+                    existing.get("plan_hash") == entry.get("plan_hash")
+                    and existing.get("shot_id") == entry.get("shot_id")
+                    and existing.get("request_digest") == entry.get("request_digest")
+                    and existing.get("model_id") == entry.get("model_id")
+                )
+                if existing.get("idempotency_key") == key or same_request:
                     if existing.get("status") in {"submitting", "unknown"}:
                         raise PermissionError("Kling submission is already in-flight or outcome-unknown; reconcile by external_task_id, never retry")
                     return deepcopy(existing)
@@ -613,7 +621,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
 
     key = _canonical_hash({"plan_hash": plan_hash, "shot_id": shot_id,
                            "request_digest": request["request_digest"],
-                           "model_id": MODEL_ID})
+                           "model_id": MODEL_ID,
+                           "estimated_units": str(estimated),
+                           "budget_period": budget_period})
     external_task_id = key
     ledger = ledger or Ledger()
     existing = ledger.get(key)
@@ -632,6 +642,7 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         "estimated_units": str(estimated), "plan_budget_cap_units": str(plan_cap),
         "account_budget_cap_units": str(account_cap), "budget_period": budget_period,
         "tariff_version": TARIFF_VERSION, "tariff_source": TARIFF_SOURCE,
+        "approval_hash": approval_hash,
         "account_units_attested": str(attested_units),
         "account_attestation_timestamp": account_attestation_timestamp,
         "preflight": VALIDATE.redact(preflight), "status": "submitting",
@@ -691,6 +702,8 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     expected_key = _canonical_hash({
         "plan_hash": entry["plan_hash"], "shot_id": entry.get("shot_id"),
         "request_digest": entry.get("request_digest"), "model_id": MODEL_ID,
+        "estimated_units": str(entry.get("estimated_units")),
+        "budget_period": entry.get("budget_period"),
     })
     if entry.get("idempotency_key") != expected_key or entry.get("external_task_id") != expected_key:
         raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
