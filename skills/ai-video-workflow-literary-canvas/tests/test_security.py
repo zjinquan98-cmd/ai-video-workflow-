@@ -396,6 +396,37 @@ class SecurityContractTests(unittest.TestCase):
                 CLI.dispatch_to_local_queue(audit_path, "确认执行阶段B", report["plan_hash"], routing_path, output_path)
             self.assertEqual(output_path.read_text(encoding="utf-8"), original)
 
+    def test_cli_dispatch_routes_through_secure_local_queue_helper(self):
+        import io
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = str(Path(directory) / "audit.json")
+            output_path = str(Path(directory) / "queue.json")
+            plan_hash = "a" * 64
+            argv = [
+                "literary-canvas", "dispatch",
+                "--audit", audit_path,
+                "--confirmation-stdin",
+                "--plan-hash", plan_hash,
+                "--output", output_path,
+            ]
+            with patch.object(
+                CLI, "dispatch_to_local_queue",
+                return_value=({"jobs": []}, False),
+            ) as secure_dispatch, patch.object(sys, "argv", argv), \
+                 patch.object(sys, "stdin", io.StringIO("确认执行阶段B\\n")), \
+                 patch.object(sys, "stdout", io.StringIO()):
+                CLI.main()
+
+            secure_dispatch.assert_called_once_with(
+                audit_path,
+                "确认执行阶段B",
+                plan_hash,
+                SKILL_DIR / "config" / "model-routing.json",
+                output_path,
+            )
+
     def test_two_concurrent_phase_b_dispatches_create_one_idempotent_queue(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
