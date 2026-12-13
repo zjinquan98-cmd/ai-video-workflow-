@@ -18,11 +18,11 @@ from pathlib import Path
 
 
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
-_BLACK_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
-_FREEZE_RE = re.compile(r"freeze_start:([0-9.]+)\s+freeze_duration:([0-9.]+)\s+freeze_end:([0-9.]+)")
-_FREEZE_START_RE = re.compile(r"freeze_start:([0-9.]+)")
-_SILENCE_RE = re.compile(r"silence_start:([0-9.]+)")
-_SILENCE_END_RE = re.compile(r"silence_end:([0-9.]+)\s+\|\s+silence_duration:([0-9.]+)")
+_BLACK_RE = re.compile(r"black_start:\\s*([0-9.]+)\\s+black_end:\\s*([0-9.]+)\\s+black_duration:\\s*([0-9.]+)")
+_FREEZE_RE = re.compile(r"freeze_start:\\s*([0-9.]+)\\s+freeze_duration:\\s*([0-9.]+)\\s+freeze_end:\\s*([0-9.]+)")
+_FREEZE_START_RE = re.compile(r"freeze_start:\\s*([0-9.]+)")
+_SILENCE_RE = re.compile(r"silence_start:\\s*([0-9.]+)")
+_SILENCE_END_RE = re.compile(r"silence_end:\\s*([0-9.]+)\\s+\\|\\s+silence_duration:\\s*([0-9.]+)")
 
 
 class AssetQualityError(RuntimeError):
