@@ -14,7 +14,6 @@ import math
 import os
 import secrets
 import socket
-import stat
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -211,6 +210,15 @@ def download_verified_video(
         video_fd = None
         temp_path = destination.parent / video_temp
         probe = _probe(temp_path, ffprobe)
+        expected_duration = provenance.get("actual_duration")
+        if expected_duration not in (None, ""):
+            try:
+                expected_seconds = float(expected_duration)
+            except (TypeError, ValueError) as exc:
+                raise AssetRecoveryError("provider-reported output duration is invalid") from exc
+            if (not math.isfinite(expected_seconds) or expected_seconds <= 0
+                    or abs(probe["duration_seconds"] - expected_seconds) > max(0.5, expected_seconds * 0.02)):
+                raise AssetRecoveryError("downloaded media duration does not match provider task metadata")
         sidecar = {
             "schema_version": 1,
             "provider": "kling",
