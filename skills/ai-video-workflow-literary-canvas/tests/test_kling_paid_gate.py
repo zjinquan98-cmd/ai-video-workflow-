@@ -4,6 +4,9 @@ import multiprocessing
 import tempfile
 import io
 import json
+import struct
+import zlib
+import binascii
 from contextlib import redirect_stdout
 import unittest
 from datetime import datetime, timezone
@@ -30,6 +33,17 @@ def _load(name):
 ENGINE = _load("engine")
 GATE = _load("kling_paid_gate")
 CLI = _load("kling_paid_gate_cli")
+
+
+def _png(width, height):
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", binascii.crc32(kind + data) & 0xFFFFFFFF))
+    rows = b"".join(b"\\x00" + b"\\x00" * (width * 3) for _ in range(height))
+    return (b"\\x89PNG\\r\\n\\x1a\\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b""))
 
 
 def _report(prompt_override=None):
@@ -172,12 +186,25 @@ class PricingTests(unittest.TestCase):
         node = report["plan"]["nodes"][0]
         with tempfile.TemporaryDirectory() as tmp:
             frame = Path(tmp) / "first.png"
-            frame.write_bytes(b"fake-image-content")
+            frame.write_bytes(_png(300, 300))
             with self.assertRaisesRegex(GATE.KlingGateError, "inherits aspect ratio"):
                 GATE.build_request(
                     node["active_candidate"]["visual_prompt"],
                     {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
                     frame)
+
+    def test_first_frame_images_must_meet_provider_dimensions_and_ratio(self):
+        report = _report()
+        prompt = report["plan"]["nodes"][0]["active_candidate"]["visual_prompt"]
+        with tempfile.TemporaryDirectory() as tmp:
+            small = Path(tmp) / "small.png"
+            small.write_bytes(_png(256, 256))
+            with self.assertRaisesRegex(GATE.KlingGateError, "at least 300x300"):
+                GATE.build_request(prompt, {"duration": 10, "resolution": "1080p"}, small)
+            wide = Path(tmp) / "wide.png"
+            wide.write_bytes(_png(300, 1000))
+            with self.assertRaisesRegex(GATE.KlingGateError, "aspect ratio"):
+                GATE.build_request(prompt, {"duration": 10, "resolution": "1080p"}, wide)
 
     def test_audio_mode_overrides_are_rejected(self):
         with self.assertRaisesRegex(GATE.KlingGateError, "audio-mode overrides"):
@@ -513,7 +540,7 @@ class OfficialTransportContractTests(unittest.TestCase):
         node = report["plan"]["nodes"][0]
         with tempfile.TemporaryDirectory() as tmp:
             frame = Path(tmp) / "frame.png"
-            frame.write_bytes(b"fake-image-bytes")
+            frame.write_bytes(_png(300, 300))
             request = GATE.build_request(
                 node["active_candidate"]["visual_prompt"],
                 {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
