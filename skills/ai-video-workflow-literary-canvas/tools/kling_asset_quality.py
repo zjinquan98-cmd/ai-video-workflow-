@@ -122,7 +122,7 @@ def _open_parent_directory(path: Path) -> tuple[int, str]:
 def _load_manifest(directory_fd: int, name: str) -> dict:
     fd = None
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0),
                      dir_fd=directory_fd)
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
