@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import stat
+import time
 from copy import deepcopy
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation
@@ -381,7 +382,15 @@ class KlingAPITransport:
     def preflight(self, estimated_units: Decimal) -> dict[str, Any]:
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
         query = urlencode({"start_time": now_ms - 86400000, "end_time": now_ms})
-        response = ADAPTER._request("GET", self.config["base_url"] + "/account/costs?" + query, self.config)
+        # The provider documents QPS <= 1 for this account endpoint. Reuse
+        # the account-ledger lock across processes and hold it for >1s.
+        with Ledger()._locked():
+            try:
+                response = ADAPTER._request(
+                    "GET", self.config["base_url"] + "/account/costs?" + query,
+                    self.config)
+            finally:
+                time.sleep(1.05)
         data = response.get("data")
         if not isinstance(data, dict) or not isinstance(data.get("resource_pack_subscribe_infos"), list):
             raise KlingGateError("Kling account preflight returned no resource-pack inventory")
