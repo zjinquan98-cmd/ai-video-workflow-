@@ -53,6 +53,7 @@ CONTINUITY = _load_sibling("continuity_adapter")
 STYLE = _load_sibling("style")
 CANVAS = _load_sibling("canvas")
 ROUTING = _load_sibling("routing")
+SECURITY = _load_sibling("security")
 
 # Public compatibility for baseline tests and callers.
 dialogue_time = TIMING.dialogue_time
@@ -78,8 +79,18 @@ def merge_style(project, episode):
     return STYLE.merge_style(project, episode)
 
 
-def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+def validate_model_routing(config):
+    return SECURITY.validate_model_routing(config, ROUTING.EXPECTED)
+
+
+def audit(
+    source: dict[str, Any],
+    cfg: dict[str, Any] | None = None,
+    routing: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     cfg = cfg or {}
+    SECURITY.validate_source(source)
+    SECURITY.validate_config(cfg)
     timing_cfg = cfg.get("dialogue_timing", {})
     shots = sorted(source.get("shots", []), key=lambda item: item["storyboard_order"])
     orders = [shot["storyboard_order"] for shot in shots]
@@ -180,7 +191,12 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
                 }
             )
 
-    routing_config = cfg.get("model_routing") or ROUTING.load_default_routing()
+    routing_config = (
+        deepcopy(routing)
+        if routing is not None
+        else deepcopy(cfg.get("model_routing") or ROUTING.load_default_routing())
+    )
+    validate_model_routing(routing_config)
     routing_validation = ROUTING.validate_routing(routing_config)
     canvas = CANVAS.validate_canvas(
         source, nodes,
@@ -228,10 +244,47 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
         "dispatch_performed": False,
         "continuity_validation": continuity,
         "risk_notice": risks,
+        "model_routing_hash": digest(routing_config),
+        "audit_inputs": {
+            "source": deepcopy(source),
+            "config": deepcopy(cfg),
+            "routing": deepcopy(routing_config),
+        },
     }
 
 
-def dispatch(report: dict[str, Any], phrase: str, plan_hash: str) -> dict[str, Any]:
+def dispatch(
+    report: dict[str, Any],
+    phrase: str,
+    plan_hash: str,
+    *,
+    current_routing: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if (
+        not isinstance(report, dict)
+        or report.get("phase") != "A"
+        or report.get("dispatch_performed") is not False
+        or not isinstance(report.get("plan"), dict)
+        or not isinstance(report.get("audit_inputs"), dict)
+        or set(report["audit_inputs"]) != {"source", "config", "routing"}
+    ):
+        raise ValueError("invalid Phase A audit report or missing audit inputs")
+    routing_snapshot = report["audit_inputs"]["routing"]
+    validate_model_routing(routing_snapshot)
+    if current_routing is None:
+        raise ValueError("current model routing config is required for Phase B")
+    validate_model_routing(current_routing)
+    if digest(current_routing) != digest(routing_snapshot):
+        raise ValueError("model routing config changed after Phase A; rerun audit")
+    if report.get("model_routing_hash") != digest(routing_snapshot):
+        raise ValueError("model routing hash does not match the embedded snapshot")
+    verified = audit(
+        report["audit_inputs"]["source"],
+        report["audit_inputs"]["config"],
+        routing_snapshot,
+    )
+    if digest(verified) != digest(report):
+        raise ValueError("audit report does not match recomputed Phase A result")
     if digest(report["plan"]) != report["plan_hash"] or plan_hash != report["plan_hash"]:
         raise ValueError("plan changed or hash mismatch")
     number = report["plan"]["plan_number"]
@@ -273,6 +326,8 @@ def dispatch(report: dict[str, Any], phrase: str, plan_hash: str) -> dict[str, A
         raise PermissionError("queue/node state consistency check failed")
     return {
         "plan_hash": report["plan_hash"],
+        "audit_report_hash": digest(report),
+        "model_routing_hash": report["model_routing_hash"],
         "queue_validation": queue_validation,
         "jobs": jobs,
         "provider_submission_enabled": False,
