@@ -416,8 +416,8 @@ class SecurityContractTests(unittest.TestCase):
             ]
             first = subprocess.Popen(dispatch, cwd=REPO_ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             second = subprocess.Popen(dispatch, cwd=REPO_ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            out1, err1 = first.communicate("确认执行阶段B\\n", timeout=30)
-            out2, err2 = second.communicate("确认执行阶段B\\n", timeout=30)
+            out1, err1 = first.communicate("确认执行阶段B\n", timeout=30)
+            out2, err2 = second.communicate("确认执行阶段B\n", timeout=30)
             self.assertEqual(first.returncode, 0, err1)
             self.assertEqual(second.returncode, 0, err2)
             statuses = [json.loads(out1)["idempotent"], json.loads(out2)["idempotent"]]
