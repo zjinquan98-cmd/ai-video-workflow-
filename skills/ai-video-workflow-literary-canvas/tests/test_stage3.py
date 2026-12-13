@@ -4,6 +4,7 @@ Every test exercises real behaviour (audit/dispatch/freeze/routing/canvas)
 rather than asserting that a file exists or a string appears.
 """
 import copy
+import io
 import hashlib
 import importlib.util
 import json
@@ -31,6 +32,7 @@ def load(name):
 
 
 ENGINE = load("engine")
+CLI = load("cli")
 FREEZE = load("freeze")
 CANVAS = load("canvas")
 ROUTING = load("routing")
@@ -328,6 +330,19 @@ class ExamplesBehaviour(unittest.TestCase):
                 cwd=REPO_ROOT, text=True, capture_output=True, check=False,
             )
             self.assertNotEqual(run.returncode, 0)
+
+    def test_confirmation_stdin_keeps_terminal_interaction(self):
+        class TerminalInput(io.StringIO):
+            def isatty(self):
+                return True
+
+        self.assertEqual(
+            CLI.read_confirmation_stdin(TerminalInput("确认执行阶段B\n")),
+            "确认执行阶段B",
+        )
+        with self.assertRaises(PermissionError):
+            CLI.read_confirmation_stdin(TerminalInput("x" * 65 + "\n"))
+
 
     def test_cli_confirmation_stdin_is_bounded_and_single_line(self):
         with tempfile.TemporaryDirectory() as tmp:
