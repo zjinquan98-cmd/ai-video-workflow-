@@ -307,7 +307,10 @@ def evaluate_asset(
             raise AssetQualityError("audio is required but no audio stream exists")
         if audio_policy == "forbidden" and media["audio_streams"] > 0:
             raise AssetQualityError("audio is forbidden but an audio stream exists")
-        scan = _run_content_scan(\n            fd, ffmpeg, media["audio_streams"] > 0,\n            media["video_duration_seconds"],\n        )
+        scan = _run_content_scan(
+            fd, ffmpeg, media["audio_streams"] > 0,
+            media["video_duration_seconds"],
+        )
         after = os.fstat(fd)
         digest_after, size_after = _hash_fd(fd)
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
