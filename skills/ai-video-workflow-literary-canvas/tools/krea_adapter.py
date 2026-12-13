@@ -41,6 +41,15 @@ from pathlib import Path
 from typing import Any
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = SKILL_DIR.parents[1]
+LEDGER_ROOT = REPO_ROOT / "runs" / "literary-canvas" / "provider-ledger"
+
+
+def ledger_path_for_plan(plan_hash: str) -> Path:
+    if (not isinstance(plan_hash, str) or len(plan_hash) != 64
+            or any(char not in "0123456789abcdef" for char in plan_hash)):
+        raise ValueError("plan_hash must be a lowercase SHA-256 hex string")
+    return LEDGER_ROOT / f"{plan_hash}.json"
 
 
 def _load_sibling(name: str):
@@ -299,9 +308,18 @@ class Ledger:
             for component in path.parent.parts[1:]:
                 if component in {"", ".", ".."}:
                     raise ValueError("ledger path contains invalid directory component")
+                try:
+                    os.mkdir(component, mode=0o700, dir_fd=directory_fd)
+                except FileExistsError:
+                    pass
                 next_fd = os.open(component, flags, dir_fd=directory_fd)
                 os.close(directory_fd)
                 directory_fd = next_fd
+            parent_stat = os.fstat(directory_fd)
+            if (hasattr(os, "getuid") and parent_stat.st_uid != os.getuid()) or (
+                parent_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+            ):
+                raise PermissionError("ledger parent directory is not privately owned")
             return directory_fd, path.name
         except Exception:
             os.close(directory_fd)
@@ -318,8 +336,11 @@ class Ledger:
         except FileNotFoundError:
             return {}
         try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise ValueError("ledger target must be a regular file")
+            file_stat = os.fstat(fd)
+            if (not stat.S_ISREG(file_stat.st_mode)
+                    or (hasattr(os, "getuid") and file_stat.st_uid != os.getuid())
+                    or (file_stat.st_mode & 0o077)):
+                raise PermissionError("ledger file must be a private owned regular file")
             chunks = []
             total = 0
             while True:
@@ -397,8 +418,12 @@ class Ledger:
                 0o600,
                 dir_fd=directory_fd,
             )
-            if not stat.S_ISREG(os.fstat(lock_fd).st_mode):
-                raise ValueError("ledger lock target must be a regular file")
+            lock_stat = os.fstat(lock_fd)
+            if (not stat.S_ISREG(lock_stat.st_mode)
+                    or (hasattr(os, "getuid") and lock_stat.st_uid != os.getuid())
+                    or lock_stat.st_nlink != 1
+                    or (lock_stat.st_mode & 0o077)):
+                raise PermissionError("ledger lock must be a private owned regular file")
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
             entries = self._read_at(directory_fd, filename)
             result, changed = operation(entries)
@@ -578,9 +603,16 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
     if job is None:
         raise ValueError(f"shot not in dispatched queue: {shot_id}")
 
-    ledger = ledger if ledger is not None else Ledger()
-    if ledger.path is None:
-        raise PermissionError("provider submission requires a persistent ledger")
+    expected_ledger_path = Path(os.path.abspath(
+        os.fspath(ledger_path_for_plan(plan_hash))
+    ))
+    if ledger is None:
+        ledger = Ledger(expected_ledger_path)
+    elif (ledger.path is None
+          or Path(os.path.abspath(os.fspath(ledger.path))) != expected_ledger_path):
+        raise PermissionError(
+            "provider submissions must use the canonical per-plan ledger path"
+        )
     key = idempotency_key(plan_hash, shot_id, request)
     existing = ledger.get(key)
     if existing is not None:
