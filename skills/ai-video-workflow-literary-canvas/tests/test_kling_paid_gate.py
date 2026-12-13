@@ -435,6 +435,24 @@ class LedgerSecurityTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 GATE.Ledger(parent_link / "ledger.json").get("x")
 
+    def test_ledger_rejects_estimate_or_month_tampering(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            ledger = GATE.Ledger(path)
+            GATE.submit(
+                report, phase_b_phrase="确认执行阶段B",
+                plan_hash=report["plan_hash"], shot_id="S1",
+                request=request, transport=FakeTransport(), ledger=ledger,
+                **_approval(report, request))
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["entries"][0]["estimated_units"] = "0.00"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaisesRegex(GATE.KlingGateError, "idempotency evidence"):
+                ledger.get(data["entries"][0]["idempotency_key"])
+
     def test_two_processes_cannot_reserve_or_submit_same_key_twice(self):
         try:
             context = multiprocessing.get_context("fork")
