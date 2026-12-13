@@ -370,6 +370,23 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(ValueError):
             ENGINE.validate_model_routing(duplicate)
 
+    def test_model_routing_enforces_planning_and_disabled_capability_modes(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        for capability, invalid_mode in (
+            ("character_anchors", "disabled"),
+            ("scene_mood", "disabled"),
+            ("shot_breakdown", "disabled"),
+            ("prompt_style", "disabled"),
+            ("keyframes", "planning_only"),
+            ("video", "planning_only"),
+        ):
+            with self.subTest(capability=capability):
+                changed = json.loads(json.dumps(config))
+                route = next(item for item in changed["routes"] if item["capability"] == capability)
+                route["defaults"]["mode"] = invalid_mode
+                with self.assertRaisesRegex(ValueError, "defaults.mode for"):
+                    ENGINE.validate_model_routing(changed)
+
     def test_model_routing_rejects_provider_activation_or_unverified_claims(self):
         config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
         for mutate in (

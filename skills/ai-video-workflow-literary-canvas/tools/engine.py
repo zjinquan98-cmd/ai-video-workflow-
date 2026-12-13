@@ -61,6 +61,14 @@ def validate_model_routing(config):
             "planning_only", "disabled"
         }:
             raise ValueError(f"{label}.defaults.mode must be planning_only or disabled")
+        expected_mode = (
+            "disabled" if route["capability"] in {"keyframes", "video"}
+            else "planning_only"
+        )
+        if defaults["mode"] != expected_mode:
+            raise ValueError(
+                f"{label}.defaults.mode for {route['capability']} must be {expected_mode}"
+            )
         if route.get("provider_model_id") is not None:
             raise ValueError(f"{label}.provider_model_id must remain unset")
         if route.get("verification") != "UNVERIFIED":
