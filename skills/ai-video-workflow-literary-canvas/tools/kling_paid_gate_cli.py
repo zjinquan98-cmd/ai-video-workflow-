@@ -188,7 +188,7 @@ def main(argv=None) -> int:
             args.idempotency_key, transport=transport, ledger=GATE.Ledger())
         _write({"status": "RECONCILED", "result": result})
         return 0
-    except (OSError, ValueError, PermissionError, GATE.KlingGateError) as exc:
+    except (OSError, ValueError, PermissionError, GATE.KlingGateError, ASSET.AssetRecoveryError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
