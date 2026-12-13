@@ -260,6 +260,28 @@ class Acceptance(unittest.TestCase):
         self.assertIn("read-only", skill)
         self.assertIn("axis", skill)
 
+    def test_style_guard_normalizes_punctuation_unicode_and_invisible_controls(self):
+        protected_aliases = (
+            "camera.position",
+            "camera/position",
+            "camera:position",
+            "camera position",
+            "cameraPosition",
+            "camera\\u200bposition",
+            "ｃａｍｅｒａ＿ｐｏｓｉｔｉｏｎ",
+            "ＰＲＯＰ－ＳＴＡＴＥ",
+            "axis\\u200bline",
+        )
+        for key in protected_aliases:
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError):
+                    ENGINE.merge_style({}, {key: "override"})
+
+    def test_style_guard_does_not_match_longer_unrelated_identifiers(self):
+        for key in ("camera_positioning", "prop_stateful", "axis_lineage"):
+            with self.subTest(key=key):
+                self.assertEqual(ENGINE.merge_style({}, {key: "allowed"}), {key: "allowed"})
+
     def test_r_02_style_guard(self):
         with self.assertRaises(ValueError):
             ENGINE.merge_style({}, {"camera": "override"})

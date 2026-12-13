@@ -2,6 +2,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from copy import deepcopy
 
 STATES = {"pending_confirm", "flagged_hold", "approved", "retry_needed"}
@@ -98,15 +99,25 @@ def digest(obj):
     return hashlib.sha256(raw).hexdigest()
 
 
+def _normalize_protected_key(value):
+    # NFKC folds compatibility forms; removing format controls catches
+    # zero-width insertion; punctuation/whitespace become field separators.
+    raw = unicodedata.normalize("NFKC", str(value))
+    raw = "".join(char for char in raw if unicodedata.category(char) != "Cf")
+    raw = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", raw)
+    normalized = re.sub(r"[^\\w]+", "_", raw, flags=re.UNICODE)
+    normalized = re.sub(r"_+", "_", normalized).strip("_").casefold()
+    compact = normalized.replace("_", "")
+    protected_compact = {key.replace("_", "") for key in PROTECTED}
+    return normalized in PROTECTED or compact in protected_compact
+
+
 def _protected_keys(value, path=""):
     found = []
     if isinstance(value, dict):
         for key, child in value.items():
             current = f"{path}.{key}" if path else str(key)
-            raw_key = str(key)
-            normalized = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", raw_key)
-            normalized = "_".join(normalized.replace("-", " ").split()).casefold()
-            if normalized in PROTECTED:
+            if _normalize_protected_key(key):
                 found.append(current)
             found.extend(_protected_keys(child, current))
     elif isinstance(value, list):
