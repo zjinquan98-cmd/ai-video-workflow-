@@ -125,6 +125,12 @@ def verify(repo, manifest):
     expected = manifest["files"]
     if not isinstance(expected, dict):
         raise ValueError("manifest files must be an object")
+    # The manifest is an input, not a trust root. Rebuild the expected inventory
+    # from the immutable Git archive so deleting or rewriting manifest entries
+    # cannot silently shrink the set of protected original files.
+    authoritative = inventory(repo)
+    if expected != authoritative:
+        raise ValueError("freeze manifest inventory does not match the frozen original commit")
     checked = modified = deleted = unexpected = 0
 
     for name, record in expected.items():

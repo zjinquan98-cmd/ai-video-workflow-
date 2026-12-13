@@ -39,7 +39,7 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 
 ## 原版冻结验证
 
-首次运行 freeze.py 会对冻结提交的每个原始文件生成 SHA-256 与字节数清单；之后的运行逐项验证并报告 checked、modified、deleted、unexpected_added、原版路径 Git 状态。独立 CI 将清单与阶段 A 样例报告作为构建产物上传。
+首次运行 freeze.py 会对冻结提交的每个原始文件生成 SHA-256 与字节数清单；每次验证都会从冻结提交重新计算权威清单并要求完全一致，防止删减或改写清单来缩小保护范围；之后再逐项验证当前文件并报告 checked、modified、deleted、unexpected_added、原版路径 Git 状态。独立 CI 将清单与阶段 A 样例报告作为构建产物上传。
 
 ## 模块设计
 

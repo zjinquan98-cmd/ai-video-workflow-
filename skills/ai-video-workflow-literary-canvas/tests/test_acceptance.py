@@ -306,6 +306,24 @@ class Acceptance(unittest.TestCase):
         source = (SKILL_DIR / "tools/engine.py").read_text(encoding="utf-8")
         self.assertNotIn("tools.continuity_engine", source)
 
+    def test_freeze_manifest_cannot_shrink_or_rewrite_the_frozen_inventory(self):
+        files = FREEZE.inventory(REPO_ROOT)
+        first_path = next(iter(files))
+        for tampered in (
+            {},
+            {first_path: files[first_path]},
+            {
+                **files,
+                first_path: {
+                    **files[first_path],
+                    "sha256": "0" * 64,
+                },
+            },
+        ):
+            with self.subTest(entry_count=len(tampered)):
+                with self.assertRaisesRegex(ValueError, "does not match the frozen original commit"):
+                    FREEZE.verify(REPO_ROOT, {"files": tampered})
+
     def test_iso_05_freeze(self):
         files = FREEZE.inventory(REPO_ROOT)
         self.assertGreater(len(files), 100)
