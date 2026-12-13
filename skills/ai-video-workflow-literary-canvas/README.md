@@ -16,7 +16,9 @@
 - tools/continuity_adapter.py：只读调用原版 ContinuityEngine，完整覆盖门禁和结构化错误证据
 - tools/risk.py：默认/项目风险规则、嵌套字段扫描、allowlist、针对节点改写草稿
 - tools/timing.py：对白/旁白分离计时、无台词镜头计时、逐字拼接拆镜建议
-- tools/cli.py：阶段 A / B CLI
+- tools/cli.py：阶段 A / B CLI（严格 JSON、原子写入、幂等队列、退出码 0/2/3、确认短语可走 stdin）
+- tools/validate.py：输入校验、canonical SHA-256、密钥脱敏、原子写入
+- tests/test_hardening.py：2026-12-13 对抗性审计负例（伪造 plan、风险规避、allowlist 滥用、路由自称 VERIFIED、CLI 覆写/符号链接等）
 - tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
 - examples/storyboard.json：正常双镜头样例（阶段 A 审计通过、可派发本地队列）
 - examples/risk-hit.json：风险命中样例（节点 flagged_hold，派发被拒）
@@ -64,6 +66,10 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
 6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；配置校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+
+## 硬化说明（2026-12-13）
+
+dispatch 会用 plan 内嵌的脱敏 source/config 重跑审计并比对哈希，伪造或改过的 plan 即使重算哈希也不能派发；硬化前的旧 audit.json 不能 dispatch，须重跑阶段 A。风险扫描覆盖镜头全部字符串字段与解析后风格文本，零宽/空格/标点分隔不能规避；默认中高危规则不可禁用，allowlist 必须限定 node+field+matched_text。路由在本地版不能自称 VERIFIED/live/provider ID。CLI 拒绝符号链接与无关文件覆写，同 plan_hash 重复 dispatch 幂等返回。
 
 ## 故障排查
 

@@ -18,10 +18,12 @@ from pathlib import Path
 ORIGINAL_COMMIT = "21953b70a26c57596e32c225f4042f9758269b19"
 ALLOWED = (
     "skills/ai-video-workflow-literary-canvas/",
-    ".agents/skills/ai-video-workflow-literary-canvas/",
     "runs/literary-canvas/",
 )
-ALLOWED_EXACT = (".github/workflows/literary-canvas-ci.yml",)
+ALLOWED_EXACT = (
+    ".github/workflows/literary-canvas-ci.yml",
+    ".agents/skills/ai-video-workflow-literary-canvas/SKILL.md",
+)
 
 
 def run(repo, *args, binary=False):
@@ -104,8 +106,23 @@ def verify(repo, manifest):
     unexpected_paths = sorted(
         name for name in (tracked | untracked) - set(expected) if not _allowed(name)
     )
-    status = run(repo, "status", "--porcelain", "--untracked-files=all").splitlines()
-    dirty = [name for name in _status_paths(status) if not _allowed(name)]
+    # -z porcelain: NUL-separated, unquoted paths (spaces/Unicode safe).
+    raw_status = run(repo, "status", "--porcelain", "-z",
+                     "--untracked-files=all")
+    entries = [e for e in raw_status.split("\0") if e]
+    status = entries
+    dirty_paths = []
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        code, name = entry[:2], entry[3:]
+        dirty_paths.append(name)
+        if code[0] in "RC" or code[1] in "RC":
+            index += 1
+            if index < len(entries):
+                dirty_paths.append(entries[index])
+        index += 1
+    dirty = [name for name in dirty_paths if not _allowed(name)]
     passed = (
         manifest_matches_frozen
         and manifest_commit_ok
@@ -145,7 +162,11 @@ def main():
     )
     args = parser.parse_args()
     repo = Path(args.repo).resolve()
-    out = repo / args.output
+    out = (repo / args.output).resolve()
+    if repo not in out.parents:
+        raise SystemExit("freeze manifest output must stay inside the repository")
+    if out.is_symlink():
+        raise SystemExit("refusing to write freeze manifest through a symlink")
     if args.regenerate or not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
         manifest = {
@@ -153,10 +174,12 @@ def main():
             "original_commit": ORIGINAL_COMMIT,
             "files": inventory(repo),
         }
-        out.write_text(
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        os.replace(tmp, out)
     manifest = json.loads(out.read_text(encoding="utf-8"))
     result = verify(repo, manifest)
     result["manifest_sha256"] = hashlib.sha256(out.read_bytes()).hexdigest()

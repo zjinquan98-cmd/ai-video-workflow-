@@ -183,7 +183,16 @@ def validate_continuity(
                 evidence=f"expected={expected_shot_order!r}; actual={shot_order!r}",
             )
         )
-    if expected_project_id and sequence.get("project_id") != expected_project_id:
+    if not expected_project_id:
+        errors.append(
+            _error(
+                "LC-CONT-PROJECT",
+                "project_id is required in storyboard or config; "
+                "unbound continuity_sequence fails closed",
+                field_path="project_id",
+            )
+        )
+    elif sequence.get("project_id") != expected_project_id:
         errors.append(
             _error(
                 "LC-CONT-PROJECT",
@@ -242,6 +251,8 @@ def validate_continuity(
     base["errors"] = errors
     base["status"] = "PASS" if not errors else "FAIL"
     base["shot_count"] = len(shot_order)
-    base["state_count"] = len(sequence.get("states") or [])
-    base["event_count"] = len(sequence.get("events") or [])
+    base["state_count"] = len(sequence["states"]) \
+        if isinstance(sequence.get("states"), list) else 0
+    base["event_count"] = len(sequence["events"]) \
+        if isinstance(sequence.get("events"), list) else 0
     return base

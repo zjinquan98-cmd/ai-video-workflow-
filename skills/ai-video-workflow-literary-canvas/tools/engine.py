@@ -47,6 +47,7 @@ def _load_sibling(name: str):
     return module
 
 
+VALIDATE = _load_sibling("validate")
 TIMING = _load_sibling("timing")
 RISK = _load_sibling("risk")
 CONTINUITY = _load_sibling("continuity_adapter")
@@ -68,10 +69,8 @@ promote_candidate = CANVAS.promote_candidate
 
 
 def digest(obj: Any) -> str:
-    raw = json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    """Canonical SHA-256 (NFC, key order, 1 vs 1.0, -0.0 all folded)."""
+    return VALIDATE.digest(obj)
 
 
 def merge_style(project, episode):
@@ -79,8 +78,13 @@ def merge_style(project, episode):
 
 
 def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    cfg = cfg or {}
-    timing_cfg = cfg.get("dialogue_timing", {})
+    trace_input = VALIDATE.validate_source(source)
+    cfg = VALIDATE.validate_config(deepcopy(cfg) if cfg is not None else {})
+    source = deepcopy(source)
+    timing_cfg = cfg.get("dialogue_timing") or {}
+    if not isinstance(timing_cfg, dict):
+        raise ValueError("config.dialogue_timing must be an object")
+    resolved_rules = RISK.resolve_rules(cfg)
     shots = sorted(source.get("shots", []), key=lambda item: item["storyboard_order"])
     orders = [shot["storyboard_order"] for shot in shots]
     if len(orders) != len(set(orders)):
@@ -113,13 +117,26 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
             if item.get("scene_id", "SC-001") == shot.get("scene_id", "SC-001")
             or item.get("shot_group_id", "SG-001") == shot.get("shot_group_id", "SG-001")
         ] or [shot_id]
-        risk_result = RISK.scan_shot(shot, cfg, affected_node_ids=affected)
+        risk_result = RISK.scan_shot(shot, cfg, affected_node_ids=affected,
+                                     resolved_rules=resolved_rules)
         style_result = STYLE.resolve_style(cfg, source, shot, timing=timing)
+        # Resolved style text (mounted Skills, config profiles) is scanned
+        # too, so risk text cannot arrive via a style mount.
+        style_scan = RISK.scan_shot(
+            {"shot_id": shot_id,
+             "style_profile_resolved": style_result["profile"]},
+            cfg, affected_node_ids=affected, resolved_rules=resolved_rules)
+        if style_scan["hits"]:
+            risk_result["hits"] = risk_result["hits"] + style_scan["hits"]
+            if style_scan["status_recommendation"] == "flagged_hold":
+                risk_result["status_recommendation"] = "flagged_hold"
         status = risk_result["status_recommendation"]
         if status != "flagged_hold" and (
             continuity_global_failure or shot_id in continuity_failed_shots
         ):
             status = "retry_needed"
+        # timing["split_suggestion"] stays advisory: max_shot_seconds is a
+        # planning threshold, and the human confirmation gate decides.
         node = {
             "shot_id": shot_id,
             "storyboard_order": shot["storyboard_order"],
@@ -129,9 +146,9 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
             "character_anchor_ids": shot.get("character_anchor_ids", []),
             "scene_anchor_id": shot.get("scene_anchor_id", "SCENE-001"),
             "keyframe_anchor_id": shot.get("keyframe_anchor_id", shot_id + "-KF-01"),
-            "active_candidate": deepcopy(shot.get("candidate", {})),
+            "active_candidate": VALIDATE.redact(deepcopy(shot.get("candidate", {}))),
             "active_version_id": shot.get("active_version_id", "v1"),
-            "history_versions": deepcopy(shot.get("history_versions", [])),
+            "history_versions": VALIDATE.redact(deepcopy(shot.get("history_versions", []))),
             "anchor_refs": deepcopy(shot.get("anchor_refs", [])),
             "group_path": CANVAS.group_path({
                 "episode_id": source.get("episode_id", "EP-001"),
@@ -139,7 +156,7 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
                 "shot_group_id": shot.get("shot_group_id", "SG-001"),
             }),
             "dialogue_timing": timing,
-            "style_profile": style_result["profile"],
+            "style_profile": VALIDATE.redact(style_result["profile"]),
             "style_provenance": style_result["provenance"],
             "style_mounts": style_result["mounts"],
             "style_conflicts": style_result["conflicts"],
@@ -188,7 +205,7 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
         focus_node_id=source.get("focus_node_id"),
     )
     plan = {
-        "schema_version": "1.2",
+        "schema_version": VALIDATE.PLAN_SCHEMA_VERSION,
         "namespace": NAMESPACE,
         "environment_variable_prefix": ENV_PREFIX,
         "output_root": OUTPUT_ROOT,
@@ -215,11 +232,25 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
         "risk_review": {
             "draft_created_before_notice": True,
             "matches": risks,
-            "rule_meta": (
-                RISK.resolve_rules(cfg)[1] if shots else {"rule_count": 0}
-            ),
+            "rule_meta": resolved_rules[1],
         },
         "dispatch": {"mode": "local_only", "provider_submission_enabled": False},
+        "trace": {
+            **trace_input,
+            "input_digest": digest(VALIDATE.redact(source)),
+            "config_digest": digest(VALIDATE.redact(cfg)),
+            "risk_rules_digest": digest([
+                {k: v for k, v in rule.items() if k != "_compiled"}
+                for rule in resolved_rules[0]]),
+            "routing_digest": digest(routing_config),
+        },
+        # Dispatch re-runs the audit from this payload and compares the
+        # hash, so a hand-forged or edited plan cannot certify itself.
+        # Secrets are redacted before embedding.
+        "reaudit": {
+            "source": VALIDATE.redact(source),
+            "config": VALIDATE.redact(cfg),
+        },
     }
     return {
         "phase": "A",
@@ -232,11 +263,33 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
 
 
 def dispatch(report: dict[str, Any], phrase: str, plan_hash: str) -> dict[str, Any]:
+    if not isinstance(report, dict) or not isinstance(report.get("plan"), dict):
+        raise ValueError("audit report must be an object with a plan")
+    VALIDATE.check_json_value(report)
+    if not isinstance(plan_hash, str) or len(plan_hash) != 64:
+        raise ValueError("plan_hash must be a 64-character SHA-256 hex string")
     if digest(report["plan"]) != report["plan_hash"] or plan_hash != report["plan_hash"]:
         raise ValueError("plan changed or hash mismatch")
-    number = report["plan"]["plan_number"]
+    number = report["plan"].get("plan_number")
+    if isinstance(number, bool) or not isinstance(number, int):
+        raise ValueError("plan_number must be an integer")
     if phrase not in ("确认执行阶段B", f"确认执行方案 {number}"):
         raise PermissionError("exact Phase B confirmation required")
+    # Re-audit from the embedded payload: the plan must be exactly what a
+    # fresh audit of its own source+config produces.  Forged continuity /
+    # canvas / routing PASS claims or edited node states fail here even
+    # with a recomputed hash.
+    reaudit_payload = report["plan"].get("reaudit")
+    if not isinstance(reaudit_payload, dict) \
+            or "source" not in reaudit_payload or "config" not in reaudit_payload:
+        raise PermissionError(
+            "audit plan has no re-audit payload; re-run Phase A audit "
+            "(pre-hardening audit files cannot dispatch)")
+    fresh = audit(reaudit_payload["source"], reaudit_payload["config"])
+    if fresh["plan_hash"] != report["plan_hash"]:
+        raise PermissionError(
+            "plan does not match a fresh audit of its source/config; "
+            "re-run Phase A and confirm the new hash")
     continuity = report["plan"].get("continuity_validation") or {}
     if continuity.get("status") != "PASS":
         raise PermissionError(
@@ -246,11 +299,25 @@ def dispatch(report: dict[str, Any], phrase: str, plan_hash: str) -> dict[str, A
         raise PermissionError("flagged_hold nodes require rewrite and re-audit")
     if any(node["status"] == "retry_needed" for node in report["plan"]["nodes"]):
         raise PermissionError("retry_needed nodes require correction and re-audit")
+    if continuity.get("errors"):
+        raise PermissionError("continuity validation carries errors")
+    for node in report["plan"].get("nodes") or []:
+        if node.get("status") not in STATES:
+            raise PermissionError(f"invalid node state: {node.get('status')}")
+        blocking_hits = [h for h in node.get("risk_hits") or []
+                         if h.get("severity") in ("medium", "high")]
+        if blocking_hits:
+            raise PermissionError(
+                "node carries unresolved medium/high risk hits")
     canvas = report["plan"].get("canvas") or {}
+    if canvas.get("issues"):
+        raise PermissionError("canvas governance carries issues")
     if canvas.get("status") == "FAIL":
         raise PermissionError("canvas governance validation must PASS before dispatch")
     routing = (report["plan"].get("model_routing") or {}).get("validation") or {}
-    if routing.get("status") == "FAIL":
+    if routing.get("errors"):
+        raise PermissionError("model routing validation carries errors")
+    if routing.get("status") != "PASS":
         raise PermissionError("model routing validation must PASS before dispatch")
     jobs = [
         {
@@ -300,7 +367,19 @@ def markdown(report: dict[str, Any]) -> str:
                     evidence=error.get("evidence"),
                 )
             )
+    if continuity.get("errors"):
+        raise PermissionError("continuity validation carries errors")
+    for node in report["plan"].get("nodes") or []:
+        if node.get("status") not in STATES:
+            raise PermissionError(f"invalid node state: {node.get('status')}")
+        blocking_hits = [h for h in node.get("risk_hits") or []
+                         if h.get("severity") in ("medium", "high")]
+        if blocking_hits:
+            raise PermissionError(
+                "node carries unresolved medium/high risk hits")
     canvas = report["plan"].get("canvas") or {}
+    if canvas.get("issues"):
+        raise PermissionError("canvas governance carries issues")
     routing = (report["plan"].get("model_routing") or {}).get("validation") or {}
     lines.append("画布治理：" + str(canvas.get("status", "NOT RUN")))
     lines.append("画布焦点组：" + str((canvas.get("view_state") or {}).get("focus_group_id")))
