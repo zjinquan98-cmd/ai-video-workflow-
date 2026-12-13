@@ -38,6 +38,31 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - Before submission the gate queries `GET /account/costs` for an online resource package applicable to Kling 4.0. The provider documents that remaining-quantity statistics may be delayed by 12 hours, so this is only a coarse package preflight, not a real-time balance guarantee. A fresh (maximum 15-minute) user attestation of the account's displayed available units is also required. No account balance or entitlement is inferred from the API key alone. Source: https://kling.ai/document-api/api/assets/account-usage.
 - The gate uses a private, dirfd/no-follow, cross-process locked account ledger. Plan and monthly account unit caps are reserved before submission. A deterministic `external_task_id` is sent and can be queried; the provider documents it as a unique account-scoped custom task ID, not as an idempotency guarantee. The local ledger prevents duplicate local submissions; unknown outcomes are reconciled by external ID and never blindly retried.
 - CI uses fake transports only. It does not read a real API key, query an account, submit a task, or spend units. The new gate is not globally enforced against legacy direct calls; that boundary is deliberate to preserve the frozen original workflow.
+- Operator sequence (the prepare command is offline; submit is the only command that can create a paid task):
+
+```bash
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py prepare \
+  --audit runs/literary-canvas/PROJECT/audit.json --shot-id S1 \
+  --options-json kling-options.json \
+  --plan-budget-cap-units 100 --account-budget-cap-units 500 \
+  --account-units-attested 500 \
+  --account-attestation-timestamp "2026-12-13T09:00:00Z" \
+  > kling-paid-approval.json
+
+# Inspect the estimate and approval digest; then run only after explicit human approval.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py submit \
+  --audit runs/literary-canvas/PROJECT/audit.json \
+  --request kling-paid-approval.json --shot-id S1 --plan-hash PLAN_SHA256 \
+  --phase-b-confirmation "确认执行阶段B" \
+  --provider-confirmation "确认提交Kling 4.0" \
+  --approval-hash APPROVAL_SHA256 \
+  --plan-budget-cap-units 100 --account-budget-cap-units 500 \
+  --account-units-attested 500 \
+  --account-attestation-timestamp "2026-12-13T09:00:00Z" \
+  --budget-period 2026-12
+```
+
+
 
 - Phase B writes a local queue. Provider submission is a separate gated step through the Krea adapter (confirmation + plan hash + credits cap + idempotency ledger; unknown outcomes are resolved via get_job, never blind-retried). Successful local queue creation is not evidence of real provider execution.
 - The Phase A report embeds the exact source, project config, and validated model-routing snapshot. Phase B requires the current routing config, rejects snapshot drift, and recomputes the entire Phase A report from those embedded inputs before accepting the plan hash.
