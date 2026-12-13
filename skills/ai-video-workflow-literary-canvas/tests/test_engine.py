@@ -235,10 +235,12 @@ class Tests(unittest.TestCase):
             ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
         forged_snapshot = json.loads(json.dumps(report))
         forged_snapshot["audit_inputs"]["routing"]["routes"][0]["primary_model"] = "Forged"
+        forged_current = json.loads(json.dumps(routing))
+        forged_current["routes"][0]["primary_model"] = "Forged"
         with self.assertRaisesRegex(ValueError, "model routing hash"):
             ENGINE.dispatch(
                 forged_snapshot, "确认执行阶段B", forged_snapshot["plan_hash"],
-                current_routing=routing,
+                current_routing=forged_current,
             )
 
     def test_exact_confirmation(self):
