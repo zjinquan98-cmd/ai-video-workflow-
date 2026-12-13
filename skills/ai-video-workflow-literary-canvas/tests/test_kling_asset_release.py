@@ -130,7 +130,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
         self.assertEqual(payload["media_sha256"], self.report["sha256"])
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"],
                          "ACCEPTED_FOR_DELIVERY")
-        self.assertEqual(ledger.return_value.update.call_args.kwargs["human_review_status"], "PASS")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PASS")
 
     def test_release_rejects_wrong_confirmation(self):
         ledger = self._patches()
@@ -158,7 +158,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("failed, pending, or unknown", output.getvalue())
-        ledger.return_value.update.assert_not_called()
+        ledger.return_value.update_if_matches.assert_not_called()
 
     def test_release_rejects_not_applicable_without_reason(self):
         review = dict(self.review)
@@ -173,7 +173,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("exactly one reason", output.getvalue())
-        ledger.return_value.update.assert_not_called()
+        ledger.return_value.update_if_matches.assert_not_called()
 
     def test_release_rejects_tampered_quality_report(self):
         ledger = self._patches(report_text=self.report_text + " ")
@@ -186,7 +186,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("quality report bytes", output.getvalue())
-        ledger.return_value.update.assert_not_called()
+        ledger.return_value.update_if_matches.assert_not_called()
 
     def test_release_requires_technical_pass_in_ledger(self):
         entry = dict(self.entry, quality_status="FAIL")
@@ -200,7 +200,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("technical quality PASS", output.getvalue())
-        ledger.return_value.update.assert_not_called()
+        ledger.return_value.update_if_matches.assert_not_called()
 
 
 if __name__ == "__main__":
