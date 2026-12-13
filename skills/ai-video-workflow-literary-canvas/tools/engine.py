@@ -511,6 +511,8 @@ def dispatch(report, phrase, plan_hash, *, current_routing=None):
     ]
     return {
         "plan_hash": report["plan_hash"],
+        "audit_report_hash": digest(report),
+        "model_routing_hash": report["model_routing_hash"],
         "jobs": jobs,
         "provider_submission_enabled": False,
     }

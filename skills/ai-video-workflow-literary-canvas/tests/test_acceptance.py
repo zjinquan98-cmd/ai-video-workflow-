@@ -256,6 +256,8 @@ class Acceptance(unittest.TestCase):
             self.assertEqual(approved.returncode, 0, msg=approved.stderr)
             queue = json.loads(queue_path.read_text(encoding="utf-8"))
             self.assertFalse(queue["provider_submission_enabled"])
+            self.assertEqual(queue["audit_report_hash"], ENGINE.digest(report))
+            self.assertEqual(queue["model_routing_hash"], report["model_routing_hash"])
             self.assertTrue(all(job["execution"] == "LOCAL_QUEUE_ONLY" for job in queue["jobs"]))
 
     def test_freeze_manifest_rejects_path_traversal_and_symlink_targets(self):

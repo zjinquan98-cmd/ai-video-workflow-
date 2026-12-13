@@ -224,6 +224,8 @@ class Tests(unittest.TestCase):
             current_routing=routing,
         )
         self.assertFalse(queue["provider_submission_enabled"])
+        self.assertEqual(queue["audit_report_hash"], ENGINE.digest(report))
+        self.assertEqual(queue["model_routing_hash"], ENGINE.digest(routing))
         changed = json.loads(json.dumps(routing))
         changed["routes"][0]["primary_model"] = "Unreviewed model"
         with self.assertRaisesRegex(ValueError, "model routing config changed"):
@@ -247,6 +249,8 @@ class Tests(unittest.TestCase):
         r = audit(SRC, CFG)
         q = dispatch(r, "确认执行阶段B", r["plan_hash"])
         self.assertFalse(q["provider_submission_enabled"])
+        self.assertEqual(q["audit_report_hash"], ENGINE.digest(r))
+        self.assertIsNone(q["model_routing_hash"])
         self.assertEqual(len(q["jobs"]), 1)
 
     def test_hash_mutation(self):
