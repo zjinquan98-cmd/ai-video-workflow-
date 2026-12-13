@@ -171,7 +171,7 @@ class Tests(unittest.TestCase):
             "shots": [{
                 "shot_id": "format-control",
                 "storyboard_order": 1,
-                "dialogue": "拒\\u200b生词",
+                "dialogue": "拒\u200b生词",
             }]
         }, CFG)
         self.assertEqual(result["plan"]["nodes"][0]["status"], "flagged_hold")
