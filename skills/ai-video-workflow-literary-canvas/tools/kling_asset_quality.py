@@ -47,16 +47,38 @@ def _rate(value: str | None) -> float | None:
 
 
 def _load_manifest(path: Path) -> dict:
+    fd = None
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0))
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
+            raise AssetQualityError("asset provenance sidecar must be a regular file no larger than 1 MiB")
+        chunks = []
+        remaining = info.st_size
+        while remaining:
+            chunk = os.read(fd, min(remaining, 65536))
+            if not chunk:
+                raise AssetQualityError("asset provenance sidecar changed while being read")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        payload = json.loads(b"".join(chunks).decode("utf-8"))
+    except AssetQualityError:
+        raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise AssetQualityError("asset provenance sidecar is missing or invalid JSON") from exc
+        raise AssetQualityError("asset provenance sidecar is missing, symlinked, or invalid JSON") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise AssetQualityError("unsupported asset provenance schema")
     if payload.get("provider") != "kling" or payload.get("model_id") != "kling-4.0":
         raise AssetQualityError("asset provenance provider/model mismatch")
-    if not isinstance(payload.get("provenance"), dict):
-        raise AssetQualityError("asset provenance identity is missing")
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict) or not all(
+        isinstance(provenance.get(key), str) and provenance[key]
+        for key in ("job_id", "shot_id", "plan_hash", "approval_hash")
+    ):
+        raise AssetQualityError("asset provenance identity is incomplete")
     if not _HASH_RE.fullmatch(str(payload.get("sha256", ""))):
         raise AssetQualityError("asset provenance SHA-256 is invalid")
     return payload
@@ -79,6 +101,7 @@ def _hash_fd(fd: int) -> tuple[str, int]:
 def _probe(fd: int, ffprobe: str) -> dict:
     if not os.path.exists("/dev/fd"):
         raise AssetQualityError("quality verification requires /dev/fd support")
+    os.lseek(fd, 0, os.SEEK_SET)
     result = _run([
         ffprobe, "-v", "error", "-show_entries",
         "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,sample_rate,channels",
@@ -137,6 +160,7 @@ def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool) -> dict:
     if has_audio:
         command += ["-af", "silencedetect=n=-50dB:d=0.50"]
     command += ["-f", "null", "-"]
+    os.lseek(fd, 0, os.SEEK_SET)
     result = _run(command, fd, 180)
     return _parse_intervals(result.stderr)
 
@@ -162,6 +186,12 @@ def evaluate_asset(
     thresholds = (max_black_seconds, max_freeze_seconds, max_silence_seconds)
     if any(not math.isfinite(float(x)) or float(x) < 0 for x in thresholds):
         raise AssetQualityError("quality thresholds must be finite and non-negative")
+    if expected_duration is not None and (not math.isfinite(float(expected_duration)) or float(expected_duration) <= 0):
+        raise AssetQualityError("expected duration must be finite and positive")
+    if expected_fps is not None and (not math.isfinite(float(expected_fps)) or float(expected_fps) <= 0):
+        raise AssetQualityError("expected fps must be finite and positive")
+    if expected_width is not None and expected_width <= 0 or expected_height is not None and expected_height <= 0:
+        raise AssetQualityError("expected dimensions must be positive")
     media_path = Path(media_path)
     manifest_path = Path(manifest_path) if manifest_path else Path(str(media_path) + ".asset.json")
     flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
@@ -176,6 +206,8 @@ def evaluate_asset(
         if not stat.S_ISREG(before.st_mode) or before.st_size <= 0:
             raise AssetQualityError("media file is empty or not a regular file")
         manifest = _load_manifest(manifest_path)
+        if manifest.get("file_name") != media_path.name:
+            raise AssetQualityError("media filename does not match the provenance sidecar")
         digest, size = _hash_fd(fd)
         if digest != manifest["sha256"] or size != manifest.get("size_bytes"):
             raise AssetQualityError("media bytes do not match the provenance sidecar")
@@ -211,7 +243,9 @@ def evaluate_asset(
             media["fps"], expected_fps, "Frame rate matches the requested frame rate.")
         max_black = max((x["duration"] for x in scan["black_intervals"]), default=0.0)
         max_freeze = max((x["duration"] for x in scan["freeze_intervals"]), default=0.0)
-        max_silence = max((x["duration"] or 0.0 for x in scan["silence_intervals"]), default=0.0)
+        max_silence = max((x["duration"] if x["duration"] is not None else
+                            max(0.0, media["duration_seconds"] - x["start"])
+                            for x in scan["silence_intervals"]), default=0.0)
         add("black_frames", max_black <= max_black_seconds, max_black, max_black_seconds,
             "Longest detected black interval is within the configured limit.")
         add("frozen_frames", max_freeze <= max_freeze_seconds, max_freeze, max_freeze_seconds,
