@@ -37,6 +37,13 @@ ROUTING = load("routing")
 CFG = {"project_id": "p"}
 
 
+def dispatch(report, phrase, plan_hash):
+    routing = (report.get("audit_inputs") or {}).get("routing")
+    return ENGINE.dispatch(
+        report, phrase, plan_hash, current_routing=routing
+    )
+
+
 def example(name):
     return json.loads((SKILL_DIR / "examples" / name).read_text(encoding="utf-8"))
 
@@ -144,7 +151,7 @@ class ConfirmationGate(unittest.TestCase):
 
     def test_exact_phrases_dispatch_local_queue_only(self):
         for phrase in ("确认执行阶段B", "确认执行方案 1"):
-            queue = ENGINE.dispatch(self.report, phrase, self.hash)
+            queue = dispatch(self.report, phrase, self.hash)
             self.assertFalse(queue["provider_submission_enabled"])
             self.assertTrue(all(not j["provider_submission"]
                                 for j in queue["jobs"]))
@@ -154,21 +161,21 @@ class ConfirmationGate(unittest.TestCase):
     def test_ambiguous_phrases_rejected(self):
         for phrase in ("好的", "确认", "继续", "确认执行方案 2", ""):
             with self.assertRaises(PermissionError, msg=phrase):
-                ENGINE.dispatch(self.report, phrase, self.hash)
+                dispatch(self.report, phrase, self.hash)
 
     def test_stale_hash_after_plan_change_rejected(self):
         changed = copy.deepcopy(self.report)
         changed["plan"]["nodes"][0]["status"] = "approved"
         with self.assertRaises(ValueError):
-            ENGINE.dispatch(changed, "确认执行阶段B", self.hash)
+            dispatch(changed, "确认执行阶段B", self.hash)
         with self.assertRaises(ValueError):
-            ENGINE.dispatch(self.report, "确认执行阶段B", "0" * 64)
+            dispatch(self.report, "确认执行阶段B", "0" * 64)
 
     def test_flagged_hold_blocks_even_with_exact_phrase(self):
         report = ENGINE.audit(example("risk-hit.json"), default_cfg())
         self.assertEqual(report["plan"]["nodes"][0]["status"], "flagged_hold")
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            dispatch(report, "确认执行阶段B", report["plan_hash"])
 
     def test_hard_validation_failure_blocks_dispatch(self):
         report = ENGINE.audit(
@@ -178,7 +185,7 @@ class ConfirmationGate(unittest.TestCase):
             report["plan"]["continuity_validation"]["status"], "FAIL"
         )
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            dispatch(report, "确认执行阶段B", report["plan_hash"])
 
 
 class RuleBehaviour(unittest.TestCase):
@@ -257,7 +264,7 @@ class ExamplesBehaviour(unittest.TestCase):
         self.assertEqual(
             report["plan"]["continuity_validation"]["status"], "PASS"
         )
-        queue = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue = dispatch(report, "确认执行阶段B", report["plan_hash"])
         self.assertEqual(len(queue["jobs"]), len(report["plan"]["nodes"]))
 
     def test_style_conflict_example_downgrades(self):
