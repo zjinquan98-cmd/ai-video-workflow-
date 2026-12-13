@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -280,11 +281,11 @@ class RealMediaQualityIntegrationTests(unittest.TestCase):
                 "-c:a", "aac", "-shortest", "-movflags", "+faststart",
                 "-y", str(media),
             ], check=True, capture_output=True, timeout=45)
-            fd = __import__("os").open(media, __import__("os").O_RDONLY)
+            fd = os.open(media, os.O_RDONLY)
             try:
                 real_metadata = QUALITY._probe(fd, "ffprobe")
             finally:
-                __import__("os").close(fd)
+                os.close(fd)
             write_manifest(media, media_meta=real_metadata)
             result = QUALITY.evaluate_asset(
                 media, expected_duration=2, expected_width=320,
