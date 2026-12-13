@@ -3,7 +3,16 @@ name: Literary Canvas Isolated Acceptance
 on:
   push:
     branches:
+      - main
+      - feature/literary-canvas-muse-stage1
+      - feature/literary-canvas-stage2
+      - feature/literary-canvas-final
       - feature/literary-canvas-chatgpt
+    paths:
+      - "skills/ai-video-workflow-literary-canvas/**"
+      - ".agents/skills/ai-video-workflow-literary-canvas/**"
+      - ".github/workflows/literary-canvas-ci.yml"
+  pull_request:
     paths:
       - "skills/ai-video-workflow-literary-canvas/**"
       - ".agents/skills/ai-video-workflow-literary-canvas/**"
@@ -36,7 +45,7 @@ jobs:
       - name: Run Literary Canvas isolated tests
         run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
       - name: Generate and verify original SHA-256 freeze manifest
-        run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+        run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --regenerate --verify
       - name: Generate Phase A sample audit JSON and Markdown
         run: python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/sample-audit
       - name: Run original unit regression suite
@@ -53,5 +62,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: literary-canvas-acceptance
-          path: runs/literary-canvas/
+          path: |
+            runs/literary-canvas/freeze-manifest.json
+            runs/literary-canvas/sample-audit/audit.json
+            runs/literary-canvas/sample-audit/audit.md
           if-no-files-found: warn
