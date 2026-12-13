@@ -105,13 +105,17 @@ def _write_all(fd: int, data: bytes) -> None:
         view = view[count:]
 
 
-def _probe(path: Path, ffprobe: str) -> dict:
+def _probe(file_fd: int, ffprobe: str) -> dict:
     try:
+        descriptor_path = f"/dev/fd/{file_fd}"
+        if not os.path.exists("/dev/fd"):
+            raise AssetRecoveryError("secure ffprobe validation requires /dev/fd support")
         result = subprocess.run(
             [ffprobe, "-v", "error", "-show_entries",
              "format=format_name,duration:stream=codec_type,width,height,duration",
-             "-of", "json", str(path)],
+             "-of", "json", descriptor_path],
             check=True, capture_output=True, text=True, timeout=45,
+            pass_fds=(file_fd,),
         )
         payload = json.loads(result.stdout)
         streams = payload.get("streams")
@@ -210,8 +214,11 @@ def download_verified_video(
         os.fsync(video_fd)
         os.close(video_fd)
         video_fd = None
-        temp_path = destination.parent / video_temp
-        probe = _probe(temp_path, ffprobe)
+        probe_fd = os.open(video_temp, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+        try:
+            probe = _probe(probe_fd, ffprobe)
+        finally:
+            os.close(probe_fd)
         expected_duration = provenance.get("actual_duration")
         if expected_duration not in (None, ""):
             try:
