@@ -79,15 +79,24 @@ class HumanReviewReleaseTests(unittest.TestCase):
         }
         self.review_text = json.dumps(self.review, ensure_ascii=False, sort_keys=True)
 
+    @staticmethod
+    def _close_if_open(descriptor):
+        try:
+            os.close(descriptor)
+        except OSError:
+            pass
+
     def _patches(self, *, entry=None, report_text=None, review_text=None):
         ledger = patch.object(CLI.GATE, "Ledger")
         validator = patch.object(CLI.GATE, "validate_ledger_entry")
         reader = patch.object(CLI.GATE.CLI, "read_text_secure",
                               side_effect=[report_text or self.report_text,
                                            review_text or self.review_text])
+        pinned_fds = (os.open("/dev/null", os.O_RDONLY), os.open("/dev/null", os.O_RDONLY))
+        for descriptor in pinned_fds:
+            self.addCleanup(self._close_if_open, descriptor)
         asset = patch.object(CLI, "_open_verified_asset_for_release",
-                             return_value=(os.open("/dev/null", os.O_RDONLY),
-                                           os.open("/dev/null", os.O_RDONLY)))
+                             return_value=pinned_fds)
         transport = patch.object(CLI.GATE, "KlingAPITransport",
                                  side_effect=AssertionError("release must never contact Kling"))
         ledger_mock = ledger.start()
@@ -145,7 +154,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             result = CLI.main([
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
-                "--review-record", "/tmp/review.json", "--confirmation": CONFIRMATION,
+                "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
             ])
         self.assertEqual(result, 2)
         self.assertIn("failed, pending, or unknown", output.getvalue())
