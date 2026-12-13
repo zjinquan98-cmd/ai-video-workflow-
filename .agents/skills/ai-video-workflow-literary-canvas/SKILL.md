@@ -75,7 +75,7 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py dow
 # Creates shot-S001.mp4 and shot-S001.mp4.asset.json; requires ffprobe.
 
 # Offline quality gate: validates SHA-256/provenance, actual duration, resolution,
-# frame rate, audio-stream policy, black intervals, frozen frames, and audio silence.
+# frame rate, audio-stream policy, audio/video stream-duration alignment, black intervals, frozen frames, and audio silence.
 # Exit 0 = PASS, 3 = media-quality FAIL, 2 = invalid input/tooling/security error.
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py quality \
   --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
