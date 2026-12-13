@@ -416,8 +416,20 @@ def main(argv=None) -> int:
             report_text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
             GATE.CLI.write_text_secure(args.report, report_text, replace=False)
             report_hash = hashlib.sha256(report_text.encode("utf-8")).hexdigest()
-            GATE.Ledger().update(
-                args.idempotency_key,
+            expected_quality_state = {
+                field: entry.get(field) for field in (
+                    "status", "provider", "model_id", "job_id", "external_task_id",
+                    "plan_hash", "shot_id", "request_digest", "approval_hash",
+                    "actual_duration", "usage", "billing",
+                    "quality_status", "quality_report_sha256", "quality_media_sha256",
+                    "quality_checked_at_utc", "human_review_status", "human_review_sha256",
+                    "human_reviewer", "human_reviewed_at_utc", "delivery_status",
+                    "delivery_accepted_at_utc",
+                )
+                for field in (field,)
+            }
+            GATE.Ledger().update_if_matches(
+                args.idempotency_key, expected_quality_state,
                 quality_status=result["status"],
                 quality_report_path=os.path.abspath(args.report),
                 quality_report_sha256=report_hash,
