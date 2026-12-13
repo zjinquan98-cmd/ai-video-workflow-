@@ -1,0 +1,168 @@
+"""Offline quality-gate unit and real-media integration tests."""
+import hashlib
+import importlib.util
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location(
+    "test_kling_asset_quality", SKILL_DIR / "tools" / "kling_asset_quality.py"
+)
+QUALITY = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(QUALITY)
+
+
+def write_manifest(media: Path, *, name=None):
+    data = media.read_bytes()
+    manifest = {
+        "schema_version": 1,
+        "provider": "kling",
+        "model_id": "kling-4.0",
+        "file_name": name or media.name,
+        "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "provenance": {"job_id": "provider-task-1", "shot_id": "S001",
+                       "plan_hash": "a" * 64, "approval_hash": "b" * 64},
+    }
+    sidecar = Path(str(media) + ".asset.json")
+    sidecar.write_text(json.dumps(manifest), encoding="utf-8")
+    return sidecar
+
+
+def fake_probe(*args, **kwargs):
+    return {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "duration_seconds": 10.0, "width": 1920, "height": 1080,
+        "fps": 24.0, "video_codec": "h264", "audio_streams": 1,
+        "audio_codecs": ["aac"], "audio_channels": [2], "sample_rates": ["48000"],
+    }
+
+
+def clean_scan(*args, **kwargs):
+    return {"black_intervals": [], "freeze_intervals": [], "silence_intervals": []}
+
+
+class QualityGateTests(unittest.TestCase):
+    def test_passes_hash_metadata_and_clean_content_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"not-decoded-in-this-unit-test")
+            write_manifest(media)
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                result = QUALITY.evaluate_asset(
+                    media, expected_duration=10, expected_width=1920,
+                    expected_height=1080, expected_fps=24, audio_policy="required",
+                )
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["failed_checks"], [])
+            self.assertEqual(result["media"]["audio_streams"], 1)
+
+    def test_plan_mismatch_is_fail_not_exception(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                result = QUALITY.evaluate_asset(
+                    media, expected_duration=8, expected_width=1280,
+                    expected_height=720, expected_fps=30,
+                )
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(set(result["failed_checks"]), {"duration", "resolution", "fps"})
+
+    def test_detected_black_freeze_and_silence_exceed_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            scan = {
+                "black_intervals": [{"start": 0.0, "end": 2.0, "duration": 2.0}],
+                "freeze_intervals": [{"start": 1.0, "end": 3.0, "duration": 2.0}],
+                "silence_intervals": [{"start": 0.0, "end": 3.0, "duration": 3.0}],
+            }
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", return_value=scan):
+                result = QUALITY.evaluate_asset(
+                    media, max_black_seconds=1, max_freeze_seconds=1,
+                    max_silence_seconds=1,
+                )
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(set(result["failed_checks"]),
+                             {"black_frames", "frozen_frames", "audio_silence"})
+
+    def test_hash_mismatch_blocks_analysis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"original")
+            write_manifest(media)
+            media.write_bytes(b"tampered")
+            with patch.object(QUALITY, "_probe") as probe:
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "do not match"):
+                    QUALITY.evaluate_asset(media)
+                probe.assert_not_called()
+
+    def test_audio_required_and_forbidden_policies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            no_audio = dict(fake_probe())
+            no_audio["audio_streams"] = 0
+            no_audio["audio_codecs"] = []
+            no_audio["audio_channels"] = []
+            no_audio["sample_rates"] = []
+            with patch.object(QUALITY, "_probe", return_value=no_audio), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "audio is required"):
+                    QUALITY.evaluate_asset(media, audio_policy="required")
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "audio is forbidden"):
+                    QUALITY.evaluate_asset(media, audio_policy="forbidden")
+
+    def test_symlink_media_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actual = root / "actual.mp4"
+            actual.write_bytes(b"test-bytes")
+            write_manifest(actual)
+            link = root / "link.mp4"
+            link.symlink_to(actual)
+            with self.assertRaisesRegex(QUALITY.AssetQualityError, "without following symlinks"):
+                QUALITY.evaluate_asset(link)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                     "ffmpeg and ffprobe are required for real-media quality integration")
+class RealMediaQualityIntegrationTests(unittest.TestCase):
+    def test_real_mp4_with_audio_passes_real_ffprobe_and_ffmpeg_scans(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "quality-test.mp4"
+            subprocess.run([
+                "ffmpeg", "-v", "error",
+                "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=24:duration=2",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", "-movflags", "+faststart",
+                "-y", str(media),
+            ], check=True, capture_output=True, timeout=45)
+            write_manifest(media)
+            result = QUALITY.evaluate_asset(
+                media, expected_duration=2, expected_width=320,
+                expected_height=240, expected_fps=24, audio_policy="required",
+            )
+            self.assertEqual(result["status"], "PASS", result)
+            self.assertEqual(result["media"]["audio_streams"], 1)
+            self.assertEqual(result["media"]["width"], 320)
+            self.assertEqual(result["media"]["height"], 240)
+
+
+if __name__ == "__main__":
+    unittest.main()
