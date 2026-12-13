@@ -178,6 +178,7 @@ def evaluate_asset(
     expected_height: int | None = None,
     expected_fps: float | None = None,
     audio_policy: str = "any",
+    expected_provenance: dict | None = None,
     max_black_seconds: float = 1.0,
     max_freeze_seconds: float = 1.5,
     max_silence_seconds: float = 2.0,
@@ -187,6 +188,8 @@ def evaluate_asset(
     """Run deterministic media checks and return a machine-readable verdict."""
     if audio_policy not in {"any", "required", "forbidden"}:
         raise AssetQualityError("audio_policy must be any, required, or forbidden")
+    if expected_provenance is not None and not isinstance(expected_provenance, dict):
+        raise AssetQualityError("expected provenance must be an object")
     thresholds = (max_black_seconds, max_freeze_seconds, max_silence_seconds)
     if any(not math.isfinite(float(x)) or float(x) < 0 for x in thresholds):
         raise AssetQualityError("quality thresholds must be finite and non-negative")
@@ -212,6 +215,14 @@ def evaluate_asset(
         manifest = _load_manifest(manifest_path)
         if manifest.get("file_name") != media_path.name:
             raise AssetQualityError("media filename does not match the provenance sidecar")
+        if expected_provenance is not None:
+            recorded = manifest["provenance"]
+            mismatches = [key for key, value in expected_provenance.items()
+                          if recorded.get(key) != value]
+            if mismatches:
+                raise AssetQualityError(
+                    "provenance sidecar does not match the protected Kling ledger: "
+                    + ", ".join(sorted(mismatches)))
         digest, size = _hash_fd(fd)
         if digest != manifest["sha256"] or size != manifest.get("size_bytes"):
             raise AssetQualityError("media bytes do not match the provenance sidecar")
