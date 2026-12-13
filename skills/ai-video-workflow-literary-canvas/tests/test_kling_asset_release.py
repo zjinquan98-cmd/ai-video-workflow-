@@ -93,25 +93,38 @@ class HumanReviewReleaseTests(unittest.TestCase):
                               side_effect=[report_text or self.report_text,
                                            review_text or self.review_text])
         pinned_fds = (os.open("/dev/null", os.O_RDONLY), os.open("/dev/null", os.O_RDONLY))
+        self.pinned_fds = pinned_fds
         for descriptor in pinned_fds:
             self.addCleanup(self._close_if_open, descriptor)
         asset = patch.object(CLI, "_open_verified_asset_for_release",
                              return_value=pinned_fds)
+        digest = patch.object(CLI.ASSET_QUALITY, "_hash_fd",
+                              return_value=(self.report["sha256"], self.report["size_bytes"]))
+        manifest = patch.object(CLI.ASSET_QUALITY, "_load_manifest", return_value={
+            "sha256": self.report["sha256"], "file_name": "shot-S001.mp4",
+            "provenance": self.report["provenance"],
+        })
         transport = patch.object(CLI.GATE, "KlingAPITransport",
                                  side_effect=AssertionError("release must never contact Kling"))
         ledger_mock = ledger.start()
         validator.start()
         reader.start()
         asset.start()
+        digest.start()
+        manifest.start()
         transport.start()
         ledger_mock.return_value.get.return_value = entry or self.entry
-        ledger_mock.return_value.update_if_matches.side_effect = lambda key, expected, **changes: {
-            **(entry or self.entry), **changes
-        }
+        def update_while_asset_is_pinned(key, expected, **changes):
+            for descriptor in pinned_fds:
+                os.fstat(descriptor)
+            return {**(entry or self.entry), **changes}
+        ledger_mock.return_value.update_if_matches.side_effect = update_while_asset_is_pinned
         self.addCleanup(ledger.stop)
         self.addCleanup(validator.stop)
         self.addCleanup(reader.stop)
         self.addCleanup(asset.stop)
+        self.addCleanup(digest.stop)
+        self.addCleanup(manifest.stop)
         self.addCleanup(transport.stop)
         return ledger_mock
 
@@ -131,6 +144,9 @@ class HumanReviewReleaseTests(unittest.TestCase):
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"],
                          "ACCEPTED_FOR_DELIVERY")
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PASS")
+        for descriptor in self.pinned_fds:
+            with self.assertRaises(OSError):
+                os.fstat(descriptor)
 
     def test_release_rejects_wrong_confirmation(self):
         ledger = self._patches()
