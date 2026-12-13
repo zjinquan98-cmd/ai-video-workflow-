@@ -688,6 +688,8 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
         "provider": PROVIDER,
         "model_id": request["model_id"],
         "request_digest": request["request_digest"],
+        "provider_approval_hash": provider_approval_hash,
+        "approved_estimate_credits": estimated_credits,
         "verification": "CATALOG_VERIFIED",
         "estimated_credits": quote["quoted_credits"],
         "credits_cap": credits_cap,
@@ -783,6 +785,10 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if (not isinstance(request_digest, str) or len(request_digest) != 64
             or any(char not in "0123456789abcdef" for char in request_digest)):
         raise ValueError("provider ledger entry has an invalid request digest")
+    approval_hash = entry.get("provider_approval_hash")
+    if (not isinstance(approval_hash, str) or len(approval_hash) != 64
+            or any(char not in "0123456789abcdef" for char in approval_hash)):
+        raise ValueError("provider ledger entry has no valid paid-approval digest")
     expected_key = idempotency_key(
         entry["plan_hash"], entry["shot_id"],
         {"model_id": entry["model_id"], "request_digest": request_digest},
