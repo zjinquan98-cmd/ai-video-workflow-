@@ -30,6 +30,19 @@ def _load_gate():
 GATE = _load_gate()
 
 
+def _load_asset_recovery():
+    path = SKILL_DIR / "tools" / "kling_asset_recovery.py"
+    spec = importlib.util.spec_from_file_location("literary_canvas_kling_asset_recovery", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load Kling asset recovery from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ASSET = _load_asset_recovery()
+
+
 def _read_json(path: str):
     return GATE.VALIDATE.strict_loads(GATE.CLI.read_text_secure(Path(path)))
 
@@ -74,6 +87,11 @@ def main(argv=None) -> int:
 
     reconcile = sub.add_parser("reconcile", help="recover an uncertain submission by external_task_id")
     reconcile.add_argument("--idempotency-key", required=True)
+
+    download = sub.add_parser("download", help="download and verify an already-succeeded task; never submits")
+    download.add_argument("--idempotency-key", required=True)
+    download.add_argument("--output", required=True, help="new .mp4 path; existing files are never overwritten")
+    download.add_argument("--ffprobe", default="ffprobe", help="ffprobe executable used for media validation")
 
     args = parser.parse_args(argv)
     try:
@@ -133,6 +151,30 @@ def main(argv=None) -> int:
                 transport=transport)
             _write({"status": "SUBMITTED", "result": result,
                     "warning": "A task ID confirms task creation only, not video completion."})
+            return 0
+
+        if args.command == "download":
+            entry = GATE.Ledger().get(args.idempotency_key)
+            if not entry:
+                raise GATE.KlingGateError("unknown Kling idempotency key")
+            if entry.get("status") != "succeeded" or not entry.get("job_id") or not entry.get("video_url"):
+                raise GATE.KlingGateError("download requires a succeeded task with a recorded provider video URL")
+            provenance = {
+                "job_id": entry.get("job_id"),
+                "external_task_id": entry.get("external_task_id"),
+                "plan_hash": entry.get("plan_hash"),
+                "shot_id": entry.get("shot_id"),
+                "request_digest": entry.get("request_digest"),
+                "approval_hash": entry.get("approval_hash"),
+                "actual_duration": entry.get("actual_duration"),
+                "usage": entry.get("usage", {}),
+                "billing": entry.get("billing", []),
+            }
+            result = ASSET.download_verified_video(
+                entry["video_url"], Path(args.output), provenance=provenance,
+                ffprobe=args.ffprobe)
+            _write({"status": "DOWNLOADED_VERIFIED", "result": result,
+                    "warning": "The media was downloaded locally, SHA-256 hashed, ffprobe-validated, and accompanied by a provenance sidecar."})
             return 0
 
         transport = GATE.KlingAPITransport()
