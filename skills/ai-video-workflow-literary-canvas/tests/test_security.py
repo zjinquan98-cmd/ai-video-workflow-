@@ -28,6 +28,7 @@ ENGINE = load("engine")
 CLI = load("cli")
 FREEZE = load("freeze")
 RISK = load("risk")
+VALIDATE = load("validate")
 CONFIG = json.loads(
     (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
 )
@@ -131,6 +132,23 @@ class SecurityContractTests(unittest.TestCase):
             os.mkfifo(fifo)
             with self.assertRaisesRegex(ValueError, "regular file"):
                 CLI.read_text_secure(fifo)
+
+    def test_allowlist_is_scoped_and_survives_secret_redaction(self):
+        shot = {"shot_id": "S1", "visual_prompt": "检查物体穿模"}
+        config = {
+            "risk": {"allowlist": [{
+                "rule_id": "LC-RISK-VIS-004",
+                "node_id": "S1",
+                "field_path": "visual_prompt",
+                "matched_text": "物体穿模",
+                "reason": "approved terminology",
+            }]}
+        }
+        direct = RISK.scan_shot(shot, config)
+        self.assertEqual(len(direct["suppressed_allowlist_hits"]), 1)
+        redacted = VALIDATE.redact(config)
+        safe = RISK.scan_shot(shot, redacted)
+        self.assertEqual(len(safe["suppressed_allowlist_hits"]), 1)
 
     def test_literal_risk_matching_normalizes_nfkc_and_invisible_controls(self):
         result = RISK.scan_shot(
