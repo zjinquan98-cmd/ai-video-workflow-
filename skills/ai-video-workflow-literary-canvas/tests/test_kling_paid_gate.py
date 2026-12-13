@@ -562,13 +562,20 @@ class OfficialTransportContractTests(unittest.TestCase):
     def test_external_task_id_query_recovers_provider_task(self):
         transport = self._transport()
         external_id = "b" * 64
-        response = {"code": 0, "data": [{"id": "provider-task-2",
+        external_response = {"code": 0, "data": [{"id": "provider-task-2",
                     "external_id": external_id, "status": "processing"}]}
-        with patch.object(GATE.ADAPTER, "_request", return_value=response) as call:
+        task_response = {"code": 0, "data": [{"id": "provider-task-2",
+                    "status": "processing", "outputs": [{"type": "video", "url": "https://media.example/out.mp4"}],
+                    "usage": {"output_duration": 10}, "billing": [{"quantity": 15}]}]}
+        with patch.object(GATE.ADAPTER, "_request",
+                          side_effect=[external_response, task_response]) as call:
             result = transport.get_job(external_id)
-        self.assertIn("external_task_ids=", call.call_args.args[1])
+        self.assertIn("external_task_ids=", call.call_args_list[0].args[1])
+        self.assertIn("task_ids=", call.call_args_list[1].args[1])
         self.assertEqual(result["job_id"], "provider-task-2")
         self.assertEqual(result["external_task_id"], external_id)
+        self.assertEqual(result["video_url"], "https://media.example/out.mp4")
+        self.assertEqual(result["billing"], [{"quantity": 15}])
 
 
 class LedgerSecurityTests(unittest.TestCase):
