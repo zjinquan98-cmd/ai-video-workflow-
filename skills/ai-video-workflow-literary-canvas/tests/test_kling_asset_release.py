@@ -105,7 +105,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
         asset.start()
         transport.start()
         ledger_mock.return_value.get.return_value = entry or self.entry
-        ledger_mock.return_value.update.side_effect = lambda key, **changes: {
+        ledger_mock.return_value.update_if_matches.side_effect = lambda key, expected, **changes: {
             **(entry or self.entry), **changes
         }
         self.addCleanup(ledger.stop)
@@ -128,7 +128,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
         payload = json.loads(output.getvalue())
         self.assertEqual(payload["status"], "ACCEPTED_FOR_DELIVERY")
         self.assertEqual(payload["media_sha256"], self.report["sha256"])
-        self.assertEqual(ledger.return_value.update.call_args.kwargs["delivery_status"],
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"],
                          "ACCEPTED_FOR_DELIVERY")
         self.assertEqual(ledger.return_value.update.call_args.kwargs["human_review_status"], "PASS")
 
@@ -143,7 +143,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("exact human-review", output.getvalue())
-        ledger.return_value.update.assert_not_called()
+        ledger.return_value.update_if_matches.assert_not_called()
 
     def test_release_rejects_review_failure(self):
         review = dict(self.review)
