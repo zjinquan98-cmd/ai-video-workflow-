@@ -302,6 +302,27 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(PermissionError):
             ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
 
+    def test_phase_b_recomputes_audit_inputs_and_rejects_forged_reports(self):
+        source = {"shots": [{"shot_id": "s", "storyboard_order": 1}]}
+        report = audit(source, {})
+        self.assertEqual(report["audit_inputs"], {"source": source, "config": {}})
+
+        missing_inputs = json.loads(json.dumps(report))
+        del missing_inputs["audit_inputs"]
+        with self.assertRaises(ValueError):
+            ENGINE.dispatch(missing_inputs, "确认执行阶段B", missing_inputs["plan_hash"])
+
+        forged_plan = json.loads(json.dumps(report))
+        forged_plan["plan"]["nodes"][0]["active_candidate"] = {"prompt": "forged"}
+        forged_plan["plan_hash"] = ENGINE.digest(forged_plan["plan"])
+        with self.assertRaisesRegex(ValueError, "recomputed Phase A"):
+            ENGINE.dispatch(forged_plan, "确认执行阶段B", forged_plan["plan_hash"])
+
+        forged_risk_notice = json.loads(json.dumps(report))
+        forged_risk_notice["risk_notice"] = [{"shot_id": "s", "hits": []}]
+        with self.assertRaisesRegex(ValueError, "recomputed Phase A"):
+            ENGINE.dispatch(forged_risk_notice, "确认执行阶段B", forged_risk_notice["plan_hash"])
+
     def test_phase_b_rejects_duplicate_or_invalid_nodes(self):
         report = audit({"shots": [{"shot_id": "s", "storyboard_order": 1}]}, {})
         report["plan"]["nodes"].append(dict(report["plan"]["nodes"][0]))
