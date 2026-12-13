@@ -406,14 +406,19 @@ def download_verified_video(
                 "size_bytes": total, "sha256": digest.hexdigest(), "media": probe,
                 "manifest": sidecar}
     except Exception:
+        rollback_complete = True
         if manifest_published and not video_published:
             try:
                 os.unlink(manifest_name, dir_fd=directory_fd)
-            except OSError:
+                os.fsync(directory_fd)
+            except FileNotFoundError:
                 pass
-        if journal_published:
+            except OSError:
+                rollback_complete = False
+        if journal_published and rollback_complete:
             try:
                 os.unlink(journal_name, dir_fd=directory_fd)
+                os.fsync(directory_fd)
             except OSError:
                 pass
         for name in (video_temp, manifest_temp, journal_temp):
