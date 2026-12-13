@@ -273,9 +273,9 @@ def dispatch(
     validate_model_routing(routing_snapshot)
     if current_routing is None:
         raise ValueError("current model routing config is required for Phase B")
-    validate_model_routing(current_routing)
     if digest(current_routing) != digest(routing_snapshot):
         raise ValueError("model routing config changed after Phase A; rerun audit")
+    validate_model_routing(current_routing)
     if report.get("model_routing_hash") != digest(routing_snapshot):
         raise ValueError("model routing hash does not match the embedded snapshot")
     verified = audit(
