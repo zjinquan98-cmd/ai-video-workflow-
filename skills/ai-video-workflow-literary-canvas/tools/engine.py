@@ -70,7 +70,7 @@ promote_candidate = CANVAS.promote_candidate
 
 def digest(obj: Any) -> str:
     raw = json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 
