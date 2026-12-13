@@ -50,7 +50,7 @@ def main(argv=None) -> int:
     prepare.add_argument("--plan-budget-cap-units", required=True, type=str)
     prepare.add_argument("--account-budget-cap-units", required=True, type=str)
     prepare.add_argument("--account-units-attested", required=True, type=str,
-                         help="available units manually checked in the Kling console")
+                         help="available units manually checked in the eligible Kling 4.0 video resource package; not cash balance")
     prepare.add_argument("--account-attestation-timestamp", required=True,
                          help="ISO-8601 timestamp of the manual console check")
     prepare.add_argument("--budget-period", default=datetime.now(timezone.utc).strftime("%Y-%m"))
