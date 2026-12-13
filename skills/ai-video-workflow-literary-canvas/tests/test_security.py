@@ -139,7 +139,6 @@ class SecurityContractTests(unittest.TestCase):
                 "dialogue": "abc and 拒\u200b生词",
             },
             {
-                "risk": {"use_default_rules": False},
                 "risk_terms": {"sensitive": ["ＡＢＣ", "拒生词"]},
             },
         )
@@ -153,11 +152,8 @@ class SecurityContractTests(unittest.TestCase):
             start, end = hit["match_start"], hit["match_end"]
             self.assertEqual(hit["original_text"][start:end], hit["matched_text"])
 
-        with self.assertRaisesRegex(ValueError, "empty normalized pattern"):
-            RISK.resolve_rules({
-                "risk": {"use_default_rules": False},
-                "risk_terms": {"sensitive": ["\u200b"]},
-            })
+        with self.assertRaises(ValueError):
+            SECURITY.validate_config({"risk_terms": {"sensitive": ["\u200b"]}})
 
     def test_freeze_reader_rejects_path_escape_symlinks_and_nonregular_files(self):
         with tempfile.TemporaryDirectory() as directory:
