@@ -3,7 +3,15 @@ name: Literary Canvas Isolated Acceptance
 on:
   push:
     branches:
-      - feature/literary-canvas-chatgpt
+      - main
+      - feature/literary-canvas-muse-stage1
+      - feature/literary-canvas-stage2
+      - feature/literary-canvas-final
+    paths:
+      - "skills/ai-video-workflow-literary-canvas/**"
+      - ".agents/skills/ai-video-workflow-literary-canvas/**"
+      - ".github/workflows/literary-canvas-ci.yml"
+  pull_request:
     paths:
       - "skills/ai-video-workflow-literary-canvas/**"
       - ".agents/skills/ai-video-workflow-literary-canvas/**"
@@ -36,9 +44,17 @@ jobs:
       - name: Run Literary Canvas isolated tests
         run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
       - name: Generate and verify original SHA-256 freeze manifest
-        run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --verify
+        run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --regenerate --verify
       - name: Generate Phase A sample audit JSON and Markdown
         run: python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/sample-audit
+      - name: Generate local-only Phase B queue
+        run: |
+          PLAN_HASH=$(python -c 'import json; print(json.load(open("runs/literary-canvas/sample-audit/audit.json", encoding="utf-8"))["plan_hash"])')
+          python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch \
+            --audit runs/literary-canvas/sample-audit/audit.json \
+            --confirmation "确认执行阶段B" \
+            --plan-hash "$PLAN_HASH" \
+            --output runs/literary-canvas/local-queue.json
       - name: Run original unit regression suite
         run: python -m unittest discover -s tests/unit -v
       - name: Run original media integration suite
@@ -53,5 +69,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: literary-canvas-acceptance
-          path: runs/literary-canvas/
+          path: |
+            runs/literary-canvas/freeze-manifest.json
+            runs/literary-canvas/sample-audit/audit.json
+            runs/literary-canvas/sample-audit/audit.md
+            runs/literary-canvas/local-queue.json
           if-no-files-found: warn
