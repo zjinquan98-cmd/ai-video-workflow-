@@ -1,6 +1,8 @@
 import argparse
 import importlib.util
 import json
+import os
+import secrets
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
@@ -29,6 +31,72 @@ def read(path):
     return json.loads(resolve_path(path).read_text(encoding="utf-8"))
 
 
+def write_text_secure(path, content):
+    """Atomically write without following symlinked parent or destination paths."""
+    path = Path(os.path.abspath(os.fspath(path)))
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("output path must name a file")
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+        and os.mkdir in os.supports_dir_fd
+        and os.replace in os.supports_dir_fd
+        and os.unlink in os.supports_dir_fd
+    )
+    if not required:
+        raise OSError("secure output requires POSIX dir_fd and no-follow support")
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory_fd = os.open(path.anchor, directory_flags)
+    temporary_name = None
+    try:
+        for component in path.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("output path contains an invalid directory component")
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=directory_fd)
+            except FileExistsError:
+                pass
+            next_fd = os.open(component, directory_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        temporary_name = f".{path.name}.{secrets.token_hex(12)}.tmp"
+        file_fd = os.open(
+            temporary_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=directory_fd,
+        )
+        try:
+            with os.fdopen(file_fd, "w", encoding="utf-8") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(
+                temporary_name,
+                path.name,
+                src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd,
+            )
+            temporary_name = None
+            os.fsync(directory_fd)
+        except Exception:
+            try:
+                os.close(file_fd)
+            except OSError:
+                pass
+            raise
+    finally:
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+        os.close(directory_fd)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="literary-canvas")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -54,13 +122,11 @@ def main():
         ENGINE.validate_model_routing(routing)
         report = ENGINE.audit(read(args.input), read(args.config))
         output_dir = resolve_path(args.output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "audit.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        write_text_secure(
+            output_dir / "audit.json",
+            json.dumps(report, ensure_ascii=False, indent=2),
         )
-        (output_dir / "audit.md").write_text(
-            ENGINE.markdown(report), encoding="utf-8"
-        )
+        write_text_secure(output_dir / "audit.md", ENGINE.markdown(report))
         print(json.dumps({
             "plan_hash": report["plan_hash"],
             "nodes": len(report["plan"]["nodes"]),
@@ -72,10 +138,7 @@ def main():
             read(args.audit), args.confirmation, args.plan_hash
         )
         output = resolve_path(args.output)
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(
-            json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        write_text_secure(output, json.dumps(queue, ensure_ascii=False, indent=2))
         print(json.dumps({
             "queue": str(output),
             "jobs": len(queue["jobs"]),

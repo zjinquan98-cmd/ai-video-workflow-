@@ -22,10 +22,46 @@ def load_from_path(module_name: str, file_path: Path):
 
 ENGINE = load_from_path("literary_canvas_acceptance_engine", SKILL_DIR / "tools" / "engine.py")
 FREEZE = load_from_path("literary_canvas_acceptance_freeze", SKILL_DIR / "tools" / "freeze.py")
+CLI = load_from_path("literary_canvas_acceptance_cli", SKILL_DIR / "tools" / "cli.py")
 audit = ENGINE.audit
 
 
 class Acceptance(unittest.TestCase):
+
+    def test_cli_secure_writer_creates_nested_outputs_and_replaces_final_symlinks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "outside.txt"
+            target.write_text("untouched", encoding="utf-8")
+            output = root / "new" / "nested" / "audit.json"
+            CLI.write_text_secure(output, '{"ok": true}')
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"ok": True})
+
+            link = root / "new" / "nested" / "queue.json"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+            CLI.write_text_secure(link, '{"queued": true}')
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(target.read_text(encoding="utf-8"), "untouched")
+            self.assertEqual(json.loads(link.read_text(encoding="utf-8")), {"queued": True})
+
+    def test_cli_secure_writer_rejects_symlinked_parent_directories(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "keep.txt").write_text("untouched", encoding="utf-8")
+            link = root / "linked-parent"
+            try:
+                link.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+            with self.assertRaises(OSError):
+                CLI.write_text_secure(link / "queue.json", '{"queued": true}')
+            self.assertFalse((outside / "queue.json").exists())
+            self.assertEqual((outside / "keep.txt").read_text(encoding="utf-8"), "untouched")
 
     def test_cli_relative_paths_are_repository_root_anchored(self):
         with tempfile.TemporaryDirectory() as outside_cwd:
