@@ -43,6 +43,19 @@ def _load_asset_recovery():
 ASSET = _load_asset_recovery()
 
 
+def _load_asset_quality():
+    path = SKILL_DIR / "tools" / "kling_asset_quality.py"
+    spec = importlib.util.spec_from_file_location("literary_canvas_kling_asset_quality", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load Kling asset quality gate from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ASSET_QUALITY = _load_asset_quality()
+
+
 def _read_json(path: str):
     return GATE.VALIDATE.strict_loads(GATE.CLI.read_text_secure(Path(path)))
 
@@ -92,6 +105,20 @@ def main(argv=None) -> int:
     download.add_argument("--idempotency-key", required=True)
     download.add_argument("--output", required=True, help="new .mp4 path; existing files are never overwritten")
     download.add_argument("--ffprobe", default="ffprobe", help="ffprobe executable used for media validation")
+
+    quality = sub.add_parser("quality", help="run offline media integrity and visual/audio quality checks")
+    quality.add_argument("--input", required=True, help="local recovered MP4 file")
+    quality.add_argument("--manifest", help="provenance sidecar; defaults to INPUT.asset.json")
+    quality.add_argument("--expected-duration", type=float)
+    quality.add_argument("--expected-width", type=int)
+    quality.add_argument("--expected-height", type=int)
+    quality.add_argument("--expected-fps", type=float)
+    quality.add_argument("--audio-policy", choices=("any", "required", "forbidden"), default="any")
+    quality.add_argument("--max-black-seconds", type=float, default=1.0)
+    quality.add_argument("--max-freeze-seconds", type=float, default=1.5)
+    quality.add_argument("--max-silence-seconds", type=float, default=2.0)
+    quality.add_argument("--ffprobe", default="ffprobe")
+    quality.add_argument("--ffmpeg", default="ffmpeg")
 
     args = parser.parse_args(argv)
     try:
@@ -178,6 +205,19 @@ def main(argv=None) -> int:
                     "warning": "The media was downloaded locally, SHA-256 hashed, ffprobe-validated, and accompanied by a provenance sidecar."})
             return 0
 
+        if args.command == "quality":
+            result = ASSET_QUALITY.evaluate_asset(
+                Path(args.input), manifest_path=Path(args.manifest) if args.manifest else None,
+                expected_duration=args.expected_duration,
+                expected_width=args.expected_width, expected_height=args.expected_height,
+                expected_fps=args.expected_fps, audio_policy=args.audio_policy,
+                max_black_seconds=args.max_black_seconds,
+                max_freeze_seconds=args.max_freeze_seconds,
+                max_silence_seconds=args.max_silence_seconds,
+                ffprobe=args.ffprobe, ffmpeg=args.ffmpeg)
+            _write(result)
+            return 0 if result["status"] == "PASS" else 3
+
         transport = GATE.KlingAPITransport()
         if args.command == "status":
             result = GATE.poll_task(
@@ -189,7 +229,7 @@ def main(argv=None) -> int:
             args.idempotency_key, transport=transport, ledger=GATE.Ledger())
         _write({"status": "RECONCILED", "result": result})
         return 0
-    except (OSError, ValueError, PermissionError, GATE.KlingGateError, ASSET.AssetRecoveryError) as exc:
+    except (OSError, ValueError, PermissionError, GATE.KlingGateError, ASSET.AssetRecoveryError, ASSET_QUALITY.AssetQualityError) as exc:
         print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
