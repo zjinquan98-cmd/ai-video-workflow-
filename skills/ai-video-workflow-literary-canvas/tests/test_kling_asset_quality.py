@@ -201,7 +201,7 @@ class QualityGateTests(unittest.TestCase):
                 "video_duration_seconds": 10.0,
                 "audio_duration_seconds": [12.0],
             })
-            with patch.object(QUALITY, "_probe", return_value=extended_audio), \\
+            with patch.object(QUALITY, "_probe", return_value=extended_audio), \
                  patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
                 result = QUALITY.evaluate_asset(media)
             self.assertEqual(result["status"], "FAIL")
