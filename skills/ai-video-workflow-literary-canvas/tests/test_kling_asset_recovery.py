@@ -219,6 +219,20 @@ class DownloadTests(unittest.TestCase):
             self.assertFalse((Path(tmp) / video_temp).exists())
             self.assertFalse((Path(tmp) / manifest_temp).exists())
 
+    def test_recovery_rejects_fifo_journal_and_asset_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory_fd = os.open(tmp, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            self.addCleanup(os.close, directory_fd)
+            journal = Path(tmp) / ".shot.mp4.txn.json"
+            os.mkfifo(journal, 0o600)
+            with self.assertRaisesRegex(ASSET.AssetRecoveryError, "journal ownership|type"):
+                ASSET._recover_publication(directory_fd, "shot.mp4")
+            journal.unlink()
+            asset = Path(tmp) / "asset.fifo"
+            os.mkfifo(asset, 0o600)
+            with self.assertRaisesRegex(ASSET.AssetRecoveryError, "non-regular asset"):
+                ASSET._hash_regular_at(directory_fd, asset.name)
+
     def test_rejects_malformed_publication_journal_without_deleting_unknown_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "shot.mp4"
