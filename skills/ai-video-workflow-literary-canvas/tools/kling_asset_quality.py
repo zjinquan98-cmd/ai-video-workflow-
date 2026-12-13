@@ -324,7 +324,7 @@ def evaluate_asset(
     fd = None
     try:
         directory_fd, media_name = _open_parent_directory(media_path)
-        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
         fd = os.open(media_name, flags, dir_fd=directory_fd)
     except (OSError, AssetQualityError) as exc:
         if directory_fd is not None:
