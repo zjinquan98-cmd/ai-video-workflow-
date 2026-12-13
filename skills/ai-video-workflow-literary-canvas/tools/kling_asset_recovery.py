@@ -3,9 +3,9 @@
 This module never calls the Kling API. It downloads only a URL already
 recorded by a successful paid-gate task, rejects unsafe redirects and
 non-public destinations, verifies the media with ffprobe, and create-only
-publishes a video plus a provenance sidecar without overwriting files. A
-process crash between the two final hard links can leave a verified video
-without its sidecar; ordinary publication errors roll the video back.
+publishes a video plus a provenance sidecar without overwriting files. The
+sidecar is linked and directory-synced before the video, so a crash in the
+publication window can leave only an unpaired sidecar, never an unproven MP4.
 """
 from __future__ import annotations
 
@@ -295,10 +295,14 @@ def download_verified_video(
         os.fsync(manifest_fd)
         os.close(manifest_fd)
         manifest_fd = None
-        os.link(video_temp, video_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
-        video_published = True
+        # Publish the provenance commit record first. A crash before the
+        # media link can leave a sidecar-only orphan, which downstream gates
+        # reject; it can never expose an MP4 without its provenance record.
         os.link(manifest_temp, manifest_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
         manifest_published = True
+        os.fsync(directory_fd)
+        os.link(video_temp, video_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+        video_published = True
         os.unlink(video_temp, dir_fd=directory_fd)
         os.unlink(manifest_temp, dir_fd=directory_fd)
         os.fsync(directory_fd)
@@ -306,9 +310,10 @@ def download_verified_video(
                 "size_bytes": total, "sha256": digest.hexdigest(), "media": probe,
                 "manifest": sidecar}
     except Exception:
-        if video_published and not manifest_published:
+        if manifest_published and not video_published:
             try:
-                os.unlink(video_name, dir_fd=directory_fd)
+                os.unlink(manifest_name, dir_fd=directory_fd)
+                os.fsync(directory_fd)
             except OSError:
                 pass
         for name in (video_temp, manifest_temp):
