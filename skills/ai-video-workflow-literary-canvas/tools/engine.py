@@ -167,6 +167,16 @@ def validate_model_routing(config):
         set(),
         "evolution",
     )
+    expected_stages = {
+        "stage_1": "configuration_only",
+        "stage_2": "human_reviewed_handoff",
+        "stage_3": "provider_adapter_interface",
+        "stage_4": "automated_call_after_verification",
+    }
+    for stage, expected in expected_stages.items():
+        if evolution[stage] != expected:
+            raise ValueError(f"evolution.{stage} must remain {expected}")
+
     adapter = evolution["adapter"]
     exact_keys(adapter, {"submit_enabled", "contract"}, set(), "evolution.adapter")
     if adapter["submit_enabled"] is not False:
