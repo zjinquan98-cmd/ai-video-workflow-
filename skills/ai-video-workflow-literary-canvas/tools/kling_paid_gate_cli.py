@@ -426,7 +426,6 @@ def main(argv=None) -> int:
                     "human_reviewer", "human_reviewed_at_utc", "delivery_status",
                     "delivery_accepted_at_utc",
                 )
-                for field in (field,)
             }
             GATE.Ledger().update_if_matches(
                 args.idempotency_key, expected_quality_state,
