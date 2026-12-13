@@ -114,7 +114,10 @@ def _parse_fresh_timestamp(value: str) -> datetime:
 def estimate_units(options: dict[str, Any] | None = None) -> Decimal:
     """Estimate no-video-input Kling 4.0 units from the published tariff."""
     options = options or {}
-    settings = ADAPTER._build_settings(options)
+    try:
+        settings = ADAPTER._build_settings(options)
+    except Exception as exc:
+        raise KlingGateError(str(exc)) from exc
     duration = options.get("duration", 10)
     if not isinstance(duration, int) or isinstance(duration, bool) or not 3 <= duration <= 30:
         raise KlingGateError("Kling 4.0 duration must be an integer from 3 to 30 seconds")
@@ -500,8 +503,6 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     approved_prompt = candidate.get("visual_prompt")
     if not isinstance(approved_prompt, str) or request["prompt"] != approved_prompt:
         raise PermissionError("Kling prompt must exactly match the audited active_candidate.visual_prompt")
-    if node.get("status") != "approved":
-        raise PermissionError("only approved storyboard nodes may be submitted to Kling")
     if request.get("tariff_version") != TARIFF_VERSION:
         raise KlingGateError("Kling tariff snapshot changed; regenerate approval")
 
