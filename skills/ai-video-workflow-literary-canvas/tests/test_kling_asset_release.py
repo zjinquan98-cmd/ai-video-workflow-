@@ -260,5 +260,19 @@ class HumanReviewReleaseTests(unittest.TestCase):
         ledger.return_value.update_if_matches.assert_not_called()
 
 
+
+class ReleaseNonRegularFileTests(unittest.TestCase):
+    def test_release_rejects_fifo_media_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            os.mkfifo(media, 0o600)
+            report = {
+                "media_path": str(media),
+                "manifest_path": str(Path(str(media) + ".asset.json")),
+            }
+            with self.assertRaisesRegex(CLI.GATE.KlingGateError, "regular non-empty file"):
+                CLI._open_verified_asset_for_release(report, {})
+
+
 if __name__ == "__main__":
     unittest.main()
