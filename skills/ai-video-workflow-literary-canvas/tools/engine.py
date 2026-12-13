@@ -56,6 +56,8 @@ def validate_model_routing(config):
                 not isinstance(value, str) or not value.strip() for value in values
             ):
                 raise ValueError(f"{label}.{key} must be a non-empty string list")
+            if len(values) != len(set(values)):
+                raise ValueError(f"{label}.{key} must not contain duplicate values")
         defaults = route.get("defaults")
         if not isinstance(defaults, dict) or defaults.get("mode") not in {
             "planning_only", "disabled"

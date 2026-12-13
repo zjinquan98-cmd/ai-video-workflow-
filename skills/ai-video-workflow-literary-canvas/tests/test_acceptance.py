@@ -370,6 +370,16 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(ValueError):
             ENGINE.validate_model_routing(duplicate)
 
+    def test_model_routing_rejects_duplicate_variants_and_contract_fields(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        for field in ("variants", "input", "output"):
+            with self.subTest(field=field):
+                changed = json.loads(json.dumps(config))
+                route = changed["routes"][0]
+                route[field].append(route[field][0])
+                with self.assertRaisesRegex(ValueError, f"{field} must not contain duplicate"):
+                    ENGINE.validate_model_routing(changed)
+
     def test_model_routing_limits_fallback_and_optional_upgrade_scope(self):
         config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
         non_video = json.loads(json.dumps(config))
