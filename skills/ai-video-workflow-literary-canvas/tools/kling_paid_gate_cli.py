@@ -406,7 +406,7 @@ def main(argv=None) -> int:
                 "max_freeze_seconds": args.max_freeze_seconds,
                 "max_silence_seconds": args.max_silence_seconds,
             }
-            report_text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\\n"
+            report_text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
             GATE.CLI.write_text_secure(args.report, report_text, replace=False)
             report_hash = hashlib.sha256(report_text.encode("utf-8")).hexdigest()
             GATE.Ledger().update(
