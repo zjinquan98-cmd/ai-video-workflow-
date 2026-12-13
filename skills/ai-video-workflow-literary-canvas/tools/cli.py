@@ -13,10 +13,17 @@ MAX_CONFIRMATION_CHARS = 64
 
 
 def read_confirmation_stdin(stream=None):
-    """Read one bounded confirmation line and reject trailing input."""
+    """Read one bounded confirmation line; reject trailing data on piped stdin."""
     stream = sys.stdin if stream is None else stream
-    raw = stream.read(MAX_CONFIRMATION_CHARS + 1)
-    if len(raw) > MAX_CONFIRMATION_CHARS:
+    is_terminal = getattr(stream, "isatty", lambda: False)()
+    # A terminal must remain usable after Enter; a pipe can be read to EOF so
+    # that extra lines and trailing bytes are rejected deterministically.
+    raw = (
+        stream.readline(MAX_CONFIRMATION_CHARS + 3)
+        if is_terminal
+        else stream.read(MAX_CONFIRMATION_CHARS + 3)
+    )
+    if len(raw) > MAX_CONFIRMATION_CHARS + 2:
         raise PermissionError("confirmation input exceeds the maximum length")
     if raw.endswith("\r\n"):
         phrase = raw[:-2]
@@ -28,8 +35,9 @@ def read_confirmation_stdin(stream=None):
         raise PermissionError("confirmation stdin must contain exactly one line")
     if raw not in (phrase, phrase + "\n", phrase + "\r\n"):
         raise PermissionError("confirmation stdin contains trailing data")
+    if len(phrase) > MAX_CONFIRMATION_CHARS:
+        raise PermissionError("confirmation input exceeds the maximum length")
     return phrase
-
 
 def load_engine():
     engine_path = SKILL_DIR / "tools" / "engine.py"
