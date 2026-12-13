@@ -228,6 +228,37 @@ class ApprovalTests(unittest.TestCase):
                              GATE.Ledger(Path(tmp) / "kling.json"))
             self.assertEqual(transport.submit_calls, [])
 
+    def test_settings_schema_rejects_tampering_even_with_recomputed_digest(self):
+        report = _report()
+        request = _request(report)
+        request["settings"]["unexpected"] = "provider override"
+        material = {key: request[key] for key in (
+            "provider", "model_id", "prompt", "settings",
+            "first_frame_sha256", "tariff_version")}
+        request["request_digest"] = GATE._canonical_hash(material)
+        with tempfile.TemporaryDirectory() as tmp:
+            transport = FakeTransport()
+            kwargs = _approval(report, request)
+            with self.assertRaisesRegex(GATE.KlingGateError, "unsupported or non-canonical"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S1",
+                            request=request, transport=transport,
+                            ledger=GATE.Ledger(Path(tmp) / "kling.json"), **kwargs)
+            self.assertEqual(transport.preflight_calls, 0)
+
+    def test_account_budget_cap_cannot_exceed_attested_balance(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            transport = FakeTransport()
+            kwargs = _approval(report, request, account_cap=500, balance=100)
+            with self.assertRaisesRegex(PermissionError, "cannot exceed"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S1",
+                            request=request, transport=transport,
+                            ledger=GATE.Ledger(Path(tmp) / "kling.json"), **kwargs)
+            self.assertEqual(transport.preflight_calls, 0)
+
     def test_preflight_failure_never_submits(self):
         report = _report()
         request = _request(report)
@@ -338,6 +369,14 @@ class OfficialTransportContractTests(unittest.TestCase):
         self.assertEqual(result["eligible_packages"][0]["resource_pack_id"], "pack-1")
         self.assertIn("/account/costs?", request.call_args.args[1])
         sleep.assert_called_once_with(1.05)
+
+    def test_transport_rejects_flash_model_for_kling_4_gate(self):
+        with self.assertRaisesRegex(GATE.KlingGateError, "only permits"):
+            GATE.KlingAPITransport({
+                "KLING_API_KEY": "fake-test-key",
+                "KLING_VIDEO_MODEL": "kling-4.0-flash",
+                "KLING_API_BASE_URL": "http://127.0.0.1:8765",
+            })
 
     def test_submit_sends_deterministic_external_task_id_without_real_network(self):
         transport = self._transport()
