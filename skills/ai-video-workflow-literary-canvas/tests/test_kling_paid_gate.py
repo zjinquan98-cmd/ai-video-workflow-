@@ -311,6 +311,60 @@ class ApprovalTests(unittest.TestCase):
                 GATE.write_back(other_plan, entry)
 
 
+class OfficialTransportContractTests(unittest.TestCase):
+    def _transport(self):
+        return GATE.KlingAPITransport({
+            "KLING_API_KEY": "fake-test-key",
+            "KLING_VIDEO_MODEL": "kling-4.0",
+            "KLING_API_BASE_URL": "http://127.0.0.1:8765",
+        })
+
+    def test_account_preflight_checks_kling_package_and_marks_balance_staleness(self):
+        payload = {"code": 0, "data": {"resource_pack_subscribe_infos": [{
+            "resource_pack_id": "pack-1",
+            "resource_pack_name": "Kling 4.0 resource pack",
+            "resource_pack_applicable_models": "Available only for Kling 4.0 and Kling 4.0 Flash",
+            "remaining_quantity": 50,
+            "status": "online",
+        }]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(GATE, "ROOT", Path(tmp)):
+                transport = self._transport()
+                with patch.object(GATE.ADAPTER, "_request", return_value=payload) as request:
+                    with patch.object(GATE.time, "sleep") as sleep:
+                        result = transport.preflight(GATE.Decimal("15"))
+        self.assertEqual(result["status"], "PASS")
+        self.assertTrue(result["remaining_quantity_is_delayed"])
+        self.assertEqual(result["eligible_packages"][0]["resource_pack_id"], "pack-1")
+        self.assertIn("/account/costs?", request.call_args.args[1])
+        sleep.assert_called_once_with(1.05)
+
+    def test_submit_sends_deterministic_external_task_id_without_real_network(self):
+        transport = self._transport()
+        report = _report()
+        request = _request(report)
+        external_id = "a" * 64
+        response = {"code": 0, "request_id": "req-1",
+                    "data": {"id": "provider-task-1", "status": "submitted"}}
+        with patch.object(GATE.ADAPTER, "_request", return_value=response) as call:
+            result = transport.submit(request, external_task_id=external_id)
+        url, config, body = call.call_args.args
+        self.assertTrue(url.endswith("/text-to-video/kling-4.0"))
+        self.assertEqual(body["options"]["external_task_id"], external_id)
+        self.assertEqual(result["job_id"], "provider-task-1")
+
+    def test_external_task_id_query_recovers_provider_task(self):
+        transport = self._transport()
+        external_id = "b" * 64
+        response = {"code": 0, "data": [{"id": "provider-task-2",
+                    "external_id": external_id, "status": "processing"}]}
+        with patch.object(GATE.ADAPTER, "_request", return_value=response) as call:
+            result = transport.get_job(external_id)
+        self.assertIn("external_task_ids=", call.call_args.args[1])
+        self.assertEqual(result["job_id"], "provider-task-2")
+        self.assertEqual(result["external_task_id"], external_id)
+
+
 class LedgerSecurityTests(unittest.TestCase):
     def test_ledger_rejects_symlinked_file_and_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
