@@ -421,8 +421,9 @@ def main(argv=None) -> int:
                     "status", "provider", "model_id", "job_id", "external_task_id",
                     "plan_hash", "shot_id", "request_digest", "approval_hash",
                     "actual_duration", "usage", "billing",
-                    "quality_status", "quality_report_sha256", "quality_media_sha256",
-                    "quality_checked_at_utc", "human_review_status", "human_review_sha256",
+                    "quality_status", "quality_report_path", "quality_report_sha256",
+                    "quality_media_sha256", "quality_failed_checks", "quality_checked_at_utc",
+                    "human_review_status", "human_review_sha256",
                     "human_reviewer", "human_reviewed_at_utc", "delivery_status",
                     "delivery_accepted_at_utc",
                 )
