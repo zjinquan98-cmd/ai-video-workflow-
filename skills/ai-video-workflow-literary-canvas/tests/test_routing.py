@@ -143,6 +143,21 @@ class RoutingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ROUTING.resolve_route(broken, "video")
 
+    def test_extremely_large_numeric_values_fail_closed(self):
+        broken = deepcopy(self.config)
+        broken["routes"][5]["defaults"]["duration_seconds"] = 10 ** 10000
+        result = ROUTING.validate_routing(broken)
+        self.assertEqual(result["status"], "FAIL", result)
+        self.assertTrue(result["errors"])
+        with self.assertRaises(ValueError):
+            ROUTING.resolve_route(broken, "video")
+
+        with self.assertRaises(ValueError):
+            ENGINE.audit(
+                valid_source(),
+                {"project_id": "p", "dialogue_timing": {"characters_per_minute": 10 ** 10000}},
+            )
+
     def test_engine_audit_routing_and_dispatch_gate(self):
         report = ENGINE.audit(valid_source(), {"project_id": "p"})
         self.assertEqual(
