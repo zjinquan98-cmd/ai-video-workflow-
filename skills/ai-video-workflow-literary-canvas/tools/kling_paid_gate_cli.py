@@ -469,6 +469,8 @@ def main(argv=None) -> int:
                 "quality_status": "PASS",
                 "quality_report_sha256": report_hash,
                 "quality_media_sha256": report["sha256"],
+                "quality_checked_at_utc": entry.get("quality_checked_at_utc"),
+                "human_review_status": entry.get("human_review_status"),
                 "delivery_status": entry.get("delivery_status"),
             }
             updated = GATE.Ledger().update_if_matches(
