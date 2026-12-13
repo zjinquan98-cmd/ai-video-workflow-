@@ -132,6 +132,10 @@ def _probe(fd: int, ffprobe: str) -> dict:
             "audio_codecs": [s.get("codec_name") for s in audio],
             "audio_channels": [s.get("channels") for s in audio],
             "sample_rates": [s.get("sample_rate") for s in audio],
+            "audio_duration_seconds": [
+                (float(s["duration"]) if s.get("duration") not in (None, "", "N/A") else None)
+                for s in audio
+            ],
         }
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise AssetQualityError("ffprobe returned invalid media metadata") from exc
@@ -254,6 +258,17 @@ def evaluate_asset(
             max_silence if media["audio_streams"] else None,
             max_silence_seconds if media["audio_streams"] else None,
             "Longest detected silence is within the configured limit.")
+        audio_durations = media["audio_duration_seconds"]
+        audio_deltas = [abs(value - media["duration_seconds"])
+                        for value in audio_durations if value is not None]
+        sync_tolerance = max(0.5, media["duration_seconds"] * 0.02)
+        sync_pass = (media["audio_streams"] == 0 or
+                     (len(audio_deltas) == media["audio_streams"]
+                      and all(delta <= sync_tolerance for delta in audio_deltas)))
+        add("audio_video_duration", sync_pass,
+            audio_deltas if media["audio_streams"] else None,
+            sync_tolerance if media["audio_streams"] else None,
+            "Every audio stream duration aligns with the video duration within tolerance.")
         failed = [item for item in findings if item["status"] == "FAIL"]
         return {
             "schema_version": 1,
