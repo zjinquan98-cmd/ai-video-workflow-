@@ -7,6 +7,7 @@ dispatch / CLI / freeze paths, no self-certifying assertions.
 import copy
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -33,6 +34,7 @@ TIMING = load("timing")
 STYLE = load("style")
 CANVAS = load("canvas")
 ROUTING = load("routing")
+CLI = load("cli")
 CFG = json.loads((SKILL_DIR / "config/project.default.json").read_text("utf-8"))
 
 
@@ -412,6 +414,70 @@ class CliHardening(unittest.TestCase):
                 "--plan-hash", report["plan_hash"], "--output", str(link))
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(target.read_text("utf-8"), "KEEP")
+
+    def test_secure_output_refuses_untrusted_writable_directory_but_allows_sticky(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shared = root / "shared"
+            shared.mkdir()
+            shared.chmod(0o777)
+            target = shared / "queue.json"
+            with self.assertRaises(PermissionError):
+                CLI.write_text_secure(target, '{"queue": []}')
+            self.assertFalse(target.exists())
+            self.assertEqual(list(shared.iterdir()), [])
+
+            sticky = root / "sticky"
+            sticky.mkdir()
+            sticky.chmod(0o1777)
+            safe_target = sticky / "queue.json"
+            CLI.write_text_secure(safe_target, '{"queue": []}')
+            self.assertEqual(CLI.read_text_secure(safe_target), '{"queue": []}')
+
+    def test_secure_output_rejects_symlinked_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside"
+            outside.mkdir()
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(outside, target_is_directory=True)
+            target = parent_link / "queue.json"
+            with self.assertRaises(OSError):
+                CLI.write_text_secure(target, '{"queue": []}')
+            self.assertFalse((outside / "queue.json").exists())
+
+    def test_cli_rejects_symlinked_input_parent_and_fifo_without_blocking(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside"
+            outside.mkdir()
+            input_file = outside / "input.json"
+            input_file.write_text("{}", encoding="utf-8")
+            parent_link = root / "input-link"
+            parent_link.symlink_to(outside, target_is_directory=True)
+            linked_input = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "tools/cli.py"), "audit",
+                 "--input", str(parent_link / "input.json"),
+                 "--output-dir", str(root / "linked-output")],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+                timeout=5,
+            )
+            self.assertNotEqual(linked_input.returncode, 0)
+            self.assertFalse((root / "linked-output" / "audit.json").exists())
+
+            fifo = root / "input.fifo"
+            os.mkfifo(fifo)
+            fifo_result = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "tools/cli.py"), "audit",
+                 "--input", str(fifo),
+                 "--output-dir", str(root / "fifo-output")],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+                timeout=5,
+            )
+            self.assertEqual(fifo_result.returncode, 2, fifo_result.stderr)
+            self.assertIn("regular file", fifo_result.stderr)
+            self.assertFalse((root / "fifo-output" / "audit.json").exists())
+
 
     def test_cli_gate_refusal_exit_code_and_help(self):
         result = self.run_cli("--help")
