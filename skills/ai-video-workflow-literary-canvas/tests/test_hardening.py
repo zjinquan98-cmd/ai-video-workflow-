@@ -51,6 +51,15 @@ def audit_with(mutator=None, cfg_mutator=None):
         cfg_mutator(cfg)
     return ENGINE.audit(source, cfg)
 
+def dispatch(report, phrase, plan_hash=None):
+    inputs = report.get("audit_inputs") or {}
+    return ENGINE.dispatch(
+        report,
+        phrase,
+        plan_hash if plan_hash is not None else report.get("plan_hash"),
+        current_routing=inputs.get("routing"),
+    )
+
 
 class ConfirmationGateHardening(unittest.TestCase):
     def test_forged_plan_with_recomputed_hash_cannot_dispatch(self):
@@ -62,8 +71,8 @@ class ConfirmationGateHardening(unittest.TestCase):
                            "status": "pending_confirm",
                            "risk_hits": [{"severity": "high"}]}]}
         report = {"plan": plan, "plan_hash": ENGINE.digest(plan)}
-        with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        with self.assertRaises(ValueError):
+            dispatch(report, "确认执行阶段B", report["plan_hash"])
 
     def test_edited_node_state_with_recomputed_hash_cannot_dispatch(self):
         report = audit_with(lambda s: s["shots"][0].update(
@@ -73,25 +82,25 @@ class ConfirmationGateHardening(unittest.TestCase):
         forged["plan"]["nodes"][0]["status"] = "pending_confirm"
         forged["plan"]["nodes"][0]["risk_hits"] = []
         forged["plan_hash"] = ENGINE.digest(forged["plan"])
-        with self.assertRaises(PermissionError):
-            ENGINE.dispatch(forged, "确认执行阶段B", forged["plan_hash"])
+        with self.assertRaises(ValueError):
+            dispatch(forged, "确认执行阶段B", forged["plan_hash"])
 
     def test_phrase_variants_rejected(self):
         report = audit_with()
         for phrase in ("确认执行阶段B ", " 确认执行阶段B", "确认执行阶段Ｂ",
                        "确认执行阶段B。", "确认执行方案1", "确认执行方案 01"):
             with self.assertRaises(PermissionError, msg=phrase):
-                ENGINE.dispatch(report, phrase, report["plan_hash"])
+                dispatch(report, phrase, report["plan_hash"])
 
     def test_old_hash_after_reaudit_rejected(self):
         first = audit_with()
         second = audit_with(lambda s: s["shots"][0].update(dialogue="改了。"))
         with self.assertRaises(ValueError):
-            ENGINE.dispatch(second, "确认执行阶段B", first["plan_hash"])
+            dispatch(second, "确认执行阶段B", first["plan_hash"])
 
     def test_dispatch_is_deterministic_and_local(self):
         report = audit_with()
-        queue1 = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue1 = dispatch(report, "确认执行阶段B", report["plan_hash"])
         queue2 = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
         self.assertEqual(queue1, queue2)
         self.assertTrue(all(j["provider_submission"] is False
@@ -391,7 +400,7 @@ class CliHardening(unittest.TestCase):
                     "--plan-hash", report["plan_hash"],
                     "--output", str(queue), stdin="确认执行阶段B\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("idempotent_replay", result.stdout)
+            self.assertIn('"idempotent": true', result.stdout)
 
             target = temp / "target.json"
             target.write_text("KEEP", encoding="utf-8")
