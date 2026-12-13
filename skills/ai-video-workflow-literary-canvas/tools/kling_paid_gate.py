@@ -160,6 +160,8 @@ def build_request(prompt: str, options: dict[str, Any] | None = None,
     frame_path = None
     frame_sha256 = None
     if first_frame_path is not None:
+        if "aspect_ratio" in settings:
+            raise KlingGateError("Kling 4.0 image-to-video derives aspect ratio from the first frame; do not pass settings.aspect_ratio")
         path = Path(first_frame_path)
         if path.is_symlink() or not path.is_file():
             raise KlingGateError("first frame must be a regular non-symlink file")
@@ -569,6 +571,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     frame_digest = request.get("first_frame_sha256")
     if (frame_path is None) != (frame_digest is None):
         raise KlingGateError("first-frame path and content digest must be supplied together")
+    if frame_path is not None and "aspect_ratio" in settings:
+        raise KlingGateError("Kling 4.0 image-to-video derives aspect ratio from the first frame")
     if frame_path is not None and (not isinstance(frame_path, str) or not frame_path):
         raise KlingGateError("first-frame path must be a non-empty string")
     if frame_digest is not None and (
