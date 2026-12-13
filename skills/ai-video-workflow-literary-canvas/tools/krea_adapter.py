@@ -298,10 +298,14 @@ class Ledger:
 def _check_credits(estimated_credits, credits_cap) -> None:
     for name, value in (("estimated_credits", estimated_credits),
                         ("credits_cap", credits_cap)):
+        try:
+            finite = math.isfinite(value)
+        except (OverflowError, ValueError):
+            finite = False
         if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value) or value < 0:
+                or not finite or value < 0:
             raise PermissionError(
-                f"{name} must be a finite non-negative number; "
+                f"{name} must be a finite, representable non-negative number; "
                 "submission requires a user-approved credits cap")
     if estimated_credits > credits_cap:
         raise PermissionError(
@@ -320,11 +324,31 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
     flagged_hold node, or a wrong phrase/hash never reaches the
     transport.  The local queue itself is not written here.
     """
+    if not isinstance(request, dict):
+        raise ValueError("request must be an object built by build_request")
+    model_id = request.get("model_id")
+    input_payload = request.get("input")
     if request.get("provider") != PROVIDER \
-            or request.get("model_id") not in CATALOG:
+            or not isinstance(model_id, str) or model_id not in CATALOG:
         raise ValueError("request was not built by build_request")
-    if VALIDATE.digest(request["input"]) != request.get("request_digest"):
+    if not isinstance(input_payload, dict):
+        raise ValueError("request input must be an object")
+    prompt = input_payload.get("prompt")
+    if not isinstance(prompt, str):
+        raise ValueError("request input must contain a prompt string")
+    params = {key: value for key, value in input_payload.items()
+              if key != "prompt"}
+    expected_request = build_request(model_id, prompt, params)
+    if request != expected_request:
+        raise ValueError(
+            "request differs from the exact catalog-validated build_request output"
+        )
+    if VALIDATE.digest(input_payload) != request.get("request_digest"):
         raise ValueError("request input changed after build_request")
+    if not callable(getattr(transport, "submit", None)) or not callable(
+        getattr(transport, "get_job", None)
+    ):
+        raise ValueError("transport must implement callable submit and get_job")
     _check_credits(estimated_credits, credits_cap)
     queue = ENGINE.dispatch(
         report, phrase, plan_hash,
