@@ -468,31 +468,48 @@ def main(argv=None) -> int:
             if report.get("sha256") != entry.get("quality_media_sha256"):
                 raise GATE.KlingGateError("quality report media hash does not match the protected ledger")
             directory_fd, media_fd = _open_verified_asset_for_release(report, entry)
-            os.close(media_fd)
-            os.close(directory_fd)
-            review_text = GATE.CLI.read_text_secure(Path(args.review_record))
-            review = GATE.VALIDATE.strict_loads(review_text)
-            validated_review = _validate_human_review(review, report, entry, args.confirmation)
-            review_hash = hashlib.sha256(review_text.encode("utf-8")).hexdigest()
-            released_at = datetime.now(timezone.utc).isoformat()
-            expected_ledger_state = {
-                "status": "succeeded",
-                "quality_status": "PASS",
-                "quality_report_sha256": report_hash,
-                "quality_media_sha256": report["sha256"],
-                "quality_checked_at_utc": entry.get("quality_checked_at_utc"),
-                "human_review_status": entry.get("human_review_status"),
-                "delivery_status": entry.get("delivery_status"),
-            }
-            updated = GATE.Ledger().update_if_matches(
-                args.idempotency_key, expected_ledger_state,
-                human_review_status="PASS",
-                human_review_sha256=review_hash,
-                human_reviewer=validated_review["reviewer"],
-                human_reviewed_at_utc=validated_review["reviewed_at_utc"],
-                delivery_status="ACCEPTED_FOR_DELIVERY",
-                delivery_accepted_at_utc=released_at,
-            )
+            try:
+                review_text = GATE.CLI.read_text_secure(Path(args.review_record))
+                review = GATE.VALIDATE.strict_loads(review_text)
+                validated_review = _validate_human_review(review, report, entry, args.confirmation)
+                review_hash = hashlib.sha256(review_text.encode("utf-8")).hexdigest()
+                released_at = datetime.now(timezone.utc).isoformat()
+                expected_ledger_state = {
+                    "status": "succeeded",
+                    "quality_status": "PASS",
+                    "quality_report_sha256": report_hash,
+                    "quality_media_sha256": report["sha256"],
+                    "quality_checked_at_utc": entry.get("quality_checked_at_utc"),
+                    "human_review_status": entry.get("human_review_status"),
+                    "delivery_status": entry.get("delivery_status"),
+                }
+                # Keep the verified inode and parent directory pinned through
+                # the ledger compare-and-update. Re-hash after human-review
+                # parsing so a concurrent in-place edit cannot slip past the
+                # initial verification unnoticed.
+                current_digest, current_size = ASSET_QUALITY._hash_fd(media_fd)
+                if current_digest != report.get("sha256") or current_size != report.get("size_bytes"):
+                    raise GATE.KlingGateError("media changed during final human-review acceptance")
+                current_manifest = ASSET_QUALITY._load_manifest(
+                    directory_fd, Path(report["manifest_path"]).name)
+                if (current_manifest.get("sha256") != current_digest
+                        or current_manifest.get("file_name") != Path(report["media_path"]).name
+                        or current_manifest.get("provenance") != report.get("provenance")):
+                    raise GATE.KlingGateError("asset sidecar changed during final human-review acceptance")
+                updated = GATE.Ledger().update_if_matches(
+                    args.idempotency_key, expected_ledger_state,
+                    human_review_status="PASS",
+                    human_review_sha256=review_hash,
+                    human_reviewer=validated_review["reviewer"],
+                    human_reviewed_at_utc=validated_review["reviewed_at_utc"],
+                    delivery_status="ACCEPTED_FOR_DELIVERY",
+                    delivery_accepted_at_utc=released_at,
+                )
+            finally:
+                try:
+                    os.close(media_fd)
+                finally:
+                    os.close(directory_fd)
             _write({"status": "ACCEPTED_FOR_DELIVERY", "idempotency_key": args.idempotency_key,
                     "job_id": updated.get("job_id"), "shot_id": updated.get("shot_id"),
                     "media_sha256": report["sha256"], "quality_report_sha256": report_hash,
