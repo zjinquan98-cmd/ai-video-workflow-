@@ -45,7 +45,7 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 3. 无限画布治理数据：集/场/镜头组字段分组；active_candidate / history_versions 分离；稳定锚点 ID；按 storyboard_order 排序；状态仅四种。
 4. 风险治理：敏感词、拒生词、崩坏词分组配置；先给改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+6. 模型路由：指定名称逐字保留；CLI 阶段 A 启动时校验六类能力、唯一性、输入输出字段、降级路由与禁用状态；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
 
 ## 外部验证边界
 
