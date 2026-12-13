@@ -304,7 +304,9 @@ class ApprovalTests(unittest.TestCase):
             key = GATE._canonical_hash({
                 "plan_hash": report["plan_hash"], "shot_id": "S1",
                 "request_digest": request["request_digest"],
-                "model_id": GATE.MODEL_ID})
+                "model_id": GATE.MODEL_ID,
+                "estimated_units": request["estimated_units"],
+                "budget_period": datetime.now(timezone.utc).strftime("%Y-%m")})
             entry = ledger.get(key)
             self.assertEqual(entry["status"], "unknown")
             recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
