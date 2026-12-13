@@ -247,7 +247,9 @@ class ApprovalTests(unittest.TestCase):
                             request=request, transport=transport, ledger=ledger, **kwargs)
             self.assertEqual(transport.preflight_calls, 0)
 
-            altered = GATE.build_request("not the audited storyboard prompt")
+            altered = GATE.build_request(
+                "not the audited storyboard prompt",
+                {"duration": 10, "resolution": "1080p"})
             with self.assertRaisesRegex(PermissionError, "exactly match"):
                 self._submit(report, altered, transport, ledger)
             self.assertEqual(transport.preflight_calls, 0)
@@ -543,7 +545,7 @@ class OfficialTransportContractTests(unittest.TestCase):
             frame.write_bytes(_png(300, 300))
             request = GATE.build_request(
                 node["active_candidate"]["visual_prompt"],
-                {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
+                {"duration": 10, "resolution": "1080p"},
                 frame)
             transport = self._transport()
             response = {"code": 0, "request_id": "req-image",
