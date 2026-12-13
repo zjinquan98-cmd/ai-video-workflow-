@@ -90,6 +90,13 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
 # ledger, then derives expected duration, resolution tier and (when explicit)
 # aspect ratio from those approved settings. Explicit width/height/fps values
 # add stricter checks; they cannot override the approved request.
+# The probe uses avg_frame_rate as measured average cadence and keeps
+# r_frame_rate as nominal/base metadata. Video duration must come from the
+# video stream or duration_ts × time_base; container duration is never used
+# as a substitute. Invalid/missing stream timing fails closed.
+# The content scanner currently accepts at most one audio stream because
+# every audio track must be analyzed; multi-track assets fail closed rather
+# than allowing an unchecked track. Open-ended silence uses audio-stream duration.
 #
 # The report is create-only, SHA-256-bound into the protected local ledger.
 # Exit 0 = technical PASS; exit 3 = media-quality FAIL; exit 2 = invalid
