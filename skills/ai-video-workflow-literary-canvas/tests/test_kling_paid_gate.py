@@ -168,7 +168,7 @@ class AssetQualityCliTests(unittest.TestCase):
         expected = {"status": "PASS", "sha256": "c" * 64, "failed_checks": [],
                     "findings": [{"status": "PASS"}], "media_path": "/tmp/clip.mp4",
                     "manifest_path": "/tmp/clip.mp4.asset.json", "provenance": {}}
-        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected), \\
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected), \
              redirect_stderr(output):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
