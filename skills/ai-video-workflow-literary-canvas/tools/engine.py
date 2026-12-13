@@ -94,7 +94,8 @@ def validate_model_routing(config):
 
 def digest(obj):
     raw = json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        allow_nan=False,
     ).encode()
     return hashlib.sha256(raw).hexdigest()
 

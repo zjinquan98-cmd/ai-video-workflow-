@@ -63,6 +63,17 @@ class Acceptance(unittest.TestCase):
             self.assertFalse((outside / "queue.json").exists())
             self.assertEqual((outside / "keep.txt").read_text(encoding="utf-8"), "untouched")
 
+    def test_cli_rejects_nonstandard_json_numbers_and_duplicate_object_keys(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "input.json"
+            for payload in ('{"value": NaN}', '{"value": Infinity}', '{"value": 1, "value": 2}'):
+                with self.subTest(payload=payload):
+                    path.write_text(payload, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        CLI.read(path)
+        with self.assertRaises(ValueError):
+            ENGINE.digest({"value": float("nan")})
+
     def test_cli_relative_paths_are_repository_root_anchored(self):
         with tempfile.TemporaryDirectory() as outside_cwd:
             output_dir = Path(outside_cwd) / "audit-output"

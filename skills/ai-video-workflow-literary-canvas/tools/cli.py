@@ -27,8 +27,25 @@ def resolve_path(value):
     return path if path.is_absolute() else REPO_ROOT / path
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"non-standard JSON numeric constant: {value}")
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def read(path):
-    return json.loads(resolve_path(path).read_text(encoding="utf-8"))
+    return json.loads(
+        resolve_path(path).read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_unique_json_object,
+    )
 
 
 def write_text_secure(path, content):
