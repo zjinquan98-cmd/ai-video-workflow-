@@ -835,6 +835,24 @@ class LedgerSecurityTests(unittest.TestCase):
             with self.assertRaisesRegex(GATE.KlingGateError, "idempotency evidence"):
                 ledger.get(data["entries"][0]["idempotency_key"])
 
+    def test_ledger_compare_and_update_rejects_stale_release_state(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "ledger.json")
+            submitted = GATE.submit(
+                report, phase_b_phrase="确认执行阶段B",
+                plan_hash=report["plan_hash"], shot_id="S1",
+                request=request, transport=FakeTransport(), ledger=ledger,
+                **_approval(report, request))
+            key = submitted["idempotency_key"]
+            ledger.update_if_matches(key, {"status": "submitted"},
+                                     quality_status="PASS", delivery_status="NOT_ACCEPTED")
+            with self.assertRaisesRegex(GATE.KlingGateError, "changed during release validation"):
+                ledger.update_if_matches(
+                    key, {"status": "submitted", "quality_status": "FAIL"},
+                    delivery_status="ACCEPTED_FOR_DELIVERY")
+
     def test_two_processes_cannot_reserve_or_submit_same_key_twice(self):
         try:
             context = multiprocessing.get_context("fork")
