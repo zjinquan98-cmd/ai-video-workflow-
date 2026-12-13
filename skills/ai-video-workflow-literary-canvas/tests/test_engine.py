@@ -239,8 +239,9 @@ class Tests(unittest.TestCase):
 
         for invalid, message in mutations:
             with self.subTest(message=message):
-                with self.assertRaisesRegex(ValueError, message):
+                with self.assertRaises(ValueError) as caught:
                     ENGINE.validate_model_routing(invalid)
+                self.assertIn(message, str(caught.exception))
 
     def test_model_routing_rejects_unhashable_capability_values(self):
         routing = json.loads(
