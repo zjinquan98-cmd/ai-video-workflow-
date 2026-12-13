@@ -49,6 +49,9 @@ def main():
 
     args = parser.parse_args()
     if args.cmd == "audit":
+        routing_path = SKILL_DIR / "config" / "model-routing.json"
+        routing = json.loads(routing_path.read_text(encoding="utf-8"))
+        ENGINE.validate_model_routing(routing)
         report = ENGINE.audit(read(args.input), read(args.config))
         output_dir = resolve_path(args.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
