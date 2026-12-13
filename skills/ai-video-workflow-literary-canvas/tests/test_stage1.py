@@ -35,7 +35,10 @@ class ContinuityAdapterTests(unittest.TestCase):
             report["plan"]["continuity_validation"]["coverage_status"],
             "COMPLETE_STRUCTURED",
         )
-        queue = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=report["audit_inputs"]["routing"],
+        )
         self.assertEqual([job["status"] for job in queue["jobs"]], ["approved", "approved"])
         self.assertFalse(queue["provider_submission_enabled"])
 
