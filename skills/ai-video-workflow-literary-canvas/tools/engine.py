@@ -109,7 +109,8 @@ def validate_model_routing(config):
         elif capability == "video":
             default_keys.add("duration_seconds")
         exact_keys(defaults, default_keys, set(), f"{label}.defaults")
-        if defaults["mode"] not in {"planning_only", "disabled"}:
+        mode = defaults["mode"]
+        if not isinstance(mode, str) or mode not in {"planning_only", "disabled"}:
             raise ValueError(f"{label}.defaults.mode must be planning_only or disabled")
         expected_mode = (
             "disabled" if capability in {"keyframes", "video"} else "planning_only"
