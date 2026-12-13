@@ -42,7 +42,8 @@ def write_manifest(media: Path, *, name=None, media_meta=None):
 def fake_probe(*args, **kwargs):
     return {
         "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
-        "duration_seconds": 10.0, "width": 1920, "height": 1080,
+        "duration_seconds": 10.0, "video_duration_seconds": 10.0,
+        "width": 1920, "height": 1080,
         "fps": 24.0, "video_codec": "h264", "audio_streams": 1,
         "audio_codecs": ["aac"], "audio_channels": [2], "sample_rates": ["48000"],
         "audio_duration_seconds": [10.0],
@@ -164,6 +165,29 @@ class QualityGateTests(unittest.TestCase):
                 result = QUALITY.evaluate_asset(media)
             self.assertEqual(result["status"], "FAIL")
             self.assertIn("audio_video_duration", result["failed_checks"])
+
+    def test_audio_longer_than_video_stream_fails_even_when_container_duration_matches_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media, media_meta={
+                "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+                "duration_seconds": 12.0, "width": 1920, "height": 1080,
+            })
+            extended_audio = dict(fake_probe())
+            extended_audio.update({
+                "duration_seconds": 12.0,
+                "video_duration_seconds": 10.0,
+                "audio_duration_seconds": [12.0],
+            })
+            with patch.object(QUALITY, "_probe", return_value=extended_audio), \\
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                result = QUALITY.evaluate_asset(media)
+            self.assertEqual(result["status"], "FAIL")
+            self.assertIn("audio_video_duration", result["failed_checks"])
+            finding = next(item for item in result["findings"]
+                           if item["code"] == "audio_video_duration")
+            self.assertEqual(finding["observed"], [2.0])
 
     def test_audio_required_and_forbidden_policies(self):
         with tempfile.TemporaryDirectory() as tmp:
