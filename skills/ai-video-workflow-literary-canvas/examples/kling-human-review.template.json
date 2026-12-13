@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "reviewer": "REPLACE_WITH_REVIEWER_IDENTITY",
+  "reviewed_at_utc": "REPLACE_WITH_ISO8601_TIMESTAMP_WITH_TIMEZONE",
+  "media_sha256": "REPLACE_WITH_QUALITY_REPORT_SHA256",
+  "job_id": "REPLACE_WITH_PROVIDER_JOB_ID",
+  "external_task_id": "REPLACE_WITH_EXTERNAL_TASK_ID",
+  "plan_hash": "REPLACE_WITH_PLAN_SHA256",
+  "shot_id": "REPLACE_WITH_SHOT_ID",
+  "approval_hash": "REPLACE_WITH_APPROVAL_SHA256",
+  "checks": {
+    "subject_identity": "PASS",
+    "composition_framing": "PASS",
+    "motion_continuity": "PASS",
+    "story_meaning": "PASS",
+    "visual_artifacts": "PASS",
+    "audio_quality": "PASS",
+    "lip_sync": "NOT_APPLICABLE"
+  },
+  "not_applicable_reasons": {
+    "lip_sync": "No visible speaking character or synchronized dialogue in this shot."
+  },
+  "notes": "REPLACE_WITH_BRIEF_NOTES_FROM_FULL_CLIP_REVIEW"
+}
