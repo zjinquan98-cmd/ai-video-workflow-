@@ -69,7 +69,10 @@ def main(argv=None) -> int:
     submit.add_argument("--account-attestation-timestamp", required=True)
     submit.add_argument("--budget-period", required=True)
 
-    reconcile = sub.add_parser("reconcile", help="query a prior uncertain submission by external_task_id")
+    status = sub.add_parser("status", help="poll an existing task and record provider status/billing")
+    status.add_argument("--idempotency-key", required=True)
+
+    reconcile = sub.add_parser("reconcile", help="recover an uncertain submission by external_task_id")
     reconcile.add_argument("--idempotency-key", required=True)
 
     args = parser.parse_args(argv)
@@ -133,6 +136,12 @@ def main(argv=None) -> int:
             return 0
 
         transport = GATE.KlingAPITransport()
+        if args.command == "status":
+            result = GATE.poll_task(
+                args.idempotency_key, transport=transport, ledger=GATE.Ledger())
+            _write({"status": "POLLED", "result": result,
+                    "warning": "Polling is read-only; it never resubmits a task."})
+            return 0
         result = GATE.reconcile_unknown(
             args.idempotency_key, transport=transport, ledger=GATE.Ledger())
         _write({"status": "RECONCILED", "result": result})
