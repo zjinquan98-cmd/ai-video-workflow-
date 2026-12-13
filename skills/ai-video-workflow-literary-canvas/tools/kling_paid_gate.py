@@ -226,6 +226,9 @@ def _secure_open_directory(path: Path, create: bool) -> int:
                 next_fd = os.open(component, flags, dir_fd=fd)
             os.close(fd)
             fd = next_fd
+        directory_info = os.fstat(fd)
+        if directory_info.st_uid != os.getuid() or directory_info.st_mode & 0o077:
+            raise KlingGateError("ledger directory must be private and owned by the current user")
         return fd
     except Exception:
         os.close(fd)
@@ -378,6 +381,8 @@ class KlingAPITransport:
     def __init__(self, environ: dict[str, str] | None = None):
         self.environ = environ
         self.config = ADAPTER.load_config(environ)
+        if self.config["model"] != MODEL_ID:
+            raise KlingGateError("Kling Literary Canvas gate only permits KLING_VIDEO_MODEL=kling-4.0")
 
     def preflight(self, estimated_units: Decimal) -> dict[str, Any]:
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
@@ -476,8 +481,40 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     _validate_plan_hash(plan_hash)
     if provider_confirmation != CONFIRMATION_PHRASE:
         raise PermissionError("separate exact Kling 4.0 paid-submission confirmation required")
+    expected_request_fields = {
+        "provider", "model_id", "prompt", "settings", "first_frame_sha256",
+        "tariff_version", "first_frame_path", "request_digest", "estimated_units",
+    }
+    if not isinstance(request, dict) or set(request) != expected_request_fields:
+        raise KlingGateError("request fields do not match the exact Kling 4.0 gate schema")
     if request.get("provider") != PROVIDER or request.get("model_id") != MODEL_ID:
         raise KlingGateError("request must be a Kling 4.0 request built by this gate")
+    settings = request.get("settings")
+    if not isinstance(settings, dict):
+        raise KlingGateError("Kling settings must be an object")
+    options = {}
+    for field in ("aspect_ratio", "duration", "resolution", "dynamic_range"):
+        if field in settings:
+            options[field] = settings[field]
+    if "audio" in settings:
+        if settings["audio"] not in {"off", "native"}:
+            raise KlingGateError("Kling audio setting is invalid")
+        options["generate_audio"] = settings["audio"] == "native"
+    try:
+        canonical_settings = ADAPTER._build_settings(options)
+    except Exception as exc:
+        raise KlingGateError(str(exc)) from exc
+    if canonical_settings != settings:
+        raise KlingGateError("Kling settings contain unsupported or non-canonical fields")
+    frame_path = request.get("first_frame_path")
+    frame_digest = request.get("first_frame_sha256")
+    if (frame_path is None) != (frame_digest is None):
+        raise KlingGateError("first-frame path and content digest must be supplied together")
+    if frame_path is not None and (not isinstance(frame_path, str) or not frame_path):
+        raise KlingGateError("first-frame path must be a non-empty string")
+    if frame_digest is not None and (
+            not isinstance(frame_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", frame_digest)):
+        raise KlingGateError("first-frame digest must be a lowercase SHA-256")
     material = {key: request[key] for key in (
         "provider", "model_id", "prompt", "settings", "first_frame_sha256", "tariff_version"
     )}
@@ -495,6 +532,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     account_cap = _decimal(account_budget_cap_units, "account_budget_cap_units")
     attested_units = _decimal(account_units_attested, "account_units_attested")
     _parse_fresh_timestamp(account_attestation_timestamp)
+    if account_cap > attested_units:
+        raise PermissionError("monthly account budget cap cannot exceed the user-attested available balance")
     if estimated > plan_cap or estimated > account_cap or estimated > attested_units:
         raise PermissionError("estimated Kling units exceed the approved cap or user-attested available balance")
     if not PERIOD_RE.fullmatch(budget_period or ""):
