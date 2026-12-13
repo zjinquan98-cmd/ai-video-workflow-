@@ -177,7 +177,7 @@ class AssetQualityCliTests(unittest.TestCase):
              redirect_stderr(output):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
-                "--input", "/tmp/clip.mp4",
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
             ])
         self.assertEqual(result, 2)
         self.assertIn("succeeded Kling 4.0", output.getvalue())
