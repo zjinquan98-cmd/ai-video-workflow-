@@ -20,6 +20,7 @@ from pathlib import Path
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 _BLACK_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
 _FREEZE_RE = re.compile(r"freeze_start:([0-9.]+)\s+freeze_duration:([0-9.]+)\s+freeze_end:([0-9.]+)")
+_FREEZE_START_RE = re.compile(r"freeze_start:([0-9.]+)")
 _SILENCE_RE = re.compile(r"silence_start:([0-9.]+)")
 _SILENCE_END_RE = re.compile(r"silence_end:([0-9.]+)\s+\|\s+silence_duration:([0-9.]+)")
 
@@ -182,11 +183,17 @@ def _probe(fd: int, ffprobe: str) -> dict:
         raise AssetQualityError("ffprobe returned invalid media metadata") from exc
 
 
-def _parse_intervals(stderr: str) -> dict:
+def _parse_intervals(stderr: str, media_duration: float) -> dict:
     black = [{"start": float(a), "end": float(b), "duration": float(c)}
              for a, b, c in _BLACK_RE.findall(stderr)]
+    freeze_starts = [float(x) for x in _FREEZE_START_RE.findall(stderr)]
     freezes = [{"start": float(a), "duration": float(b), "end": float(c)}
                for a, b, c in _FREEZE_RE.findall(stderr)]
+    # freezedetect emits only freeze_start when a freeze continues to EOF.
+    # Treat that open interval as extending to the measured video-stream end.
+    for start in freeze_starts[len(freezes):]:
+        freezes.append({"start": start, "end": media_duration,
+                        "duration": max(0.0, media_duration - start)})
     silence_starts = [float(x) for x in _SILENCE_RE.findall(stderr)]
     silences = [{"start": start, "end": float(end), "duration": float(duration)}
                 for start, end, duration in _SILENCE_END_RE.findall(stderr)]
@@ -196,7 +203,7 @@ def _parse_intervals(stderr: str) -> dict:
             "silence_intervals": silences}
 
 
-def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool) -> dict:
+def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool, media_duration: float) -> dict:
     if not os.path.exists("/dev/fd"):
         raise AssetQualityError("content scan requires /dev/fd support")
     vf = "blackdetect=d=0.10:pix_th=0.10,freezedetect=n=-50dB:d=0.50"
@@ -207,7 +214,7 @@ def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool) -> dict:
     command += ["-f", "null", "-"]
     os.lseek(fd, 0, os.SEEK_SET)
     result = _run(command, fd, 180)
-    return _parse_intervals(result.stderr)
+    return _parse_intervals(result.stderr, media_duration)
 
 
 def evaluate_asset(
@@ -300,7 +307,7 @@ def evaluate_asset(
             raise AssetQualityError("audio is required but no audio stream exists")
         if audio_policy == "forbidden" and media["audio_streams"] > 0:
             raise AssetQualityError("audio is forbidden but an audio stream exists")
-        scan = _run_content_scan(fd, ffmpeg, media["audio_streams"] > 0)
+        scan = _run_content_scan(\n            fd, ffmpeg, media["audio_streams"] > 0,\n            media["video_duration_seconds"],\n        )
         after = os.fstat(fd)
         digest_after, size_after = _hash_fd(fd)
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
