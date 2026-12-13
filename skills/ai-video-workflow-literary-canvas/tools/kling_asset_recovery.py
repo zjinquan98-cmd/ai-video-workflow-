@@ -381,7 +381,7 @@ def download_verified_video(
         journal = {"schema_version": 1, "video_name": video_name, "manifest_name": manifest_name,
                    "token": token, "video_temp": video_temp, "manifest_temp": manifest_temp,
                    "video_sha256": digest.hexdigest(), "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest()}
-        journal_bytes = (json.dumps(journal, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
+        journal_bytes = (json.dumps(journal, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
         journal_fd = os.open(journal_temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=directory_fd)
         try:
             _write_all(journal_fd, journal_bytes)
