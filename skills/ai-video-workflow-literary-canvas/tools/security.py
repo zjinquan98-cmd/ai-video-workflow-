@@ -24,10 +24,14 @@ FALLBACK_MODES = {
 def finite_nonnegative(value: Any, name: str, *, allow_zero: bool = True) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a number")
-    if not math.isfinite(value) or value < 0 or (not allow_zero and value == 0):
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite, representable number") from exc
+    if not math.isfinite(numeric) or numeric < 0 or (not allow_zero and numeric == 0):
         qualifier = "positive" if not allow_zero else "finite and non-negative"
         raise ValueError(f"{name} must be {qualifier}")
-    return float(value)
+    return numeric
 
 
 def normalize_risk_text(value: Any) -> str:
