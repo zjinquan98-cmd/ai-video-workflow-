@@ -107,6 +107,24 @@ def read(path):
     )
 
 
+def _verify_output_directory_security(directory_fd):
+    """Reject output directories where another UID can replace temp entries."""
+    import stat
+
+    info = os.fstat(directory_fd)
+    effective_uid = os.geteuid()
+    if info.st_uid not in {effective_uid, 0}:
+        raise PermissionError(
+            "output directory must be owned by the current user or root"
+        )
+    shared_write = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    sticky = info.st_mode & stat.S_ISVTX
+    if shared_write and not sticky:
+        raise PermissionError(
+            "output directory is group/other-writable without the sticky bit"
+        )
+
+
 def write_text_secure(path, content, *, replace=True):
     """Atomically write without following symlinked parent or destination paths."""
     path = Path(os.path.abspath(os.fspath(path)))
@@ -140,6 +158,7 @@ def write_text_secure(path, content, *, replace=True):
             os.close(directory_fd)
             directory_fd = next_fd
 
+        _verify_output_directory_security(directory_fd)
         temporary_name = f".{path.name}.{secrets.token_hex(12)}.tmp"
         file_fd = os.open(
             temporary_name,
