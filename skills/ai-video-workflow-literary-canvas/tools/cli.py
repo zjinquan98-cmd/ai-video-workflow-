@@ -232,7 +232,7 @@ def main():
         routing = read(routing_path)
         ENGINE.validate_model_routing(routing)
         phrase = (
-            sys.stdin.readline().rstrip("\\r\\n")
+            sys.stdin.readline().rstrip("\r\n")
             if args.confirmation_stdin else args.confirmation
         )
         queue = ENGINE.dispatch(
