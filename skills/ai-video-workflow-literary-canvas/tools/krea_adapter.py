@@ -554,7 +554,8 @@ def _preflight_quote(transport, request, credits_cap, estimated_credits):
     if quote.get("authorized") is not True or quote.get("price_verified") is not True:
         raise PermissionError("provider account permission and price are not verified")
     quote_id = quote.get("quote_id")
-    if not isinstance(quote_id, str) or not quote_id.strip():
+    if (not isinstance(quote_id, str) or not quote_id.strip()
+            or len(quote_id) > 256):
         raise PermissionError("provider preflight quote_id is required")
     expires_at = quote.get("expires_at")
     if not isinstance(expires_at, str):
@@ -631,6 +632,7 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
         "shot_id": shot_id,
         "provider": PROVIDER,
         "model_id": request["model_id"],
+        "request_digest": request["request_digest"],
         "verification": "CATALOG_VERIFIED",
         "estimated_credits": quote["quoted_credits"],
         "credits_cap": credits_cap,
@@ -693,8 +695,14 @@ def refresh_job(ledger: Ledger, key: str, transport) -> dict[str, Any]:
     response = transport.get_job(entry["job_id"])
     if not isinstance(response, dict):
         raise ValueError("transport get_job must return an object")
+    returned_job_id = response.get("job_id")
+    if returned_job_id is not None and returned_job_id != entry["job_id"]:
+        raise ValueError("transport get_job returned a different job_id")
+    status = response.get("status") or entry["status"]
+    if not isinstance(status, str) or not status.strip():
+        raise ValueError("transport get_job returned an invalid status")
     entry = {**entry,
-             "status": str(response.get("status") or entry["status"]),
+             "status": status,
              "result": VALIDATE.redact(response.get("result"))}
     ledger.put(key, entry)
     return entry
@@ -716,9 +724,16 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if entry.get("status") in {"unknown", "submitting"}:
         raise PermissionError("unresolved provider submission cannot be written back")
     key = entry.get("idempotency_key")
-    if (not isinstance(key, str) or len(key) != 64
-            or any(char not in "0123456789abcdef" for char in key)):
-        raise ValueError("provider ledger entry has an invalid idempotency key")
+    request_digest = entry.get("request_digest")
+    if (not isinstance(request_digest, str) or len(request_digest) != 64
+            or any(char not in "0123456789abcdef" for char in request_digest)):
+        raise ValueError("provider ledger entry has an invalid request digest")
+    expected_key = idempotency_key(
+        entry["plan_hash"], entry["shot_id"],
+        {"model_id": entry["model_id"], "request_digest": request_digest},
+    )
+    if key != expected_key:
+        raise ValueError("provider ledger idempotency key does not match its fields")
     updated = deepcopy(queue)
     for job in updated.get("jobs", []):
         if job.get("shot_id") == entry.get("shot_id"):
