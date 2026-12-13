@@ -10,6 +10,7 @@ without its sidecar; ordinary publication errors roll the video back.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import math
@@ -21,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 MAX_REDIRECTS = 3
@@ -32,7 +33,7 @@ class AssetRecoveryError(RuntimeError):
     pass
 
 
-def _validate_public_https_url(url: str) -> str:
+def _validated_https_target(url: str) -> tuple[str, tuple[str, ...]]:
     try:
         parsed = urlsplit(url)
         if (parsed.scheme.lower() != "https" or not parsed.hostname
@@ -49,16 +50,65 @@ def _validate_public_https_url(url: str) -> str:
         if literal is not None:
             if not literal.is_global:
                 raise AssetRecoveryError("provider media URL must not target a private or reserved IP")
+            addresses = (literal.compressed,)
         else:
             records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-            addresses = {item[4][0].split("%", 1)[0] for item in records}
+            addresses = tuple(sorted({item[4][0].split("%", 1)[0] for item in records}))
             if not addresses or any(not ipaddress.ip_address(value).is_global for value in addresses):
                 raise AssetRecoveryError("provider media hostname must resolve only to public IP addresses")
-        return host
+        return host, addresses
     except AssetRecoveryError:
         raise
     except (ValueError, OSError) as exc:
         raise AssetRecoveryError("provider media URL failed public HTTPS validation") from exc
+
+
+def _validate_public_https_url(url: str) -> str:
+    return _validated_https_target(url)[0]
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to validated public IPs while preserving TLS SNI."""
+
+    def __init__(self, host: str, addresses: tuple[str, ...], **kwargs):
+        self._pinned_addresses = tuple(addresses)
+        super().__init__(host, **kwargs)
+
+    def connect(self):
+        last_error = None
+        raw_socket = None
+        for address in self._pinned_addresses:
+            try:
+                raw_socket = socket.create_connection(
+                    (address, self.port), self.timeout, self.source_address)
+                break
+            except OSError as exc:
+                last_error = exc
+        if raw_socket is None:
+            raise AssetRecoveryError("could not connect to any validated public media IP") from last_error
+        try:
+            if self._tunnel_host:
+                self.sock = raw_socket
+                self._tunnel()
+                raw_socket = self.sock
+            self.sock = self._context.wrap_socket(raw_socket, server_hostname=self.host)
+        except Exception:
+            raw_socket.close()
+            raise
+
+
+class _PinnedHTTPSHandler(HTTPSHandler):
+    """Resolve once per request, then connect only to one of those validated IPs."""
+
+    def https_open(self, req):
+        _host, addresses = _validated_https_target(req.full_url)
+
+        def pinned_connection(host, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, **kwargs):
+            return _PinnedHTTPSConnection(host, addresses, timeout=timeout, **kwargs)
+
+        return self.do_open(
+            pinned_connection, req, context=self._context,
+            check_hostname=self._check_hostname)
 
 
 class _SafeRedirectHandler(HTTPRedirectHandler):
@@ -177,7 +227,7 @@ def download_verified_video(
                 raise AssetRecoveryError(f"asset destination already exists: {name}")
         video_fd = os.open(video_temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600,
                            dir_fd=directory_fd)
-        opener = build_opener(_SafeRedirectHandler())
+        opener = build_opener(ProxyHandler({}), _SafeRedirectHandler(), _PinnedHTTPSHandler())
         request = Request(video_url, headers={"User-Agent": "LiteraryCanvas-KlingAssetRecovery/1.0"})
         digest = hashlib.sha256()
         total = 0
