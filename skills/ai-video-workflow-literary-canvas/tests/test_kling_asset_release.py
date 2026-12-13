@@ -144,6 +144,32 @@ class HumanReviewReleaseTests(unittest.TestCase):
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"],
                          "ACCEPTED_FOR_DELIVERY")
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PASS")
+        expected_state = ledger.return_value.update_if_matches.call_args.args[1]
+        for field in ("job_id", "external_task_id", "plan_hash", "shot_id",
+                      "request_digest", "approval_hash", "quality_report_path",
+                      "quality_failed_checks", "human_review_sha256",
+                      "human_reviewer", "human_reviewed_at_utc",
+                      "delivery_accepted_at_utc"):
+            self.assertIn(field, expected_state)
+        for descriptor in self.pinned_fds:
+            with self.assertRaises(OSError):
+                os.fstat(descriptor)
+
+    def test_release_rejects_stale_task_or_review_snapshot(self):
+        ledger = self._patches()
+        ledger.return_value.update_if_matches.side_effect = CLI.GATE.KlingGateError(
+            "Kling ledger changed during release validation: plan_hash"
+        )
+        output = io.StringIO()
+        with redirect_stderr(output):
+            result = CLI.main([
+                "release", "--idempotency-key", self.entry["idempotency_key"],
+                "--quality-report", "/tmp/quality-report.json",
+                "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("changed during release validation", output.getvalue())
+        ledger.return_value.update_if_matches.assert_called_once()
         for descriptor in self.pinned_fds:
             with self.assertRaises(OSError):
                 os.fstat(descriptor)
