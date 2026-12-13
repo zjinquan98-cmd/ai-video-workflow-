@@ -76,6 +76,20 @@ class QualityGateTests(unittest.TestCase):
         self.assertAlmostEqual(parsed["freeze_intervals"][0]["duration"], 1.041667, places=5)
 
 
+    def test_content_scan_uses_fatal_decode_error_mode(self):
+        with tempfile.NamedTemporaryFile() as media:
+            fd = os.open(media.name, os.O_RDONLY)
+            try:
+                completed = subprocess.CompletedProcess(
+                    args=["ffmpeg"], returncode=0, stdout="", stderr=""
+                )
+                with patch.object(QUALITY, "_run", return_value=completed) as run:
+                    QUALITY._run_content_scan(fd, "ffmpeg", False, 2.0)
+                command = run.call_args.args[0]
+                self.assertIn("-xerror", command)
+            finally:
+                os.close(fd)
+
     def test_passes_hash_metadata_and_clean_content_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
             media = Path(tmp) / "shot.mp4"
