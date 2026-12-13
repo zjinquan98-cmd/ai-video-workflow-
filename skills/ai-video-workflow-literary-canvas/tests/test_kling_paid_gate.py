@@ -78,6 +78,35 @@ def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
     }
 
 
+class AssetQualityCliTests(unittest.TestCase):
+    def test_quality_cli_is_offline_and_returns_pass(self):
+        expected = {"status": "PASS", "failed_checks": [], "findings": []}
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
+             redirect_stdout(output):
+            result = CLI.main([
+                "quality", "--input", "/tmp/clip.mp4",
+                "--expected-duration", "10", "--expected-width", "1920",
+                "--expected-height", "1080", "--expected-fps", "24",
+                "--audio-policy", "required",
+            ])
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue())["status"], "PASS")
+        self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
+        self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
+
+    def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          return_value={"status": "FAIL", "failed_checks": ["black_frames"]}), \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
+             redirect_stdout(output):
+            result = CLI.main(["quality", "--input", "/tmp/clip.mp4"])
+        self.assertEqual(result, 3)
+        self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
+
+
 class FakeTransport:
     def __init__(self, fail_submit=False, barrier=None, results=None):
         self.fail_submit = fail_submit
