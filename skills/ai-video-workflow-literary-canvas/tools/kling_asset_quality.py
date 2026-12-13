@@ -195,8 +195,13 @@ def _parse_intervals(stderr: str, media_duration: float) -> dict:
         freezes.append({"start": start, "end": media_duration,
                         "duration": max(0.0, media_duration - start)})
     silence_starts = [float(x) for x in _SILENCE_RE.findall(stderr)]
-    silences = [{"start": start, "end": float(end), "duration": float(duration)}
-                for start, end, duration in _SILENCE_END_RE.findall(stderr)]
+    silence_ends = [{"end": float(end), "duration": float(duration)}
+                    for end, duration in _SILENCE_END_RE.findall(stderr)]
+    silences = [
+        {"start": silence_starts[index], **interval}
+        for index, interval in enumerate(silence_ends)
+        if index < len(silence_starts)
+    ]
     for start in silence_starts[len(silences):]:
         silences.append({"start": start, "end": None, "duration": None})
     return {"black_intervals": black, "freeze_intervals": freezes,
