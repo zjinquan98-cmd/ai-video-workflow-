@@ -157,9 +157,9 @@ def estimate_units(options: dict[str, Any] | None = None) -> Decimal:
 
 def _validate_first_frame_image(raw: bytes) -> tuple[int, int]:
     width = height = 0
-    if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n") and len(raw) >= 24 and raw[12:16] == b"IHDR":
+    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24 and raw[12:16] == b"IHDR":
         width, height = struct.unpack(">II", raw[16:24])
-    elif raw.startswith(b"\\xff\\xd8"):
+    elif raw.startswith(b"\xff\xd8"):
         offset = 2
         sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
         while offset + 4 <= len(raw):
