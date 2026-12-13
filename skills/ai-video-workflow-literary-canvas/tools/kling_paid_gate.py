@@ -671,6 +671,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
             options[field] = settings[field]
     if "audio" in settings:
         raise KlingGateError("Kling 4.0 paid gate does not accept audio-mode overrides")
+    frame_path = request.get("first_frame_path")
+    frame_digest = request.get("first_frame_sha256")
     if frame_path is not None and "aspect_ratio" in settings:
         raise KlingGateError("Kling 4.0 image-to-video inherits aspect ratio from the first frame")
     try:
@@ -679,8 +681,6 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         raise KlingGateError(str(exc)) from exc
     if canonical_settings != settings:
         raise KlingGateError("Kling settings contain unsupported or non-canonical fields")
-    frame_path = request.get("first_frame_path")
-    frame_digest = request.get("first_frame_sha256")
     if (frame_path is None) != (frame_digest is None):
         raise KlingGateError("first-frame path and content digest must be supplied together")
     if "audio" in settings:
