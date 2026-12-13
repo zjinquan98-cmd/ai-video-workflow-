@@ -71,7 +71,7 @@ def _report():
 
 def _request():
     return KREA.build_request(
-        "google/nano-banana-3", "character anchor sheet",
+        "google/nano-banana-3", "人物站在门边。",
         {"aspect_ratio": "3:4", "resolution": "1K"})
 
 
@@ -141,9 +141,22 @@ class SubmitGateTests(unittest.TestCase):
         return KREA.Ledger(KREA.ledger_path_for_plan(plan_hash))
 
     def _submit(self, report, transport, **overrides):
-        kwargs = dict(phrase="确认执行阶段B", plan_hash=report["plan_hash"],
-                      shot_id="S1", request=_request(), transport=transport,
-                      estimated_credits=10, credits_cap=20)
+        request = overrides.get("request", _request())
+        shot_id = overrides.get("shot_id", "S1")
+        estimated = overrides.get("estimated_credits", 10)
+        cap = overrides.get("credits_cap", 20)
+        kwargs = dict(
+            phrase="确认执行阶段B",
+            plan_hash=report["plan_hash"],
+            provider_confirmation=KREA.PROVIDER_CONFIRMATION_PHRASE,
+            provider_approval_hash=KREA.provider_approval_digest(
+                report["plan_hash"], shot_id, request, estimated, cap),
+            shot_id=shot_id,
+            request=request,
+            transport=transport,
+            estimated_credits=estimated,
+            credits_cap=cap,
+        )
         if "ledger" not in overrides:
             kwargs["ledger"] = self._new_ledger(report["plan_hash"])
         kwargs.update(overrides)
@@ -159,6 +172,27 @@ class SubmitGateTests(unittest.TestCase):
         second = self._submit(report, transport, ledger=ledger)
         self.assertTrue(second["idempotent_replay"])
         self.assertEqual(len(transport.calls), 1)
+
+    def test_separate_provider_confirmation_is_required(self):
+        transport = FakeTransport()
+        with self.assertRaisesRegex(PermissionError, "separate exact Krea"):
+            self._submit(_report(), transport, provider_confirmation="确认执行阶段B")
+        self.assertEqual(transport.calls, [])
+
+    def test_provider_approval_digest_binds_request_and_budget(self):
+        transport = FakeTransport()
+        with self.assertRaisesRegex(PermissionError, "approval digest"):
+            self._submit(_report(), transport, provider_approval_hash="0" * 64)
+        self.assertEqual(transport.calls, [])
+
+    def test_provider_prompt_must_match_audited_shot_candidate(self):
+        request = KREA.build_request(
+            "google/nano-banana-3", "an unapproved prompt",
+            {"aspect_ratio": "3:4", "resolution": "1K"})
+        transport = FakeTransport()
+        with self.assertRaisesRegex(PermissionError, "not an exact prompt"):
+            self._submit(_report(), transport, request=request)
+        self.assertEqual(transport.calls, [])
 
     def test_wrong_phrase_never_reaches_transport(self):
         transport = FakeTransport()
