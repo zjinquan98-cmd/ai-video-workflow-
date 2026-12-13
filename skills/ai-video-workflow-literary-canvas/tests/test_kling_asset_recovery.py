@@ -166,6 +166,26 @@ class DownloadTests(unittest.TestCase):
             self.assertFalse(destination.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_rejects_media_duration_mismatch_with_provider_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            wrong_probe = type("Completed", (), {
+                "stdout": json.dumps({
+                    "format": {"format_name": "mov,mp4,m4a,3gp,3g2,mj2", "duration": "3.0"},
+                    "streams": [{"codec_type": "video", "width": 1920, "height": 1080}],
+                }),
+                "stderr": "", "returncode": 0,
+            })()
+            with patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())), \
+                 patch.object(ASSET.subprocess, "run", return_value=wrong_probe):
+                with self.assertRaisesRegex(ASSET.AssetRecoveryError, "does not match provider task metadata"):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", destination,
+                        provenance={"actual_duration": "10"},
+                    )
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_ffprobe_failure_leaves_no_published_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "shot.mp4"
