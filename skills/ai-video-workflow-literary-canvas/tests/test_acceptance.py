@@ -267,10 +267,10 @@ class Acceptance(unittest.TestCase):
             "camera:position",
             "camera position",
             "cameraPosition",
-            "camera\\u200bposition",
+            "camera\u200bposition",
             "ｃａｍｅｒａ＿ｐｏｓｉｔｉｏｎ",
             "ＰＲＯＰ－ＳＴＡＴＥ",
-            "axis\\u200bline",
+            "axis\u200bline",
         )
         for key in protected_aliases:
             with self.subTest(key=key):

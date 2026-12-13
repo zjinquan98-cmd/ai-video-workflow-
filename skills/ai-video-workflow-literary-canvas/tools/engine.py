@@ -105,7 +105,7 @@ def _normalize_protected_key(value):
     raw = unicodedata.normalize("NFKC", str(value))
     raw = "".join(char for char in raw if unicodedata.category(char) != "Cf")
     raw = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", raw)
-    normalized = re.sub(r"[^\\w]+", "_", raw, flags=re.UNICODE)
+    normalized = re.sub(r"[^\w]+", "_", raw, flags=re.UNICODE)
     normalized = re.sub(r"_+", "_", normalized).strip("_").casefold()
     compact = normalized.replace("_", "")
     protected_compact = {key.replace("_", "") for key in PROTECTED}
