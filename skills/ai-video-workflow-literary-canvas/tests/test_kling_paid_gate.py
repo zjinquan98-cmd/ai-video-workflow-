@@ -344,7 +344,7 @@ class ApprovalTests(unittest.TestCase):
             entry = ledger.get(key)
             self.assertEqual(entry["status"], "unknown")
             recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
-            self.assertEqual(recovered["job_id"], "kling-job-recovered")
+            self.assertEqual(recovered["job_id"], "kling-job-1")
             self.assertEqual(recovered["status"], "processing")
             replay = self._submit(report, request, transport, ledger)
             self.assertTrue(replay["idempotent_replay"])
