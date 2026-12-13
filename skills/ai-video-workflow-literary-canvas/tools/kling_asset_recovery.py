@@ -217,7 +217,7 @@ def _hash_regular_at(directory_fd: int, name: str) -> str:
 def _recover_publication(directory_fd: int, video_name: str) -> None:
     journal_name = "." + video_name + ".txn.json"
     try:
-        fd = os.open(journal_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+        fd = os.open(journal_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
     except FileNotFoundError:
         return
     try:
