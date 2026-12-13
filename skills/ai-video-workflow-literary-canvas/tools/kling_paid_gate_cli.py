@@ -45,7 +45,7 @@ def main(argv=None) -> int:
     prepare = sub.add_parser("prepare", help="calculate tariff and approval digest; never submits")
     prepare.add_argument("--audit", required=True)
     prepare.add_argument("--shot-id", required=True)
-    prepare.add_argument("--options-json")
+    prepare.add_argument("--options-json", required=True, help="must include explicit duration and resolution")
     prepare.add_argument("--first-frame")
     prepare.add_argument("--plan-budget-cap-units", required=True, type=str)
     prepare.add_argument("--account-budget-cap-units", required=True, type=str)
