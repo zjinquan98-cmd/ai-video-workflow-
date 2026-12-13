@@ -154,6 +154,14 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(src, CFG)
 
+    def test_risk_terms_reject_values_empty_after_normalization(self):
+        for term in ("   ", "\\u200b", "\\ufeff"):
+            with self.subTest(term=term):
+                cfg = dict(CFG)
+                cfg["risk_terms"] = {"sensitive": [term]}
+                with self.assertRaisesRegex(ValueError, "non-empty normalized strings"):
+                    audit(SRC, cfg)
+
     def test_risk_matching_normalizes_compatibility_forms(self):
         cfg = dict(CFG)
         cfg["risk_terms"] = {"sensitive": ["ＡＢＣ"]}

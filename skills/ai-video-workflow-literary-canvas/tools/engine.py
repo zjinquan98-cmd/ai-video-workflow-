@@ -169,8 +169,13 @@ def _validate_config(cfg):
     for category, terms in risk_terms.items():
         if not isinstance(category, str) or not isinstance(terms, list):
             raise ValueError("each risk_terms category must contain a list")
-        if any(not isinstance(term, str) or not term for term in terms):
-            raise ValueError(f"risk_terms[{category!r}] must contain non-empty strings")
+        if any(
+            not isinstance(term, str) or not _normalize_risk_text(term).strip()
+            for term in terms
+        ):
+            raise ValueError(
+                f"risk_terms[{category!r}] must contain non-empty normalized strings"
+            )
 
 
 def _validate_source(source):
