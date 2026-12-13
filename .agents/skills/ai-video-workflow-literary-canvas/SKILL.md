@@ -110,7 +110,7 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
 # must PASS; NOT_APPLICABLE requires a reason.
 cp skills/ai-video-workflow-literary-canvas/examples/kling-human-review.template.json \
   runs/literary-canvas/quality/shot-S001-review.json
-# Edit the copied JSON: reviewer, timestamp, media hash, task/plan/shot/approval
+# Edit the copied JSON: reviewer, timestamp, media SHA-256, exact quality-report file SHA-256, task/plan/shot/approval
 # identifiers, category verdicts, N/A reasons, and review notes.
 
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py release \
