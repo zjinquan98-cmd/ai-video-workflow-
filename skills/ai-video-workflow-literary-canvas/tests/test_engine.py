@@ -155,7 +155,7 @@ class Tests(unittest.TestCase):
             audit(src, CFG)
 
     def test_risk_terms_reject_values_empty_after_normalization(self):
-        for term in ("   ", "\\u200b", "\\ufeff"):
+        for term in ("   ", "\u200b", "\ufeff"):
             with self.subTest(term=term):
                 cfg = dict(CFG)
                 cfg["risk_terms"] = {"sensitive": [term]}
