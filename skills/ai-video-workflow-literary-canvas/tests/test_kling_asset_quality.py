@@ -58,11 +58,15 @@ class QualityGateTests(unittest.TestCase):
                  patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
                 result = QUALITY.evaluate_asset(
                     media, expected_duration=10, expected_width=1920,
-                    expected_height=1080, expected_fps=24, audio_policy="required",
+                    expected_height=1080, expected_fps=24,
+                    expected_resolution="1080p", expected_aspect_ratio="16:9",
+                    audio_policy="required",
                 )
             self.assertEqual(result["status"], "PASS")
             self.assertEqual(result["failed_checks"], [])
             self.assertEqual(result["media"]["audio_streams"], 1)
+            self.assertEqual({item["code"]: item["status"] for item in result["findings"]}["resolution_tier"], "PASS")
+            self.assertEqual({item["code"]: item["status"] for item in result["findings"]}["aspect_ratio"], "PASS")
 
     def test_plan_mismatch_is_fail_not_exception(self):
         with tempfile.TemporaryDirectory() as tmp:
