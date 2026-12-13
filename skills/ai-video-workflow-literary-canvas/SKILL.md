@@ -22,6 +22,14 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 3. **Storyboard canvas governance:** group/collapse by episode, scene, and shot group; keep `active_candidate` separate from `history_versions`; use stable character, scene, and keyframe anchor IDs; align and sort nodes by `storyboard_order`. The only node states are `pending_confirm`, `flagged_hold`, `approved`, and `retry_needed`.
 4. **Risk pre-screening:** after drafting the storyboard, pre-screen configurable sensitive terms, prohibited-generation terms, and visual-breakdown terms. Create rewrite drafts, identify affected nodes, explain timing/style impact, and propose alternatives before presenting the risk notice. The order is **draft first, notify second, execute only after explicit confirmation**. A `flagged_hold` node cannot be dispatched.
 
+
+## Risk-screening and report-trust limits
+
+- Risk screening is a configurable, case-insensitive literal substring scan over dialogue, visual-prompt text, and candidate data. It is not a semantic classifier, moderation service, or guarantee that unsafe material will be detected.
+- An empty list in a risk category disables literal matching for that category. Projects must supply and maintain their own reviewed terms; a clean result means only that no configured term matched.
+- Phase B recomputes Phase A from the report's embedded source/config snapshot. This detects internal report/plan tampering when the embedded inputs are held fixed, but it does **not** authenticate the report's author, prove the source's provenance, or establish that the embedded config is an approved policy. SHA-256 is an integrity digest, not a digital signature.
+- Treat audit files and their configuration as project-controlled inputs. If a deployment needs trusted-policy enforcement or author authentication, it must add an independently trusted policy/signing mechanism; this local-only version does not claim to provide one.
+
 ## Two-phase confirmation gate
 
 - **Phase A:** audit, draft, risk notice, and proposal only. It may write local JSON/Markdown audit artifacts. It must not dispatch jobs or call providers.
