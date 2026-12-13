@@ -88,6 +88,33 @@ class URLValidationTests(unittest.TestCase):
                 handler.redirect_request(None, None, 302, "Found", {}, "https://private.example/video.mp4")
 
 
+    def test_https_handler_pins_socket_to_validated_ip_and_keeps_tls_hostname(self):
+        handler = ASSET._PinnedHTTPSHandler()
+        raw_socket = object()
+        wrapped_socket = object()
+        context = type("TLSContext", (), {})()
+        context.wrap_socket = lambda sock, server_hostname: (
+            self.assertIs(sock, raw_socket),
+            self.assertEqual(server_hostname, "cdn.example"),
+            wrapped_socket,
+        )[-1]
+
+        def open_with_factory(factory, request, **kwargs):
+            kwargs.pop("check_hostname", None)
+            return factory("cdn.example", timeout=7, **kwargs)
+
+        with patch.object(ASSET.socket, "getaddrinfo", return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ]) as dns, patch.object(handler, "do_open", side_effect=open_with_factory):
+            connection = handler.https_open(ASSET.Request("https://cdn.example/video.mp4"))
+        connection._context = context
+        with patch.object(ASSET.socket, "create_connection", return_value=raw_socket) as connect:
+            connection.connect()
+        connect.assert_called_once_with(
+            ("93.184.216.34", 443), 7, None)
+        dns.assert_called_once()
+        self.assertIs(connection.sock, wrapped_socket)
+
 class DownloadTests(unittest.TestCase):
     def setUp(self):
         self.dns = patch.object(ASSET.socket, "getaddrinfo", side_effect=_public_dns)
