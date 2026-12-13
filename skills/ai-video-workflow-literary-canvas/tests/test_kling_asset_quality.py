@@ -55,6 +55,15 @@ def clean_scan(*args, **kwargs):
 
 
 class QualityGateTests(unittest.TestCase):
+    def test_trailing_freeze_start_is_extended_to_measured_video_end(self):
+        parsed = QUALITY._parse_intervals(
+            "[freezedetect @ 0x1] lavfi.freezedetect.freeze_start:0.958333",
+            2.0,
+        )
+        self.assertEqual(len(parsed["freeze_intervals"]), 1)
+        self.assertAlmostEqual(parsed["freeze_intervals"][0]["duration"], 1.041667, places=5)
+
+
     def test_passes_hash_metadata_and_clean_content_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
             media = Path(tmp) / "shot.mp4"
@@ -358,9 +367,9 @@ class RealMediaQualityIntegrationTests(unittest.TestCase):
                 "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=24:duration=1",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
                 "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=1",
-                "-vf", "tpad=stop_mode=clone:stop_duration=1",
-                "-filter_complex", "[1:a][2:a]concat=n=2:v=0:a=1[a]",
-                "-map", "0:v", "-map", "[a]",
+                "-filter_complex",
+                "[0:v]tpad=stop_mode=clone:stop_duration=1[v];[1:a][2:a]concat=n=2:v=0:a=1[a]",
+                "-map", "[v]", "-map", "[a]",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-shortest", "-y", str(media),
             ], check=True, capture_output=True, timeout=45)
