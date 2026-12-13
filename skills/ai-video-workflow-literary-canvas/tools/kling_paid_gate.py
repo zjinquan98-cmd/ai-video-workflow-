@@ -212,7 +212,9 @@ def build_request(prompt: str, options: dict[str, Any] | None = None,
         size = path.stat().st_size
         if size <= 0 or size > MAX_IMAGE_BYTES:
             raise KlingGateError("first frame must be non-empty and no larger than 30 MiB")
-        frame_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+        raw = path.read_bytes()
+        _validate_first_frame_image(raw)
+        frame_sha256 = hashlib.sha256(raw).hexdigest()
         frame_path = str(path.resolve())
     material = {
         "provider": PROVIDER, "model_id": MODEL_ID,
