@@ -86,6 +86,10 @@ class FreezeBehaviour(unittest.TestCase):
         )
         self.assertTrue(result["passed"], msg=result["original_dirty_status"])
 
+    def test_freeze_allows_only_the_authorized_media_workflow_exception(self):
+        self.assertTrue(FREEZE._allowed(".github/workflows/literary-canvas-media.yml"))
+        self.assertFalse(FREEZE._allowed(".github/workflows/unrelated-workflow.yml"))
+
     def test_freeze_rename_status_paths_expanded(self):
         paths = FREEZE._status_paths(["R  old/name.py -> new/name.py", " M a.py"])
         self.assertEqual(paths, ["old/name.py", "new/name.py", "a.py"])
