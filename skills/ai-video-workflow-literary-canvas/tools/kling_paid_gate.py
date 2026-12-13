@@ -638,14 +638,15 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     )}
     if request.get("request_digest") != _canonical_hash(material):
         raise KlingGateError("Kling request digest does not match its approved fields")
-    estimated = _decimal(request.get("estimated_units"), "estimated_units")
-    if estimated != _decimal(estimate_units({
+    tariff_estimate = estimate_units({
         "duration": request["settings"].get("duration", 10),
         "resolution": request["settings"].get("resolution", "1080p"),
         "dynamic_range": request["settings"].get("dynamic_range", "sdr"),
         "generate_audio": request["settings"].get("audio") == "native",
-    }), "estimated_units"):
-        raise KlingGateError("Kling unit estimate does not match the published tariff")
+    })
+    if request.get("estimated_units") != str(tariff_estimate):
+        raise KlingGateError("Kling unit estimate is not in canonical tariff format")
+    estimated = _decimal(request.get("estimated_units"), "estimated_units")
     plan_cap = _decimal(plan_budget_cap_units, "plan_budget_cap_units")
     account_cap = _decimal(account_budget_cap_units, "account_budget_cap_units")
     attested_units = _decimal(account_units_attested, "account_units_attested")
