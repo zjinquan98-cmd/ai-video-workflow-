@@ -1,0 +1,155 @@
+"""Explicit CLI for preparing and submitting audited Kling 4.0 tasks.
+
+Importing this module never contacts Kling. Only the submit/reconcile
+subcommands construct the API transport; submit requires both independent
+confirmation phrases and the exact approval digest from the prepare step.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+ROOT = SKILL_DIR.parents[1]
+
+
+def _load_gate():
+    path = SKILL_DIR / "tools" / "kling_paid_gate.py"
+    spec = importlib.util.spec_from_file_location("literary_canvas_kling_paid_gate_cli", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load Kling paid gate from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GATE = _load_gate()
+
+
+def _read_json(path: str):
+    return GATE.VALIDATE.strict_loads(GATE.CLI.read_text_secure(Path(path)))
+
+
+def _write(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    prepare = sub.add_parser("prepare", help="calculate tariff and approval digest; never submits")
+    prepare.add_argument("--audit", required=True)
+    prepare.add_argument("--shot-id", required=True)
+    prepare.add_argument("--options-json", required=True, help="must include explicit duration and resolution")
+    prepare.add_argument("--first-frame")
+    prepare.add_argument("--plan-budget-cap-units", required=True, type=str)
+    prepare.add_argument("--account-budget-cap-units", required=True, type=str)
+    prepare.add_argument("--account-units-attested", required=True, type=str,
+                         help="available units manually checked in the eligible Kling 4.0 video resource package; not cash balance")
+    prepare.add_argument("--account-attestation-timestamp", required=True,
+                         help="ISO-8601 timestamp of the manual console check")
+    prepare.add_argument("--budget-period", default=datetime.now(timezone.utc).strftime("%Y-%m"))
+
+    submit = sub.add_parser("submit", help="submit only after explicit paid approval")
+    submit.add_argument("--audit", required=True)
+    submit.add_argument("--request", required=True, help="request object emitted by prepare")
+    submit.add_argument("--shot-id", required=True)
+    submit.add_argument("--plan-hash", required=True)
+    submit.add_argument("--phase-b-confirmation", required=True)
+    submit.add_argument("--provider-confirmation", required=True)
+    submit.add_argument("--approval-hash", required=True)
+    submit.add_argument("--plan-budget-cap-units", required=True, type=str)
+    submit.add_argument("--account-budget-cap-units", required=True, type=str)
+    submit.add_argument("--account-units-attested", required=True, type=str, help="eligible Kling 4.0 video resource package units manually checked; not cash balance")
+    submit.add_argument("--account-attestation-timestamp", required=True)
+    submit.add_argument("--budget-period", required=True)
+
+    status = sub.add_parser("status", help="poll an existing task and record provider status/billing")
+    status.add_argument("--idempotency-key", required=True)
+
+    reconcile = sub.add_parser("reconcile", help="recover an uncertain submission by external_task_id")
+    reconcile.add_argument("--idempotency-key", required=True)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "prepare":
+            report = _read_json(args.audit)
+            node = next((item for item in report.get("plan", {}).get("nodes", [])
+                         if item.get("shot_id") == args.shot_id), None)
+            if node is None or not isinstance(node.get("active_candidate", {}).get("visual_prompt"), str):
+                raise GATE.KlingGateError("audit has no active visual_prompt for the requested shot")
+            options = _read_json(args.options_json) if args.options_json else {}
+            if not isinstance(options, dict):
+                raise GATE.KlingGateError("options JSON must be an object")
+            frame = Path(args.first_frame) if args.first_frame else None
+            if frame is not None and not frame.is_absolute():
+                frame = ROOT / frame
+            request = GATE.build_request(node["active_candidate"]["visual_prompt"], options, frame)
+            timestamp = args.account_attestation_timestamp
+            digest = GATE.approval_digest(
+                report["plan_hash"], args.shot_id, request,
+                args.plan_budget_cap_units, args.account_budget_cap_units,
+                args.budget_period, args.account_units_attested, timestamp)
+            _write({
+                "status": "PREPARED_NOT_SUBMITTED",
+                "plan_hash": report["plan_hash"],
+                "shot_id": args.shot_id,
+                "request": request,
+                "approval": {
+                    "provider_confirmation_phrase": GATE.CONFIRMATION_PHRASE,
+                    "approval_hash": digest,
+                    "plan_budget_cap_units": args.plan_budget_cap_units,
+                    "account_budget_cap_units": args.account_budget_cap_units,
+                    "budget_period": args.budget_period,
+                    "account_units_attested": args.account_units_attested,
+                    "account_attestation_timestamp": timestamp,
+                    "tariff_version": GATE.TARIFF_VERSION,
+                    "tariff_source": GATE.TARIFF_SOURCE,
+                },
+                "warning": "Preparation only. No account API query and no generation submission occurred.",
+            })
+            return 0
+
+        if args.command == "submit":
+            report = _read_json(args.audit)
+            request_record = _read_json(args.request)
+            request = request_record.get("request") if isinstance(request_record, dict) and "request" in request_record else request_record
+            transport = GATE.KlingAPITransport()
+            result = GATE.submit(
+                report, phase_b_phrase=args.phase_b_confirmation,
+                plan_hash=args.plan_hash, shot_id=args.shot_id,
+                request=request, provider_confirmation=args.provider_confirmation,
+                approval_hash=args.approval_hash,
+                plan_budget_cap_units=args.plan_budget_cap_units,
+                account_budget_cap_units=args.account_budget_cap_units,
+                budget_period=args.budget_period,
+                account_units_attested=args.account_units_attested,
+                account_attestation_timestamp=args.account_attestation_timestamp,
+                transport=transport)
+            _write({"status": "SUBMITTED", "result": result,
+                    "warning": "A task ID confirms task creation only, not video completion."})
+            return 0
+
+        transport = GATE.KlingAPITransport()
+        if args.command == "status":
+            result = GATE.poll_task(
+                args.idempotency_key, transport=transport, ledger=GATE.Ledger())
+            _write({"status": "POLLED", "result": result,
+                    "warning": "Polling is read-only; it never resubmits a task."})
+            return 0
+        result = GATE.reconcile_unknown(
+            args.idempotency_key, transport=transport, ledger=GATE.Ledger())
+        _write({"status": "RECONCILED", "result": result})
+        return 0
+    except (OSError, ValueError, PermissionError, GATE.KlingGateError) as exc:
+        print(json.dumps({"status": "ERROR", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

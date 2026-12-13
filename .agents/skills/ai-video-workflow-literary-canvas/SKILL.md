@@ -30,6 +30,46 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - **Phase A:** audit, draft, risk notice, and proposal only. It may write local JSON/Markdown audit artifacts. It must not dispatch jobs or call providers.
 - **Phase B:** execute only after the user explicitly replies with exactly `确认执行阶段B` or `确认执行方案 N`, and the request is bound to the exact SHA-256 hash of the audited plan.
 - “好的”, “确认”, and “继续” are not valid confirmations. Any plan mutation invalidates the previous hash. A risk-held node must be rewritten and re-audited before dispatch.
+## Kling 4.0 paid-submission gate (separate from Krea)
+
+- The frozen original `adapters/kling_video.py`, `tools/video_generation_router.py`, and `tools/video_task_worker.py` are not modified by this gate. The old direct CLI / worker `--allow-live-submit` path remains a separate legacy opt-in and can bypass this Literary Canvas gate; never use that path for Literary Canvas paid execution.
+- New Literary Canvas Kling execution must go only through `tools/kling_paid_gate.py`. It re-runs the Phase A/Phase B audit, requires the exact approved `active_candidate.visual_prompt`, and requires both the Phase B confirmation and a separate exact `确认提交Kling 4.0` confirmation bound to a paid-approval digest.
+- The tariff snapshot is dated 2026-12-13 and uses the official published no-video-input unit rates: Kling 4.0 720p 1.0 unit/s, 1080p 1.5 units/s, 4K 3.5 units/s; HDR adds 0.3 units/s at 1080p and 0.5 units/s at 4K. The estimate is in provider units, not USD. Both `settings.duration` and `settings.resolution` must be explicit; omitting duration lets Kling infer it from prompt text or default to 10 seconds, invalidating a precomputed estimate. The gate supports text-to-video and one still first frame only; video-reference billing, extra reference images, and multi-keyframe inputs are not supported. First-frame files must be PNG/JPEG, at most 30 MiB, at least 300×300 pixels, and have a 2:5–5:2 aspect ratio; the gate validates these constraints before submission. Text-only requests use `/text-to-video/kling-4.0`; keyframe-only requests with one first frame use the dedicated `/image-to-video/kling-4.0` endpoint. For that keyframe-only endpoint, output aspect ratio is inherited from the first frame and `settings.aspect_ratio` is rejected. The Omni endpoint is reserved for requests combining keyframes with other reference assets, which this gate does not currently support. The gate does not expose audio-mode overrides; the API default audio behavior remains in effect, and the published tariff has no separate audio line item. Sources: https://kling.ai/document-api/pricing/base/video; https://kling.ai/document-api/api/usage-guide/kling-4-0.
+- Before submission the gate queries `GET /account/costs` for an online resource package applicable to Kling 4.0. The provider documents that remaining-quantity statistics may be delayed by 12 hours, so this is only a coarse package preflight, not a real-time balance guarantee. A fresh (maximum 15-minute) user attestation of the eligible Kling 4.0 video resource package's displayed available units (not cash balance) is also required; the plan cap cannot exceed the attested balance or the monthly account cap. The ledger also sums all local reservations created since that balance-attestation timestamp across plans, so reusing one snapshot cannot reset the balance allowance. Accounts relying only on cash balance rather than an applicable video resource package are currently blocked (fail-closed); that balance path has not been integrated. No account balance or entitlement is inferred from the API key alone. Source: https://kling.ai/document-api/api/assets/account-usage.
+- The gate uses a private, dirfd/no-follow, cross-process locked account ledger. Live submit/status operations require POSIX dirfd, `O_NOFOLLOW`, and `flock` support (Linux/macOS/WSL2); native Windows fails closed. Plan and monthly account unit caps are reserved before submission. A deterministic `external_task_id` is sent and can be queried; the provider documents it as a unique account-scoped custom task ID, not as an idempotency guarantee. The local ledger prevents duplicate local submissions; unknown outcomes are reconciled by external ID and never blindly retried. The read-only `status` command polls existing tasks and records provider status, output URL, usage, and final billing evidence; it never submits or retries.
+- The offline `prepare` command needs no API key. Only explicit `submit` / `reconcile` / `status` commands construct the authenticated transport; they read `KLING_API_KEY` from the environment and require `KLING_VIDEO_MODEL=kling-4.0` (the optional API base URL defaults to the official endpoint). Never put the API key in audit, request, approval, or ledger files.
+- CI uses fake transports only. It does not read a real API key, query an account, submit a task, or spend units. The new gate is not globally enforced against legacy direct calls; that boundary is deliberate to preserve the frozen original workflow.
+- Operator sequence (the prepare command is offline; submit is the only command that can create a paid task):
+
+```bash
+# kling-options.json must explicitly include duration and resolution, e.g. {"duration": 10, "resolution": "1080p"}.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py prepare \
+  --audit runs/literary-canvas/PROJECT/audit.json --shot-id S1 \
+  --options-json kling-options.json \
+  --plan-budget-cap-units 100 --account-budget-cap-units 500 \
+  --account-units-attested 500 \
+  --account-attestation-timestamp "2026-12-13T09:00:00Z" \
+  > kling-paid-approval.json
+
+# Inspect the estimate and approval digest; then run only after explicit human approval.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py submit \
+  --audit runs/literary-canvas/PROJECT/audit.json \
+  --request kling-paid-approval.json --shot-id S1 --plan-hash PLAN_SHA256 \
+  --phase-b-confirmation "确认执行阶段B" \
+  --provider-confirmation "确认提交Kling 4.0" \
+  --approval-hash APPROVAL_SHA256 \
+  --plan-budget-cap-units 100 --account-budget-cap-units 500 \
+  --account-units-attested 500 \
+  --account-attestation-timestamp "2026-12-13T09:00:00Z" \
+  --budget-period 2026-12
+
+# Read-only status/billing poll; this never resubmits.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py status \
+  --idempotency-key EXTERNAL_TASK_ID_SHA256
+```
+
+
+
 - Phase B writes a local queue. Provider submission is a separate gated step through the Krea adapter (confirmation + plan hash + credits cap + idempotency ledger; unknown outcomes are resolved via get_job, never blind-retried). Successful local queue creation is not evidence of real provider execution.
 - The Phase A report embeds the exact source, project config, and validated model-routing snapshot. Phase B requires the current routing config, rejects snapshot drift, and recomputes the entire Phase A report from those embedded inputs before accepting the plan hash.
 - The local queue records both the complete audit-report SHA-256 and model-routing SHA-256. These hashes detect content drift; they are not digital signatures and do not authenticate an author or approval source.
