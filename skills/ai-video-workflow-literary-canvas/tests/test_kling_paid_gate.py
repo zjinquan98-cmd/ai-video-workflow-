@@ -79,14 +79,37 @@ def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
 
 
 class AssetQualityCliTests(unittest.TestCase):
+    def setUp(self):
+        self.entry = {
+            "idempotency_key": "a" * 64, "status": "succeeded",
+            "provider": "kling", "model_id": "kling-4.0",
+            "job_id": "provider-task-1", "external_task_id": "external-1",
+            "plan_hash": "b" * 64, "shot_id": "S001",
+            "request_digest": "c" * 64, "approval_hash": "d" * 64,
+            "actual_duration": 10, "usage": {"seconds": 10},
+            "billing": [{"units": 15}],
+        }
+
+    def _ledger_patches(self):
+        ledger = patch.object(CLI.GATE, "Ledger")
+        validator = patch.object(CLI.GATE, "validate_ledger_entry")
+        ledger_mock = ledger.start()
+        validator_mock = validator.start()
+        ledger_mock.return_value.get.return_value = self.entry
+        self.addCleanup(ledger.stop)
+        self.addCleanup(validator.stop)
+        return ledger_mock, validator_mock
+
     def test_quality_cli_is_offline_and_returns_pass(self):
         expected = {"status": "PASS", "failed_checks": [], "findings": []}
         output = io.StringIO()
+        ledger, validator = self._ledger_patches()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
             result = CLI.main([
-                "quality", "--input", "/tmp/clip.mp4",
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4",
                 "--expected-duration", "10", "--expected-width", "1920",
                 "--expected-height", "1080", "--expected-fps", "24",
                 "--audio-policy", "required",
@@ -95,16 +118,38 @@ class AssetQualityCliTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue())["status"], "PASS")
         self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
         self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
+        self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
+        ledger.assert_called_once()
+        validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
 
     def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
         output = io.StringIO()
+        self._ledger_patches()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
                           return_value={"status": "FAIL", "failed_checks": ["black_frames"]}), \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
-            result = CLI.main(["quality", "--input", "/tmp/clip.mp4"])
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4",
+            ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
+
+    def test_quality_cli_rejects_unfinished_task_before_scanning(self):
+        entry = dict(self.entry, status="processing")
+        ledger, _ = self._ledger_patches()
+        ledger.return_value.get.return_value = entry
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("unfinished task must not be scanned")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("succeeded Kling 4.0", output.getvalue())
 
 
 class FakeTransport:
