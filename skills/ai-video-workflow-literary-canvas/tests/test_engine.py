@@ -100,7 +100,7 @@ class Tests(unittest.TestCase):
             {"CAMERA_POSITION": "new"},
             {"Camera_Position": "new"},
             {"camera  position": "new"},
-            {"camera\\tposition": "new"},
+            {"camera\tposition": "new"},
             {"cameraPosition": "new"},
             {"axis-line": "changed"},
         ):
