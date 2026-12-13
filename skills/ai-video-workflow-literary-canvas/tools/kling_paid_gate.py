@@ -118,7 +118,7 @@ def _parse_fresh_timestamp(value: str) -> datetime:
     if parsed.tzinfo is None:
         raise KlingGateError("account attestation timestamp must include a timezone")
     age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
-    if age < -60 or age > MAX_ATTESTATION_AGE_SECONDS:
+    if age < 0 or age > MAX_ATTESTATION_AGE_SECONDS:
         raise KlingGateError("account-balance attestation must be no older than 15 minutes")
     return parsed.astimezone(timezone.utc)
 
