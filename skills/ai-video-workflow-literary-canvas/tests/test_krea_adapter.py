@@ -274,7 +274,7 @@ class SubmitGateTests(unittest.TestCase):
         entry = self._submit(report, transport, ledger=ledger)
         queue = ENGINE.dispatch(
             report, "确认执行阶段B", report["plan_hash"],
-            current_routing=CLI.read(ROUTING.DEFAULT_ROUTING_PATH))
+            current_routing=KREA.CLI.read(ROUTING.DEFAULT_ROUTING_PATH))
         wrong_plan = deepcopy(entry)
         wrong_plan["plan_hash"] = "f" * 64
         with self.assertRaisesRegex(PermissionError, "different plan"):
