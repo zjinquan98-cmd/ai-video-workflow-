@@ -274,5 +274,41 @@ class Acceptance(unittest.TestCase):
             self.assertIn(name, text)
 
 
+    def test_phase_b_rejects_non_phase_a_and_tampered_dispatch_contracts(self):
+        source = {"shots": [{"shot_id": "s", "storyboard_order": 1}]}
+        report = audit(source, {})
+        invalid_reports = []
+        wrong_phase = json.loads(json.dumps(report))
+        wrong_phase["phase"] = "B"
+        invalid_reports.append(wrong_phase)
+        already_dispatched = json.loads(json.dumps(report))
+        already_dispatched["dispatch_performed"] = True
+        invalid_reports.append(already_dispatched)
+        provider_enabled = json.loads(json.dumps(report))
+        provider_enabled["plan"]["dispatch"]["provider_submission_enabled"] = True
+        provider_enabled["plan_hash"] = ENGINE.digest(provider_enabled["plan"])
+        invalid_reports.append(provider_enabled)
+        for invalid in invalid_reports:
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    ENGINE.dispatch(invalid, "确认执行阶段B", invalid.get("plan_hash"))
+
+    def test_phase_b_rejects_flagged_hold_even_with_valid_hash(self):
+        report = audit(
+            {"shots": [{"shot_id": "s", "storyboard_order": 1, "dialogue": "BLOCK"}]},
+            {"risk_terms": {"sensitive": ["BLOCK"]}},
+        )
+        self.assertEqual(report["plan"]["nodes"][0]["status"], "flagged_hold")
+        with self.assertRaises(PermissionError):
+            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+
+    def test_phase_b_rejects_duplicate_or_invalid_nodes(self):
+        report = audit({"shots": [{"shot_id": "s", "storyboard_order": 1}]}, {})
+        report["plan"]["nodes"].append(dict(report["plan"]["nodes"][0]))
+        report["plan_hash"] = ENGINE.digest(report["plan"])
+        with self.assertRaises(ValueError):
+            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
