@@ -362,6 +362,13 @@ def _secure_read_ledger(path: Path) -> Any:
 
 
 def _secure_write_ledger(path: Path, data: dict[str, Any]) -> None:
+    serialized = json.dumps(
+        data, ensure_ascii=False, indent=2, allow_nan=False
+    ) + "\n"
+    if len(serialized.encode("utf-8")) > MAX_LEDGER_BYTES:
+        raise ValueError(
+            f"ledger exceeds the maximum size of {MAX_LEDGER_BYTES} bytes"
+        )
     path = _ledger_absolute_path(path)
     directory_fd = _open_ledger_parent(path, create=True)
     temporary_name = None
@@ -375,8 +382,7 @@ def _secure_write_ledger(path: Path, data: dict[str, Any]) -> None:
         )
         try:
             with os.fdopen(file_fd, "w", encoding="utf-8") as stream:
-                json.dump(data, stream, ensure_ascii=False, indent=2, allow_nan=False)
-                stream.write("\n")
+                stream.write(serialized)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(
