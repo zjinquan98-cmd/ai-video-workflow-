@@ -12,10 +12,10 @@ import math
 import os
 import re
 import subprocess
+import stat
 from fractions import Fraction
 from pathlib import Path
 
-from kling_asset_recovery import AssetRecoveryError
 
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 _BLACK_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
@@ -173,7 +173,7 @@ def evaluate_asset(
         raise AssetQualityError("media file cannot be opened without following symlinks") from exc
     try:
         before = os.fstat(fd)
-        if not os.path.isfile(media_path) or before.st_size <= 0:
+        if not stat.S_ISREG(before.st_mode) or before.st_size <= 0:
             raise AssetQualityError("media file is empty or not a regular file")
         manifest = _load_manifest(manifest_path)
         digest, size = _hash_fd(fd)
