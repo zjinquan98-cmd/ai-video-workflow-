@@ -41,7 +41,7 @@ def write_text_secure(path, content):
         and hasattr(os, "O_NOFOLLOW")
         and os.open in os.supports_dir_fd
         and os.mkdir in os.supports_dir_fd
-        and os.replace in os.supports_dir_fd
+        and os.rename in os.supports_dir_fd
         and os.unlink in os.supports_dir_fd
     )
     if not required:
