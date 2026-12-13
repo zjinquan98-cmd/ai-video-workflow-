@@ -141,6 +141,19 @@ class CliPreparationTests(unittest.TestCase):
                              GATE.CONFIRMATION_PHRASE)
             self.assertEqual(payload["plan_hash"], report["plan_hash"])
 
+    def test_status_cli_uses_read_only_poll_and_never_submits(self):
+        transport = FakeTransport()
+        output = io.StringIO()
+        with patch.object(CLI.GATE, "KlingAPITransport", return_value=transport):
+            with patch.object(CLI.GATE, "Ledger", return_value=GATE.Ledger(Path("/tmp/kling-status-test-ledger.json"))):
+                with patch.object(CLI.GATE, "poll_task", return_value={"status": "succeeded", "billing": []}) as poll:
+                    with redirect_stdout(output):
+                        result = CLI.main(["status", "--idempotency-key", "a" * 64])
+        self.assertEqual(result, 0)
+        poll.assert_called_once()
+        self.assertEqual(transport.submit_calls, [])
+        self.assertIn('"POLLED"', output.getvalue())
+
 
 class PricingTests(unittest.TestCase):
     def test_official_tariff_estimates_for_text_or_first_frame_input(self):
