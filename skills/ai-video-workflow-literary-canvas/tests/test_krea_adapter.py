@@ -32,12 +32,13 @@ CFG = {"project_id": "p"}
 
 
 class FakeTransport:
-    def __init__(self, fail=False, barrier=None, authorized=True, price_verified=True):
+    def __init__(self, fail=False, barrier=None, authorized=True, price_verified=True, expired=False):
         self.calls = []
         self.fail = fail
         self.barrier = barrier
         self.authorized = authorized
         self.price_verified = price_verified
+        self.expired = expired
 
     def preflight(self, request):
         if self.barrier is not None:
@@ -49,7 +50,7 @@ class FakeTransport:
             "price_verified": self.price_verified,
             "quote_id": "quote-1",
             "quoted_credits": 10,
-            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=(-5 if self.expired else 5))).isoformat(),
         }
 
     def submit(self, request, *, quote_id):
@@ -211,6 +212,19 @@ class SubmitGateTests(unittest.TestCase):
                     self._submit(_report(), transport)
                 self.assertEqual(transport.calls, [])
 
+    def test_expired_provider_quote_never_submits(self):
+        transport = FakeTransport(expired=True)
+        with self.assertRaisesRegex(PermissionError, "expired"):
+            self._submit(_report(), transport)
+        self.assertEqual(transport.calls, [])
+
+    def test_missing_provider_preflight_fails_closed(self):
+        transport = FakeTransport()
+        transport.preflight = None
+        with self.assertRaisesRegex(PermissionError, "preflight is required"):
+            self._submit(_report(), transport)
+        self.assertEqual(transport.calls, [])
+
     def test_provider_preflight_quote_must_fit_cap_and_estimate(self):
         transport = FakeTransport()
         with self.assertRaises(PermissionError):
@@ -287,6 +301,10 @@ class SubmitGateTests(unittest.TestCase):
         no_job_id["job_id"] = None
         with self.assertRaisesRegex(PermissionError, "no confirmed"):
             KREA.write_back(queue, no_job_id)
+        bad_digest = deepcopy(entry)
+        bad_digest["request_digest"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "idempotency key"):
+            KREA.write_back(queue, bad_digest)
 
     def test_submit_rejects_noncanonical_ledger_path(self):
         report = _report()
