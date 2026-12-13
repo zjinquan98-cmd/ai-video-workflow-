@@ -55,6 +55,18 @@ def clean_scan(*args, **kwargs):
 
 
 class QualityGateTests(unittest.TestCase):
+    def test_ffmpeg_detector_parser_accepts_spaces_after_timestamp_labels(self):
+        parsed = QUALITY._parse_intervals(
+            "[blackdetect @ 0x1] black_start:0 black_end:0.25 black_duration:0.25\\n"
+            "[freezedetect @ 0x1] lavfi.freezedetect.freeze_start: 0.958333\\n"
+            "[silencedetect @ 0x1] silence_start: 1.000042\\n"
+            "[silencedetect @ 0x1] silence_end: 2.005333 | silence_duration: 1.005292",
+            2.0,
+        )
+        self.assertEqual(parsed["black_intervals"][0]["duration"], 0.25)
+        self.assertAlmostEqual(parsed["freeze_intervals"][0]["duration"], 1.041667, places=5)
+        self.assertAlmostEqual(parsed["silence_intervals"][0]["duration"], 1.005292, places=5)
+
     def test_trailing_freeze_start_is_extended_to_measured_video_end(self):
         parsed = QUALITY._parse_intervals(
             "[freezedetect @ 0x1] lavfi.freezedetect.freeze_start:0.958333",
