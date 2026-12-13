@@ -591,8 +591,10 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     account_cap = _decimal(account_budget_cap_units, "account_budget_cap_units")
     attested_units = _decimal(account_units_attested, "account_units_attested")
     _parse_fresh_timestamp(account_attestation_timestamp)
-    if account_cap > attested_units:
-        raise PermissionError("monthly account budget cap cannot exceed the user-attested available balance")
+    if plan_cap > account_cap:
+        raise PermissionError("plan budget cap cannot exceed the monthly account budget cap")
+    if plan_cap > attested_units:
+        raise PermissionError("plan budget cap cannot exceed the user-attested available balance")
     if estimated > plan_cap or estimated > account_cap or estimated > attested_units:
         raise PermissionError("estimated Kling units exceed the approved cap or user-attested available balance")
     if not _valid_period(budget_period) or budget_period != _period_now():
