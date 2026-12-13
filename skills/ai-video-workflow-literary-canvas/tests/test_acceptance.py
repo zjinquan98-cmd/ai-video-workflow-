@@ -51,6 +51,80 @@ class Acceptance(unittest.TestCase):
             self.assertTrue((output_dir / "audit.json").is_file())
             self.assertTrue((output_dir / "audit.md").is_file())
 
+    def test_ci_never_dispatches_phase_b_or_uploads_local_queue(self):
+        workflow_path = REPO_ROOT / ".github" / "workflows" / "literary-canvas-ci.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertNotIn("cli.py dispatch", workflow)
+        self.assertNotIn("--confirmation", workflow)
+        self.assertNotIn("local-queue.json", workflow)
+        self.assertIn("      - main", workflow)
+        self.assertIn("      - feature/literary-canvas-chatgpt", workflow)
+
+    def test_cli_phase_b_requires_exact_confirmation_and_stays_local(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output_dir = Path(temp) / "audit"
+            queue_path = Path(temp) / "queue.json"
+            base = [
+                sys.executable,
+                str(SKILL_DIR / "tools" / "cli.py"),
+            ]
+            audit_result = subprocess.run(
+                base + [
+                    "audit",
+                    "--input",
+                    "skills/ai-video-workflow-literary-canvas/examples/storyboard.json",
+                    "--output-dir",
+                    str(output_dir),
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(audit_result.returncode, 0, msg=audit_result.stderr)
+            report = json.loads(
+                (output_dir / "audit.json").read_text(encoding="utf-8")
+            )
+
+            rejected = subprocess.run(
+                base + [
+                    "dispatch",
+                    "--audit", str(output_dir / "audit.json"),
+                    "--confirmation", "继续",
+                    "--plan-hash", report["plan_hash"],
+                    "--output", str(queue_path),
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertFalse(queue_path.exists())
+
+            approved = subprocess.run(
+                base + [
+                    "dispatch",
+                    "--audit", str(output_dir / "audit.json"),
+                    "--confirmation", "确认执行阶段B",
+                    "--plan-hash", report["plan_hash"],
+                    "--output", str(queue_path),
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(approved.returncode, 0, msg=approved.stderr)
+            queue = json.loads(queue_path.read_text(encoding="utf-8"))
+            self.assertFalse(queue["provider_submission_enabled"])
+            self.assertTrue(
+                all(job["provider_submission"] is False for job in queue["jobs"])
+            )
+            self.assertTrue(
+                all(job["execution"] == "LOCAL_QUEUE_ONLY" for job in queue["jobs"])
+            )
+
     def test_iso_01_frozen_commit(self):
         self.assertEqual(FREEZE.ORIGINAL_COMMIT, "21953b70a26c57596e32c225f4042f9758269b19")
 
