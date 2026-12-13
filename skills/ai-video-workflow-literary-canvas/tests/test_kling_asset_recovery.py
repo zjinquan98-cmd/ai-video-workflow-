@@ -188,6 +188,37 @@ class DownloadTests(unittest.TestCase):
             self.assertTrue(Path(recovered["manifest_path"]).is_file())
             self.assertFalse((Path(tmp) / ".shot.mp4.txn.json").exists())
 
+    def test_recovery_preserves_complete_hash_matched_pair(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            directory_fd = os.open(tmp, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            self.addCleanup(os.close, directory_fd)
+            video = b"complete-video"
+            manifest = b"{\"sha256\":\"bound\"}"
+            token = "a" * 24
+            video_name = "shot.mp4"
+            manifest_name = video_name + ".asset.json"
+            video_temp = "." + video_name + "." + token + ".part"
+            manifest_temp = "." + video_name + ".mp4.asset.json." + token + ".part"
+            (Path(tmp) / video_name).write_bytes(video)
+            (Path(tmp) / manifest_name).write_bytes(manifest)
+            (Path(tmp) / video_temp).write_bytes(b"temp-video")
+            (Path(tmp) / manifest_temp).write_bytes(b"temp-manifest")
+            journal = {
+                "schema_version": 1, "video_name": video_name, "manifest_name": manifest_name,
+                "token": token, "video_temp": video_temp, "manifest_temp": manifest_temp,
+                "video_sha256": hashlib.sha256(video).hexdigest(),
+                "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+            }
+            (Path(tmp) / (". " + video_name + ".txn.json").replace(". ", ".")).write_text(json.dumps(journal))
+            (Path(tmp) / (". " + video_name + ".txn.json").replace(". ", ".")).chmod(0o600)
+            ASSET._recover_publication(directory_fd, video_name)
+            self.assertEqual((Path(tmp) / video_name).read_bytes(), video)
+            self.assertEqual((Path(tmp) / manifest_name).read_bytes(), manifest)
+            self.assertFalse((Path(tmp) / (". " + video_name + ".txn.json").replace(". ", ".")).exists())
+            self.assertFalse((Path(tmp) / video_temp).exists())
+            self.assertFalse((Path(tmp) / manifest_temp).exists())
+
     def test_rejects_malformed_publication_journal_without_deleting_unknown_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "shot.mp4"
