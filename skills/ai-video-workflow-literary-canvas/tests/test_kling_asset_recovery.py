@@ -1,0 +1,170 @@
+import json
+import os
+import socket
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+spec_path = SKILL_DIR / "tools" / "kling_asset_recovery.py"
+import importlib.util
+spec = importlib.util.spec_from_file_location("test_kling_asset_recovery", spec_path)
+ASSET = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ASSET)
+
+
+class FakeResponse:
+    def __init__(self, payload=b"fake-mp4", content_type="video/mp4", url="https://cdn.example/video.mp4"):
+        self.payload = payload
+        self.offset = 0
+        self.headers = {"Content-Type": content_type, "Content-Length": str(len(payload))}
+        self.url = url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def geturl(self):
+        return self.url
+
+    def read(self, size):
+        chunk = self.payload[self.offset:self.offset + size]
+        self.offset += len(chunk)
+        return chunk
+
+
+class FakeOpener:
+    def __init__(self, response):
+        self.response = response
+        self.request = None
+
+    def open(self, request, timeout):
+        self.request = request
+        return self.response
+
+
+def _public_dns(*args, **kwargs):
+    return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+
+
+def _valid_probe(*args, **kwargs):
+    return type("Completed", (), {
+        "stdout": json.dumps({
+            "format": {"format_name": "mov,mp4,m4a,3gp,3g2,mj2", "duration": "10.0"},
+            "streams": [{"codec_type": "video", "width": 1920, "height": 1080, "duration": "10.0"}],
+        }),
+        "stderr": "", "returncode": 0,
+    })()
+
+
+class URLValidationTests(unittest.TestCase):
+    def test_rejects_http_credentials_private_ip_and_local_names(self):
+        for url in (
+            "http://cdn.example/video.mp4",
+            "https://user:secret@cdn.example/video.mp4",
+            "https://127.0.0.1/video.mp4",
+            "https://localhost/video.mp4",
+            "https://cdn.example:8443/video.mp4",
+        ):
+            with self.subTest(url=url), self.assertRaises(ASSET.AssetRecoveryError):
+                ASSET._validate_public_https_url(url)
+
+    def test_rejects_dns_that_resolves_to_private_address(self):
+        with patch.object(ASSET.socket, "getaddrinfo", return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.4", 443))
+        ]):
+            with self.assertRaisesRegex(ASSET.AssetRecoveryError, "public IP"):
+                ASSET._validate_public_https_url("https://cdn.example/video.mp4")
+
+    def test_redirect_handler_rejects_private_destination(self):
+        handler = ASSET._SafeRedirectHandler()
+        with patch.object(ASSET.socket, "getaddrinfo", return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
+        ]):
+            with self.assertRaises(ASSET.AssetRecoveryError):
+                handler.redirect_request(None, None, 302, "Found", {}, "https://private.example/video.mp4")
+
+
+class DownloadTests(unittest.TestCase):
+    def setUp(self):
+        self.dns = patch.object(ASSET.socket, "getaddrinfo", side_effect=_public_dns)
+        self.dns.start()
+        self.addCleanup(self.dns.stop)
+
+    def test_downloads_hashes_probes_and_writes_provenance_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot-001.mp4"
+            response = FakeResponse(b"valid-video-bytes")
+            opener = FakeOpener(response)
+            with patch.object(ASSET, "build_opener", return_value=opener), \
+                 patch.object(ASSET.subprocess, "run", side_effect=_valid_probe):
+                result = ASSET.download_verified_video(
+                    "https://cdn.example/video.mp4", destination,
+                    provenance={"plan_hash": "a" * 64, "shot_id": "S001"},
+                )
+            import hashlib
+            self.assertEqual(destination.read_bytes(), b"valid-video-bytes")
+            self.assertEqual(result["sha256"], hashlib.sha256(b"valid-video-bytes").hexdigest())
+            self.assertEqual(result["media"]["width"], 1920)
+            manifest = json.loads(Path(result["manifest_path"]).read_text())
+            self.assertEqual(manifest["provenance"]["shot_id"], "S001")
+            self.assertEqual(manifest["sha256"], result["sha256"])
+            self.assertIsNone(opener.request.get_header("Authorization"))
+            self.assertEqual(oct(destination.stat().st_mode & 0o777), "0o600")
+            self.assertEqual(oct(Path(result["manifest_path"]).stat().st_mode & 0o777), "0o600")
+
+    def test_rejects_existing_video_or_sidecar_without_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            destination.write_bytes(b"existing")
+            with self.assertRaisesRegex(ASSET.AssetRecoveryError, "already exists"):
+                ASSET.download_verified_video(
+                    "https://cdn.example/video.mp4", destination, provenance={}
+                )
+            self.assertEqual(destination.read_bytes(), b"existing")
+
+    def test_rejects_symlinked_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            alias = root / "alias"
+            alias.symlink_to(real, target_is_directory=True)
+            with patch.object(ASSET, "build_opener") as opener:
+                with self.assertRaises(OSError):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", alias / "shot.mp4", provenance={}
+                    )
+                opener.assert_not_called()
+
+    def test_rejects_html_response_and_leaves_no_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            with patch.object(ASSET, "build_opener", return_value=FakeOpener(
+                FakeResponse(b"<html>not a video</html>", "text/html")
+            )):
+                with self.assertRaisesRegex(ASSET.AssetRecoveryError, "media type"):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", destination, provenance={}
+                    )
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_ffprobe_failure_leaves_no_published_asset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            with patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())), \
+                 patch.object(ASSET.subprocess, "run", side_effect=FileNotFoundError("ffprobe")):
+                with self.assertRaisesRegex(ASSET.AssetRecoveryError, "ffprobe"):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", destination, provenance={}
+                    )
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
