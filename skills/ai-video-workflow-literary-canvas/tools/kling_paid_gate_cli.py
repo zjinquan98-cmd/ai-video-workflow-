@@ -111,7 +111,7 @@ def _validate_quality_request(path: str, entry: dict) -> dict:
 def _validate_human_review(record: dict, report: dict, entry: dict,
                            confirmation: str) -> dict:
     required_fields = {
-        "schema_version", "reviewer", "reviewed_at_utc", "media_sha256",
+        "schema_version", "reviewer", "reviewed_at_utc", "media_sha256", "quality_report_sha256",
         "job_id", "external_task_id", "plan_hash", "shot_id", "approval_hash",
         "checks", "not_applicable_reasons", "notes",
     }
@@ -130,6 +130,7 @@ def _validate_human_review(record: dict, report: dict, entry: dict,
         raise GATE.KlingGateError("human review timestamp must include a timezone and cannot be in the future")
     expected_identity = {
         "media_sha256": report.get("sha256"),
+        "quality_report_sha256": hashlib.sha256(GATE.VALIDATE.canonical_json(report).encode("utf-8")).hexdigest(),
         "job_id": entry.get("job_id"),
         "external_task_id": entry.get("external_task_id"),
         "plan_hash": entry.get("plan_hash"),
