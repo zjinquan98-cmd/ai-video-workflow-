@@ -68,8 +68,12 @@ def validate_model_routing(config):
     capabilities = [
         route.get("capability") for route in routes if isinstance(route, dict)
     ]
-    if len(capabilities) != len(routes) or len(capabilities) != len(set(capabilities)):
-        raise ValueError("routes must contain unique object capabilities")
+    if (
+        len(capabilities) != len(routes)
+        or any(not isinstance(value, str) or not value.strip() for value in capabilities)
+        or len(capabilities) != len(set(capabilities))
+    ):
+        raise ValueError("routes must contain unique non-empty string capabilities")
     if set(capabilities) != ROUTE_CAPABILITIES:
         raise ValueError("routes must define exactly the six required capabilities")
 
