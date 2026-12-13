@@ -329,6 +329,11 @@ class Ledger:
                 "request_digest": request_digest, "model_id": MODEL_ID,
                 "estimated_units": str(entry.get("estimated_units")),
                 "budget_period": entry.get("budget_period"),
+                "plan_budget_cap_units": str(entry.get("plan_budget_cap_units")),
+                "account_budget_cap_units": str(entry.get("account_budget_cap_units")),
+                "account_units_attested": str(entry.get("account_units_attested")),
+                "account_attestation_timestamp": entry.get("account_attestation_timestamp"),
+                "approval_hash": entry.get("approval_hash"),
             })
             if (entry.get("idempotency_key") != expected_key
                     or entry.get("external_task_id") != expected_key
@@ -347,13 +352,31 @@ class Ledger:
                 raise KlingGateError("Kling ledger estimated units are invalid")
             if not _valid_period(entry.get("budget_period")):
                 raise KlingGateError("Kling ledger budget period is invalid")
+            for field in ("plan_budget_cap_units", "account_budget_cap_units", "account_units_attested"):
+                try:
+                    amount = Decimal(str(entry.get(field)))
+                except InvalidOperation as exc:
+                    raise KlingGateError(f"Kling ledger {field} is invalid") from exc
+                if not amount.is_finite() or amount < 0:
+                    raise KlingGateError(f"Kling ledger {field} is invalid")
+            if (Decimal(str(entry["plan_budget_cap_units"])) > Decimal(str(entry["account_budget_cap_units"]))
+                    or Decimal(str(entry["plan_budget_cap_units"])) > Decimal(str(entry["account_units_attested"]))):
+                raise KlingGateError("Kling ledger budget hierarchy is invalid")
+            if not isinstance(entry.get("approval_hash"), str) or not re.fullmatch(r"[0-9a-f]{64}", entry["approval_hash"]):
+                raise KlingGateError("Kling ledger paid-approval hash is invalid")
             created_at = entry.get("created_at_utc")
             try:
                 created = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+                attested_at = datetime.fromisoformat(
+                    str(entry.get("account_attestation_timestamp")).replace("Z", "+00:00"))
             except ValueError as exc:
-                raise KlingGateError("Kling ledger creation timestamp is invalid") from exc
-            if created.tzinfo is None:
-                raise KlingGateError("Kling ledger creation timestamp must include a timezone")
+                raise KlingGateError("Kling ledger timestamp is invalid") from exc
+            if created.tzinfo is None or attested_at.tzinfo is None:
+                raise KlingGateError("Kling ledger timestamps must include a timezone")
+            if created.astimezone(timezone.utc) < attested_at.astimezone(timezone.utc):
+                raise KlingGateError("Kling ledger creation predates its balance attestation")
+            if created.astimezone(timezone.utc) > datetime.now(timezone.utc) + timedelta(seconds=60):
+                raise KlingGateError("Kling ledger creation timestamp is in the future")
         return data
 
     @staticmethod
