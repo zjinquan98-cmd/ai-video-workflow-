@@ -96,6 +96,9 @@ class Tests(unittest.TestCase):
             {"lighting": {"prop_state": "changed"}},
             {"nested": [{"axis_line": "changed"}]},
             {"Camera": {"position": "new"}},
+            {"CAMERA": {"position": "new"}},
+            {"CAMERA_POSITION": "new"},
+            {"Camera_Position": "new"},
             {"cameraPosition": "new"},
             {"axis-line": "changed"},
         ):
