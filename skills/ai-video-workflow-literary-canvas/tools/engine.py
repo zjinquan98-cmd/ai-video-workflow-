@@ -27,84 +27,148 @@ ROUTE_CAPABILITIES = {
 
 def validate_model_routing(config):
     """Validate the declarative routing contract without claiming provider availability."""
-    if not isinstance(config, dict) or config.get("namespace") != "literary_canvas":
+    def exact_keys(value, required, optional, label):
+        if not isinstance(value, dict):
+            raise ValueError(f"{label} must be an object")
+        missing = required - set(value)
+        unknown = set(value) - required - optional
+        if missing or unknown:
+            details = []
+            if missing:
+                details.append("missing " + ", ".join(sorted(missing)))
+            if unknown:
+                details.append("unknown " + ", ".join(sorted(unknown)))
+            raise ValueError(f"{label} has invalid keys: {'; '.join(details)}")
+
+    exact_keys(
+        config,
+        {"namespace", "provider_verification", "routes", "evolution"},
+        set(),
+        "model routing config",
+    )
+    if config["namespace"] != "literary_canvas":
         raise ValueError("model routing namespace must be literary_canvas")
-    verification = config.get("provider_verification")
-    if not isinstance(verification, dict):
-        raise ValueError("provider_verification must be an object")
+
+    verification = config["provider_verification"]
+    exact_keys(
+        verification,
+        {"provider_model_ids", "account_permissions", "prices", "live_connection"},
+        set(),
+        "provider_verification",
+    )
     for key in ("provider_model_ids", "account_permissions", "prices"):
-        if verification.get(key) != "UNVERIFIED":
+        if verification[key] != "UNVERIFIED":
             raise ValueError(f"{key} must remain UNVERIFIED")
-    if verification.get("live_connection") is not False:
+    if verification["live_connection"] is not False:
         raise ValueError("live provider connection must remain disabled")
-    routes = config.get("routes")
+
+    routes = config["routes"]
     if not isinstance(routes, list):
         raise ValueError("routes must be a list")
-    capabilities = [route.get("capability") for route in routes if isinstance(route, dict)]
+    capabilities = [
+        route.get("capability") for route in routes if isinstance(route, dict)
+    ]
     if len(capabilities) != len(routes) or len(capabilities) != len(set(capabilities)):
         raise ValueError("routes must contain unique object capabilities")
     if set(capabilities) != ROUTE_CAPABILITIES:
         raise ValueError("routes must define exactly the six required capabilities")
+
     for index, route in enumerate(routes):
         label = f"routes[{index}]"
+        exact_keys(
+            route,
+            {
+                "capability", "display_name", "primary_model", "variants",
+                "fallback", "input", "output", "defaults", "provider_model_id",
+                "verification",
+            },
+            {"optional_upgrade"},
+            label,
+        )
         for key in ("display_name", "primary_model"):
-            if not isinstance(route.get(key), str) or not route[key].strip():
+            if not isinstance(route[key], str) or not route[key].strip():
                 raise ValueError(f"{label}.{key} must be a non-empty string")
         for key in ("variants", "input", "output"):
-            values = route.get(key)
+            values = route[key]
             if not isinstance(values, list) or not values or any(
                 not isinstance(value, str) or not value.strip() for value in values
             ):
                 raise ValueError(f"{label}.{key} must be a non-empty string list")
             if len(values) != len(set(values)):
                 raise ValueError(f"{label}.{key} must not contain duplicate values")
-        defaults = route.get("defaults")
-        if not isinstance(defaults, dict) or defaults.get("mode") not in {
-            "planning_only", "disabled"
-        }:
+
+        capability = route["capability"]
+        defaults = route["defaults"]
+        default_keys = {"mode"}
+        if capability == "keyframes":
+            default_keys.add("n")
+        elif capability == "video":
+            default_keys.add("duration_seconds")
+        exact_keys(defaults, default_keys, set(), f"{label}.defaults")
+        if defaults["mode"] not in {"planning_only", "disabled"}:
             raise ValueError(f"{label}.defaults.mode must be planning_only or disabled")
         expected_mode = (
-            "disabled" if route["capability"] in {"keyframes", "video"}
-            else "planning_only"
+            "disabled" if capability in {"keyframes", "video"} else "planning_only"
         )
         if defaults["mode"] != expected_mode:
             raise ValueError(
-                f"{label}.defaults.mode for {route['capability']} must be {expected_mode}"
+                f"{label}.defaults.mode for {capability} must be {expected_mode}"
             )
-        if route.get("provider_model_id") is not None:
+        if capability == "keyframes":
+            count = defaults["n"]
+            if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                raise ValueError(f"{label}.defaults.n must be a positive integer")
+        if capability == "video":
+            _finite_nonnegative(
+                defaults["duration_seconds"],
+                f"{label}.defaults.duration_seconds",
+                allow_zero=False,
+            )
+
+        if route["provider_model_id"] is not None:
             raise ValueError(f"{label}.provider_model_id must remain unset")
-        if route.get("verification") != "UNVERIFIED":
+        if route["verification"] != "UNVERIFIED":
             raise ValueError(f"{label}.verification must remain UNVERIFIED")
         if "optional_upgrade" in route and (
-            not isinstance(route["optional_upgrade"], str) or not route["optional_upgrade"].strip()
+            not isinstance(route["optional_upgrade"], str)
+            or not route["optional_upgrade"].strip()
         ):
             raise ValueError(f"{label}.optional_upgrade must be a non-empty string")
-        if "optional_upgrade" in route and route["capability"] != "keyframes":
+        if "optional_upgrade" in route and capability != "keyframes":
             raise ValueError(f"{label}.optional_upgrade is only supported for keyframes")
-        fallback = route.get("fallback")
-        if fallback is not None and (
-            not isinstance(fallback, dict)
-            or not isinstance(fallback.get("model"), str)
-            or not fallback["model"].strip()
-            or fallback.get("mode") != "degrade"
-        ):
-            raise ValueError(f"{label}.fallback must be null or a degrade model")
-        if route["capability"] != "video" and fallback is not None:
+
+        fallback = route["fallback"]
+        if fallback is not None:
+            exact_keys(fallback, {"model", "mode"}, set(), f"{label}.fallback")
+            if (
+                not isinstance(fallback["model"], str)
+                or not fallback["model"].strip()
+                or fallback["mode"] != "degrade"
+            ):
+                raise ValueError(f"{label}.fallback must be null or a degrade model")
+        if capability != "video" and fallback is not None:
             raise ValueError(f"{label}.fallback is only supported for video")
+
     video = next(route for route in routes if route["capability"] == "video")
-    if video["primary_model"] != "Seedance 2.5" or video.get("fallback") != {
+    if video["primary_model"] != "Seedance 2.5" or video["fallback"] != {
         "model": "Seedance 2.0", "mode": "degrade"
     }:
         raise ValueError("video route must preserve the configured Seedance primary/fallback")
-    evolution = config.get("evolution")
-    if not isinstance(evolution, dict) or not isinstance(evolution.get("adapter"), dict):
-        raise ValueError("evolution adapter contract must be an object")
-    if evolution["adapter"].get("submit_enabled") is not False:
+
+    evolution = config["evolution"]
+    exact_keys(
+        evolution,
+        {"stage_1", "stage_2", "stage_3", "stage_4", "adapter"},
+        set(),
+        "evolution",
+    )
+    adapter = evolution["adapter"]
+    exact_keys(adapter, {"submit_enabled", "contract"}, set(), "evolution.adapter")
+    if adapter["submit_enabled"] is not False:
         raise ValueError("provider adapter submission must remain disabled")
-    if not isinstance(evolution["adapter"].get("contract"), str) or not evolution["adapter"]["contract"].strip():
+    if not isinstance(adapter["contract"], str) or not adapter["contract"].strip():
         raise ValueError("provider adapter contract description is required")
     return True
-
 
 def digest(obj):
     raw = json.dumps(
