@@ -364,6 +364,20 @@ class Ledger:
                 raise KlingGateError("Kling ledger budget hierarchy is invalid")
             if not isinstance(entry.get("approval_hash"), str) or not re.fullmatch(r"[0-9a-f]{64}", entry["approval_hash"]):
                 raise KlingGateError("Kling ledger paid-approval hash is invalid")
+            expected_approval = _canonical_hash({
+                "provider": PROVIDER, "model_id": MODEL_ID,
+                "plan_hash": entry["plan_hash"], "shot_id": shot_id,
+                "request_digest": request_digest,
+                "estimated_units": str(entry["estimated_units"]),
+                "plan_budget_cap_units": str(Decimal(str(entry["plan_budget_cap_units"])).quantize(Decimal("0.01"))),
+                "account_budget_cap_units": str(Decimal(str(entry["account_budget_cap_units"])).quantize(Decimal("0.01"))),
+                "budget_period": entry["budget_period"],
+                "account_units_attested": str(Decimal(str(entry["account_units_attested"])).quantize(Decimal("0.01"))),
+                "account_attestation_timestamp": entry["account_attestation_timestamp"],
+                "tariff_version": TARIFF_VERSION, "tariff_source": TARIFF_SOURCE,
+            })
+            if entry["approval_hash"] != expected_approval:
+                raise KlingGateError("Kling ledger paid-approval evidence does not match its budget fields")
             created_at = entry.get("created_at_utc")
             try:
                 created = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
