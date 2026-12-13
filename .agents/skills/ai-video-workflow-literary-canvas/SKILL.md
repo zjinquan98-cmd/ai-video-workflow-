@@ -84,6 +84,12 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
 
 # The quality command is local/offline. It does not read KLING_API_KEY,
 # query account endpoints, poll tasks, or submit paid generation jobs.
+
+Automated quality findings are technical gates, not a substitute for human
+visual review. Black/freeze/silence thresholds are configurable because
+intentional fades, still compositions, and designed quiet passages can be
+valid. Keep visual review (subject identity, framing, motion continuity,
+story meaning, artifacts, and lip-sync) as a separate approval step.
 ```
 
 
