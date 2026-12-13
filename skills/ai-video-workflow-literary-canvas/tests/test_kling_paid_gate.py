@@ -339,9 +339,9 @@ class ApprovalTests(unittest.TestCase):
                 "model_id": GATE.MODEL_ID,
                 "estimated_units": request["estimated_units"],
                 "budget_period": approval["budget_period"],
-                "plan_budget_cap_units": str(approval["plan_budget_cap_units"]),
-                "account_budget_cap_units": str(approval["account_budget_cap_units"]),
-                "account_units_attested": str(approval["account_units_attested"]),
+                "plan_budget_cap_units": str(GATE._decimal(approval["plan_budget_cap_units"], "plan cap")),
+                "account_budget_cap_units": str(GATE._decimal(approval["account_budget_cap_units"], "account cap")),
+                "account_units_attested": str(GATE._decimal(approval["account_units_attested"], "attested units")),
                 "account_attestation_timestamp": approval["account_attestation_timestamp"],
                 "approval_hash": approval["approval_hash"]})
             entry = ledger.get(key)
