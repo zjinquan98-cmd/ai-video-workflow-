@@ -859,8 +859,9 @@ def poll_task(key: str, *, transport, ledger: Ledger | None = None) -> dict[str,
 
     Hold the account ledger lock across the provider read and durable update.
     This serializes concurrent pollers so an older response cannot overwrite a
-    newer response. Terminal provider states are immutable, and status rank
-    cannot move backwards if the provider's read replica is briefly stale.
+    newer response. Terminal provider states cannot change, but same-state polls may refresh delayed
+    output URLs and billing metadata. Status rank cannot move backwards if the
+    provider's read replica is briefly stale.
     """
     ledger = ledger or Ledger()
     with ledger._locked() as lock:
@@ -871,8 +872,6 @@ def poll_task(key: str, *, transport, ledger: Ledger | None = None) -> dict[str,
             raise KlingGateError("unknown Kling idempotency key")
         validate_ledger_entry(key, entry)
         current_status = entry.get("status")
-        if current_status in {"succeeded", "failed"}:
-            return deepcopy(entry)
         result = transport.get_job(entry["external_task_id"])
         if (not isinstance(result, dict) or not result.get("job_id")
                 or result.get("external_task_id") != entry["external_task_id"]):
@@ -884,7 +883,8 @@ def poll_task(key: str, *, transport, ledger: Ledger | None = None) -> dict[str,
             raise PermissionError("Kling returned an unrecognized task status; retain blocked state")
         rank = {"submitting": 0, "unknown": 0, "submitted": 1,
                 "processing": 2, "succeeded": 3, "failed": 3}
-        if rank[provider_status] < rank.get(current_status, 0):
+        if (current_status in {"succeeded", "failed"} and provider_status != current_status
+                or rank[provider_status] < rank.get(current_status, 0)):
             return deepcopy(entry)
         entry.update(
             status=provider_status, job_id=str(result["job_id"]),
