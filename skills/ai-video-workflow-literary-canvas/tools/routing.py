@@ -6,6 +6,7 @@ a route that claims live availability without verification is invalid.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -124,8 +125,25 @@ def _validate_fallback(route, errors):
                     f"{model!r} (no invented model names)")
 
 
+def _strict_schema_errors(config: Any) -> list[str]:
+    """Apply the same authoritative schema used by Phase A before helper routing."""
+    path = Path(__file__).with_name("security.py")
+    spec = importlib.util.spec_from_file_location(
+        "literary_canvas_routing_security", path
+    )
+    if spec is None or spec.loader is None:
+        return ["strict routing schema validator could not be loaded"]
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+        module.validate_model_routing(config, EXPECTED)
+    except (ValueError, TypeError, AttributeError, KeyError) as exc:
+        return [f"strict routing schema rejected config: {type(exc).__name__}: {exc}"]
+    return []
+
+
 def validate_routing(config: Any) -> dict[str, Any]:
-    errors: list[str] = []
+    errors: list[str] = _strict_schema_errors(config)
     if not isinstance(config, dict):
         return {"status": "FAIL", "errors": ["routing config must be an object"]}
     if config.get("namespace") != "ai_video_workflow_literary_canvas":
