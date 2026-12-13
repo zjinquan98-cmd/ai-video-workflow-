@@ -9,6 +9,7 @@
 - config/project.default.json：项目风格、语速、停顿、起幅/落幅、情绪反应、环境留白和风险词表
 - tools/engine.py：风格硬字段保护、台词计时、画布数据治理、风险预筛、SHA-256 方案哈希、本地队列
 - tools/cli.py：阶段 A / B CLI
+  - POSIX no-follow 安全读取 JSON 输入，拒绝父目录/最终符号链接与非普通文件；重复键和非标准数值拒绝解析
 - tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
   - 清单路径限制在仓库内；使用 no-follow 安全读取和原子写入，拒绝符号链接目标、路径遍历、重复 JSON 键及非标准数值
 - examples/storyboard.json：可运行的双镜头样例

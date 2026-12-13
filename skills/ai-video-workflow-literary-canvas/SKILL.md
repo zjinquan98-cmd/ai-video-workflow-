@@ -52,6 +52,8 @@ See `config/model-routing.json` for structured contracts and explicit UNVERIFIED
 
 All relative CLI paths are resolved against the repository root, not the process's incidental current directory.
 
+On POSIX platforms with `dir_fd` and `O_NOFOLLOW` support, CLI JSON inputs are opened through held directory descriptors. Symlinked parent directories and final symlink targets are rejected, and non-regular files are refused. Strict JSON parsing also rejects duplicate object keys and non-standard numeric constants. Unsupported platforms fail closed rather than using an unprotected read.
+
 On POSIX platforms with `dir_fd` and `O_NOFOLLOW` support, CLI output files are written through a held directory descriptor using a temporary file, `fsync`, and atomic rename. Symlinked parent directories are rejected and a final symlink is replaced as a directory entry rather than followed. Unsupported platforms fail closed instead of falling back to an unprotected write.
 
 The freeze-manifest verifier also uses no-follow directory-descriptor reads, rejects paths outside the repository and symlink/non-regular-file targets, and writes a newly generated manifest through the same secure atomic writer. Duplicate JSON keys and non-standard numeric constants are rejected.
