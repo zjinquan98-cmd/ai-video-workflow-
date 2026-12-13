@@ -142,7 +142,7 @@ class AssetQualityCliTests(unittest.TestCase):
         self._ledger_patches()
         self._request_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
-                          return_value={"status": "FAIL", "failed_checks": ["black_frames"]}), \
+                          return_value={"status": "FAIL", "failed_checks": ["black_frames"]}) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
             result = CLI.main([
@@ -151,7 +151,8 @@ class AssetQualityCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
-        self.assertEqual(CLI.ASSET_QUALITY.evaluate_asset.call_args.kwargs["expected_duration"], 10) if hasattr(CLI.ASSET_QUALITY.evaluate_asset, "call_args") else None
+        self.assertEqual(evaluate.call_args.kwargs["expected_duration"], 10)
+        self.assertEqual(evaluate.call_args.kwargs["expected_resolution"], "1080p")
 
     def test_quality_cli_rejects_request_digest_drift_before_scanning(self):
         self._ledger_patches()
