@@ -61,6 +61,10 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py sub
   --account-units-attested 500 \
   --account-attestation-timestamp "2026-12-13T09:00:00Z" \
   --budget-period 2026-12
+
+# Read-only status/billing poll; this never resubmits.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py status \
+  --idempotency-key EXTERNAL_TASK_ID_SHA256
 ```
 
 
