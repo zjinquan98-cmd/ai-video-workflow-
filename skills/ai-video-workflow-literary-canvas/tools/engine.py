@@ -105,7 +105,7 @@ def _protected_keys(value, path=""):
             current = f"{path}.{key}" if path else str(key)
             raw_key = str(key)
             normalized = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", raw_key)
-            normalized = normalized.replace("-", "_").replace(" ", "_").casefold()
+            normalized = "_".join(normalized.replace("-", " ").split()).casefold()
             if normalized in PROTECTED:
                 found.append(current)
             found.extend(_protected_keys(child, current))
