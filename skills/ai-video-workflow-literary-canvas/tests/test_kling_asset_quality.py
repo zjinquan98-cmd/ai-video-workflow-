@@ -17,7 +17,7 @@ QUALITY = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(QUALITY)
 
 
-def write_manifest(media: Path, *, name=None):
+def write_manifest(media: Path, *, name=None, media_meta=None):
     data = media.read_bytes()
     manifest = {
         "schema_version": 1,
@@ -26,6 +26,10 @@ def write_manifest(media: Path, *, name=None):
         "file_name": name or media.name,
         "size_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
+        "media": media_meta or {
+            "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+            "duration_seconds": 10.0, "width": 1920, "height": 1080,
+        },
         "provenance": {"job_id": "provider-task-1", "shot_id": "S001",
                        "plan_hash": "a" * 64, "approval_hash": "b" * 64},
     }
@@ -124,6 +128,28 @@ class QualityGateTests(unittest.TestCase):
                 with self.assertRaisesRegex(QUALITY.AssetQualityError, "do not match"):
                     QUALITY.evaluate_asset(media)
                 probe.assert_not_called()
+
+    def test_sidecar_media_metadata_must_match_fresh_ffprobe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            sidecar = write_manifest(media)
+            payload = json.loads(sidecar.read_text(encoding="utf-8"))
+            payload["media"]["width"] = 1280
+            sidecar.write_text(json.dumps(payload), encoding="utf-8")
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "media metadata mismatch: width"):
+                    QUALITY.evaluate_asset(media)
+
+    def test_duplicate_sidecar_json_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            sidecar = write_manifest(media)
+            sidecar.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
+            with self.assertRaisesRegex(QUALITY.AssetQualityError, "invalid JSON"):
+                QUALITY.evaluate_asset(media)
 
     def test_audio_video_duration_mismatch_fails_quality_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -254,7 +280,12 @@ class RealMediaQualityIntegrationTests(unittest.TestCase):
                 "-c:a", "aac", "-shortest", "-movflags", "+faststart",
                 "-y", str(media),
             ], check=True, capture_output=True, timeout=45)
-            write_manifest(media)
+            fd = __import__("os").open(media, __import__("os").O_RDONLY)
+            try:
+                real_metadata = QUALITY._probe(fd, "ffprobe")
+            finally:
+                __import__("os").close(fd)
+            write_manifest(media, media_meta=real_metadata)
             result = QUALITY.evaluate_asset(
                 media, expected_duration=2, expected_width=320,
                 expected_height=240, expected_fps=24, audio_policy="required",
