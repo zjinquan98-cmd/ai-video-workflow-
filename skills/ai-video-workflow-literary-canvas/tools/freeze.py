@@ -31,6 +31,19 @@ def _load_secure_writer():
 write_text_secure = _load_secure_writer()
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def secure_read_bytes(root, value):
     """Read a repository file without following symlinks or escaping root."""
     root = Path(root).resolve()
@@ -182,10 +195,17 @@ def main():
         manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         write_text_secure(output, manifest_bytes.decode("utf-8"))
 
-    def reject_constant(value):
-        raise ValueError(f"invalid JSON constant: {value}")
-
-    manifest = json.loads(manifest_bytes.decode("utf-8"), parse_constant=reject_constant)
+    manifest = json.loads(
+        manifest_bytes.decode("utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_unique_json_object,
+    )
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema_version") != "literary-canvas-freeze/1.0"
+        or manifest.get("original_commit") != ORIGINAL_COMMIT
+    ):
+        raise ValueError("freeze manifest schema or original commit does not match")
     result = verify(repo, manifest)
     result["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
     result["manifest_path"] = str(output.relative_to(repo))

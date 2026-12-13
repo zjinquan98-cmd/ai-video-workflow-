@@ -10,6 +10,7 @@
 - tools/engine.py：风格硬字段保护、台词计时、画布数据治理、风险预筛、SHA-256 方案哈希、本地队列
 - tools/cli.py：阶段 A / B CLI
 - tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
+  - 清单路径限制在仓库内；使用 no-follow 安全读取和原子写入，拒绝符号链接目标、路径遍历、重复 JSON 键及非标准数值
 - examples/storyboard.json：可运行的双镜头样例
 - tests/test_engine.py：引擎、时间、风险与确认测试
 - tests/test_acceptance.py：ISO-01 至 ISO-08、R-01 至 R-06 验收测试
