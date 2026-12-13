@@ -143,6 +143,15 @@ class PricingTests(unittest.TestCase):
         self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "4k",
                                              "dynamic_range": "hdr"}), 40)
 
+    def test_first_frame_image_to_video_rejects_explicit_aspect_ratio(self):
+        report = _report()
+        node = report["plan"]["nodes"][0]
+        with self.assertRaisesRegex(GATE.KlingGateError, "derives aspect ratio"):
+            GATE.build_request(
+                node["active_candidate"]["visual_prompt"],
+                {"aspect_ratio": "16:9"},
+                Path("not-read-because-aspect-ratio-is-invalid.png"))
+
     def test_unknown_audio_tariff_is_rejected(self):
         with self.assertRaisesRegex(GATE.KlingGateError, "native audio"):
             GATE.estimate_units({"duration": 5, "resolution": "1080p",
