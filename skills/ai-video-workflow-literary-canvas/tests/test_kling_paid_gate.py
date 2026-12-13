@@ -326,14 +326,24 @@ class ApprovalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = GATE.Ledger(Path(tmp) / "kling.json")
             transport = FakeTransport(fail_submit=True)
+            approval = _approval(report, request)
             with self.assertRaisesRegex(PermissionError, "outcome is unknown"):
-                self._submit(report, request, transport, ledger)
+                GATE.submit(
+                    report, phase_b_phrase="确认执行阶段B",
+                    plan_hash=report["plan_hash"], shot_id="S1",
+                    request=request, transport=transport, ledger=ledger,
+                    **approval)
             key = GATE._canonical_hash({
                 "plan_hash": report["plan_hash"], "shot_id": "S1",
                 "request_digest": request["request_digest"],
                 "model_id": GATE.MODEL_ID,
                 "estimated_units": request["estimated_units"],
-                "budget_period": datetime.now(timezone.utc).strftime("%Y-%m")})
+                "budget_period": approval["budget_period"],
+                "plan_budget_cap_units": str(approval["plan_budget_cap_units"]),
+                "account_budget_cap_units": str(approval["account_budget_cap_units"]),
+                "account_units_attested": str(approval["account_units_attested"]),
+                "account_attestation_timestamp": approval["account_attestation_timestamp"],
+                "approval_hash": approval["approval_hash"]})
             entry = ledger.get(key)
             self.assertEqual(entry["status"], "unknown")
             recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
