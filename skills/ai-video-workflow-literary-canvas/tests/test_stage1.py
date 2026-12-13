@@ -35,7 +35,10 @@ class ContinuityAdapterTests(unittest.TestCase):
             report["plan"]["continuity_validation"]["coverage_status"],
             "COMPLETE_STRUCTURED",
         )
-        queue = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=report["audit_inputs"]["routing"],
+        )
         self.assertEqual([job["status"] for job in queue["jobs"]], ["approved", "approved"])
         self.assertFalse(queue["provider_submission_enabled"])
 
@@ -46,7 +49,10 @@ class ContinuityAdapterTests(unittest.TestCase):
         self.assertIn("LC-CONT-MISSING", codes(report))
         self.assertTrue(all(n["status"] == "retry_needed" for n in report["plan"]["nodes"]))
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=report["audit_inputs"]["routing"],
+            )
 
     def test_axis_crossing_is_rejected_by_original_engine(self):
         report = ENGINE.audit(
@@ -99,7 +105,10 @@ class ContinuityAdapterTests(unittest.TestCase):
         report = ENGINE.audit(mutated(mutate), CFG)
         self.assertIn("LC-CONT-INCOMPLETE", codes(report))
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=report["audit_inputs"]["routing"],
+            )
 
 
 class RiskTests(unittest.TestCase):

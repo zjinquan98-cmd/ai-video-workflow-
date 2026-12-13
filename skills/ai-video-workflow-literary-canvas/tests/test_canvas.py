@@ -145,7 +145,10 @@ class CanvasTests(unittest.TestCase):
         canvas = report["plan"]["canvas"]
         self.assertEqual(canvas["status"], "PASS")
         self.assertEqual(canvas["view_state"]["expanded_groups"], ["SG-001"])
-        queue = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=report["audit_inputs"]["routing"],
+        )
         self.assertEqual(queue["queue_validation"]["status"], "PASS")
         self.assertEqual(queue["jobs"][0]["scene_anchor_id"], "SCENE-001")
 
@@ -155,7 +158,10 @@ class CanvasTests(unittest.TestCase):
         report = ENGINE.audit(source, {"project_id": "p"})
         self.assertEqual(report["plan"]["canvas"]["status"], "FAIL")
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=report["audit_inputs"]["routing"],
+            )
 
 
 if __name__ == "__main__":

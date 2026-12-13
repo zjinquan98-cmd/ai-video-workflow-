@@ -1,35 +1,27 @@
-"""Literary Canvas CLI: Phase A audit, Phase B local queue only.
-
-Hardening: strict JSON parsing (duplicate keys / NaN rejected), bounded
-input size, atomic writes, no writing through symlinks, no silent
-overwrite of unrelated files, idempotent dispatch, clear exit codes
-(0 ok, 2 usage/input error, 3 confirmation/gate refusal), and the
-confirmation phrase may be supplied via stdin instead of argv.
-"""
-from __future__ import annotations
-
 import argparse
 import importlib.util
 import json
+import os
+import secrets
 import sys
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL_DIR.parents[1]
+MAX_INPUT_BYTES = 16 * 1024 * 1024
 
 
-def _load(name):
-    path = SKILL_DIR / "tools" / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(f"literary_canvas_cli_{name}", path)
+def load_engine():
+    engine_path = SKILL_DIR / "tools" / "engine.py"
+    spec = importlib.util.spec_from_file_location("literary_canvas_cli_engine", engine_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load {name} from {path}")
+        raise ImportError(f"Cannot load engine from {engine_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-ENGINE = _load("engine")
-VALIDATE = _load("validate")
+ENGINE = load_engine()
 
 
 def resolve_path(value):
@@ -37,132 +29,243 @@ def resolve_path(value):
     return path if path.is_absolute() else REPO_ROOT / path
 
 
-def read(path):
-    return VALIDATE.strict_load_file(resolve_path(path))
+def _reject_json_constant(value):
+    raise ValueError(f"non-standard JSON numeric constant: {value}")
 
 
-def _guard_overwrite(path: Path, *, kind: str) -> None:
-    """Refuse to clobber an existing file that is not a previous output."""
-    if path.is_symlink():
-        raise ValueError(f"refusing to write through symlink: {path}")
-    if not path.exists():
-        return
-    if not path.is_file():
-        raise ValueError(f"output path exists and is not a file: {path}")
-    if kind == "markdown":
-        head = path.read_text(encoding="utf-8", errors="replace")[:64]
-        if "Literary Canvas" not in head:
-            raise ValueError(
-                f"refusing to overwrite unrelated file: {path} "
-                "(move it aside or choose another output)")
-        return
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def read_text_secure(path):
+    """Read a regular file without following symlinked parent or final paths."""
+    path = Path(os.path.abspath(os.fspath(resolve_path(path))))
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("input path must name a file")
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+    )
+    if not required:
+        raise OSError("secure input requires POSIX dir_fd and no-follow support")
+
+    directory_fd = os.open(
+        path.anchor,
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+    )
     try:
-        existing = VALIDATE.strict_load_file(path)
-    except Exception:
-        raise ValueError(
-            f"refusing to overwrite unrelated/non-JSON file: {path}") from None
-    markers = {"audit": ("plan_hash", "plan"), "queue": ("plan_hash", "jobs")}
-    if not isinstance(existing, dict) or not all(
-            key in existing for key in markers[kind]):
-        raise ValueError(
-            f"refusing to overwrite unrelated file: {path} "
-            f"(not a previous literary-canvas {kind} output)")
+        for component in path.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("input path contains an invalid directory component")
+            next_fd = os.open(
+                component,
+                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=directory_fd,
+            )
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        file_fd = os.open(
+            path.name,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=directory_fd,
+        )
+        try:
+            import stat
+            if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+                raise ValueError("input target must be a regular file")
+            chunks = []
+            total = 0
+            while True:
+                chunk = os.read(file_fd, 1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_INPUT_BYTES:
+                    raise ValueError(
+                        f"input file exceeds {MAX_INPUT_BYTES} bytes"
+                    )
+                chunks.append(chunk)
+            return b"".join(chunks).decode("utf-8")
+        finally:
+            os.close(file_fd)
+    finally:
+        os.close(directory_fd)
 
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="literary-canvas",
-        description="Phase A audit and Phase B local-only queue. "
-                    "No provider submission is performed.")
-    parser.add_argument("--json", action="store_true",
-                        help="emit machine-readable JSON (default behaviour)")
+def read(path):
+    return json.loads(
+        read_text_secure(path),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_unique_json_object,
+    )
+
+
+def write_text_secure(path, content, *, replace=True):
+    """Atomically write without following symlinked parent or destination paths."""
+    path = Path(os.path.abspath(os.fspath(path)))
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("output path must name a file")
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+        and os.mkdir in os.supports_dir_fd
+        and os.rename in os.supports_dir_fd
+        and os.unlink in os.supports_dir_fd
+    )
+    if not required:
+        raise OSError("secure output requires POSIX dir_fd and no-follow support")
+    if not replace and os.link not in os.supports_dir_fd:
+        raise OSError("exclusive secure output requires dir_fd hard-link support")
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory_fd = os.open(path.anchor, directory_flags)
+    temporary_name = None
+    try:
+        for component in path.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("output path contains an invalid directory component")
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=directory_fd)
+            except FileExistsError:
+                pass
+            next_fd = os.open(component, directory_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        temporary_name = f".{path.name}.{secrets.token_hex(12)}.tmp"
+        file_fd = os.open(
+            temporary_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=directory_fd,
+        )
+        try:
+            with os.fdopen(file_fd, "w", encoding="utf-8") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if replace:
+                os.replace(
+                    temporary_name,
+                    path.name,
+                    src_dir_fd=directory_fd,
+                    dst_dir_fd=directory_fd,
+                )
+            else:
+                # link() creates the destination atomically and fails if it exists.
+                os.link(
+                    temporary_name,
+                    path.name,
+                    src_dir_fd=directory_fd,
+                    dst_dir_fd=directory_fd,
+                    follow_symlinks=False,
+                )
+                os.unlink(temporary_name, dir_fd=directory_fd)
+            temporary_name = None
+            os.fsync(directory_fd)
+        except Exception:
+            try:
+                os.close(file_fd)
+            except OSError:
+                pass
+            raise
+    finally:
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+        os.close(directory_fd)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="literary-canvas")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    audit_parser = sub.add_parser("audit", help="Phase A audit (no dispatch)")
+    audit_parser = sub.add_parser("audit")
     audit_parser.add_argument("--input", required=True)
     audit_parser.add_argument(
         "--config",
-        default=str(SKILL_DIR / "config" / "project.default.json"))
+        default=str(REPO_ROOT / "skills/ai-video-workflow-literary-canvas/config/project.default.json"),
+    )
     audit_parser.add_argument("--output-dir", required=True)
 
-    dispatch_parser = sub.add_parser(
-        "dispatch", help="Phase B local queue after exact confirmation")
+    dispatch_parser = sub.add_parser("dispatch")
     dispatch_parser.add_argument("--audit", required=True)
-    dispatch_parser.add_argument(
-        "--confirmation",
-        help="exact phrase for Phase B (prefer --confirmation-stdin)")
-    dispatch_parser.add_argument(
+    confirmation = dispatch_parser.add_mutually_exclusive_group(required=True)
+    confirmation.add_argument("--confirmation")
+    confirmation.add_argument(
         "--confirmation-stdin", action="store_true",
-        help="read the confirmation phrase from stdin")
+        help="read the exact approval phrase from stdin instead of argv",
+    )
     dispatch_parser.add_argument("--plan-hash", required=True)
-    dispatch_parser.add_argument(
-        "--output", default="runs/literary-canvas/local-queue.json")
-    dispatch_parser.add_argument(
-        "--force", action="store_true",
-        help="replace an existing queue for a different plan_hash")
+    dispatch_parser.add_argument("--output", default="runs/literary-canvas/local-queue.json")
 
-    args = parser.parse_args(argv)
-    try:
-        if args.cmd == "audit":
-            report = ENGINE.audit(read(args.input), read(args.config))
-            output_dir = resolve_path(args.output_dir)
-            if output_dir.is_symlink():
+    args = parser.parse_args()
+    if args.cmd == "audit":
+        routing_path = SKILL_DIR / "config" / "model-routing.json"
+        routing = read(routing_path)
+        ENGINE.validate_model_routing(routing)
+        report = ENGINE.audit(read(args.input), read(args.config), routing)
+        output_dir = resolve_path(args.output_dir)
+        write_text_secure(
+            output_dir / "audit.json",
+            json.dumps(report, ensure_ascii=False, indent=2),
+        )
+        write_text_secure(output_dir / "audit.md", ENGINE.markdown(report))
+        print(json.dumps({
+            "plan_hash": report["plan_hash"],
+            "nodes": len(report["plan"]["nodes"]),
+            "risks": len(report["risk_notice"]),
+            "dispatch": False,
+        }, ensure_ascii=False))
+    else:
+        routing_path = SKILL_DIR / "config" / "model-routing.json"
+        routing = read(routing_path)
+        ENGINE.validate_model_routing(routing)
+        phrase = (
+            sys.stdin.readline().rstrip("\r\n")
+            if args.confirmation_stdin else args.confirmation
+        )
+        queue = ENGINE.dispatch(
+            read(args.audit), phrase, args.plan_hash,
+            current_routing=routing,
+        )
+        output = resolve_path(args.output)
+        queue_text = json.dumps(queue, ensure_ascii=False, indent=2)
+        idempotent = False
+        try:
+            write_text_secure(output, queue_text, replace=False)
+        except FileExistsError:
+            existing = read(output)
+            if ENGINE.digest(existing) != ENGINE.digest(queue):
                 raise ValueError(
-                    f"refusing to write into symlinked directory: {output_dir}")
-            audit_json = output_dir / "audit.json"
-            audit_md = output_dir / "audit.md"
-            _guard_overwrite(audit_json, kind="audit")
-            _guard_overwrite(audit_md, kind="markdown")
-            output_dir.mkdir(parents=True, exist_ok=True)
-            VALIDATE.atomic_write_json(audit_json, report)
-            VALIDATE.atomic_write_text(audit_md, ENGINE.markdown(report))
-            print(json.dumps({
-                "plan_hash": report["plan_hash"],
-                "nodes": len(report["plan"]["nodes"]),
-                "risks": len(report["risk_notice"]),
-                "dispatch": False,
-            }, ensure_ascii=False))
-        else:
-            if args.confirmation_stdin:
-                phrase = sys.stdin.readline().rstrip("\n").rstrip("\r")
-            elif args.confirmation is not None:
-                phrase = args.confirmation
-            else:
-                parser.error(
-                    "dispatch requires --confirmation or --confirmation-stdin")
-            queue = ENGINE.dispatch(read(args.audit), phrase, args.plan_hash)
-            output = resolve_path(args.output)
-            _guard_overwrite(output, kind="queue")
-            if output.exists() and not args.force:
-                existing = VALIDATE.strict_load_file(output)
-                if existing.get("plan_hash") == queue["plan_hash"]:
-                    print(json.dumps({
-                        "queue": str(output),
-                        "jobs": len(existing.get("jobs") or []),
-                        "provider_submission": False,
-                        "idempotent_replay": True,
-                    }, ensure_ascii=False))
-                    return 0
-                raise ValueError(
-                    "existing queue belongs to a different plan_hash; "
-                    "use --force to replace it")
-            output.parent.mkdir(parents=True, exist_ok=True)
-            VALIDATE.atomic_write_json(output, queue)
-            print(json.dumps({
-                "queue": str(output),
-                "jobs": len(queue["jobs"]),
-                "provider_submission": False,
-            }, ensure_ascii=False))
-    except PermissionError as exc:
-        print(json.dumps({"error": str(exc), "kind": "gate_refusal"},
-                         ensure_ascii=False), file=sys.stderr)
-        return 3
-    except (ValueError, FileNotFoundError, UnicodeDecodeError) as exc:
-        print(json.dumps({"error": str(exc), "kind": "input_error"},
-                         ensure_ascii=False), file=sys.stderr)
-        return 2
-    return 0
+                    "queue output already exists with different content; "
+                    "refusing to overwrite"
+                )
+            idempotent = True
+        print(json.dumps({
+            "queue": str(output),
+            "jobs": len(queue["jobs"]),
+            "provider_submission": False,
+            "idempotent": idempotent,
+        }, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        main()
+    except PermissionError as exc:
+        print(f"Phase B refused: {exc}", file=sys.stderr)
+        raise SystemExit(3)
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        print(f"Input or I/O error: {exc}", file=sys.stderr)
+        raise SystemExit(2)

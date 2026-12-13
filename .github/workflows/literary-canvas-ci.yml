@@ -7,6 +7,8 @@ on:
       - feature/literary-canvas-muse-stage1
       - feature/literary-canvas-stage2
       - feature/literary-canvas-final
+      - integration/literary-canvas-phase-a-b
+      - integration/literary-canvas-phase-a-b-v2
       - feature/literary-canvas-chatgpt
     paths:
       - "skills/ai-video-workflow-literary-canvas/**"
