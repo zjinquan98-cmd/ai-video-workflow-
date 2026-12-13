@@ -198,7 +198,7 @@ def _unique_object(pairs):
 
 
 def _hash_regular_at(directory_fd: int, name: str) -> str:
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
     try:
         info = os.fstat(fd)
         if not __import__("stat").S_ISREG(info.st_mode):
