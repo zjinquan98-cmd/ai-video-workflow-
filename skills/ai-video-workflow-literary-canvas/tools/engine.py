@@ -289,6 +289,16 @@ def dialogue_time(text, cfg):
     }
 
 
+def _normalize_risk_text(value):
+    """Normalize compatibility forms and invisible format controls before literal matching."""
+    normalized = unicodedata.normalize("NFKC", str(value))
+    normalized = "".join(
+        char for char in normalized
+        if unicodedata.category(char) != "Cf"
+    )
+    return normalized.casefold()
+
+
 def audit(source, cfg):
     _validate_source(source)
     _validate_config(cfg)
@@ -326,14 +336,14 @@ def audit(source, cfg):
             "style_profile": deepcopy(style),
             "status": "pending_confirm",
         }
-        searchable = " ".join(
+        searchable = _normalize_risk_text(" ".join(
             str(shot.get(key, ""))
             for key in ("dialogue", "visual_prompt", "candidate")
-        )
+        ))
         hits = []
         for category, terms in cfg.get("risk_terms", {}).items():
             for term in terms:
-                if term.casefold() in searchable.casefold():
+                if _normalize_risk_text(term) in searchable:
                     hits.append({"category": category, "term": term})
         if hits:
             node["status"] = "flagged_hold"

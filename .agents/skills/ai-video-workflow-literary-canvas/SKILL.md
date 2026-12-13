@@ -25,7 +25,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 
 ## Risk-screening and report-trust limits
 
-- Risk screening is a configurable, case-insensitive literal substring scan over dialogue, visual-prompt text, and candidate data. It is not a semantic classifier, moderation service, or guarantee that unsafe material will be detected.
+- Risk screening is a configurable literal substring scan over dialogue, visual-prompt text, and candidate data. Matching applies Unicode NFKC compatibility normalization, removes invisible Unicode format controls, and uses case folding before comparison. It is not a semantic classifier, moderation service, homoglyph detector, or guarantee that unsafe material will be detected.
 - An empty list in a risk category disables literal matching for that category. Projects must supply and maintain their own reviewed terms; a clean result means only that no configured term matched.
 - Phase B recomputes Phase A from the report's embedded source/config snapshot. This detects internal report/plan tampering when the embedded inputs are held fixed, but it does **not** authenticate the report's author, prove the source's provenance, or establish that the embedded config is an approved policy. SHA-256 is an integrity digest, not a digital signature.
 - Treat audit files and their configuration as project-controlled inputs. If a deployment needs trusted-policy enforcement or author authentication, it must add an independently trusted policy/signing mechanism; this local-only version does not claim to provide one.
