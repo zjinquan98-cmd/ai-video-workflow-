@@ -126,16 +126,20 @@ def _parse_fresh_timestamp(value: str) -> datetime:
 def estimate_units(options: dict[str, Any] | None = None) -> Decimal:
     """Estimate no-video-input Kling 4.0 units from the published tariff."""
     options = options or {}
+    if "duration" not in options:
+        raise KlingGateError("an explicit settings.duration is mandatory; prompt-inferred duration is not accepted for paid estimates")
+    if "resolution" not in options:
+        raise KlingGateError("an explicit settings.resolution is mandatory for paid estimates")
+    if "generate_audio" in options:
+        raise KlingGateError("audio-mode overrides are not supported by this paid gate; retain the Kling 4.0 API default")
     try:
         settings = ADAPTER._build_settings(options)
     except Exception as exc:
         raise KlingGateError(str(exc)) from exc
-    duration = options.get("duration", 10)
+    duration = options["duration"]
     if not isinstance(duration, int) or isinstance(duration, bool) or not 3 <= duration <= 30:
         raise KlingGateError("Kling 4.0 duration must be an integer from 3 to 30 seconds")
-    if options.get("generate_audio") is True:
-        raise KlingGateError("native audio is blocked: the published Kling 4.0 tariff does not state an audio surcharge")
-    resolution = options.get("resolution", "1080p")
+    resolution = options["resolution"]
     dynamic_range = options.get("dynamic_range", "sdr")
     rates = {"720p": Decimal("1.0"), "1080p": Decimal("1.5"), "4k": Decimal("3.5")}
     hdr_rates = {"1080p": Decimal("0.3"), "4k": Decimal("0.5")}
@@ -145,8 +149,8 @@ def estimate_units(options: dict[str, Any] | None = None) -> Decimal:
         if resolution not in hdr_rates:
             raise KlingGateError("Kling HDR is only supported at 1080p or 4k")
         rates[resolution] += hdr_rates[resolution]
-    if "audio" in settings and settings["audio"] == "native":
-        raise KlingGateError("native audio is not covered by this published tariff snapshot")
+    if "audio" in settings:
+        raise KlingGateError("audio-mode overrides are not supported by this paid gate")
     return (rates[resolution] * Decimal(duration)).quantize(Decimal("0.01"))
 
 
@@ -160,8 +164,6 @@ def build_request(prompt: str, options: dict[str, Any] | None = None,
     frame_path = None
     frame_sha256 = None
     if first_frame_path is not None:
-        if "aspect_ratio" in settings:
-            raise KlingGateError("Kling 4.0 image-to-video derives aspect ratio from the first frame; do not pass settings.aspect_ratio")
         path = Path(first_frame_path)
         if path.is_symlink() or not path.is_file():
             raise KlingGateError("first frame must be a regular non-symlink file")
@@ -554,7 +556,7 @@ class KlingAPITransport:
                     "settings": settings,
                     "options": {"external_task_id": external_task_id,
                                 "watermark_info": {"enabled": False}}}
-            endpoint = "/image-to-video/" + MODEL_ID
+            endpoint = "/omni-video/" + MODEL_ID
         else:
             body = {"prompt": request["prompt"], "settings": settings,
                     "options": {"external_task_id": external_task_id,
@@ -626,9 +628,7 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         if field in settings:
             options[field] = settings[field]
     if "audio" in settings:
-        if settings["audio"] not in {"off", "native"}:
-            raise KlingGateError("Kling audio setting is invalid")
-        options["generate_audio"] = settings["audio"] == "native"
+        raise KlingGateError("Kling 4.0 paid gate does not accept audio-mode overrides")
     try:
         canonical_settings = ADAPTER._build_settings(options)
     except Exception as exc:
@@ -639,8 +639,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     frame_digest = request.get("first_frame_sha256")
     if (frame_path is None) != (frame_digest is None):
         raise KlingGateError("first-frame path and content digest must be supplied together")
-    if frame_path is not None and "aspect_ratio" in settings:
-        raise KlingGateError("Kling 4.0 image-to-video derives aspect ratio from the first frame")
+    if "audio" in settings:
+        raise KlingGateError("Kling 4.0 paid gate does not accept audio-mode overrides")
     if frame_path is not None and (not isinstance(frame_path, str) or not frame_path):
         raise KlingGateError("first-frame path must be a non-empty string")
     if frame_digest is not None and (
@@ -652,10 +652,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     if request.get("request_digest") != _canonical_hash(material):
         raise KlingGateError("Kling request digest does not match its approved fields")
     tariff_estimate = estimate_units({
-        "duration": request["settings"].get("duration", 10),
-        "resolution": request["settings"].get("resolution", "1080p"),
+        "duration": request["settings"]["duration"],
+        "resolution": request["settings"]["resolution"],
         "dynamic_range": request["settings"].get("dynamic_range", "sdr"),
-        "generate_audio": request["settings"].get("audio") == "native",
     })
     if request.get("estimated_units") != str(tariff_estimate):
         raise KlingGateError("Kling unit estimate is not in canonical tariff format")
