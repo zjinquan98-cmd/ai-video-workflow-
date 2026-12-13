@@ -186,6 +186,39 @@ def write_text_secure(path, content, *, replace=True):
         os.close(directory_fd)
 
 
+
+def dispatch_to_local_queue(audit_path, phrase, plan_hash, routing_path, output_path):
+    """Revalidate route state before publishing an exclusive local queue.
+
+    This narrows, but cannot eliminate, a hostile cross-process route replacement
+    window. A future provider executor must independently re-read and validate
+    routing immediately before submission and bind the approval to that digest.
+    """
+    routing = read(routing_path)
+    ENGINE.validate_model_routing(routing)
+    report = read(audit_path)
+    queue = ENGINE.dispatch(report, phrase, plan_hash, current_routing=routing)
+
+    latest_routing = read(routing_path)
+    ENGINE.validate_model_routing(latest_routing)
+    if ENGINE.digest(latest_routing) != ENGINE.digest(routing):
+        raise ValueError("model routing config changed during Phase B; rerun audit")
+
+    output_path = resolve_path(output_path)
+    queue_text = json.dumps(queue, ensure_ascii=False, indent=2)
+    idempotent = False
+    try:
+        write_text_secure(output_path, queue_text, replace=False)
+    except FileExistsError:
+        existing = read(output_path)
+        if ENGINE.digest(existing) != ENGINE.digest(queue):
+            raise ValueError(
+                "queue output already exists with different content; refusing to overwrite"
+            )
+        idempotent = True
+    return queue, idempotent
+
+
 def main():
     parser = argparse.ArgumentParser(prog="literary-canvas")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -229,29 +262,14 @@ def main():
         }, ensure_ascii=False))
     else:
         routing_path = SKILL_DIR / "config" / "model-routing.json"
-        routing = read(routing_path)
-        ENGINE.validate_model_routing(routing)
         phrase = (
             sys.stdin.readline().rstrip("\r\n")
             if args.confirmation_stdin else args.confirmation
         )
-        queue = ENGINE.dispatch(
-            read(args.audit), phrase, args.plan_hash,
-            current_routing=routing,
+        queue, idempotent = dispatch_to_local_queue(
+            args.audit, phrase, args.plan_hash, routing_path, args.output
         )
         output = resolve_path(args.output)
-        queue_text = json.dumps(queue, ensure_ascii=False, indent=2)
-        idempotent = False
-        try:
-            write_text_secure(output, queue_text, replace=False)
-        except FileExistsError:
-            existing = read(output)
-            if ENGINE.digest(existing) != ENGINE.digest(queue):
-                raise ValueError(
-                    "queue output already exists with different content; "
-                    "refusing to overwrite"
-                )
-            idempotent = True
         print(json.dumps({
             "queue": str(output),
             "jobs": len(queue["jobs"]),
