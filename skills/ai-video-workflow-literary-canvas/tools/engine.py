@@ -355,6 +355,12 @@ def audit(source, cfg):
         "plan": plan,
         "dispatch_performed": False,
         "risk_notice": risks,
+        # Preserve the exact audit inputs so Phase B can independently
+        # recompute the report instead of trusting a caller-supplied plan.
+        "audit_inputs": {
+            "source": deepcopy(source),
+            "config": deepcopy(cfg),
+        },
     }
 
 
@@ -364,8 +370,19 @@ def dispatch(report, phrase, plan_hash):
         or report.get("phase") != "A"
         or report.get("dispatch_performed") is not False
         or not isinstance(report.get("plan"), dict)
+        or not isinstance(report.get("audit_inputs"), dict)
+        or set(report["audit_inputs"]) != {"source", "config"}
     ):
-        raise ValueError("invalid Phase A audit report")
+        raise ValueError("invalid Phase A audit report or missing audit inputs")
+    # A hash only proves that a plan has not changed since hashing; it does
+    # not prove that the plan was produced by the audit rules. Re-run Phase A
+    # from the embedded inputs and require an exact canonical report match.
+    verified = audit(
+        report["audit_inputs"]["source"],
+        report["audit_inputs"]["config"],
+    )
+    if digest(verified) != digest(report):
+        raise ValueError("audit report does not match recomputed Phase A result")
     plan = report["plan"]
     if (
         not isinstance(plan.get("dispatch"), dict)
