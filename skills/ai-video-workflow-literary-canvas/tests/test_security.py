@@ -330,7 +330,7 @@ class SecurityContractTests(unittest.TestCase):
             audit_path.write_text(json.dumps(report), encoding="utf-8")
             original = CLI.ENGINE.dispatch
             changed = json.loads(json.dumps(CONFIG))
-            changed["routes"][0]["primary_model"] = "unreviewed replacement"
+            changed["provider_verification"]["note"] += " concurrent replacement"
             def replace_after_dispatch(*args, **kwargs):
                 result = original(*args, **kwargs)
                 routing_path.write_text(json.dumps(changed), encoding="utf-8")
