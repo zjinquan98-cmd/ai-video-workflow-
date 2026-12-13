@@ -808,6 +808,13 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         "request_digest": request["request_digest"],
         "approval_hash": approval_hash,
     }
+    def reconciled_advanced_state():
+        latest = ledger.get(key)
+        if (latest and latest.get("external_task_id") == external_task_id
+                and latest.get("status") in PROVIDER_TASK_STATES
+                and latest.get("job_id")):
+            return latest
+        return None
     try:
         response = transport.submit(deepcopy(request), external_task_id=external_task_id)
     except Exception as exc:
@@ -818,7 +825,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
                 outcome_resolution="query external_task_id; no retry")
         except KlingGateError:
             # A concurrent reconciliation may already have recorded a newer state.
-            pass
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling submit outcome is unknown; reconcile by external_task_id, never retry") from exc
     if not isinstance(response, dict) or not response.get("job_id"):
         try:
@@ -827,7 +836,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
                 error="provider response omitted task ID",
                 outcome_resolution="query external_task_id; no retry")
         except KlingGateError:
-            pass
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling response has no task ID; outcome unknown and retry blocked")
     provider_status = str(response.get("status") or "submitted").lower()
     if provider_status not in PROVIDER_TASK_STATES:
@@ -838,7 +849,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
                 error="provider returned an unrecognized task status",
                 outcome_resolution="query external_task_id; no retry")
         except KlingGateError:
-            pass
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling returned an unrecognized task status; outcome requires reconciliation")
     try:
         return ledger.update_if_matches(
