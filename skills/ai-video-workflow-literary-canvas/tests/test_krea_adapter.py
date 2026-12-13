@@ -1,5 +1,7 @@
 """Krea adapter: catalog mapping, gates, idempotency (fake transport)."""
 import importlib.util
+import os
+import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -110,6 +112,72 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(ROUTING.validate_routing(config)["status"], "FAIL")
 
 
+class LedgerHardeningTests(unittest.TestCase):
+    def test_persistent_ledger_roundtrip_uses_private_atomic_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "private" / "ledger.json"
+            ledger = KREA.Ledger(path)
+            self.assertEqual(ledger.entries, {})
+            ledger.put("job-key", {"status": "submitted", "job_id": "job-1"})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            loaded = KREA.Ledger(path)
+            self.assertEqual(
+                loaded.entries["job-key"]["job_id"], "job-1"
+            )
+
+    def test_persistent_ledger_rejects_symlinked_file_and_parent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside"
+            outside.mkdir()
+            target = outside / "target.json"
+            target.write_text('{"kind":"ledger","entries":{}}', encoding="utf-8")
+
+            file_link = root / "ledger-link.json"
+            file_link.symlink_to(target)
+            with self.assertRaises(OSError):
+                KREA.Ledger(file_link)
+            self.assertEqual(
+                target.read_text(encoding="utf-8"),
+                '{"kind":"ledger","entries":{}}',
+            )
+
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(OSError):
+                KREA.Ledger(parent_link / "ledger.json")
+            self.assertFalse((outside / "ledger.json").exists())
+
+    def test_persistent_ledger_rejects_fifo_without_blocking(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fifo = Path(temp) / "ledger.fifo"
+            os.mkfifo(fifo)
+            with self.assertRaises(ValueError):
+                KREA.Ledger(fifo)
+
+    def test_persistent_ledger_rejects_untrusted_shared_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            shared = Path(temp) / "shared"
+            shared.mkdir()
+            shared.chmod(0o777)
+            with self.assertRaises(PermissionError):
+                KREA.Ledger(shared / "ledger.json")
+            self.assertEqual(list(shared.iterdir()), [])
+
+    def test_persistent_ledger_allows_sticky_shared_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sticky = Path(temp) / "sticky"
+            sticky.mkdir()
+            sticky.chmod(0o1777)
+            path = sticky / "ledger.json"
+            ledger = KREA.Ledger(path)
+            ledger.put("job-key", {"status": "submitted", "job_id": "job-2"})
+            self.assertEqual(
+                KREA.Ledger(path).entries["job-key"]["job_id"], "job-2"
+            )
+
+
+
 class SubmitGateTests(unittest.TestCase):
     def _submit(self, report, transport, **overrides):
         kwargs = dict(phrase="确认执行阶段B", plan_hash=report["plan_hash"],
@@ -141,6 +209,39 @@ class SubmitGateTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self._submit(_report(), transport, credits_cap=None)
         self.assertEqual(transport.calls, [])
+
+    def test_request_metadata_must_match_exact_catalog_builder_output(self):
+        transport = FakeTransport()
+        request = _request()
+        request["display_model"] = "spoofed display model"
+        with self.assertRaisesRegex(ValueError, "exact catalog-validated"):
+            self._submit(_report(), transport, request=request)
+        self.assertEqual(transport.calls, [])
+
+    def test_non_object_request_is_rejected_before_transport(self):
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "request must be an object"):
+            self._submit(_report(), transport, request=[])
+        self.assertEqual(transport.calls, [])
+
+    def test_extremely_large_credit_values_fail_closed(self):
+        transport = FakeTransport()
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, estimated_credits=10 ** 10000)
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, credits_cap=10 ** 10000)
+        self.assertEqual(transport.calls, [])
+
+    def test_transport_interface_is_checked_before_ledger_or_submit(self):
+        class SubmitOnly:
+            def submit(self, request):
+                raise AssertionError("must not be called")
+
+        ledger = KREA.Ledger()
+        with self.assertRaisesRegex(ValueError, "submit and get_job"):
+            self._submit(_report(), SubmitOnly(), ledger=ledger)
+        self.assertEqual(ledger.entries, {})
+
 
     def test_unknown_outcome_blocks_resubmit_until_resolved(self):
         report, ledger = _report(), KREA.Ledger()

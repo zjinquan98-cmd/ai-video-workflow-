@@ -31,6 +31,9 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
+import secrets
+import stat
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -261,8 +264,152 @@ def idempotency_key(plan_hash: str, shot_id: str, request: dict) -> str:
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
+MAX_LEDGER_BYTES = 16 * 1024 * 1024
+
+
+def _ledger_absolute_path(path: Path) -> Path:
+    resolved = Path(os.path.abspath(os.fspath(path)))
+    if not resolved.name or resolved.name in {".", ".."}:
+        raise ValueError("ledger path must name a file")
+    return resolved
+
+
+def _verify_ledger_directory(directory_fd: int) -> None:
+    info = os.fstat(directory_fd)
+    effective_uid = os.geteuid()
+    if info.st_uid not in {effective_uid, 0}:
+        raise PermissionError(
+            "ledger directory must be owned by the current user or root"
+        )
+    shared_write = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    sticky = info.st_mode & stat.S_ISVTX
+    if shared_write and not sticky:
+        raise PermissionError(
+            "ledger directory is group/other-writable without the sticky bit"
+        )
+
+
+def _open_ledger_parent(path: Path, *, create: bool) -> int:
+    path = _ledger_absolute_path(path)
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+        and (not create or (
+            os.mkdir in os.supports_dir_fd
+            and os.rename in os.supports_dir_fd
+        ))
+    )
+    if not required:
+        raise OSError("secure ledger I/O requires POSIX dir_fd/no-follow support")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory_fd = os.open(path.anchor, flags)
+    try:
+        _verify_ledger_directory(directory_fd)
+        for component in path.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("ledger path contains an invalid directory component")
+            if create:
+                try:
+                    os.mkdir(component, mode=0o700, dir_fd=directory_fd)
+                except FileExistsError:
+                    pass
+            next_fd = os.open(component, flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+            _verify_ledger_directory(directory_fd)
+        return directory_fd
+    except Exception:
+        os.close(directory_fd)
+        raise
+
+
+def _secure_read_ledger(path: Path) -> Any:
+    path = _ledger_absolute_path(path)
+    directory_fd = _open_ledger_parent(path, create=False)
+    try:
+        file_fd = os.open(
+            path.name,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=directory_fd,
+        )
+        try:
+            info = os.fstat(file_fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("ledger target must be a regular file")
+            if info.st_uid not in {os.geteuid(), 0} or info.st_mode & 0o077:
+                raise PermissionError(
+                    "ledger file must be owned by the current user or root "
+                    "and not accessible to group/other users"
+                )
+            chunks = []
+            total = 0
+            while True:
+                chunk = os.read(file_fd, 1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_LEDGER_BYTES:
+                    raise ValueError(
+                        f"ledger exceeds the maximum size of {MAX_LEDGER_BYTES} bytes"
+                    )
+                chunks.append(chunk)
+            return VALIDATE.strict_loads(b"".join(chunks).decode("utf-8"))
+        finally:
+            os.close(file_fd)
+    finally:
+        os.close(directory_fd)
+
+
+def _secure_write_ledger(path: Path, data: dict[str, Any]) -> None:
+    serialized = json.dumps(
+        data, ensure_ascii=False, indent=2, allow_nan=False
+    ) + "\n"
+    if len(serialized.encode("utf-8")) > MAX_LEDGER_BYTES:
+        raise ValueError(
+            f"ledger exceeds the maximum size of {MAX_LEDGER_BYTES} bytes"
+        )
+    path = _ledger_absolute_path(path)
+    directory_fd = _open_ledger_parent(path, create=True)
+    temporary_name = None
+    try:
+        temporary_name = f".{path.name}.{secrets.token_hex(12)}.tmp"
+        file_fd = os.open(
+            temporary_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=directory_fd,
+        )
+        try:
+            with os.fdopen(file_fd, "w", encoding="utf-8") as stream:
+                stream.write(serialized)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(
+                temporary_name,
+                path.name,
+                src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd,
+            )
+            temporary_name = None
+            os.fsync(directory_fd)
+        except Exception:
+            try:
+                os.close(file_fd)
+            except OSError:
+                pass
+            raise
+    finally:
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+        os.close(directory_fd)
+
+
 class Ledger:
-    """Idempotency ledger, optionally persisted as JSON (atomic write).
+    """Idempotency ledger with dir_fd/no-follow reads and atomic private writes.
 
     Entries never contain credentials or raw provider payloads beyond
     job id / status / result references.
@@ -271,10 +418,11 @@ class Ledger:
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else None
         self.entries: dict[str, dict[str, Any]] = {}
-        if self.path and self.path.exists():
-            if self.path.is_symlink():
-                raise ValueError(f"refusing symlinked ledger: {self.path}")
-            data = VALIDATE.strict_load_file(self.path)
+        if self.path:
+            try:
+                data = _secure_read_ledger(self.path)
+            except FileNotFoundError:
+                return
             if not isinstance(data, dict) or not isinstance(
                     data.get("entries"), dict):
                 raise ValueError("ledger file is not a literary-canvas ledger")
@@ -282,10 +430,10 @@ class Ledger:
 
     def save(self) -> None:
         if self.path:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            VALIDATE.atomic_write_json(
-                self.path, {"kind": "literary-canvas-krea-ledger",
-                            "entries": self.entries})
+            _secure_write_ledger(
+                self.path,
+                {"kind": "literary-canvas-krea-ledger", "entries": self.entries},
+            )
 
     def get(self, key: str):
         return self.entries.get(key)
@@ -294,14 +442,20 @@ class Ledger:
         self.entries[key] = VALIDATE.redact(deepcopy(entry))
         self.save()
 
-
 def _check_credits(estimated_credits, credits_cap) -> None:
     for name, value in (("estimated_credits", estimated_credits),
                         ("credits_cap", credits_cap)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise PermissionError(
-                f"{name} must be a finite non-negative number; "
+                f"{name} must be a finite, representable non-negative number; "
+                "submission requires a user-approved credits cap")
+        try:
+            finite = math.isfinite(value)
+        except (OverflowError, TypeError, ValueError):
+            finite = False
+        if not finite or value < 0:
+            raise PermissionError(
+                f"{name} must be a finite, representable non-negative number; "
                 "submission requires a user-approved credits cap")
     if estimated_credits > credits_cap:
         raise PermissionError(
@@ -320,11 +474,31 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
     flagged_hold node, or a wrong phrase/hash never reaches the
     transport.  The local queue itself is not written here.
     """
+    if not isinstance(request, dict):
+        raise ValueError("request must be an object built by build_request")
+    model_id = request.get("model_id")
+    input_payload = request.get("input")
     if request.get("provider") != PROVIDER \
-            or request.get("model_id") not in CATALOG:
+            or not isinstance(model_id, str) or model_id not in CATALOG:
         raise ValueError("request was not built by build_request")
-    if VALIDATE.digest(request["input"]) != request.get("request_digest"):
+    if not isinstance(input_payload, dict):
+        raise ValueError("request input must be an object")
+    prompt = input_payload.get("prompt")
+    if not isinstance(prompt, str):
+        raise ValueError("request input must contain a prompt string")
+    params = {key: value for key, value in input_payload.items()
+              if key != "prompt"}
+    expected_request = build_request(model_id, prompt, params)
+    if request != expected_request:
+        raise ValueError(
+            "request differs from the exact catalog-validated build_request output"
+        )
+    if VALIDATE.digest(input_payload) != request.get("request_digest"):
         raise ValueError("request input changed after build_request")
+    if not callable(getattr(transport, "submit", None)) or not callable(
+        getattr(transport, "get_job", None)
+    ):
+        raise ValueError("transport must implement callable submit and get_job")
     _check_credits(estimated_credits, credits_cap)
     queue = ENGINE.dispatch(
         report, phrase, plan_hash,
