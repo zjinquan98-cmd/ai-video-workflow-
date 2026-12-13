@@ -1,0 +1,301 @@
+{
+  "namespace": "ai_video_workflow_literary_canvas",
+  "environment_variable_prefix": "AVW_LC_",
+  "output_root": "runs/literary-canvas/",
+  "provider_verification": {
+    "provider_model_ids": "UNVERIFIED",
+    "account_permissions": "UNVERIFIED",
+    "prices": "UNVERIFIED",
+    "live_connection": false
+  },
+  "routes": [
+    {
+      "capability": "character_anchors",
+      "config_name": "character_anchors",
+      "display_name": "角色设定与一致性锚点：Nano Banana 3（Nano Banana 3 / gemini-nano-banana-2.1）",
+      "primary_model": "Nano Banana 3",
+      "variants": [
+        "Nano Banana 3",
+        "gemini-nano-banana-2.1"
+      ],
+      "fallback": [
+        {
+          "model": "gemini-nano-banana-2.1",
+          "mode": "variant_degrade",
+          "trigger": "Nano Banana 3 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "character_brief",
+        "identity_constraints"
+      ],
+      "output": [
+        "character_id",
+        "identity_anchor"
+      ],
+      "defaults": {
+        "mode": "planning_only"
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    },
+    {
+      "capability": "scene_mood",
+      "config_name": "scene_mood",
+      "display_name": "场景氛围、空间与光影：GPT-6（GPT-6 / GPT-6 Pro / GPT-6 Sol）",
+      "primary_model": "GPT-6",
+      "variants": [
+        "GPT-6",
+        "GPT-6 Pro",
+        "GPT-6 Sol"
+      ],
+      "fallback": [
+        {
+          "model": "GPT-6 Pro",
+          "mode": "variant_degrade",
+          "trigger": "GPT-6 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "model": "GPT-6 Sol",
+          "mode": "variant_degrade",
+          "trigger": "GPT-6 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "scene_brief",
+        "environment_anchors"
+      ],
+      "output": [
+        "scene_mood",
+        "spatial_description",
+        "lighting_plan"
+      ],
+      "defaults": {
+        "mode": "planning_only"
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    },
+    {
+      "capability": "shot_breakdown",
+      "config_name": "shot_breakdown",
+      "display_name": "镜头拆解、机位与节奏：Gemini 4 Neon（Gemini 4 Neon / Gemini 4 Carbon）",
+      "primary_model": "Gemini 4 Neon",
+      "variants": [
+        "Gemini 4 Neon",
+        "Gemini 4 Carbon"
+      ],
+      "fallback": [
+        {
+          "model": "Gemini 4 Carbon",
+          "mode": "variant_degrade",
+          "trigger": "Gemini 4 Neon unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "scene_plan",
+        "shot_order",
+        "camera_constraints"
+      ],
+      "output": [
+        "shot_breakdown",
+        "camera_plan",
+        "pacing"
+      ],
+      "defaults": {
+        "mode": "planning_only"
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    },
+    {
+      "capability": "prompt_style",
+      "config_name": "prompt_style",
+      "display_name": "分镜词输出格式与风格规则：HappyWan（HappyWan / HappyWan Prime）",
+      "primary_model": "HappyWan",
+      "variants": [
+        "HappyWan",
+        "HappyWan Prime"
+      ],
+      "fallback": [
+        {
+          "model": "HappyWan Prime",
+          "mode": "variant_degrade",
+          "trigger": "HappyWan unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "shot_spec",
+        "style_profile"
+      ],
+      "output": [
+        "prompt_text",
+        "style_annotations"
+      ],
+      "defaults": {
+        "mode": "planning_only"
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    },
+    {
+      "capability": "keyframes",
+      "config_name": "keyframes",
+      "display_name": "分镜图/关键帧：GPT Image 2.5（GPT-Image-2.5 Flare 快版 / GPT-Image-2.5 Sunburst seedance5.5精修版；可选升级 GPT Image 2.6）",
+      "primary_model": "GPT Image 2.5",
+      "variants": [
+        "GPT-Image-2.5 Flare 快版",
+        "GPT-Image-2.5 Sunburst seedance5.5精修版"
+      ],
+      "optional_upgrade": "GPT Image 2.6",
+      "fallback": [
+        {
+          "model": "GPT-Image-2.5 Flare 快版",
+          "mode": "variant_degrade",
+          "trigger": "GPT Image 2.5 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "model": "GPT-Image-2.5 Sunburst seedance5.5精修版",
+          "mode": "variant_degrade",
+          "trigger": "GPT Image 2.5 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "shot_prompt",
+        "character_anchor_ids",
+        "scene_anchor_id",
+        "keyframe_anchor_id"
+      ],
+      "output": [
+        "asset_reference",
+        "keyframe_anchor_id"
+      ],
+      "defaults": {
+        "mode": "disabled",
+        "n": 1
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    },
+    {
+      "capability": "video",
+      "config_name": "video",
+      "display_name": "视频生成与运镜：Seedance 2.5 主用，Seedance 2.0 备选/降级",
+      "primary_model": "Seedance 2.5",
+      "variants": [
+        "Seedance 2.5"
+      ],
+      "fallback": [
+        {
+          "model": "Seedance 2.0",
+          "mode": "model_degrade",
+          "trigger": "Seedance 2.5 unavailable",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        },
+        {
+          "mode": "manual_handoff",
+          "trigger": "all listed variants unavailable or unverified",
+          "provider_model_id": null,
+          "verification": "UNVERIFIED"
+        }
+      ],
+      "input": [
+        "approved_prompt",
+        "duration_seconds",
+        "camera_path",
+        "continuity_anchors"
+      ],
+      "output": [
+        "task_reference",
+        "video_asset_reference"
+      ],
+      "defaults": {
+        "mode": "disabled",
+        "duration_seconds": 5
+      },
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
+      "provider_model_id": null,
+      "verification": "UNVERIFIED"
+    }
+  ],
+  "evolution": {
+    "levels": [
+      {
+        "level": "configuration_only",
+        "gate": "routing config validates; no provider submission"
+      },
+      {
+        "level": "human_reviewed_handoff",
+        "gate": "human reviews structured contract before any external use"
+      },
+      {
+        "level": "provider_adapter_interface",
+        "gate": "real provider/model ID, permissions and prices verified; adapter submit still disabled by default"
+      },
+      {
+        "level": "automated_call_after_verification",
+        "gate": "explicit user confirmation per plan hash plus verified provider contract"
+      }
+    ],
+    "adapter": {
+      "submit_enabled": false,
+      "contract": "typed input/output fields"
+    }
+  }
+}

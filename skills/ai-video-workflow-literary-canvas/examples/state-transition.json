@@ -1,0 +1,45 @@
+{
+  "description": "节点状态流转样例：pending_confirm -> approved；flagged_hold 未改写重审不得离开；approved 被修改回 pending_confirm。",
+  "node": {
+    "shot_id": "S1",
+    "storyboard_order": 1,
+    "status": "pending_confirm",
+    "active_candidate": {
+      "visual_prompt": "门保持关闭。"
+    },
+    "active_version_id": "v1",
+    "history_versions": []
+  },
+  "steps": [
+    {
+      "action": "transition",
+      "to": "approved",
+      "expect": "ok"
+    },
+    {
+      "action": "modify",
+      "changes": {
+        "candidate": {
+          "visual_prompt": "门缓缓打开。"
+        }
+      },
+      "expect_status": "pending_confirm"
+    },
+    {
+      "action": "transition",
+      "to": "flagged_hold",
+      "expect": "ok"
+    },
+    {
+      "action": "transition",
+      "to": "approved",
+      "expect": "rejected"
+    },
+    {
+      "action": "transition",
+      "to": "pending_confirm",
+      "rewrite_and_reaudit": true,
+      "expect": "ok"
+    }
+  ]
+}
