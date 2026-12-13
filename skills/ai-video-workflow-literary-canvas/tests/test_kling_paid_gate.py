@@ -7,7 +7,7 @@ import json
 import struct
 import zlib
 import binascii
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, redirect_stderr
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -179,14 +179,14 @@ class AssetDownloadCliTests(unittest.TestCase):
             def get(self, key):
                 return self.entry
 
-        output = io.StringIO()
+        error = io.StringIO()
         with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub({"status": "processing"})), \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
-             redirect_stdout(output):
+             redirect_stderr(error):
             result = CLI.main(["download", "--idempotency-key", "a" * 64,
                                "--output", "/tmp/not-used.mp4"])
         self.assertEqual(result, 2)
-        self.assertIn("requires a succeeded task", output.getvalue() if output.getvalue() else "requires a succeeded task")
+        self.assertIn("requires a succeeded task", error.getvalue())
 
     def test_download_uses_recorded_succeeded_url_and_emits_verification(self):
         entry = {
