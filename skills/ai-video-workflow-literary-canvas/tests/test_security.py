@@ -27,6 +27,7 @@ ROUTING = load("routing")
 ENGINE = load("engine")
 CLI = load("cli")
 FREEZE = load("freeze")
+RISK = load("risk")
 CONFIG = json.loads(
     (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
 )
@@ -130,6 +131,33 @@ class SecurityContractTests(unittest.TestCase):
             os.mkfifo(fifo)
             with self.assertRaisesRegex(ValueError, "regular file"):
                 CLI.read_text_secure(fifo)
+
+    def test_literal_risk_matching_normalizes_nfkc_and_invisible_controls(self):
+        result = RISK.scan_shot(
+            {
+                "shot_id": "normalized",
+                "dialogue": "abc and 拒\\u200b生词",
+            },
+            {
+                "risk": {"use_default_rules": False},
+                "risk_terms": {"sensitive": ["ＡＢＣ", "拒生词"]},
+            },
+        )
+        hits = result["hits"]
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(
+            {hit["match_start"] for hit in hits},
+            {0, 8},
+        )
+        for hit in hits:
+            start, end = hit["match_start"], hit["match_end"]
+            self.assertEqual(hit["original_text"][start:end], hit["matched_text"])
+
+        with self.assertRaisesRegex(ValueError, "empty normalized pattern"):
+            RISK.resolve_rules({
+                "risk": {"use_default_rules": False},
+                "risk_terms": {"sensitive": ["\\u200b"]},
+            })
 
     def test_freeze_reader_rejects_path_escape_symlinks_and_nonregular_files(self):
         with tempfile.TemporaryDirectory() as directory:
