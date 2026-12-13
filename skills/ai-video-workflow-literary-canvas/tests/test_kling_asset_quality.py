@@ -578,5 +578,28 @@ class RealMediaQualityIntegrationTests(unittest.TestCase):
             self.assertGreater(silence["observed"], 0.5)
 
 
+
+class NonRegularFileOpenTests(unittest.TestCase):
+    def test_quality_scan_rejects_fifo_media_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            os.mkfifo(media, 0o600)
+            with self.assertRaisesRegex(QUALITY.AssetQualityError, "not a regular file"):
+                QUALITY.evaluate_asset(media)
+
+    def test_quality_scan_rejects_fifo_sidecar_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"video")
+            sidecar = Path(str(media) + ".asset.json")
+            os.mkfifo(sidecar, 0o600)
+            directory_fd = os.open(tmp, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "regular file"):
+                    QUALITY._load_manifest(directory_fd, sidecar.name)
+            finally:
+                os.close(directory_fd)
+
+
 if __name__ == "__main__":
     unittest.main()
