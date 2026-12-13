@@ -283,7 +283,8 @@ def provider_approval_digest(plan_hash: str, shot_id: str, request: dict,
         "provider": PROVIDER,
         "plan_hash": plan_hash,
         "shot_id": shot_id,
-        "request": request,
+        "model_id": request["model_id"],
+        "request_digest": request["request_digest"],
         "estimated_credits": estimated_credits,
         "credits_cap": credits_cap,
     })
@@ -795,6 +796,16 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     )
     if key != expected_key:
         raise ValueError("provider ledger idempotency key does not match its fields")
+    approved_estimate = entry.get("approved_estimate_credits")
+    credits_cap = entry.get("credits_cap")
+    _check_credits(approved_estimate, credits_cap)
+    expected_approval = provider_approval_digest(
+        entry["plan_hash"], entry["shot_id"],
+        {"model_id": entry["model_id"], "request_digest": request_digest},
+        approved_estimate, credits_cap,
+    )
+    if approval_hash != expected_approval:
+        raise ValueError("provider paid-approval digest does not match ledger fields")
     updated = deepcopy(queue)
     for job in updated.get("jobs", []):
         if job.get("shot_id") == entry.get("shot_id"):
