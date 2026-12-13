@@ -157,6 +157,7 @@ def main(argv=None) -> int:
             entry = GATE.Ledger().get(args.idempotency_key)
             if not entry:
                 raise GATE.KlingGateError("unknown Kling idempotency key")
+            GATE.validate_ledger_entry(args.idempotency_key, entry)
             if entry.get("status") != "succeeded" or not entry.get("job_id") or not entry.get("video_url"):
                 raise GATE.KlingGateError("download requires a succeeded task with a recorded provider video URL")
             provenance = {
