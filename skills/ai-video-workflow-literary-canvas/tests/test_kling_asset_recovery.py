@@ -156,9 +156,11 @@ class DownloadTests(unittest.TestCase):
                     raise SystemExit("simulated abrupt process termination")
                 return original_link(*args, **kwargs)
 
-            with patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())), \\
-                 patch.object(ASSET.subprocess, "run", side_effect=_valid_probe), \\
-                 patch.object(ASSET.os, "link", side_effect=crash_after_first_link):
+            with (
+                patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())),
+                patch.object(ASSET.subprocess, "run", side_effect=_valid_probe),
+                patch.object(ASSET.os, "link", side_effect=crash_after_first_link),
+            ):
                 with self.assertRaisesRegex(SystemExit, "simulated abrupt"):
                     ASSET.download_verified_video(
                         "https://cdn.example/video.mp4", destination,
