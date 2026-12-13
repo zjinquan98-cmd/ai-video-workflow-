@@ -180,6 +180,50 @@ class QualityGateTests(unittest.TestCase):
                 with self.assertRaisesRegex(QUALITY.AssetQualityError, "changed during"):
                     QUALITY.evaluate_asset(media)
 
+    def test_approved_resolution_tier_and_aspect_ratio_are_enforced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            portrait = dict(fake_probe())
+            portrait.update({"width": 720, "height": 1280})
+            with patch.object(QUALITY, "_probe", return_value=portrait), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                result = QUALITY.evaluate_asset(
+                    media, expected_resolution="1080p", expected_aspect_ratio="16:9"
+                )
+            self.assertEqual(result["status"], "FAIL")
+            self.assertIn("resolution_tier", result["failed_checks"])
+            self.assertIn("aspect_ratio", result["failed_checks"])
+
+    def test_media_parent_directory_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            media = real / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            alias = root / "alias"
+            alias.symlink_to(real, target_is_directory=True)
+            with self.assertRaisesRegex(QUALITY.AssetQualityError, "parent directory"):
+                QUALITY.evaluate_asset(alias / "shot.mp4")
+
+    def test_custom_manifest_must_share_pinned_media_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            media_dir = root / "media"
+            other_dir = root / "other"
+            media_dir.mkdir()
+            other_dir.mkdir()
+            media = media_dir / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            external = other_dir / "external.asset.json"
+            external.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(QUALITY.AssetQualityError, "same pinned directory"):
+                QUALITY.evaluate_asset(media, manifest_path=external)
+
     def test_symlink_media_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
