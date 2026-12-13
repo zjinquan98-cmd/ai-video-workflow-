@@ -176,6 +176,7 @@ def download_verified_video(
         request = Request(video_url, headers={"User-Agent": "LiteraryCanvas-KlingAssetRecovery/1.0"})
         digest = hashlib.sha256()
         total = 0
+        declared_size = None
         try:
             with opener.open(request, timeout=timeout) as response:
                 _validate_public_https_url(response.geturl())
@@ -203,6 +204,8 @@ def download_verified_video(
             raise AssetRecoveryError(f"Kling media download failed: {type(exc).__name__}") from exc
         if total == 0:
             raise AssetRecoveryError("provider returned an empty video")
+        if declared_size is not None and total != declared_size:
+            raise AssetRecoveryError("downloaded byte count does not match provider Content-Length")
         os.fsync(video_fd)
         os.close(video_fd)
         video_fd = None
