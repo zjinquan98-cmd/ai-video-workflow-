@@ -155,6 +155,7 @@ class SubmitGateTests(unittest.TestCase):
         first = self._submit(report, transport, ledger=ledger)
         self.assertEqual(first["job_id"], "job-1")
         self.assertFalse(first["idempotent_replay"])
+        self.assertEqual(transport.calls[0][1], "quote-1")
         second = self._submit(report, transport, ledger=ledger)
         self.assertTrue(second["idempotent_replay"])
         self.assertEqual(len(transport.calls), 1)
@@ -233,6 +234,25 @@ class SubmitGateTests(unittest.TestCase):
             self._submit(_report(), transport, credits_cap=5)
         self.assertEqual(transport.calls, [])
 
+    def test_plan_credits_cap_cannot_change_between_submissions(self):
+        report, transport = _report(), FakeTransport()
+        ledger = self._new_ledger(report["plan_hash"])
+        self._submit(report, transport, ledger=ledger, shot_id="S1", credits_cap=15)
+        with self.assertRaisesRegex(PermissionError, "share one credits cap"):
+            self._submit(report, transport, ledger=ledger, shot_id="S2", credits_cap=20)
+        self.assertEqual(len(transport.calls), 1)
+
+    def test_current_routing_symlink_is_rejected_before_preflight(self):
+        report = _report()
+        transport = FakeTransport()
+        with tempfile.TemporaryDirectory() as directory:
+            link = Path(directory) / "routing.json"
+            link.symlink_to(ROUTING.DEFAULT_ROUTING_PATH)
+            with patch.object(KREA.ROUTING, "DEFAULT_ROUTING_PATH", link):
+                with self.assertRaises(OSError):
+                    self._submit(report, transport)
+        self.assertEqual(transport.calls, [])
+
     def test_plan_credits_cap_is_aggregate_across_shots(self):
         report, transport = _report(), FakeTransport()
         ledger = self._new_ledger(report["plan_hash"])
@@ -281,6 +301,10 @@ class SubmitGateTests(unittest.TestCase):
             final_link.symlink_to(target)
             with self.assertRaises(OSError):
                 KREA.Ledger(final_link)
+            lock_path = real_parent / "locked-ledger.json"
+            (real_parent / "locked-ledger.json.lock").symlink_to(target)
+            with self.assertRaises(OSError):
+                KREA.Ledger(lock_path)
 
     def test_provider_write_back_rejects_cross_plan_and_unresolved_entries(self):
         report, transport = _report(), FakeTransport()
