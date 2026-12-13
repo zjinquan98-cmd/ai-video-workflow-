@@ -268,6 +268,36 @@ class SubmitGateTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 KREA.Ledger(final_link)
 
+    def test_provider_write_back_rejects_cross_plan_and_unresolved_entries(self):
+        report, transport = _report(), FakeTransport()
+        ledger = self._new_ledger(report["plan_hash"])
+        entry = self._submit(report, transport, ledger=ledger)
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=CLI.read(ROUTING.DEFAULT_ROUTING_PATH))
+        wrong_plan = deepcopy(entry)
+        wrong_plan["plan_hash"] = "f" * 64
+        with self.assertRaisesRegex(PermissionError, "different plan"):
+            KREA.write_back(queue, wrong_plan)
+        unresolved = deepcopy(entry)
+        unresolved["status"] = "unknown"
+        with self.assertRaisesRegex(PermissionError, "unresolved"):
+            KREA.write_back(queue, unresolved)
+        no_job_id = deepcopy(entry)
+        no_job_id["job_id"] = None
+        with self.assertRaisesRegex(PermissionError, "no confirmed"):
+            KREA.write_back(queue, no_job_id)
+
+    def test_submit_rejects_noncanonical_ledger_path(self):
+        report = _report()
+        with tempfile.TemporaryDirectory() as directory:
+            patcher = patch.object(KREA, "LEDGER_ROOT", Path(directory) / "canonical")
+            patcher.start()
+            self.addCleanup(patcher.stop)
+            other = KREA.Ledger(Path(directory) / "other" / "ledger.json")
+            with self.assertRaisesRegex(PermissionError, "canonical per-plan"):
+                self._submit(report, FakeTransport(), ledger=other)
+
     def test_refresh_and_write_back(self):
         report, transport = _report(), FakeTransport()
         ledger = self._new_ledger(report["plan_hash"])
