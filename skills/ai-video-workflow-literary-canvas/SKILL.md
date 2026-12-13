@@ -36,7 +36,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - **Phase B:** execute only after the user explicitly replies with exactly `确认执行阶段B` or `确认执行方案 N`, and the request is bound to the exact SHA-256 hash of the audited plan. It reloads and validates the current routing file; any difference from the Phase A snapshot invalidates the audit and requires rerunning Phase A.
 - “好的”, “确认”, and “继续” are not valid confirmations. Any plan mutation invalidates the previous hash. A risk-held node must be rewritten and re-audited before dispatch.
 - In this version Phase B writes a local queue only. Provider submission remains disabled; successful local queue creation is not evidence of real provider execution.
-- Every local queue carries `audit_report_hash` (the canonical SHA-256 digest of the complete Phase A report) and `model_routing_hash` alongside `plan_hash`, preserving report and routing provenance after the queue is detached from the audit file. For direct engine calls without a routing snapshot, `model_routing_hash` is `null`; the CLI always binds the validated routing snapshot.
+- Every local queue carries `audit_report_hash` (the canonical SHA-256 digest of the complete Phase A report) and `model_routing_hash` alongside `plan_hash`. These digests are comparison values only: later verification requires retaining the original audit report and routing snapshot; the queue does not embed those source documents, and the digests are neither digital signatures nor author authentication. For direct engine calls without a routing snapshot, `model_routing_hash` is `null`; the CLI always binds the validated routing snapshot.
 
 ## Model routing (names preserved verbatim)
 
