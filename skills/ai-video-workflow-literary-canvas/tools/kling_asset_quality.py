@@ -46,10 +46,33 @@ def _rate(value: str | None) -> float | None:
     return result if math.isfinite(result) and result > 0 else None
 
 
-def _load_manifest(path: Path) -> dict:
+def _open_parent_directory(path: Path) -> tuple[int, str]:
+    """Open every parent component without following symlinks; return pinned dirfd and basename."""
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    if absolute.name in {"", ".", ".."}:
+        raise AssetQualityError("media path must name a file")
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise AssetQualityError("secure quality verification requires POSIX dir_fd and O_NOFOLLOW")
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open("/", flags)
+    try:
+        for component in absolute.parts[1:-1]:
+            if component in {"", ".", ".."}:
+                raise AssetQualityError("invalid media directory component")
+            next_fd = os.open(component, flags, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd, absolute.name
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def _load_manifest(directory_fd: int, name: str) -> dict:
     fd = None
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0))
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                     dir_fd=directory_fd)
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
             raise AssetQualityError("asset provenance sidecar must be a regular file no larger than 1 MiB")
@@ -177,6 +200,8 @@ def evaluate_asset(
     expected_width: int | None = None,
     expected_height: int | None = None,
     expected_fps: float | None = None,
+    expected_resolution: str | None = None,
+    expected_aspect_ratio: str | None = None,
     audio_policy: str = "any",
     expected_provenance: dict | None = None,
     max_black_seconds: float = 1.0,
@@ -197,23 +222,33 @@ def evaluate_asset(
         raise AssetQualityError("expected duration must be finite and positive")
     if expected_fps is not None and (not math.isfinite(float(expected_fps)) or float(expected_fps) <= 0):
         raise AssetQualityError("expected fps must be finite and positive")
+    if expected_resolution not in {None, "720p", "1080p", "4k"}:
+        raise AssetQualityError("expected resolution must be 720p, 1080p, or 4k")
+    if expected_aspect_ratio not in {None, "21:9", "16:9", "9:16", "1:1", "4:3", "3:4"}:
+        raise AssetQualityError("expected aspect ratio is unsupported")
     if expected_width is not None and expected_width <= 0 or expected_height is not None and expected_height <= 0:
         raise AssetQualityError("expected dimensions must be positive")
-    media_path = Path(media_path)
-    manifest_path = Path(manifest_path) if manifest_path else Path(str(media_path) + ".asset.json")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
-        raise AssetQualityError("secure quality verification requires POSIX O_NOFOLLOW")
+    media_path = Path(os.path.abspath(os.fspath(media_path)))
+    manifest_path = (Path(os.path.abspath(os.fspath(manifest_path))) if manifest_path
+                     else Path(str(media_path) + ".asset.json"))
+    if manifest_path.parent != media_path.parent:
+        raise AssetQualityError("media and provenance sidecar must be in the same pinned directory")
+    directory_fd = None
+    fd = None
     try:
-        fd = os.open(media_path, flags)
-    except OSError as exc:
-        raise AssetQualityError("media file cannot be opened without following symlinks") from exc
+        directory_fd, media_name = _open_parent_directory(media_path)
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(media_name, flags, dir_fd=directory_fd)
+    except (OSError, AssetQualityError) as exc:
+        if directory_fd is not None:
+            os.close(directory_fd)
+        raise AssetQualityError("media file or parent directory cannot be opened without following symlinks") from exc
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or before.st_size <= 0:
             raise AssetQualityError("media file is empty or not a regular file")
-        manifest = _load_manifest(manifest_path)
-        if manifest.get("file_name") != media_path.name:
+        manifest = _load_manifest(directory_fd, manifest_path.name)
+        if manifest.get("file_name") != media_name:
             raise AssetQualityError("media filename does not match the provenance sidecar")
         if expected_provenance is not None:
             recorded = manifest["provenance"]
@@ -237,9 +272,10 @@ def evaluate_asset(
             raise AssetQualityError("audio is forbidden but an audio stream exists")
         scan = _run_content_scan(fd, ffmpeg, media["audio_streams"] > 0)
         after = os.fstat(fd)
+        digest_after, size_after = _hash_fd(fd)
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
             after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns
-        ):
+        ) or digest_after != digest or size_after != size:
             raise AssetQualityError("media file changed during quality verification")
         findings = []
         def add(code: str, passed: bool, observed, expected, message: str):
@@ -253,7 +289,19 @@ def evaluate_asset(
         add("resolution", (expected_width is None or media["width"] == expected_width)
             and (expected_height is None or media["height"] == expected_height),
             [media["width"], media["height"]], [expected_width, expected_height],
-            "Resolution matches the requested output dimensions.")
+            "Resolution matches the explicitly requested output dimensions.")
+        short_side = min(media["width"], media["height"])
+        min_short_side = {"720p": 720, "1080p": 1080, "4k": 2160}.get(expected_resolution)
+        add("resolution_tier", min_short_side is None or short_side >= min_short_side,
+            short_side, {"tier": expected_resolution, "minimum_short_side_pixels": min_short_side},
+            "The shorter output dimension meets or exceeds the approved Kling resolution tier.")
+        ratio_targets = {"21:9": 21 / 9, "16:9": 16 / 9, "9:16": 9 / 16,
+                         "1:1": 1.0, "4:3": 4 / 3, "3:4": 3 / 4}
+        expected_ratio = ratio_targets.get(expected_aspect_ratio)
+        actual_ratio = media["width"] / media["height"]
+        ratio_pass = expected_ratio is None or abs(actual_ratio - expected_ratio) <= expected_ratio * 0.02
+        add("aspect_ratio", ratio_pass, actual_ratio, expected_aspect_ratio,
+            "Output aspect ratio matches the approved request within 2%; adaptive/first-frame ratios are not inferred.")
         add("fps", expected_fps is None or abs(media["fps"] - float(expected_fps)) <= 0.05,
             media["fps"], expected_fps, "Frame rate matches the requested frame rate.")
         max_black = max((x["duration"] for x in scan["black_intervals"]), default=0.0)
@@ -296,4 +344,7 @@ def evaluate_asset(
             "failed_checks": [item["code"] for item in failed],
         }
     finally:
-        os.close(fd)
+        if fd is not None:
+            os.close(fd)
+        if directory_fd is not None:
+            os.close(directory_fd)
