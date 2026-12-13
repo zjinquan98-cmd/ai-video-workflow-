@@ -73,6 +73,17 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py dow
   --idempotency-key EXTERNAL_TASK_ID_SHA256 \
   --output runs/literary-canvas/kling-assets/shot-S001.mp4
 # Creates shot-S001.mp4 and shot-S001.mp4.asset.json; requires ffprobe.
+
+# Offline quality gate: validates SHA-256/provenance, actual duration, resolution,
+# frame rate, audio-stream policy, black intervals, frozen frames, and audio silence.
+# Exit 0 = PASS, 3 = media-quality FAIL, 2 = invalid input/tooling/security error.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py quality \
+  --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
+  --expected-duration 10 --expected-width 1920 --expected-height 1080 \
+  --expected-fps 24 --audio-policy required
+
+# The quality command is local/offline. It does not read KLING_API_KEY,
+# query account endpoints, poll tasks, or submit paid generation jobs.
 ```
 
 
