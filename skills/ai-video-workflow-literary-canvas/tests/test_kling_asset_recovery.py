@@ -153,6 +153,19 @@ class DownloadTests(unittest.TestCase):
             self.assertFalse(destination.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_rejects_content_length_mismatch_and_cleans_partial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            response = FakeResponse(b"short")
+            response.headers["Content-Length"] = "500"
+            with patch.object(ASSET, "build_opener", return_value=FakeOpener(response)):
+                with self.assertRaisesRegex(ASSET.AssetRecoveryError, "does not match"):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", destination, provenance={}
+                    )
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_ffprobe_failure_leaves_no_published_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "shot.mp4"
