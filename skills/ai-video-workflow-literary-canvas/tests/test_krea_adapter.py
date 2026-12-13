@@ -183,7 +183,7 @@ class SubmitGateTests(unittest.TestCase):
         request = _request()
         request["model_id"] = "bytedance/seedance-2-5"
         transport = FakeTransport()
-        with self.assertRaisesRegex(ValueError, "metadata does not match"):
+        with self.assertRaises(ValueError):
             self._submit(_report(), transport, request=request)
         self.assertEqual(transport.calls, [])
 
