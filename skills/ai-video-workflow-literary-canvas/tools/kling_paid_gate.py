@@ -164,6 +164,8 @@ def build_request(prompt: str, options: dict[str, Any] | None = None,
     frame_path = None
     frame_sha256 = None
     if first_frame_path is not None:
+        if "aspect_ratio" in settings:
+            raise KlingGateError("Kling 4.0 image-to-video inherits aspect ratio from the first frame; settings.aspect_ratio is unsupported")
         path = Path(first_frame_path)
         if path.is_symlink() or not path.is_file():
             raise KlingGateError("first frame must be a regular non-symlink file")
@@ -556,7 +558,7 @@ class KlingAPITransport:
                     "settings": settings,
                     "options": {"external_task_id": external_task_id,
                                 "watermark_info": {"enabled": False}}}
-            endpoint = "/omni-video/" + MODEL_ID
+            endpoint = "/image-to-video/" + MODEL_ID
         else:
             body = {"prompt": request["prompt"], "settings": settings,
                     "options": {"external_task_id": external_task_id,
@@ -629,6 +631,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
             options[field] = settings[field]
     if "audio" in settings:
         raise KlingGateError("Kling 4.0 paid gate does not accept audio-mode overrides")
+    if frame_path is not None and "aspect_ratio" in settings:
+        raise KlingGateError("Kling 4.0 image-to-video inherits aspect ratio from the first frame")
     try:
         canonical_settings = ADAPTER._build_settings(options)
     except Exception as exc:
