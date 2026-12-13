@@ -81,6 +81,7 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
   --idempotency-key IDEMPOTENCY_KEY \
   --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
   --request runs/literary-canvas/approved/shot-S001-request.json \
+  --report runs/literary-canvas/quality/shot-S001-quality.json \
   --expected-width 1920 --expected-height 1080 \
   --expected-fps 24 --audio-policy required
 
@@ -90,15 +91,30 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
 # aspect ratio from those approved settings. Explicit width/height/fps values
 # add stricter checks; they cannot override the approved request.
 #
-# The quality command validates the sidecar against the protected succeeded-task ledger.
-# It is local/offline: it does not read KLING_API_KEY, query account endpoints,
-# poll tasks, or submit paid generation jobs.
+# The report is create-only, SHA-256-bound into the protected local ledger.
+# Exit 0 = technical PASS; exit 3 = media-quality FAIL; exit 2 = invalid
+# input/tooling/security error. A new report path is required for each run.
+# The command is offline: it does not read KLING_API_KEY, query account
+# endpoints, poll tasks, or submit paid generation jobs.
 
-Automated quality findings are technical gates, not a substitute for human
-visual review. Black/freeze/silence thresholds are configurable because
-intentional fades, still compositions, and designed quiet passages can be
-valid. Keep visual review (subject identity, framing, motion continuity,
-story meaning, artifacts, and lip-sync) as a separate approval step.
+# After a person watches the complete clip, fill the review template with
+# the report's media_sha256 and ledger identity values. Every review category
+# must PASS; NOT_APPLICABLE requires a reason.
+cp skills/ai-video-workflow-literary-canvas/examples/kling-human-review.template.json \
+  runs/literary-canvas/quality/shot-S001-review.json
+# Edit the copied JSON: reviewer, timestamp, media hash, task/plan/shot/approval
+# identifiers, category verdicts, N/A reasons, and review notes.
+
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py release \
+  --idempotency-key IDEMPOTENCY_KEY \
+  --quality-report runs/literary-canvas/quality/shot-S001-quality.json \
+  --review-record runs/literary-canvas/quality/shot-S001-review.json \
+  --confirmation "确认人工审片通过并允许交付"
+
+# release re-hashes the report and media, re-checks the sidecar against the
+# succeeded-task ledger, validates the human review binding, and persists
+# ACCEPTED_FOR_DELIVERY in the local ledger. It does not upload or publish.
+# Technical PASS alone never sets ACCEPTED_FOR_DELIVERY.
 ```
 
 
