@@ -40,9 +40,60 @@ def _unique_json_object(pairs):
     return result
 
 
+def read_text_secure(path):
+    """Read a regular file without following symlinked parent or final paths."""
+    path = Path(os.path.abspath(os.fspath(resolve_path(path))))
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("input path must name a file")
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+    )
+    if not required:
+        raise OSError("secure input requires POSIX dir_fd and no-follow support")
+
+    directory_fd = os.open(
+        path.anchor,
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+    )
+    try:
+        for component in path.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("input path contains an invalid directory component")
+            next_fd = os.open(
+                component,
+                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=directory_fd,
+            )
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        file_fd = os.open(
+            path.name,
+            os.O_RDONLY | os.O_NOFOLLOW,
+            dir_fd=directory_fd,
+        )
+        try:
+            import stat
+            if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+                raise ValueError("input target must be a regular file")
+            chunks = []
+            while True:
+                chunk = os.read(file_fd, 1024 * 1024)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            return b"".join(chunks).decode("utf-8")
+        finally:
+            os.close(file_fd)
+    finally:
+        os.close(directory_fd)
+
+
 def read(path):
     return json.loads(
-        resolve_path(path).read_text(encoding="utf-8"),
+        read_text_secure(path),
         parse_constant=_reject_json_constant,
         object_pairs_hook=_unique_json_object,
     )

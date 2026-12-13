@@ -63,6 +63,30 @@ class Acceptance(unittest.TestCase):
             self.assertFalse((outside / "queue.json").exists())
             self.assertEqual((outside / "keep.txt").read_text(encoding="utf-8"), "untouched")
 
+    def test_cli_secure_reader_rejects_final_and_parent_symlinks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside.json"
+            outside.write_text('{"safe": true}', encoding="utf-8")
+            final_link = root / "final-link.json"
+            parent = root / "linked-parent"
+            try:
+                final_link.symlink_to(outside)
+                parent.symlink_to(root, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+            with self.assertRaises(OSError):
+                CLI.read(final_link)
+            with self.assertRaises(OSError):
+                CLI.read(parent / "outside.json")
+            self.assertEqual(json.loads(outside.read_text(encoding="utf-8")), {"safe": True})
+
+    def test_cli_secure_reader_accepts_regular_external_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "input.json"
+            path.write_text('{"safe": true}', encoding="utf-8")
+            self.assertEqual(CLI.read(path), {"safe": True})
+
     def test_cli_rejects_nonstandard_json_numbers_and_duplicate_object_keys(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "input.json"
