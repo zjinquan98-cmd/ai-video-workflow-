@@ -64,6 +64,47 @@ def _write(value):
     print(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True))
 
 
+def _validate_quality_request(path: str, entry: dict) -> dict:
+    """Bind media expectations to the exact prepared request approved in the ledger."""
+    record = _read_json(path)
+    request = record.get("request") if isinstance(record, dict) and "request" in record else record
+    expected_fields = {
+        "provider", "model_id", "prompt", "settings", "first_frame_sha256",
+        "tariff_version", "first_frame_path", "request_digest", "estimated_units",
+    }
+    if not isinstance(request, dict) or set(request) != expected_fields:
+        raise GATE.KlingGateError("quality requires the complete prepared Kling request record")
+    if request.get("provider") != GATE.PROVIDER or request.get("model_id") != GATE.MODEL_ID:
+        raise GATE.KlingGateError("quality request provider/model does not match Kling 4.0")
+    if request.get("tariff_version") != GATE.TARIFF_VERSION:
+        raise GATE.KlingGateError("quality request tariff version does not match the paid ledger")
+    settings = request.get("settings")
+    if not isinstance(settings, dict):
+        raise GATE.KlingGateError("quality request settings must be an object")
+    options = {key: settings[key] for key in ("aspect_ratio", "duration", "resolution", "dynamic_range")
+               if key in settings}
+    try:
+        canonical_settings = GATE.ADAPTER._build_settings(options)
+    except Exception as exc:
+        raise GATE.KlingGateError("quality request settings are invalid") from exc
+    if canonical_settings != settings:
+        raise GATE.KlingGateError("quality request settings are not canonical")
+    material = {key: request[key] for key in (
+        "provider", "model_id", "prompt", "settings", "first_frame_sha256", "tariff_version"
+    )}
+    digest = GATE._canonical_hash(material)
+    if request.get("request_digest") != digest or digest != entry.get("request_digest"):
+        raise GATE.KlingGateError("quality request digest does not match the succeeded paid ledger entry")
+    estimated = GATE.estimate_units({
+        "duration": settings.get("duration"),
+        "resolution": settings.get("resolution"),
+        "dynamic_range": settings.get("dynamic_range", "sdr"),
+    })
+    if request.get("estimated_units") != str(estimated) or str(entry.get("estimated_units")) != str(estimated):
+        raise GATE.KlingGateError("quality request tariff estimate does not match the paid ledger")
+    return settings
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -110,6 +151,8 @@ def main(argv=None) -> int:
     quality.add_argument("--idempotency-key", required=True,
                          help="protected ledger identity for the succeeded Kling task")
     quality.add_argument("--input", required=True, help="local recovered MP4 file")
+    quality.add_argument("--request", required=True,
+                         help="complete prepared request JSON emitted before the paid approval")
     quality.add_argument("--manifest", help="provenance sidecar; defaults to INPUT.asset.json")
     quality.add_argument("--expected-duration", type=float)
     quality.add_argument("--expected-width", type=int)
@@ -215,6 +258,10 @@ def main(argv=None) -> int:
             if (entry.get("status") != "succeeded" or entry.get("provider") != "kling"
                     or entry.get("model_id") != "kling-4.0" or not entry.get("job_id")):
                 raise GATE.KlingGateError("quality acceptance requires a succeeded Kling 4.0 ledger task")
+            approved_settings = _validate_quality_request(args.request, entry)
+            approved_duration = approved_settings["duration"]
+            if args.expected_duration is not None and args.expected_duration != approved_duration:
+                raise GATE.KlingGateError("explicit expected duration conflicts with the approved Kling request")
             expected_provenance = {
                 "job_id": entry.get("job_id"),
                 "external_task_id": entry.get("external_task_id"),
@@ -228,9 +275,13 @@ def main(argv=None) -> int:
             }
             result = ASSET_QUALITY.evaluate_asset(
                 Path(args.input), manifest_path=Path(args.manifest) if args.manifest else None,
-                expected_duration=args.expected_duration,
+                expected_duration=approved_duration,
                 expected_width=args.expected_width, expected_height=args.expected_height,
-                expected_fps=args.expected_fps, audio_policy=args.audio_policy,
+                expected_fps=args.expected_fps,
+                expected_resolution=approved_settings["resolution"],
+                expected_aspect_ratio=(approved_settings.get("aspect_ratio")
+                                       if approved_settings.get("aspect_ratio") != "adaptive" else None),
+                audio_policy=args.audio_policy,
                 expected_provenance=expected_provenance,
                 max_black_seconds=args.max_black_seconds,
                 max_freeze_seconds=args.max_freeze_seconds,
