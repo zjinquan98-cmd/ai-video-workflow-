@@ -1,12 +1,14 @@
 import importlib.util
 import json
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 import sys
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = SKILL_DIR.parents[1]
 
 
 def load(name):
@@ -101,6 +103,52 @@ class SecurityContractTests(unittest.TestCase):
         }]}
         with self.assertRaisesRegex(ValueError, "earlier history version"):
             SECURITY.validate_source(broken_history)
+
+    def test_cli_stdin_confirmation_and_idempotent_local_queue(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_dir = root / "audit"
+            queue_path = root / "queue.json"
+            audit_command = [
+                sys.executable,
+                str(SKILL_DIR / "tools" / "cli.py"),
+                "audit",
+                "--input",
+                str(SKILL_DIR / "examples" / "storyboard.json"),
+                "--output-dir",
+                str(audit_dir),
+            ]
+            audited = subprocess.run(
+                audit_command, cwd=REPO_ROOT, capture_output=True, text=True,
+            )
+            self.assertEqual(audited.returncode, 0, audited.stderr)
+            report = json.loads((audit_dir / "audit.json").read_text(encoding="utf-8"))
+            dispatch_command = [
+                sys.executable,
+                str(SKILL_DIR / "tools" / "cli.py"),
+                "dispatch",
+                "--audit",
+                str(audit_dir / "audit.json"),
+                "--confirmation-stdin",
+                "--plan-hash",
+                report["plan_hash"],
+                "--output",
+                str(queue_path),
+            ]
+            first = subprocess.run(
+                dispatch_command, cwd=REPO_ROOT, input="确认执行阶段B\n",
+                capture_output=True, text=True,
+            )
+            self.assertEqual(first.returncode, 0, first.stderr)
+            second = subprocess.run(
+                dispatch_command, cwd=REPO_ROOT, input="确认执行阶段B\n",
+                capture_output=True, text=True,
+            )
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertTrue(json.loads(second.stdout)["idempotent"])
+            queue = json.loads(queue_path.read_text(encoding="utf-8"))
+            self.assertFalse(queue["provider_submission_enabled"])
+            self.assertTrue(all(job["provider_submission"] is False for job in queue["jobs"]))
 
     def test_secure_json_reader_rejects_duplicate_keys_constants_symlinks_and_fifos(self):
         with tempfile.TemporaryDirectory() as directory:
