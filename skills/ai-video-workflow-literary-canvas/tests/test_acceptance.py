@@ -206,6 +206,15 @@ class Acceptance(unittest.TestCase):
                 '{"preserve": true}',
             )
 
+    def test_ci_never_dispatches_phase_b_or_uploads_local_queue(self):
+        workflow_path = REPO_ROOT / ".github" / "workflows" / "literary-canvas-ci.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertNotIn("cli.py dispatch", workflow)
+        self.assertNotIn("--confirmation", workflow)
+        self.assertNotIn("local-queue.json", workflow)
+        self.assertIn("      - main", workflow)
+        self.assertIn("      - feature/literary-canvas-chatgpt", workflow)
+
     def test_cli_phase_b_is_exact_confirmation_and_local_queue_only(self):
         with tempfile.TemporaryDirectory() as temp:
             output_dir = Path(temp) / "audit"
