@@ -73,6 +73,8 @@ def _validate_prompt_length(prompt: str) -> None:
         raise KlingAdapterError("prompt exceeds Kling 4.0 mixed-language character limit")
 
 def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
+    if options is not None and not isinstance(options, dict):
+        raise KlingAdapterError("options must be a JSON object")
     values=options or {}
     allowed={"aspect_ratio","duration","resolution","generate_audio","dynamic_range"}
     unknown=set(values)-allowed
@@ -81,7 +83,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
     settings={}
     ratio=values.get("aspect_ratio")
     if ratio is not None:
-        if ratio not in {"21:9","16:9","9:16","1:1","4:3","3:4","adaptive"}:
+        if not isinstance(ratio, str) or ratio not in {"21:9","16:9","9:16","1:1","4:3","3:4","adaptive"}:
             raise KlingAdapterError("unsupported Kling aspect_ratio")
         settings["aspect_ratio"]=ratio
     duration=values.get("duration")
@@ -91,7 +93,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
         settings["duration"]=duration
     resolution=values.get("resolution")
     if resolution is not None:
-        if resolution not in {"720p","1080p","4k"}:
+        if not isinstance(resolution, str) or resolution not in {"720p","1080p","4k"}:
             raise KlingAdapterError("Kling resolution must be 720p, 1080p, or 4k")
         settings["resolution"]=resolution
     if "generate_audio" in values:
@@ -100,7 +102,7 @@ def _build_settings(options: dict[str, Any] | None) -> dict[str, Any]:
         settings["audio"]="native" if values["generate_audio"] else "off"
     dynamic=values.get("dynamic_range")
     if dynamic is not None:
-        if dynamic not in {"sdr","hdr"}:
+        if not isinstance(dynamic, str) or dynamic not in {"sdr","hdr"}:
             raise KlingAdapterError("dynamic_range must be sdr or hdr")
         if dynamic=="hdr" and resolution not in {"1080p","4k"}:
             raise KlingAdapterError("Kling HDR requires 1080p or 4k resolution")
@@ -128,7 +130,7 @@ def submit_video(prompt: str, options: dict[str,Any] | None = None,
     if first_frame_path is not None and "aspect_ratio" in settings:
         raise KlingAdapterError("Kling 4.0 image-to-video derives aspect ratio from the first frame; aspect_ratio is not supported")
     if first_frame_path is None:
-        body={"prompt":prompt.strip(),"settings":settings,"options":{"watermark_info":{"enabled":False}}}
+        body={"prompt":prompt,"settings":settings,"options":{"watermark_info":{"enabled":False}}}
         endpoint="/text-to-video/"+cfg["model"]
     else:
         path=Path(first_frame_path)
@@ -140,7 +142,7 @@ def submit_video(prompt: str, options: dict[str,Any] | None = None,
         if size<=0 or size>MAX_IMAGE_BYTES:
             raise KlingAdapterError("first frame must be non-empty and no larger than 30 MiB")
         encoded=base64.b64encode(path.read_bytes()).decode("ascii")
-        body={"contents":[{"type":"prompt","text":prompt.strip()},
+        body={"contents":[{"type":"prompt","text":prompt},
                           {"type":"first_frame","url":encoded,"id":"first_frame"}],
               "settings":settings,"options":{"watermark_info":{"enabled":False}}}
         endpoint="/image-to-video/"+cfg["model"]
@@ -203,24 +205,27 @@ def download_video(video_url:str,destination:Path,environ:dict[str,str] | None=N
     temp=destination.with_name(destination.name+".part")
     digest=hashlib.sha256()
     total=0
+    temp_created=False
     try:
-        with urlopen(req,timeout=cfg["timeout"]) as response,temp.open("xb") as handle:
-            declared=response.headers.get("Content-Length")
-            if declared and int(declared)>MAX_VIDEO_BYTES:
-                raise KlingAdapterError("video exceeds 500 MiB download limit")
-            while True:
-                chunk=response.read(1024*1024)
-                if not chunk: break
-                total+=len(chunk)
-                if total>MAX_VIDEO_BYTES:
+        with urlopen(req,timeout=cfg["timeout"]) as response:
+            with temp.open("xb") as handle:
+                temp_created=True
+                declared=response.headers.get("Content-Length")
+                if declared and int(declared)>MAX_VIDEO_BYTES:
                     raise KlingAdapterError("video exceeds 500 MiB download limit")
-                digest.update(chunk); handle.write(chunk)
+                while True:
+                    chunk=response.read(1024*1024)
+                    if not chunk: break
+                    total+=len(chunk)
+                    if total>MAX_VIDEO_BYTES:
+                        raise KlingAdapterError("video exceeds 500 MiB download limit")
+                    digest.update(chunk); handle.write(chunk)
         if total==0: raise KlingAdapterError("downloaded video is empty")
         temp.replace(destination)
     except (HTTPError,URLError,TimeoutError) as exc:
         raise KlingAdapterError(f"video download failed: {type(exc).__name__}") from exc
     finally:
-        if temp.exists(): temp.unlink()
+        if temp_created and temp.exists(): temp.unlink()
     return {"path":str(destination),"size_bytes":total,"sha256":digest.hexdigest()}
 
 def main() -> int:

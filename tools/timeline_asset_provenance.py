@@ -14,6 +14,7 @@ from tools.media_qc_analyzer import probe, MediaQCError
 from tools.validate_artifact import validate as validate_artifact
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+MAX_PARENT_LINEAGE_DEPTH = 32
 
 
 class TimelineAssetProvenanceError(RuntimeError):
@@ -42,6 +43,108 @@ def _time_scale(timebase: dict[str, Any]) -> float:
             raise TimelineAssetProvenanceError("frame timebase requires positive frame_rate_fps")
         return 1.0 / float(fps)
     raise TimelineAssetProvenanceError(f"unsupported timeline timebase: {unit!r}")
+
+
+
+def _verify_parent_chain(
+    root: Path,
+    project_id: str,
+    shot_id: str,
+    asset_id: str,
+    manifest: dict[str, Any],
+    clip_id: str,
+    visited: set[str] | None = None,
+    depth: int = 0,
+) -> None:
+    """Verify every archived ancestor and reject cycles or excessive lineage depth."""
+    if depth > MAX_PARENT_LINEAGE_DEPTH:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: asset parent lineage exceeds maximum depth {MAX_PARENT_LINEAGE_DEPTH}"
+        )
+    visited = set() if visited is None else visited
+    if asset_id in visited:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: cyclic asset parent lineage at asset={asset_id}"
+        )
+    visited.add(asset_id)
+
+    role = manifest.get("asset_role")
+    parent_id = manifest.get("parent_asset_id")
+    parent_sha = manifest.get("parent_asset_sha256")
+    if role == "source":
+        if parent_id is not None or parent_sha is not None:
+            raise TimelineAssetProvenanceError(
+                f"clip {clip_id}: source asset unexpectedly declares parent lineage"
+            )
+        return
+    if role == "derivative" and parent_id is None:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: derivative is missing its required parent_asset_id"
+        )
+    if parent_id is None:
+        if parent_sha is not None:
+            raise TimelineAssetProvenanceError(
+                f"clip {clip_id}: asset declares a parent hash without a parent_asset_id"
+            )
+        return
+    if (not isinstance(parent_id, str) or not SAFE_ID.fullmatch(parent_id)
+            or parent_id in visited):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: unsafe or cyclic parent_asset_id={parent_id!r}"
+        )
+    if not isinstance(parent_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", parent_sha):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: asset has a missing or invalid parent_asset_sha256"
+        )
+
+    shot_dir = root / project_id / shot_id
+    parent_dir = shot_dir if parent_id == "source" else shot_dir / "assets" / parent_id
+    parent_manifest_path = parent_dir / "media-manifest.json"
+    if (_has_symlink_component(parent_manifest_path) or not parent_manifest_path.is_file()
+            or not parent_dir.resolve().is_relative_to(root)):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: parent asset manifest missing or unsafe for parent={parent_id}"
+        )
+    try:
+        parent_manifest = json.loads(parent_manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: cannot read parent asset manifest: {exc}"
+        ) from exc
+    parent_errors = validate_artifact("media_archive_manifest", parent_manifest)
+    if parent_errors:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: invalid parent archive manifest: " + "; ".join(parent_errors)
+        )
+    if (parent_manifest.get("project_id") != project_id
+            or parent_manifest.get("shot_id") != shot_id
+            or parent_manifest.get("asset_id") != parent_id):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: parent asset project/shot/asset identity mismatch"
+        )
+    parent_name = parent_manifest.get("file_name")
+    if not isinstance(parent_name, str) or Path(parent_name).name != parent_name:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: unsafe parent archived media filename"
+        )
+    parent_media = parent_dir / parent_name
+    if (_has_symlink_component(parent_media) or not parent_media.is_file()
+            or parent_media.resolve().parent != parent_dir.resolve()):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: parent archived media file missing or unsafe"
+        )
+    if parent_media.stat().st_size != parent_manifest.get("size_bytes"):
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: parent archived media size differs from manifest"
+        )
+    actual_hash = sha256_file(parent_media)
+    if actual_hash != parent_manifest.get("sha256") or actual_hash != parent_sha:
+        raise TimelineAssetProvenanceError(
+            f"clip {clip_id}: parent asset SHA-256 differs from child lineage or parent manifest"
+        )
+    _verify_parent_chain(
+        root, project_id, shot_id, parent_id, parent_manifest, clip_id, visited, depth + 1
+    )
 
 
 def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict[str, Any]:
@@ -105,6 +208,10 @@ def verify_timeline_assets(timeline: dict[str, Any], archive_root: Path) -> dict
                 f"archive={manifest.get('project_id')}/{manifest.get('shot_id')}/"
                 f"{manifest.get('asset_id')}/{manifest.get('asset_version')}"
             )
+        _verify_parent_chain(
+            root, timeline["project_id"], shot_id, asset_id, manifest, clip_id
+        )
+
         file_name = manifest.get("file_name")
         if not isinstance(file_name, str) or Path(file_name).name != file_name:
             raise TimelineAssetProvenanceError(f"clip {clip_id}: unsafe archived media filename")

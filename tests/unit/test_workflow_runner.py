@@ -145,6 +145,9 @@ class WorkflowRunnerTests(unittest.TestCase):
                 "'source_task_id':req['task_id'],'content_ref':'placeholder'})\n"
                 "  payloads[artifact_id]={'fixture_only':True,'module_id':module,"
                 "'artifact_type':artifact_type}\n"
+                "  if module=='M04' and artifact_type=='cross_shot_continuity_sequence': payloads[artifact_id]={'project_id':req['project_id'],'shot_order':['SH01'],'states':[{'state_id':'fixture-state-1'}],'events':[]}\n"
+                "  if module=='M04' and artifact_type=='video_generation_requests': payloads[artifact_id]={'schema_version':'1.0.0','shots':[{'shot_id':'SH01','platform':'muse','prompt':'Synthetic orchestration fixture prompt.','continuity_context':{'character_identity_and_state':'Fixture character unchanged.','wardrobe_and_accessories':'Fixture wardrobe unchanged.','props_and_ownership':'Fixture prop remains in hand.','spatial_blocking':'Fixture actor moves between marks.','camera_and_lens':'Fixture handheld eye-level camera.','lighting_and_exposure':'Fixture lighting remains stable.','audio_and_sync':'Fixture footsteps align to action.','continuity_constraints':'Fixture continuity preserved.'}}]}\n"
+                "  if module=='M05' and artifact_type=='shot_audio_context': payloads[artifact_id]={'schema_version':'1.0.0','project_id':req['project_id'],'shots':[{'shot_id':'SH01','audio_and_sync':'Synthetic room tone and sync context.','cue_ids':[]}]}\n"
                 "if module=='M06':\n"
                 "  vr=next(item for item in data['input_artifacts'] if item['reference']['artifact_type']=='test_video_fixture_reference')\n"
                 "  vf=json.loads(vr['content_text'])\n"
@@ -176,7 +179,7 @@ class WorkflowRunnerTests(unittest.TestCase):
 
             self.assertEqual(report["status"], "BLOCKED", report["tasks"])
             self.assertEqual(report["task_count"], 7)
-            self.assertEqual(report["pass_count"], 6)
+            self.assertEqual(report["pass_count"], 6, report["tasks"])
             self.assertEqual(report["blocked_count"], 1)
             self.assertEqual(report["not_run_count"], 0)
             self.assertIn("BLOCKED", report["tasks"][-1]["details"])

@@ -42,14 +42,16 @@ class KlingVideoAdapterTests(unittest.TestCase):
 
     def test_text_submit_uses_official_endpoint_auth_and_settings(self):
         response=FakeResponse(json.dumps({"code":0,"request_id":"r1","data":{"id":"task-1","status":"submitted"}}))
+        canonical_prompt="  A continuous scene\nwith exact line breaks.  "
         with patch("adapters.kling_video.urlopen",return_value=response) as call:
-            result=submit_video("A continuous scene",{"duration":10,"resolution":"1080p",
+            result=submit_video(canonical_prompt,{"duration":10,"resolution":"1080p",
                 "aspect_ratio":"16:9","generate_audio":True,"dynamic_range":"sdr"},
                 environ=self.env(),allow_live_submit=True)
         req=call.call_args.args[0]; body=json.loads(req.data.decode())
         self.assertEqual(req.full_url,"http://127.0.0.1:8765/text-to-video/kling-4.0")
         self.assertEqual(req.get_header("Authorization"),"Bearer test-secret")
         self.assertEqual(body["settings"]["audio"],"native")
+        self.assertEqual(body["prompt"],canonical_prompt)
         self.assertEqual(result["provider_task_id"],"task-1")
 
     def test_image_submit_sends_base64_first_frame(self):
@@ -62,6 +64,23 @@ class KlingVideoAdapterTests(unittest.TestCase):
             self.assertTrue(req.full_url.endswith("/image-to-video/kling-4.0"))
             self.assertEqual(base64.b64decode(body["contents"][1]["url"]),b"png-bytes")
             self.assertEqual(result["provider_task_id"],"image-task")
+
+    def test_submit_rejects_missing_task_id_and_invalid_json(self):
+        with patch("adapters.kling_video.urlopen", return_value=FakeResponse('{"code":0,"data":{}}')):
+            with self.assertRaisesRegex(KlingAdapterError, "did not include a task id"):
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+        with patch("adapters.kling_video.urlopen", return_value=FakeResponse("not-json")):
+            with self.assertRaisesRegex(KlingAdapterError, "invalid JSON"):
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+
+    def test_http_error_is_normalized_without_echoing_provider_body(self):
+        from urllib.error import HTTPError
+        import io
+        error = HTTPError("https://api.example.test", 429, "rate limited", {}, io.BytesIO(b"private-body"))
+        with patch("adapters.kling_video.urlopen", side_effect=error):
+            with self.assertRaisesRegex(KlingAdapterError, "HTTP 429") as caught:
+                submit_video("test", environ=self.env(), allow_live_submit=True)
+        self.assertNotIn("private-body", str(caught.exception))
 
     def test_query_maps_success_and_preserves_usage_billing(self):
         payload={"code":0,"data":[{"id":"task-2","status":"succeeded",
@@ -94,6 +113,17 @@ class KlingVideoAdapterTests(unittest.TestCase):
             with self.subTest(opts=opts),self.assertRaisesRegex(KlingAdapterError,msg):
                 submit_video("A clip",opts,environ=self.env(),allow_live_submit=True)
 
+    def test_rejects_non_object_options_and_non_string_enums(self):
+        with self.assertRaisesRegex(KlingAdapterError, "JSON object"):
+            submit_video("test", ["duration", 5], environ=self.env(), allow_live_submit=True)
+        for options, message in [
+            ({"aspect_ratio": ["16:9"]}, "aspect_ratio"),
+            ({"resolution": ["1080p"]}, "resolution"),
+            ({"dynamic_range": ["hdr"]}, "dynamic_range"),
+        ]:
+            with self.subTest(options=options), self.assertRaisesRegex(KlingAdapterError, message):
+                submit_video("test", options, environ=self.env(), allow_live_submit=True)
+
     def test_image_to_video_rejects_explicit_aspect_ratio(self):
         with tempfile.TemporaryDirectory() as tmp:
             frame=Path(tmp)/"first.jpg"; frame.write_bytes(b"jpeg-bytes")
@@ -117,6 +147,57 @@ class KlingVideoAdapterTests(unittest.TestCase):
                 result=download_video("https://media.example/v.mp4",dest,self.env())
             self.assertIsNone(call.call_args.args[0].get_header("Authorization"))
             self.assertEqual(result["sha256"],hashlib.sha256(payload).hexdigest())
+
+    def test_download_rejects_empty_body_and_oversized_content_length(self):
+        class Response:
+            def __init__(self, headers): self.headers = headers
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1): return b""
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            with patch("adapters.kling_video.urlopen",return_value=Response({})):
+                with self.assertRaisesRegex(KlingAdapterError,"empty"):
+                    download_video("https://media.example/empty.mp4",dest,self.env())
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name+".part").exists())
+            with patch("adapters.kling_video.urlopen",return_value=Response(
+                    {"Content-Length":str(500*1024*1024+1)})):
+                with self.assertRaisesRegex(KlingAdapterError,"500 MiB"):
+                    download_video("https://media.example/large.mp4",dest,self.env())
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name+".part").exists())
+
+    def test_download_preserves_preexisting_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            partial=dest.with_name(dest.name+".part")
+            partial.write_bytes(b"belongs-to-another-run")
+            with patch("adapters.kling_video.urlopen") as mocked:
+                with self.assertRaises(FileExistsError):
+                    download_video("https://media.example/v.mp4",dest,self.env())
+            mocked.assert_called_once()
+            self.assertEqual(partial.read_bytes(),b"belongs-to-another-run")
+            self.assertFalse(dest.exists())
+
+    def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
+        from urllib.error import URLError
+        class InterruptedResponse:
+            headers = {}
+            def __init__(self): self.calls = 0
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                self.calls += 1
+                if self.calls == 1: return b"partial-video"
+                raise URLError("connection reset")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"video.mp4"
+            with patch("adapters.kling_video.urlopen",return_value=InterruptedResponse()):
+                with self.assertRaisesRegex(KlingAdapterError,"download failed"):
+                    download_video("https://media.example/v.mp4",dest,self.env())
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name+".part").exists())
 
     def test_download_rejects_http_and_existing_destination(self):
         with tempfile.TemporaryDirectory() as tmp:

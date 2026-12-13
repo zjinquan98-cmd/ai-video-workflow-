@@ -87,5 +87,65 @@ class SemanticValidationTests(unittest.TestCase):
         self.assertTrue(any("timeline_end must be greater" in error for error in errors))
 
 
+    def test_cross_shot_continuity_sequence_uses_its_schema(self):
+        valid = {
+            "project_id": "demo",
+            "shot_order": ["SH01"],
+            "states": [{"state_id": "state-1"}],
+            "events": [],
+        }
+        self.assertEqual(validate("cross_shot_continuity_sequence", valid), [])
+        invalid = {"project_id": "demo", "states": [], "events": []}
+        self.assertTrue(validate("cross_shot_continuity_sequence", invalid))
+
+    def test_shot_audio_context_uses_its_schema(self):
+        valid = {
+            "schema_version": "1.0.0",
+            "project_id": "demo",
+            "shots": [{"shot_id": "SH01", "audio_and_sync": "room tone", "cue_ids": []}],
+        }
+        self.assertEqual(validate("shot_audio_context", valid), [])
+        invalid = {"schema_version": "1.0.0", "project_id": "demo", "shots": [{}]}
+        self.assertTrue(validate("shot_audio_context", invalid))
+
+    def test_shot_spatial_sequence_uses_its_schema(self):
+        valid = {
+            "project_id": "demo",
+            "shot_order": ["SH01"],
+            "shot_specs": [{"project_id": "demo", "scene_id": "SC01", "shot_id": "SH01"}],
+            "shot_contexts": [{
+                "shot_id": "SH01", "scene_id": "SC01",
+                "axis_id": "AX01", "camera_side": "A",
+            }],
+        }
+        self.assertEqual(validate("shot_spatial_sequence", valid), [])
+        invalid = {"project_id": "demo", "shot_order": ["SH01"], "shot_specs": [], "shot_contexts": [{}]}
+        self.assertTrue(validate("shot_spatial_sequence", invalid))
+
+
+    def test_video_generation_requests_uses_manifest_schema(self):
+        valid = {
+            "schema_version": "1.0.0",
+            "shots": [{
+                "shot_id": "shot-001",
+                "platform": "muse",
+                "prompt": "A continuous handheld family video.",
+                "continuity_context": {
+                    "character_identity_and_state": "Same adult character throughout.",
+                    "wardrobe_and_accessories": "Same gray shirt and dark trousers.",
+                    "props_and_ownership": "White cup remains in the right hand.",
+                    "spatial_blocking": "Moves from kitchen toward hallway.",
+                    "camera_and_lens": "Handheld camera, fixed field of view.",
+                    "lighting_and_exposure": "Warm kitchen light, darker hallway.",
+                    "audio_and_sync": "Footsteps align with visible steps.",
+                    "continuity_constraints": "No cuts or prop teleportation."
+                }
+            }]
+        }
+        self.assertEqual(validate("video_generation_requests", valid), [])
+        invalid = {"schema_version": "1.0.0", "shots": [{"shot_id": "shot-001"}]}
+        self.assertTrue(validate("video_generation_requests", invalid))
+
+
 if __name__ == "__main__":
     unittest.main()

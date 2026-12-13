@@ -577,6 +577,27 @@ def execute_module(
         artifact["content_ref"] = f"artifacts/{artifact_id}.json"
         artifact["media_type"] = "application/json"
 
+    # Enforce the existing creative-artifact contracts for the M04/M05
+    # production handoff before any output is persisted. Other modules retain
+    # their existing specialized validation gates until their schemas/policies
+    # are explicitly mapped and covered by fixtures.
+    handoff_schema_types = {
+        "M04": {"cross_shot_continuity_sequence", "video_generation_requests"},
+        "M05": {"shot_audio_context"},
+    }.get(request.get("module_id"), set())
+    for artifact in artifacts:
+        artifact_type = artifact.get("artifact_type")
+        if artifact_type not in handoff_schema_types:
+            continue
+        payload = payloads.get(artifact.get("artifact_id"))
+        if not isinstance(payload, dict):
+            raise ModuleExecutionError(f"{artifact_type} payload must be a JSON object")
+        payload_errors = validate_artifact(artifact_type, payload)
+        if payload_errors:
+            raise ModuleExecutionError(
+                f"{artifact_type} contract invalid: " + "; ".join(payload_errors)
+            )
+
     envelope_errors = engine.validate_envelope(envelope)
     if envelope_errors:
         raise ModuleExecutionError("module envelope rejected: " + "; ".join(envelope_errors))

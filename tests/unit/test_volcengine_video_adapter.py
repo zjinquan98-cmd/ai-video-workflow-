@@ -60,13 +60,35 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_submit_creates_async_task_and_sends_auth(self):
-        result = submit_video("一只猫在窗边打哈欠", {"ratio": "16:9", "duration": 5}, self.env, allow_live_submit=True)
+        canonical_prompt = "  一只猫在窗边打哈欠\n保持原样。  "
+        result = submit_video(canonical_prompt, {"ratio": "16:9", "duration": 5, "seed": -1}, self.env, allow_live_submit=True)
         self.assertEqual(result["provider_task_id"], "task-123")
         self.assertEqual(result["status"], "SUBMITTED")
         self.assertEqual(Handler.captured["path"], "/api/v3/contents/generations/tasks")
         self.assertEqual(Handler.captured["auth"], "Bearer local-test-secret")
-        self.assertEqual(Handler.captured["body"]["content"][0]["text"], "一只猫在窗边打哈欠")
+        self.assertEqual(Handler.captured["body"]["content"][0]["text"], canonical_prompt)
         self.assertEqual(Handler.captured["body"]["duration"], 5)
+        self.assertEqual(Handler.captured["body"]["seed"], -1)
+
+    def test_submit_rejects_success_response_without_task_id(self):
+        from unittest.mock import patch
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, *_): return b'{"model":"seedance-test"}'
+        with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+            with self.assertRaisesRegex(VideoAdapterError, "task id"):
+                submit_video("test", environ=self.env, allow_live_submit=True)
+
+    def test_request_rejects_invalid_json_without_leaking_body(self):
+        from unittest.mock import patch
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, *_): return b"not-json"
+        with patch("adapters.volcengine_video.urlopen", return_value=Response()):
+            with self.assertRaisesRegex(VideoAdapterError, "invalid JSON"):
+                query_video("task-123", self.env)
 
     def test_query_normalizes_terminal_status_and_media_metadata(self):
         result = query_video("task-123", self.env)
@@ -75,6 +97,7 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
         self.assertEqual(result["duration"], 5)
 
     def test_download_writes_file_and_hash(self):
+        import hashlib
         url = self.base.replace("http://", "https://") + "/out.mp4"
         # Exercise downloader with a test-only URL opener by using a local HTTPS-free seam:
         # the production function intentionally rejects non-HTTPS media URLs.
@@ -96,7 +119,65 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
                               "Ark bearer token must never be sent to the external media host")
             self.assertTrue(dest.exists())
             self.assertEqual(result["size_bytes"], len(b"fake-video-bytes"))
-            self.assertEqual(len(result["sha256"]), 64)
+            self.assertEqual(result["sha256"], hashlib.sha256(b"fake-video-bytes").hexdigest())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
+    def test_download_rejects_empty_body_and_oversized_content_length(self):
+        from unittest.mock import patch
+        class Response:
+            def __init__(self, headers, data=b""):
+                self.headers, self.data = headers, data
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                chunk, self.data = self.data[:size], self.data[size:]
+                return chunk
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "empty.mp4"
+            with patch("adapters.volcengine_video.urlopen", return_value=Response({})):
+                with self.assertRaisesRegex(VideoAdapterError, "empty"):
+                    download_video("https://media.example.test/empty.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+            with patch("adapters.volcengine_video.urlopen",
+                       return_value=Response({"Content-Length": str(500 * 1024 * 1024 + 1)})):
+                with self.assertRaisesRegex(VideoAdapterError, "500 MiB"):
+                    download_video("https://media.example.test/large.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
+    def test_download_preserves_preexisting_partial_file(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "video.mp4"
+            partial = dest.with_name(dest.name + ".part")
+            partial.write_bytes(b"belongs-to-another-run")
+            with patch("adapters.volcengine_video.urlopen") as mocked:
+                with self.assertRaises(FileExistsError):
+                    download_video("https://media.example.test/video.mp4", dest, self.env)
+            mocked.assert_called_once()
+            self.assertEqual(partial.read_bytes(), b"belongs-to-another-run")
+            self.assertFalse(dest.exists())
+
+    def test_interrupted_download_removes_partial_file_and_preserves_destination(self):
+        from unittest.mock import patch
+        from urllib.error import URLError
+        class InterruptedResponse:
+            headers = {}
+            def __init__(self): self.calls = 0
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self, size=-1):
+                self.calls += 1
+                if self.calls == 1: return b"partial-video"
+                raise URLError("connection reset")
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "video.mp4"
+            with patch("adapters.volcengine_video.urlopen", return_value=InterruptedResponse()):
+                with self.assertRaisesRegex(VideoAdapterError, "download failed"):
+                    download_video("https://media.example.test/video.mp4", dest, self.env)
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + ".part").exists())
 
     def test_wait_polls_until_success_and_stops(self):
         from unittest.mock import patch
@@ -127,6 +208,18 @@ class VolcengineVideoAdapterTests(unittest.TestCase):
             submit_video(" ", environ=self.env, allow_live_submit=True)
         with self.assertRaisesRegex(VideoAdapterError, "unsupported"):
             submit_video("test", {"imaginary_parameter": True}, self.env, allow_live_submit=True)
+
+    def test_rejects_invalid_option_types_before_network(self):
+        invalid = [
+            ({"duration": True}, "positive integer"),
+            ({"generate_audio": "yes"}, "boolean"),
+            ({"seed": True}, "unsigned 64-bit integer"),
+            ({"return_last_frame": 1}, "boolean"),
+            (["not", "an", "object"], "JSON object"),
+        ]
+        for options, message in invalid:
+            with self.subTest(options=options), self.assertRaisesRegex(VideoAdapterError, message):
+                submit_video("test", options, self.env, allow_live_submit=True)
 
     def test_rejects_unsafe_task_id_and_non_https_media_url(self):
         with self.assertRaisesRegex(VideoAdapterError, "task_id"):
