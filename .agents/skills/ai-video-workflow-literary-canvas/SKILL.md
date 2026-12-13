@@ -14,6 +14,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - Style profiles may change aesthetic language, emotional register, texture, palette, lighting mood, and prose cadence only. They must never change axis, camera position/path, lens, screen direction, eyeline, blocking, prop identity/ownership/state/location, character identity, or shot order.
 - No real image generation, video generation, paid-model calls, or provider submissions are performed by this version.
 - Provider IDs, account permissions, entitlements, availability, quotas, and prices remain UNVERIFIED.
+- Phase B remains local-queue-only. CI must never inject a confirmation phrase, generate a Phase B queue, or upload a queue artifact.
 - Namespace: `ai_video_workflow_literary_canvas`; environment-variable prefix: `AVW_LC_`; output root: `runs/literary-canvas/`.
 - Stage 1 actually imports and calls the frozen original `tools.continuity_engine.ContinuityEngine` read-only. A storyboard must provide `continuity_sequence` with complete states, shot specs, and shot contexts. Missing or partial structured coverage fails closed and blocks local dispatch.
 
@@ -30,6 +31,9 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - **Phase B:** execute only after the user explicitly replies with exactly `确认执行阶段B` or `确认执行方案 N`, and the request is bound to the exact SHA-256 hash of the audited plan.
 - “好的”, “确认”, and “继续” are not valid confirmations. Any plan mutation invalidates the previous hash. A risk-held node must be rewritten and re-audited before dispatch.
 - In this version Phase B writes a local queue only. Provider submission remains disabled; successful local queue creation is not evidence of real provider execution.
+- The Phase A report embeds the exact source, project config, and validated model-routing snapshot. Phase B requires the current routing config, rejects snapshot drift, and recomputes the entire Phase A report from those embedded inputs before accepting the plan hash.
+- The local queue records both the complete audit-report SHA-256 and model-routing SHA-256. These hashes detect content drift; they are not digital signatures and do not authenticate an author or approval source.
+- Phase B writes use exclusive, atomic local output. Input JSON rejects duplicate keys and non-standard numeric constants; symlinked parent/final paths and non-regular input files are rejected.
 
 ## Model routing (names preserved verbatim)
 
@@ -40,11 +44,11 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - 分镜图/关键帧：GPT Image 2.5（GPT-Image-2.5 Flare 快版 / GPT-Image-2.5 Sunburst seedance5.5精修版；可选升级 GPT Image 2.6）
 - 视频生成与运镜：Seedance 2.5 主用，Seedance 2.0 备选/降级
 
-Each route declares primary model, variants, an ordered degradation chain (listed variants first for non-video stages, Seedance 2.0 for video, always ending in manual handoff or pause), input/output contracts, defaults, failure handling, and human handoff. Routing config is validated for missing/unknown fields, duplicate capabilities, empty fallback, invented model names, and UNVERIFIED routes claiming provider IDs or live availability. Evolution runs configuration-only, human-reviewed handoff, provider-adapter interface, then automated call only after verification and explicit confirmation. See `config/model-routing.json` for structured contracts and explicit UNVERIFIED provider status.
+Each route declares primary model, variants, an ordered degradation chain (listed variants first for non-video stages, Seedance 2.0 for video, always ending in manual handoff or pause), input/output contracts, defaults, failure handling, and human handoff. The full main-branch schema is validated with exact-key checks at every level; missing/unknown fields, duplicate capabilities, empty fallback, invented model names, changed execution defaults, and UNVERIFIED routes claiming provider IDs or live availability are rejected. Evolution runs configuration-only, human-reviewed handoff, provider-adapter interface, then automated call only after verification and explicit confirmation. See `config/model-routing.json` for structured contracts and explicit UNVERIFIED provider status.
 
 ## CLI and acceptance
 
-All relative CLI paths are resolved against the repository root, not the process's incidental current directory.
+All relative CLI paths are resolved against the repository root, not the process's incidental current directory. JSON inputs are read with POSIX directory descriptors and no-follow semantics, duplicate object keys and non-standard constants are rejected, and output files are written atomically without following symlinked parents or destinations. Freeze-manifest reads apply the same no-follow and repository-boundary rules.
 
 Phase A, from any working directory:
 
@@ -64,32 +68,6 @@ Tests, from the repository root:
 python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
 ```
 
-Hardening (2026-12-13 adversarial audit): dispatch re-runs the Phase A
-audit from the plan's embedded, secret-redacted source/config payload and
-requires an identical hash, so a forged or edited plan cannot certify
-itself even with a recomputed hash; pre-hardening audit files cannot
-dispatch. Risk scanning covers every string field in a shot plus the
-resolved style profile, with NFKC/casefold normalisation that strips
-zero-width format characters and separators, so spaced/punctuated
-spellings cannot evade phrase or regex rules. Default medium/high rules
-cannot be disabled or dropped; allowlist entries must be scoped to one
-node, field, and matched text, and high severity can never be
-allowlisted. Style protected-field checks normalise full-width,
-zero-width, and separator spellings and reject `__proto__`/`constructor`/
-`prototype` keys; registered style Skill IDs cannot be overridden.
-Canvas guarded fields (status, shot_id, order) cannot be changed via
-modify_node, transition evidence must be literal `true`, and queue jobs
-must keep `provider_submission=false` / `LOCAL_QUEUE_ONLY`. Routing
-cannot self-claim VERIFIED, live connection, provider IDs, or adapter
-submit in this local-only version, and degradation may only target listed
-models. Inputs are strictly validated (types, bounds, depth, duplicate
-JSON keys, NaN/Infinity rejected); plan hashing is canonical (NFC, key
-order, 1 vs 1.0, -0.0); secrets are redacted from plans and logs; CLI
-writes are atomic, refuse symlinks and unrelated-file overwrites, are
-idempotent per plan_hash, and use exit codes 0/2/3. Plan schema is 1.3
-with input/config/rules/routing trace digests; older input schemas
-1.0-1.2 are accepted and migrated in the plan record.
-
 Stage 3 acceptance is behaviour-based: `tests/test_stage3.py` exercises the
 confirmation gate (exact phrase + plan SHA-256, ambiguous phrases rejected,
 `flagged_hold`/hard-validation failures block dispatch), freeze-manifest
@@ -98,5 +76,7 @@ routing degradation without invented models, and the shipped examples
 (normal, risk-hit, silent-shot, hard-validation-failure, style-conflict,
 state-transition). Phase B remains a local queue only; provider/model IDs,
 account access, pricing, and refusal rules stay UNVERIFIED.
+
+Literal risk matching normalizes Unicode compatibility forms, case, and invisible formatting controls while retaining source offsets for safe rewrite drafts. Regex rules remain explicit regex rules and are not silently rewritten.
 
 The mirrored file at `.agents/skills/ai-video-workflow-literary-canvas/SKILL.md` must remain byte-identical to this file.
