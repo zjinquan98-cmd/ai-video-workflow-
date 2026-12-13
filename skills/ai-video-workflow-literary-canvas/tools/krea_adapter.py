@@ -701,16 +701,34 @@ def refresh_job(ledger: Ledger, key: str, transport) -> dict[str, Any]:
 
 
 def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
-    """Attach a provider job result to its queue job (copy, no mutation)."""
+    """Attach a provider job result only to the exact approved plan queue."""
+    if not isinstance(queue, dict) or not isinstance(entry, dict):
+        raise ValueError("queue and provider ledger entry must be objects")
+    if entry.get("provider") != PROVIDER or entry.get("verification") != "CATALOG_VERIFIED":
+        raise PermissionError("provider ledger entry is not catalog-verified Krea work")
+    if entry.get("plan_hash") != queue.get("plan_hash"):
+        raise PermissionError("provider ledger entry belongs to a different plan")
+    if entry.get("model_id") not in CATALOG:
+        raise ValueError("provider ledger entry has an unknown model")
+    job_id = entry.get("job_id")
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise PermissionError("provider ledger entry has no confirmed provider job ID")
+    if entry.get("status") in {"unknown", "submitting"}:
+        raise PermissionError("unresolved provider submission cannot be written back")
+    key = entry.get("idempotency_key")
+    if (not isinstance(key, str) or len(key) != 64
+            or any(char not in "0123456789abcdef" for char in key)):
+        raise ValueError("provider ledger entry has an invalid idempotency key")
     updated = deepcopy(queue)
     for job in updated.get("jobs", []):
         if job.get("shot_id") == entry.get("shot_id"):
             job["provider_submission"] = True
             job["provider"] = PROVIDER
-            job["provider_model_id"] = entry.get("model_id")
-            job["provider_job_id"] = entry.get("job_id")
+            job["provider_model_id"] = entry["model_id"]
+            job["provider_job_id"] = job_id
             job["provider_status"] = entry.get("status")
             job["provider_result"] = VALIDATE.redact(entry.get("result"))
             job["execution"] = "PROVIDER_SUBMITTED"
+            job["provider_idempotency_key"] = key
             return updated
     raise ValueError(f"shot not in queue: {entry.get('shot_id')}")
