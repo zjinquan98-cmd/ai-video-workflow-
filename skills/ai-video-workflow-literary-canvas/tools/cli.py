@@ -262,29 +262,14 @@ def main():
         }, ensure_ascii=False))
     else:
         routing_path = SKILL_DIR / "config" / "model-routing.json"
-        routing = read(routing_path)
-        ENGINE.validate_model_routing(routing)
         phrase = (
             sys.stdin.readline().rstrip("\r\n")
             if args.confirmation_stdin else args.confirmation
         )
-        queue = ENGINE.dispatch(
-            read(args.audit), phrase, args.plan_hash,
-            current_routing=routing,
+        queue, idempotent = dispatch_to_local_queue(
+            args.audit, phrase, args.plan_hash, routing_path, args.output
         )
         output = resolve_path(args.output)
-        queue_text = json.dumps(queue, ensure_ascii=False, indent=2)
-        idempotent = False
-        try:
-            write_text_secure(output, queue_text, replace=False)
-        except FileExistsError:
-            existing = read(output)
-            if ENGINE.digest(existing) != ENGINE.digest(queue):
-                raise ValueError(
-                    "queue output already exists with different content; "
-                    "refusing to overwrite"
-                )
-            idempotent = True
         print(json.dumps({
             "queue": str(output),
             "jobs": len(queue["jobs"]),
