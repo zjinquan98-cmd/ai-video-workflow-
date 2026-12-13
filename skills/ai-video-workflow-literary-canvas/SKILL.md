@@ -80,9 +80,16 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py dow
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py quality \
   --idempotency-key IDEMPOTENCY_KEY \
   --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
-  --expected-duration 10 --expected-width 1920 --expected-height 1080 \
+  --request runs/literary-canvas/approved/shot-S001-request.json \
+  --expected-width 1920 --expected-height 1080 \
   --expected-fps 24 --audio-policy required
 
+# The request file is the complete JSON emitted by "prepare". The quality gate
+# verifies its canonical request digest against the protected succeeded-task
+# ledger, then derives expected duration, resolution tier and (when explicit)
+# aspect ratio from those approved settings. Explicit width/height/fps values
+# add stricter checks; they cannot override the approved request.
+#
 # The quality command validates the sidecar against the protected succeeded-task ledger.
 # It is local/offline: it does not read KLING_API_KEY, query account endpoints,
 # poll tasks, or submit paid generation jobs.
