@@ -136,6 +136,38 @@ class Acceptance(unittest.TestCase):
             self.assertTrue((output_dir / "audit.md").is_file())
 
 
+    def test_cli_phase_b_refuses_to_overwrite_an_existing_queue(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output_dir = root / "audit"
+            queue_path = root / "queue.json"
+            base = [sys.executable, str(SKILL_DIR / "tools" / "cli.py")]
+            audit_result = subprocess.run(
+                base + [
+                    "audit", "--input",
+                    "skills/ai-video-workflow-literary-canvas/examples/storyboard.json",
+                    "--output-dir", str(output_dir),
+                ],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(audit_result.returncode, 0, msg=audit_result.stderr)
+            report = json.loads((output_dir / "audit.json").read_text(encoding="utf-8"))
+            queue_path.write_text('{"preserve": true}', encoding="utf-8")
+            result = subprocess.run(
+                base + [
+                    "dispatch", "--audit", str(output_dir / "audit.json"),
+                    "--confirmation", "确认执行阶段B",
+                    "--plan-hash", report["plan_hash"],
+                    "--output", str(queue_path),
+                ],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                queue_path.read_text(encoding="utf-8"),
+                '{"preserve": true}',
+            )
+
     def test_cli_phase_b_is_exact_confirmation_and_local_queue_only(self):
         with tempfile.TemporaryDirectory() as temp:
             output_dir = Path(temp) / "audit"

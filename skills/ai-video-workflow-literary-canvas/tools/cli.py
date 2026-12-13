@@ -99,7 +99,7 @@ def read(path):
     )
 
 
-def write_text_secure(path, content):
+def write_text_secure(path, content, *, replace=True):
     """Atomically write without following symlinked parent or destination paths."""
     path = Path(os.path.abspath(os.fspath(path)))
     if not path.name or path.name in {".", ".."}:
@@ -114,6 +114,8 @@ def write_text_secure(path, content):
     )
     if not required:
         raise OSError("secure output requires POSIX dir_fd and no-follow support")
+    if not replace and os.link not in os.supports_dir_fd:
+        raise OSError("exclusive secure output requires dir_fd hard-link support")
 
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     directory_fd = os.open(path.anchor, directory_flags)
@@ -142,12 +144,23 @@ def write_text_secure(path, content):
                 stream.write(content)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(
-                temporary_name,
-                path.name,
-                src_dir_fd=directory_fd,
-                dst_dir_fd=directory_fd,
-            )
+            if replace:
+                os.replace(
+                    temporary_name,
+                    path.name,
+                    src_dir_fd=directory_fd,
+                    dst_dir_fd=directory_fd,
+                )
+            else:
+                # link() creates the destination atomically and fails if it exists.
+                os.link(
+                    temporary_name,
+                    path.name,
+                    src_dir_fd=directory_fd,
+                    dst_dir_fd=directory_fd,
+                    follow_symlinks=False,
+                )
+                os.unlink(temporary_name, dir_fd=directory_fd)
             temporary_name = None
             os.fsync(directory_fd)
         except Exception:
@@ -206,7 +219,11 @@ def main():
             read(args.audit), args.confirmation, args.plan_hash
         )
         output = resolve_path(args.output)
-        write_text_secure(output, json.dumps(queue, ensure_ascii=False, indent=2))
+        write_text_secure(
+            output,
+            json.dumps(queue, ensure_ascii=False, indent=2),
+            replace=False,
+        )
         print(json.dumps({
             "queue": str(output),
             "jobs": len(queue["jobs"]),
