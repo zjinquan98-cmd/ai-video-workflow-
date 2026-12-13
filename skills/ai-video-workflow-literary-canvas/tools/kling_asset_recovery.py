@@ -1,0 +1,257 @@
+"""Fail-closed Kling result download and local asset verification.
+
+This module never calls the Kling API. It downloads only a URL already
+recorded by a successful paid-gate task, rejects unsafe redirects and
+non-public destinations, verifies the media with ffprobe, and atomically
+publishes a video plus a provenance sidecar without overwriting files.
+"""
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import math
+import os
+import secrets
+import socket
+import stat
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+MAX_VIDEO_BYTES = 500 * 1024 * 1024
+MAX_REDIRECTS = 3
+_ALLOWED_CONTENT_TYPES = {"application/octet-stream", "application/mp4", "binary/octet-stream"}
+
+
+class AssetRecoveryError(RuntimeError):
+    pass
+
+
+def _validate_public_https_url(url: str) -> str:
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme.lower() != "https" or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or parsed.fragment or parsed.port not in (None, 443)):
+            raise AssetRecoveryError("provider media URL must be credential-free HTTPS on port 443")
+        host = parsed.hostname.rstrip(".").lower()
+        if host in {"localhost"} or host.endswith((".localhost", ".local", ".internal", ".test", ".invalid")):
+            raise AssetRecoveryError("provider media URL resolves to a non-public hostname")
+        try:
+            literal = ipaddress.ip_address(host)
+        except ValueError:
+            literal = None
+        if literal is not None:
+            if not literal.is_global:
+                raise AssetRecoveryError("provider media URL must not target a private or reserved IP")
+        else:
+            records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+            addresses = {item[4][0].split("%", 1)[0] for item in records}
+            if not addresses or any(not ipaddress.ip_address(value).is_global for value in addresses):
+                raise AssetRecoveryError("provider media hostname must resolve only to public IP addresses")
+        return host
+    except AssetRecoveryError:
+        raise
+    except (ValueError, OSError) as exc:
+        raise AssetRecoveryError("provider media URL failed public HTTPS validation") from exc
+
+
+class _SafeRedirectHandler(HTTPRedirectHandler):
+    max_redirections = MAX_REDIRECTS
+    max_repeats = MAX_REDIRECTS
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_https_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_output_directory(path: Path) -> int:
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise AssetRecoveryError("secure asset publication requires POSIX dir_fd and O_NOFOLLOW support")
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open("/", flags)
+    try:
+        for component in absolute.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise AssetRecoveryError("invalid output directory component")
+            try:
+                next_fd = os.open(component, flags, dir_fd=fd)
+            except FileNotFoundError:
+                try:
+                    os.mkdir(component, 0o700, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                next_fd = os.open(component, flags, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def _write_all(fd: int, data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        count = os.write(fd, view)
+        if count <= 0:
+            raise AssetRecoveryError("short write while saving Kling media")
+        view = view[count:]
+
+
+def _probe(path: Path, ffprobe: str) -> dict:
+    try:
+        result = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries",
+             "format=format_name,duration:stream=codec_type,width,height,duration",
+             "-of", "json", str(path)],
+            check=True, capture_output=True, text=True, timeout=45,
+        )
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams")
+        fmt = payload.get("format")
+        if not isinstance(streams, list) or not isinstance(fmt, dict):
+            raise ValueError("missing ffprobe streams or format")
+        video = next((item for item in streams if isinstance(item, dict)
+                      and item.get("codec_type") == "video"), None)
+        if video is None:
+            raise ValueError("no video stream")
+        width, height = int(video.get("width", 0)), int(video.get("height", 0))
+        duration = float(fmt.get("duration") or video.get("duration") or 0)
+        if width < 1 or height < 1 or not math.isfinite(duration) or duration <= 0:
+            raise ValueError("invalid video dimensions or duration")
+        names = str(fmt.get("format_name") or "").lower().split(",")
+        if not any(name in {"mov", "mp4"} for name in names):
+            raise ValueError("download is not an MP4/MOV container")
+        return {"format_name": fmt.get("format_name"), "duration_seconds": duration,
+                "width": width, "height": height}
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        raise AssetRecoveryError(f"ffprobe media verification failed: {type(exc).__name__}") from exc
+
+
+def download_verified_video(
+    video_url: str,
+    destination: Path,
+    *,
+    provenance: dict,
+    ffprobe: str = "ffprobe",
+    timeout: float = 60.0,
+) -> dict:
+    """Download a provider result and publish verified MP4 + provenance JSON.
+
+    The destination and sidecar are create-only. Existing files and symlinked
+    output directories are rejected. No API credential is sent to the media
+    host. The provider URL is treated as untrusted network input.
+    """
+    _validate_public_https_url(video_url)
+    destination = Path(destination)
+    if destination.suffix.lower() != ".mp4" or destination.name in {"", ".", ".."}:
+        raise AssetRecoveryError("output filename must end in .mp4")
+    if not isinstance(provenance, dict):
+        raise AssetRecoveryError("asset provenance must be an object")
+    directory_fd = _open_output_directory(destination.parent)
+    video_name = destination.name
+    manifest_name = video_name + ".asset.json"
+    token = secrets.token_hex(12)
+    video_temp = f".{video_name}.{token}.part"
+    manifest_temp = f".{manifest_name}.{token}.part"
+    video_fd = manifest_fd = None
+    video_published = manifest_published = False
+    try:
+        for name in (video_name, manifest_name):
+            try:
+                os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise AssetRecoveryError(f"asset destination already exists: {name}")
+        video_fd = os.open(video_temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600,
+                           dir_fd=directory_fd)
+        opener = build_opener(_SafeRedirectHandler())
+        request = Request(video_url, headers={"User-Agent": "LiteraryCanvas-KlingAssetRecovery/1.0"})
+        digest = hashlib.sha256()
+        total = 0
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                _validate_public_https_url(response.geturl())
+                content_type = (response.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                if not (content_type.startswith("video/") or content_type in _ALLOWED_CONTENT_TYPES):
+                    raise AssetRecoveryError("provider response is not a recognized video media type")
+                declared = response.headers.get("Content-Length")
+                if declared is not None:
+                    try:
+                        declared_size = int(declared)
+                    except ValueError as exc:
+                        raise AssetRecoveryError("provider returned an invalid Content-Length") from exc
+                    if declared_size < 1 or declared_size > MAX_VIDEO_BYTES:
+                        raise AssetRecoveryError("provider video exceeds the 500 MiB limit or is empty")
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_VIDEO_BYTES:
+                        raise AssetRecoveryError("provider video exceeds the 500 MiB download limit")
+                    digest.update(chunk)
+                    _write_all(video_fd, chunk)
+        except (HTTPError, URLError, TimeoutError) as exc:
+            raise AssetRecoveryError(f"Kling media download failed: {type(exc).__name__}") from exc
+        if total == 0:
+            raise AssetRecoveryError("provider returned an empty video")
+        os.fsync(video_fd)
+        os.close(video_fd)
+        video_fd = None
+        temp_path = destination.parent / video_temp
+        probe = _probe(temp_path, ffprobe)
+        sidecar = {
+            "schema_version": 1,
+            "provider": "kling",
+            "model_id": "kling-4.0",
+            "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+            "source_url_sha256": hashlib.sha256(video_url.encode("utf-8")).hexdigest(),
+            "file_name": video_name,
+            "size_bytes": total,
+            "sha256": digest.hexdigest(),
+            "media": probe,
+            "provenance": provenance,
+        }
+        manifest_bytes = (json.dumps(sidecar, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        manifest_fd = os.open(manifest_temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600,
+                              dir_fd=directory_fd)
+        _write_all(manifest_fd, manifest_bytes)
+        os.fsync(manifest_fd)
+        os.close(manifest_fd)
+        manifest_fd = None
+        os.link(video_temp, video_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+        video_published = True
+        os.link(manifest_temp, manifest_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+        manifest_published = True
+        os.unlink(video_temp, dir_fd=directory_fd)
+        os.unlink(manifest_temp, dir_fd=directory_fd)
+        os.fsync(directory_fd)
+        return {"path": str(destination), "manifest_path": str(destination.parent / manifest_name),
+                "size_bytes": total, "sha256": digest.hexdigest(), "media": probe,
+                "manifest": sidecar}
+    except Exception:
+        if video_published and not manifest_published:
+            try:
+                os.unlink(video_name, dir_fd=directory_fd)
+            except OSError:
+                pass
+        for name in (video_temp, manifest_temp):
+            try:
+                os.unlink(name, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+        raise
+    finally:
+        if video_fd is not None:
+            os.close(video_fd)
+        if manifest_fd is not None:
+            os.close(manifest_fd)
+        os.close(directory_fd)
