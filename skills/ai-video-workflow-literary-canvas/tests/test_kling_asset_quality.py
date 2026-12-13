@@ -215,9 +215,13 @@ class QualityGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             media = Path(tmp) / "shot.mp4"
             media.write_bytes(b"test-bytes")
-            write_manifest(media)
             portrait = dict(fake_probe())
             portrait.update({"width": 720, "height": 1280})
+            write_manifest(media, media_meta={
+                "format_name": portrait["format_name"],
+                "duration_seconds": portrait["duration_seconds"],
+                "width": portrait["width"], "height": portrait["height"],
+            })
             with patch.object(QUALITY, "_probe", return_value=portrait), \
                  patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
                 result = QUALITY.evaluate_asset(
