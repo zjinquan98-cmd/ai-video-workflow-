@@ -190,8 +190,8 @@ def approval_digest(plan_hash: str, shot_id: str, request: dict[str, Any],
     _validate_plan_hash(plan_hash)
     if not isinstance(shot_id, str) or not shot_id:
         raise KlingGateError("shot_id is required")
-    if not _valid_period(budget_period):
-        raise KlingGateError("budget_period must use a real YYYY-MM calendar month")
+    if not _valid_period(budget_period) or budget_period != _period_now():
+        raise KlingGateError("budget_period must be the current UTC YYYY-MM month")
     _parse_fresh_timestamp(account_attestation_timestamp)
     return _canonical_hash({
         "provider": PROVIDER, "model_id": MODEL_ID,
@@ -587,8 +587,8 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         raise PermissionError("monthly account budget cap cannot exceed the user-attested available balance")
     if estimated > plan_cap or estimated > account_cap or estimated > attested_units:
         raise PermissionError("estimated Kling units exceed the approved cap or user-attested available balance")
-    if not PERIOD_RE.fullmatch(budget_period or ""):
-        raise KlingGateError("budget_period must use YYYY-MM format")
+    if not _valid_period(budget_period) or budget_period != _period_now():
+        raise KlingGateError("budget_period must be the current UTC YYYY-MM month")
 
     current_routing_text = CLI.read_text_secure(ROUTING.DEFAULT_ROUTING_PATH)
     current_routing = VALIDATE.strict_loads(current_routing_text)
