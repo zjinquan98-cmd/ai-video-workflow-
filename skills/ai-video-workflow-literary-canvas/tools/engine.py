@@ -359,17 +359,42 @@ def audit(source, cfg):
 
 
 def dispatch(report, phrase, plan_hash):
-    if not isinstance(report, dict) or not isinstance(report.get("plan"), dict):
-        raise ValueError("invalid audit report")
-    if digest(report["plan"]) != report.get("plan_hash") or plan_hash != report.get("plan_hash"):
+    if (
+        not isinstance(report, dict)
+        or report.get("phase") != "A"
+        or report.get("dispatch_performed") is not False
+        or not isinstance(report.get("plan"), dict)
+    ):
+        raise ValueError("invalid Phase A audit report")
+    plan = report["plan"]
+    if (
+        not isinstance(plan.get("dispatch"), dict)
+        or plan["dispatch"].get("mode") != "local_only"
+        or plan["dispatch"].get("provider_submission_enabled") is not False
+    ):
+        raise ValueError("audit plan is not restricted to local-only dispatch")
+    if digest(plan) != report.get("plan_hash") or plan_hash != report.get("plan_hash"):
         raise ValueError("plan changed or hash mismatch")
-    number = report["plan"].get("plan_number")
+    nodes = plan.get("nodes")
+    if not isinstance(nodes, list) or not nodes:
+        raise ValueError("audit plan must contain a non-empty nodes list")
+    seen_ids, seen_orders = set(), set()
+    for index, node in enumerate(nodes):
+        if not isinstance(node, dict):
+            raise ValueError(f"nodes[{index}] must be an object")
+        shot_id, order = node.get("shot_id"), node.get("storyboard_order")
+        if not isinstance(shot_id, str) or not shot_id.strip() or shot_id in seen_ids:
+            raise ValueError(f"nodes[{index}].shot_id must be unique and non-empty")
+        if isinstance(order, bool) or not isinstance(order, int) or order < 1 or order in seen_orders:
+            raise ValueError(f"nodes[{index}].storyboard_order must be unique and positive")
+        if node.get("status") not in STATES:
+            raise ValueError(f"nodes[{index}].status is invalid")
+        seen_ids.add(shot_id)
+        seen_orders.add(order)
+    number = plan.get("plan_number")
     if phrase not in ("确认执行阶段B", f"确认执行方案 {number}"):
         raise PermissionError("exact Phase B confirmation required")
-    if any(
-        node.get("status") == "flagged_hold"
-        for node in report["plan"].get("nodes", [])
-    ):
+    if any(node["status"] == "flagged_hold" for node in nodes):
         raise PermissionError("flagged_hold nodes require rewrite and re-audit")
     jobs = [
         {
