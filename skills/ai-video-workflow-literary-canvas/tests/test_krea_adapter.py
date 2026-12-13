@@ -5,6 +5,7 @@ import tempfile
 import threading
 from datetime import datetime, timedelta, timezone
 from copy import deepcopy
+from unittest.mock import patch
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
@@ -130,21 +131,26 @@ class CatalogTests(unittest.TestCase):
 
 
 class SubmitGateTests(unittest.TestCase):
-    def _new_ledger(self):
+    def _new_ledger(self, plan_hash):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        return KREA.Ledger(Path(directory.name) / "ledger.json")
+        patcher = patch.object(KREA, "LEDGER_ROOT", Path(directory.name) / "ledger-root")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return KREA.Ledger(KREA.ledger_path_for_plan(plan_hash))
 
     def _submit(self, report, transport, **overrides):
         kwargs = dict(phrase="确认执行阶段B", plan_hash=report["plan_hash"],
                       shot_id="S1", request=_request(), transport=transport,
-                      estimated_credits=10, credits_cap=20,
-                      ledger=self._new_ledger())
+                      estimated_credits=10, credits_cap=20)
+        if "ledger" not in overrides:
+            kwargs["ledger"] = self._new_ledger(report["plan_hash"])
         kwargs.update(overrides)
         return KREA.submit(report, **kwargs)
 
     def test_happy_path_and_idempotent_replay(self):
-        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
+        report, transport = _report(), FakeTransport()
+        ledger = self._new_ledger(report["plan_hash"])
         first = self._submit(report, transport, ledger=ledger)
         self.assertEqual(first["job_id"], "job-1")
         self.assertFalse(first["idempotent_replay"])
@@ -167,7 +173,8 @@ class SubmitGateTests(unittest.TestCase):
         self.assertEqual(transport.calls, [])
 
     def test_unknown_outcome_blocks_resubmit_until_resolved(self):
-        report, ledger = _report(), self._new_ledger()
+        report = _report()
+        ledger = self._new_ledger(report["plan_hash"])
         failing = FakeTransport(fail=True)
         with self.assertRaises(PermissionError):
             self._submit(report, failing, ledger=ledger)
@@ -222,7 +229,10 @@ class SubmitGateTests(unittest.TestCase):
     def test_two_ledger_instances_cannot_submit_same_key_concurrently(self):
         report = _report()
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "ledger.json"
+            patcher = patch.object(KREA, "LEDGER_ROOT", Path(directory) / "ledger-root")
+            patcher.start()
+            self.addCleanup(patcher.stop)
+            path = KREA.ledger_path_for_plan(report["plan_hash"])
             ledgers = (KREA.Ledger(path), KREA.Ledger(path))
             barrier = threading.Barrier(2)
             transport = FakeTransport(barrier=barrier)
