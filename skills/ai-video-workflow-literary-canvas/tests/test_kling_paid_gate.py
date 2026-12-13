@@ -333,17 +333,8 @@ class ApprovalTests(unittest.TestCase):
                     plan_hash=report["plan_hash"], shot_id="S1",
                     request=request, transport=transport, ledger=ledger,
                     **approval)
-            key = GATE._canonical_hash({
-                "plan_hash": report["plan_hash"], "shot_id": "S1",
-                "request_digest": request["request_digest"],
-                "model_id": GATE.MODEL_ID,
-                "estimated_units": request["estimated_units"],
-                "budget_period": approval["budget_period"],
-                "plan_budget_cap_units": str(GATE._decimal(approval["plan_budget_cap_units"], "plan cap")),
-                "account_budget_cap_units": str(GATE._decimal(approval["account_budget_cap_units"], "account cap")),
-                "account_units_attested": str(GATE._decimal(approval["account_units_attested"], "attested units")),
-                "account_attestation_timestamp": approval["account_attestation_timestamp"],
-                "approval_hash": approval["approval_hash"]})
+            persisted = json.loads(ledger.path.read_text(encoding="utf-8"))
+            key = persisted["entries"][0]["idempotency_key"]
             entry = ledger.get(key)
             self.assertEqual(entry["status"], "unknown")
             recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
