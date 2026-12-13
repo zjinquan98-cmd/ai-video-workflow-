@@ -670,7 +670,12 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
                            "request_digest": request["request_digest"],
                            "model_id": MODEL_ID,
                            "estimated_units": str(estimated),
-                           "budget_period": budget_period})
+                           "budget_period": budget_period,
+                           "plan_budget_cap_units": str(plan_cap),
+                           "account_budget_cap_units": str(account_cap),
+                           "account_units_attested": str(attested_units),
+                           "account_attestation_timestamp": account_attestation_timestamp,
+                           "approval_hash": approval_hash})
     external_task_id = key
     ledger = ledger or Ledger()
     existing = ledger.get(key)
@@ -753,6 +758,11 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         "request_digest": entry.get("request_digest"), "model_id": MODEL_ID,
         "estimated_units": str(entry.get("estimated_units")),
         "budget_period": entry.get("budget_period"),
+        "plan_budget_cap_units": str(entry.get("plan_budget_cap_units")),
+        "account_budget_cap_units": str(entry.get("account_budget_cap_units")),
+        "account_units_attested": str(entry.get("account_units_attested")),
+        "account_attestation_timestamp": entry.get("account_attestation_timestamp"),
+        "approval_hash": entry.get("approval_hash"),
     })
     if entry.get("idempotency_key") != expected_key or entry.get("external_task_id") != expected_key:
         raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
