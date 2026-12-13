@@ -311,6 +311,38 @@ class Ledger:
             os.close(fd)
         if not isinstance(data, dict) or data.get("schema") != "kling-paid-ledger/1" or not isinstance(data.get("entries"), list):
             raise KlingGateError("unsupported or malformed Kling ledger")
+        seen = set()
+        for entry in data["entries"]:
+            if not isinstance(entry, dict):
+                raise KlingGateError("Kling ledger contains a non-object entry")
+            _validate_plan_hash(entry.get("plan_hash"))
+            shot_id = entry.get("shot_id")
+            request_digest = entry.get("request_digest")
+            if (not isinstance(shot_id, str) or not shot_id
+                    or not isinstance(request_digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", request_digest)):
+                raise KlingGateError("Kling ledger entry identity is malformed")
+            expected_key = _canonical_hash({
+                "plan_hash": entry["plan_hash"], "shot_id": shot_id,
+                "request_digest": request_digest, "model_id": MODEL_ID,
+            })
+            if (entry.get("idempotency_key") != expected_key
+                    or entry.get("external_task_id") != expected_key
+                    or expected_key in seen):
+                raise KlingGateError("Kling ledger idempotency evidence is invalid or duplicated")
+            seen.add(expected_key)
+            if entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
+                raise KlingGateError("Kling ledger provider/model identity is invalid")
+            if entry.get("status") not in PROVIDER_TASK_STATES | {"submitting", "unknown"}:
+                raise KlingGateError("Kling ledger task status is invalid")
+            try:
+                amount = Decimal(str(entry.get("estimated_units")))
+            except InvalidOperation as exc:
+                raise KlingGateError("Kling ledger estimated units are invalid") from exc
+            if not amount.is_finite() or amount < 0:
+                raise KlingGateError("Kling ledger estimated units are invalid")
+            if not _valid_period(entry.get("budget_period")):
+                raise KlingGateError("Kling ledger budget period is invalid")
         return data
 
     @staticmethod
