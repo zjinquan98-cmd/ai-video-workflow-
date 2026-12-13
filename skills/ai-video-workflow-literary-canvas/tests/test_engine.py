@@ -95,10 +95,24 @@ class Tests(unittest.TestCase):
             {"camera": {"position": "new"}},
             {"lighting": {"prop_state": "changed"}},
             {"nested": [{"axis_line": "changed"}]},
+            {"Camera": {"position": "new"}},
+            {"cameraPosition": "new"},
+            {"axis-line": "changed"},
         ):
             with self.subTest(style=style):
                 with self.assertRaisesRegex(ValueError, "continuity fields"):
                     merge_style(style, {})
+
+    def test_audit_rejects_protected_fields_from_both_config_and_source_styles(self):
+        cfg = dict(CFG)
+        cfg["style_profile"] = {"Camera": {"position": "new"}}
+        with self.assertRaisesRegex(ValueError, "continuity fields"):
+            audit(SRC, cfg)
+
+        source = dict(SRC)
+        source["episode_style"] = {"nested": [{"cameraPosition": "new"}]}
+        with self.assertRaisesRegex(ValueError, "continuity fields"):
+            audit(source, CFG)
 
     def test_invalid_timing_values_are_rejected(self):
         for value in (-0.1, float("nan"), float("inf"), True):

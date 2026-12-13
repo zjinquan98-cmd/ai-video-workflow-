@@ -103,7 +103,9 @@ def _protected_keys(value, path=""):
     if isinstance(value, dict):
         for key, child in value.items():
             current = f"{path}.{key}" if path else str(key)
-            if key in PROTECTED:
+            normalized = re.sub(r"(?<!^)(?=[A-Z])", "_", str(key))
+            normalized = re.sub(r"[-\\s]+", "_", normalized).casefold()
+            if normalized in PROTECTED:
                 found.append(current)
             found.extend(_protected_keys(child, current))
     elif isinstance(value, list):
