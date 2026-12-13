@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import stat
+import statistics
 from fractions import Fraction
 from pathlib import Path
 
@@ -58,6 +59,42 @@ def _rate(value: str | None) -> float | None:
     except (ValueError, ZeroDivisionError, TypeError, OverflowError):
         return None
     return result if math.isfinite(result) and result > 0 else None
+
+
+def _frame_rate_profile(frames: list) -> dict:
+    """Classify frame cadence from presentation timestamps, not nominal rate labels."""
+    if not isinstance(frames, list):
+        raise AssetQualityError("ffprobe returned no frame timing list")
+    timestamps = []
+    for frame in frames:
+        if not isinstance(frame, dict) or frame.get("media_type") != "video":
+            continue
+        raw = frame.get("best_effort_timestamp_time") or frame.get("pts_time")
+        if raw in (None, "", "N/A"):
+            raise AssetQualityError("video frame presentation timestamp is missing")
+        try:
+            timestamp = float(raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise AssetQualityError("video frame presentation timestamp is invalid") from exc
+        if not math.isfinite(timestamp):
+            raise AssetQualityError("video frame presentation timestamp is non-finite")
+        timestamps.append(timestamp)
+    if len(timestamps) < 2:
+        raise AssetQualityError("at least two video frame timestamps are required")
+    intervals = [right - left for left, right in zip(timestamps, timestamps[1:])]
+    if any(not math.isfinite(value) or value <= 0 for value in intervals):
+        raise AssetQualityError("video frame presentation timestamps are not strictly increasing")
+    median_interval = statistics.median(intervals)
+    tolerance = max(0.0001, median_interval * 0.01)
+    variable = any(abs(value - median_interval) > tolerance for value in intervals)
+    return {
+        "frame_rate_mode": "VFR" if variable else "CFR",
+        "min_frame_interval_seconds": min(intervals),
+        "max_frame_interval_seconds": max(intervals),
+        "median_frame_interval_seconds": median_interval,
+        "frame_interval_tolerance_seconds": tolerance,
+        "video_frame_count": len(timestamps),
+    }
 
 
 def _open_parent_directory(path: Path) -> tuple[int, str]:
@@ -143,8 +180,8 @@ def _probe(fd: int, ffprobe: str) -> dict:
     os.lseek(fd, 0, os.SEEK_SET)
     result = _run([
         ffprobe, "-v", "error", "-show_entries",
-        "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,duration_ts,time_base,nb_frames,sample_rate,channels",
-        "-of", "json", f"/dev/fd/{fd}",
+        "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,duration_ts,time_base,nb_frames,sample_rate,channels:frame=media_type,best_effort_timestamp_time,pts_time",
+        "-show_frames", "-of", "json", f"/dev/fd/{fd}",
     ], fd, 45)
     try:
         payload = json.loads(result.stdout)
@@ -180,12 +217,14 @@ def _probe(fd: int, ffprobe: str) -> dict:
                 or not math.isfinite(video_duration) or video_duration <= 0
                 or width <= 0 or height <= 0 or avg_fps is None):
             raise ValueError("invalid duration, dimensions, or average frame rate")
+        frame_profile = _frame_rate_profile(payload.get("frames"))
         return {
             "format_name": fmt.get("format_name"),
             "duration_seconds": duration,
             "video_duration_seconds": video_duration,
             "width": width, "height": height, "fps": avg_fps,
             "avg_frame_rate": avg_fps, "nominal_frame_rate": nominal_fps,
+            **frame_profile,
             "video_codec": video.get("codec_name"),
             "audio_streams": len(audio),
             "audio_codecs": [s.get("codec_name") for s in audio],
@@ -370,8 +409,14 @@ def evaluate_asset(
         ratio_pass = expected_ratio is None or abs(actual_ratio - expected_ratio) <= expected_ratio * 0.02
         add("aspect_ratio", ratio_pass, actual_ratio, expected_aspect_ratio,
             "Output aspect ratio matches the approved request within 2%; adaptive/first-frame ratios are not inferred.")
-        add("fps", expected_fps is None or abs(media["fps"] - float(expected_fps)) <= 0.05,
-            media["fps"], expected_fps, "Frame rate matches the requested frame rate.")
+        add("frame_rate_mode", expected_fps is None or media["frame_rate_mode"] == "CFR",
+            media["frame_rate_mode"], "CFR when an exact FPS target is requested",
+            "Frame timestamp intervals are classified as constant or variable; an exact-FPS request requires CFR.")
+        add("fps", expected_fps is None or (
+                abs(media["fps"] - float(expected_fps)) <= 0.05
+                and media["frame_rate_mode"] == "CFR"),
+            media["fps"], expected_fps,
+            "Average frame rate matches the requested target and frame cadence is constant.")
         max_black = max((x["duration"] for x in scan["black_intervals"]), default=0.0)
         max_freeze = max((x["duration"] for x in scan["freeze_intervals"]), default=0.0)
         audio_duration = (media["audio_duration_seconds"][0]
