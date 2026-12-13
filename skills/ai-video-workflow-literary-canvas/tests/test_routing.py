@@ -107,6 +107,8 @@ class RoutingTests(unittest.TestCase):
             lambda cfg: cfg.__setitem__("provider_verification", []),
             lambda cfg: cfg.__setitem__("evolution", []),
             lambda cfg: cfg["routes"][0].__setitem__("input", ["valid", []]),
+            lambda cfg: cfg["routes"][0].__setitem__(42, True),
+            lambda cfg: cfg["routes"][0]["fallback"][0].__setitem__(42, True),
         )
         for mutate in mutations:
             broken = deepcopy(self.config)
