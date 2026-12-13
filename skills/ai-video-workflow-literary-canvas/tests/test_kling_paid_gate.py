@@ -348,7 +348,8 @@ class OfficialTransportContractTests(unittest.TestCase):
                     "data": {"id": "provider-task-1", "status": "submitted"}}
         with patch.object(GATE.ADAPTER, "_request", return_value=response) as call:
             result = transport.submit(request, external_task_id=external_id)
-        url, config, body = call.call_args.args
+        method, url, config, body = call.call_args.args
+        self.assertEqual(method, "POST")
         self.assertTrue(url.endswith("/text-to-video/kling-4.0"))
         self.assertEqual(body["options"]["external_task_id"], external_id)
         self.assertEqual(result["job_id"], "provider-task-1")
