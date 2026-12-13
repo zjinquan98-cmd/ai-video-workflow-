@@ -2,6 +2,9 @@
 import importlib.util
 import multiprocessing
 import tempfile
+import io
+import json
+from contextlib import redirect_stdout
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +29,7 @@ def _load(name):
 
 ENGINE = _load("engine")
 GATE = _load("kling_paid_gate")
+CLI = _load("kling_paid_gate_cli")
 
 
 def _report():
@@ -98,6 +102,35 @@ def _process_submit(report, request, approval, ledger_path, barrier, results):
         results.put(("result", "submitted"))
     except Exception as exc:
         results.put(("error", type(exc).__name__, str(exc)))
+
+
+class CliPreparationTests(unittest.TestCase):
+    def test_prepare_command_is_offline_and_emits_bound_approval(self):
+        report = _report()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audit_path = root / "audit.json"
+            audit_path.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+            options_path = root / "options.json"
+            options_path.write_text('{"duration": 5, "resolution": "720p"}', encoding="utf-8")
+            timestamp = datetime.now(timezone.utc).isoformat()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = CLI.main([
+                    "prepare", "--audit", str(audit_path), "--shot-id", "S1",
+                    "--options-json", str(options_path),
+                    "--plan-budget-cap-units", "20",
+                    "--account-budget-cap-units", "100",
+                    "--account-units-attested", "100",
+                    "--account-attestation-timestamp", timestamp,
+                ])
+            payload = json.loads(output.getvalue())
+            self.assertEqual(result, 0)
+            self.assertEqual(payload["status"], "PREPARED_NOT_SUBMITTED")
+            self.assertEqual(payload["request"]["estimated_units"], "5.00")
+            self.assertEqual(payload["approval"]["provider_confirmation_phrase"],
+                             GATE.CONFIRMATION_PHRASE)
+            self.assertEqual(payload["plan_hash"], report["plan_hash"])
 
 
 class PricingTests(unittest.TestCase):
