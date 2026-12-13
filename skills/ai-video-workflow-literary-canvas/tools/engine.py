@@ -88,7 +88,8 @@ def audit(
     cfg: dict[str, Any] | None = None,
     routing: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    cfg = cfg or {}
+    if cfg is None:
+        cfg = {}
     SECURITY.validate_source(source)
     SECURITY.validate_config(cfg)
     timing_cfg = cfg.get("dialogue_timing", {})
@@ -191,11 +192,12 @@ def audit(
                 }
             )
 
-    routing_config = (
-        deepcopy(routing)
-        if routing is not None
-        else deepcopy(cfg.get("model_routing") or ROUTING.load_default_routing())
-    )
+    if routing is not None:
+        routing_config = deepcopy(routing)
+    elif "model_routing" in cfg:
+        routing_config = deepcopy(cfg["model_routing"])
+    else:
+        routing_config = ROUTING.load_default_routing()
     validate_model_routing(routing_config)
     routing_validation = ROUTING.validate_routing(routing_config)
     canvas = CANVAS.validate_canvas(
