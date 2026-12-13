@@ -529,6 +529,25 @@ class Ledger:
                     return deepcopy(entry)
         raise KlingGateError("Kling ledger entry does not exist")
 
+    def update_if_matches(self, key: str, expected: dict[str, Any], **changes) -> dict[str, Any]:
+        """Atomically compare-and-update one ledger entry under the ledger lock."""
+        if not isinstance(expected, dict) or not expected:
+            raise KlingGateError("ledger compare-and-update requires expected fields")
+        with self._locked() as lock:
+            data = self._read(lock.dir_fd)
+            for entry in data["entries"]:
+                if entry.get("idempotency_key") == key:
+                    mismatches = [field for field, value in expected.items()
+                                  if entry.get(field) != value]
+                    if mismatches:
+                        raise KlingGateError(
+                            "Kling ledger changed during release validation: "
+                            + ", ".join(sorted(mismatches)))
+                    entry.update(deepcopy(changes))
+                    self._write(lock.dir_fd, data)
+                    return deepcopy(entry)
+        raise KlingGateError("Kling ledger entry does not exist")
+
     def get(self, key: str) -> dict[str, Any] | None:
         with self._locked() as lock:
             data = self._read(lock.dir_fd)
