@@ -9,7 +9,35 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL_DIR.parents[1]
 MAX_INPUT_BYTES = 16 * 1024 * 1024
+MAX_CONFIRMATION_CHARS = 64
 
+
+def read_confirmation_stdin(stream=None):
+    """Read one bounded confirmation line; reject trailing data on piped stdin."""
+    stream = sys.stdin if stream is None else stream
+    is_terminal = getattr(stream, "isatty", lambda: False)()
+    # A terminal must remain usable after Enter; a pipe can be read to EOF so
+    # that extra lines and trailing bytes are rejected deterministically.
+    raw = (
+        stream.readline(MAX_CONFIRMATION_CHARS + 3)
+        if is_terminal
+        else stream.read(MAX_CONFIRMATION_CHARS + 3)
+    )
+    if len(raw) > MAX_CONFIRMATION_CHARS + 2:
+        raise PermissionError("confirmation input exceeds the maximum length")
+    if raw.endswith("\r\n"):
+        phrase = raw[:-2]
+    elif raw.endswith("\n"):
+        phrase = raw[:-1]
+    else:
+        phrase = raw
+    if "\n" in phrase or "\r" in phrase:
+        raise PermissionError("confirmation stdin must contain exactly one line")
+    if raw not in (phrase, phrase + "\n", phrase + "\r\n"):
+        raise PermissionError("confirmation stdin contains trailing data")
+    if len(phrase) > MAX_CONFIRMATION_CHARS:
+        raise PermissionError("confirmation input exceeds the maximum length")
+    return phrase
 
 def load_engine():
     engine_path = SKILL_DIR / "tools" / "engine.py"
@@ -232,7 +260,7 @@ def main():
         routing = read(routing_path)
         ENGINE.validate_model_routing(routing)
         phrase = (
-            sys.stdin.readline().rstrip("\r\n")
+            read_confirmation_stdin()
             if args.confirmation_stdin else args.confirmation
         )
         queue = ENGINE.dispatch(

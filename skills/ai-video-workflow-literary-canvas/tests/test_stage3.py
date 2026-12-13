@@ -4,6 +4,7 @@ Every test exercises real behaviour (audit/dispatch/freeze/routing/canvas)
 rather than asserting that a file exists or a string appears.
 """
 import copy
+import io
 import hashlib
 import importlib.util
 import json
@@ -31,6 +32,7 @@ def load(name):
 
 
 ENGINE = load("engine")
+CLI = load("cli")
 FREEZE = load("freeze")
 CANVAS = load("canvas")
 ROUTING = load("routing")
@@ -328,6 +330,68 @@ class ExamplesBehaviour(unittest.TestCase):
                 cwd=REPO_ROOT, text=True, capture_output=True, check=False,
             )
             self.assertNotEqual(run.returncode, 0)
+
+    def test_confirmation_stdin_keeps_terminal_interaction(self):
+        class TerminalInput(io.StringIO):
+            def isatty(self):
+                return True
+
+        self.assertEqual(
+            CLI.read_confirmation_stdin(TerminalInput("确认执行阶段B\n")),
+            "确认执行阶段B",
+        )
+        with self.assertRaises(PermissionError):
+            CLI.read_confirmation_stdin(TerminalInput("x" * 65 + "\n"))
+
+
+    def test_cli_confirmation_stdin_is_bounded_and_single_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "audit"
+            audit_run = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "tools/cli.py"), "audit",
+                 "--input",
+                 "skills/ai-video-workflow-literary-canvas/examples/storyboard.json",
+                 "--output-dir", str(out)],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(audit_run.returncode, 0, audit_run.stderr)
+            payload = json.loads(audit_run.stdout)
+
+            valid_queue = Path(tmp) / "stdin-valid-queue.json"
+            valid = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "tools/cli.py"), "dispatch",
+                 "--audit", str(out / "audit.json"),
+                 "--confirmation-stdin",
+                 "--plan-hash", payload["plan_hash"],
+                 "--output", str(valid_queue)],
+                cwd=REPO_ROOT, text=True, input="确认执行阶段B\n",
+                capture_output=True, check=False,
+            )
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertTrue(valid_queue.is_file())
+            self.assertFalse(json.loads(valid.stdout)["provider_submission"])
+
+            invalid_inputs = (
+                "",
+                "\n",
+                "确认执行阶段B\n额外内容\n",
+                "确认执行阶段B\n\n",
+                "x" * 65,
+            )
+            for index, stdin_text in enumerate(invalid_inputs):
+                with self.subTest(stdin_text=repr(stdin_text)):
+                    output = Path(tmp) / f"stdin-invalid-{index}.json"
+                    rejected = subprocess.run(
+                        [sys.executable, str(SKILL_DIR / "tools/cli.py"),
+                         "dispatch", "--audit", str(out / "audit.json"),
+                         "--confirmation-stdin",
+                         "--plan-hash", payload["plan_hash"],
+                         "--output", str(output)],
+                        cwd=REPO_ROOT, text=True, input=stdin_text,
+                        capture_output=True, check=False,
+                    )
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":
