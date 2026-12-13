@@ -190,8 +190,8 @@ def approval_digest(plan_hash: str, shot_id: str, request: dict[str, Any],
     _validate_plan_hash(plan_hash)
     if not isinstance(shot_id, str) or not shot_id:
         raise KlingGateError("shot_id is required")
-    if not PERIOD_RE.fullmatch(budget_period or ""):
-        raise KlingGateError("budget_period must use YYYY-MM format")
+    if not _valid_period(budget_period):
+        raise KlingGateError("budget_period must use a real YYYY-MM calendar month")
     _parse_fresh_timestamp(account_attestation_timestamp)
     return _canonical_hash({
         "provider": PROVIDER, "model_id": MODEL_ID,
@@ -653,7 +653,13 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         ledger.update(key, status="unknown", error="provider response omitted task ID",
                       outcome_resolution="query external_task_id; no retry")
         raise PermissionError("Kling response has no task ID; outcome unknown and retry blocked")
-    return ledger.update(key, status=str(response.get("status") or "submitted"),
+    provider_status = str(response.get("status") or "submitted").lower()
+    if provider_status not in PROVIDER_TASK_STATES:
+        ledger.update(key, status="unknown", job_id=str(response["job_id"]),
+                      error="provider returned an unrecognized task status",
+                      outcome_resolution="query external_task_id; no retry")
+        raise PermissionError("Kling returned an unrecognized task status; outcome requires reconciliation")
+    return ledger.update(key, status=provider_status,
                          job_id=str(response["job_id"]),
                          provider_request_id=response.get("request_id"),
                          external_task_id=external_task_id)
@@ -670,7 +676,10 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
     if (result is None or not result.get("job_id")
             or result.get("external_task_id") != entry["external_task_id"]):
         raise PermissionError("Kling has not returned a matching external_task_id; keep blocked and resolve manually")
-    return ledger.update(key, status=str(result.get("status") or "submitted"),
+    provider_status = str(result.get("status") or "unknown").lower()
+    if provider_status not in PROVIDER_TASK_STATES:
+        provider_status = "unknown"
+    return ledger.update(key, status=provider_status,
                          job_id=str(result["job_id"]),
                          reconciled_at_utc=datetime.now(timezone.utc).isoformat())
 
@@ -687,8 +696,8 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
     if queue.get("plan_hash") != entry.get("plan_hash"):
         raise KlingGateError("Kling ledger plan hash does not match queue")
-    if entry.get("status") in {"submitting", "unknown"} or not entry.get("job_id"):
-        raise KlingGateError("cannot write back an unresolved Kling task")
+    if entry.get("status") not in PROVIDER_TASK_STATES or not entry.get("job_id"):
+        raise KlingGateError("cannot write back an unresolved or unrecognized Kling task")
     updated = deepcopy(queue)
     for job in updated.get("jobs", []):
         if job.get("shot_id") == entry.get("shot_id"):
