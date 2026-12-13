@@ -26,6 +26,7 @@ SECURITY = load("security")
 ROUTING = load("routing")
 ENGINE = load("engine")
 CLI = load("cli")
+FREEZE = load("freeze")
 CONFIG = json.loads(
     (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
 )
@@ -129,6 +130,42 @@ class SecurityContractTests(unittest.TestCase):
             os.mkfifo(fifo)
             with self.assertRaisesRegex(ValueError, "regular file"):
                 CLI.read_text_secure(fifo)
+
+    def test_freeze_reader_rejects_path_escape_symlinks_and_nonregular_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            safe = root / "safe.bin"
+            safe.write_bytes(b"safe")
+            self.assertEqual(FREEZE.secure_read_bytes(root, "safe.bin"), b"safe")
+            with self.assertRaisesRegex(ValueError, "escapes repository root"):
+                FREEZE.secure_read_bytes(root, "../outside.bin")
+
+            target = root / "target.bin"
+            target.write_bytes(b"target")
+            link = root / "link.bin"
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                FREEZE.secure_read_bytes(root, "link.bin")
+
+            parent = root / "linked"
+            parent.symlink_to(root, target_is_directory=True)
+            with self.assertRaises(OSError):
+                FREEZE.secure_read_bytes(root, "linked/target.bin")
+
+            fifo = root / "named-pipe"
+            os.mkfifo(fifo)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                FREEZE.secure_read_bytes(root, "named-pipe")
+
+    def test_ci_workflow_cannot_self_confirm_phase_b(self):
+        workflow = (
+            SKILL_DIR.parents[1] / ".github" / "workflows" / "literary-canvas-ci.yml"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("cli.py dispatch", workflow)
+        self.assertNotIn("--confirmation", workflow)
+        self.assertNotIn("local-queue.json", workflow)
+        self.assertIn("- main", workflow)
+        self.assertIn("- integration/literary-canvas-phase-a-b", workflow)
 
     def test_secure_atomic_writer_never_follows_symlink_targets(self):
         with tempfile.TemporaryDirectory() as directory:
