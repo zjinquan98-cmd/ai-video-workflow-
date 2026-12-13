@@ -9,7 +9,7 @@
     "live_connection": false,
     "live_tested": false,
     "catalog_source": "Krea connector list_models + get_model_schema, 2026-12-13 read-only",
-    "note": "CATALOG_VERIFIED means the model ID and input schema exist in the connected Krea catalog. It does not prove account entitlement, price in credits, or a successful live generation; LIVE_TESTED requires a real approved test job."
+    "note": "CATALOG_VERIFIED means the model ID and input schema exist in the connected Krea catalog. It does not prove account entitlement, price in credits, or a successful live generation; LIVE_TESTED requires a real approved test job. Live test attempt 2026-12-13: user-approved minimal tests for all four Krea routes were blocked at preflight with 402 plan_required (Basic plan required); nothing was submitted and no credits were spent, so all four routes remain CATALOG_VERIFIED, not LIVE_TESTED."
   },
   "routes": [
     {

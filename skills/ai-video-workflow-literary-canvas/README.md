@@ -66,7 +66,7 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 4. 风险治理：默认敏感、拒生、崩坏规则非空且结构化；扫描嵌套字段；先给针对节点的改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒；高风险不可 allowlist 放行。
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；Krea 四类模型 ID/schema 目录核实（CATALOG_VERIFIED，非 LIVE_TESTED），GPT-6/Gemini 4 Neon 未接通保持 UNVERIFIED，HappyWan 视频模型用途不匹配已标注；严格校验拒绝编造 ID 与自称 LIVE_TESTED/live/submit。
+6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；Krea 四类模型 ID/schema 目录核实（CATALOG_VERIFIED，非 LIVE_TESTED），GPT-6/Gemini 4 Neon 未接通保持 UNVERIFIED，HappyWan 视频模型用途不匹配已标注；2026-12-13 用户批准的四类最小真实测试在 preflight 全部被套餐门禁拦截（402 plan_required，需 Basic），未提交、零 credits，四类仍非 LIVE_TESTED；严格校验拒绝编造 ID 与自称 LIVE_TESTED/live/submit。
 7. Krea 适配器：transport 注入、密钥不落盘不进日志；提交门禁=审计 PASS+无 flagged_hold+精确确认绑定 plan_hash+用户批准 credits 上限；幂等账本防重复提交，未知结果先 get_job 禁止盲重试，结果回写队列。
 
 ## 故障排查
