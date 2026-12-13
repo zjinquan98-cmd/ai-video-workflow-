@@ -9,6 +9,26 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL_DIR.parents[1]
 MAX_INPUT_BYTES = 16 * 1024 * 1024
+MAX_CONFIRMATION_CHARS = 64
+
+
+def read_confirmation_stdin(stream=None):
+    """Read one bounded confirmation line and reject trailing input."""
+    stream = sys.stdin if stream is None else stream
+    raw = stream.read(MAX_CONFIRMATION_CHARS + 1)
+    if len(raw) > MAX_CONFIRMATION_CHARS:
+        raise PermissionError("confirmation input exceeds the maximum length")
+    if raw.endswith("\r\n"):
+        phrase = raw[:-2]
+    elif raw.endswith("\n"):
+        phrase = raw[:-1]
+    else:
+        phrase = raw
+    if "\n" in phrase or "\r" in phrase:
+        raise PermissionError("confirmation stdin must contain exactly one line")
+    if raw not in (phrase, phrase + "\n", phrase + "\r\n"):
+        raise PermissionError("confirmation stdin contains trailing data")
+    return phrase
 
 
 def load_engine():
@@ -232,7 +252,7 @@ def main():
         routing = read(routing_path)
         ENGINE.validate_model_routing(routing)
         phrase = (
-            sys.stdin.readline().rstrip("\r\n")
+            read_confirmation_stdin()
             if args.confirmation_stdin else args.confirmation
         )
         queue = ENGINE.dispatch(
