@@ -10,6 +10,7 @@ publication window can leave only an unpaired sidecar, never an unproven MP4.
 from __future__ import annotations
 
 import hashlib
+import fcntl
 import http.client
 import ipaddress
 import json
@@ -187,6 +188,83 @@ def _probe(file_fd: int, ffprobe: str) -> dict:
         raise AssetRecoveryError(f"ffprobe media verification failed: {type(exc).__name__}") from exc
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _hash_regular_at(directory_fd: int, name: str) -> str:
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+    try:
+        info = os.fstat(fd)
+        if not __import__("stat").S_ISREG(info.st_mode):
+            raise AssetRecoveryError("transaction recovery encountered a non-regular asset")
+        digest = hashlib.sha256()
+        while True:
+            chunk = os.read(fd, 1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+        return digest.hexdigest()
+    finally:
+        os.close(fd)
+
+
+def _recover_publication(directory_fd: int, video_name: str) -> None:
+    journal_name = "." + video_name + ".txn.json"
+    try:
+        fd = os.open(journal_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+    except FileNotFoundError:
+        return
+    try:
+        info = os.fstat(fd)
+        if (not __import__("stat").S_ISREG(info.st_mode) or info.st_size > 16384
+                or info.st_uid != os.geteuid() or info.st_mode & 0o077):
+            raise AssetRecoveryError("publication journal ownership, mode, type, or size is unsafe")
+        raw = os.read(fd, 16385)
+    finally:
+        os.close(fd)
+    try:
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    except Exception as exc:
+        raise AssetRecoveryError("publication journal is malformed") from exc
+    required = {"schema_version", "video_name", "manifest_name", "token", "video_temp", "manifest_temp", "video_sha256", "manifest_sha256"}
+    token = record.get("token") if isinstance(record, dict) else None
+    if (not isinstance(record, dict) or set(record) != required or record.get("schema_version") != 1
+            or record.get("video_name") != video_name or record.get("manifest_name") != video_name + ".asset.json"
+            or not isinstance(token, str) or not __import__("re").fullmatch(r"[0-9a-f]{24}", token)
+            or record.get("video_temp") != "." + video_name + "." + token + ".part"
+            or record.get("manifest_temp") != "." + video_name + ".mp4.asset.json." + token + ".part"
+            or any(not isinstance(record.get(k), str) or not __import__("re").fullmatch(r"[0-9a-f]{64}", record[k]) for k in ("video_sha256", "manifest_sha256"))):
+        raise AssetRecoveryError("publication journal schema or filename binding is invalid")
+    try:
+        video_hash = _hash_regular_at(directory_fd, video_name)
+        video_exists = True
+    except FileNotFoundError:
+        video_hash, video_exists = None, False
+    try:
+        manifest_hash = _hash_regular_at(directory_fd, record["manifest_name"])
+        manifest_exists = True
+    except FileNotFoundError:
+        manifest_hash, manifest_exists = None, False
+    if video_exists and (not manifest_exists or video_hash != record["video_sha256"] or manifest_hash != record["manifest_sha256"]):
+        raise AssetRecoveryError("publication journal does not match the existing video/sidecar pair")
+    if manifest_exists and manifest_hash != record["manifest_sha256"]:
+        raise AssetRecoveryError("publication journal sidecar hash mismatch; recovery refused")
+    for name in (record["video_temp"], record["manifest_temp"]):
+        try:
+            os.unlink(name, dir_fd=directory_fd)
+        except FileNotFoundError:
+            pass
+    if manifest_exists and not video_exists:
+        os.unlink(record["manifest_name"], dir_fd=directory_fd)
+    os.unlink(journal_name, dir_fd=directory_fd)
+    os.fsync(directory_fd)
+
 def download_verified_video(
     video_url: str,
     destination: Path,
@@ -208,15 +286,20 @@ def download_verified_video(
     if not isinstance(provenance, dict):
         raise AssetRecoveryError("asset provenance must be an object")
     directory_fd = _open_output_directory(destination.parent)
+    fcntl.flock(directory_fd, fcntl.LOCK_EX)
     video_name = destination.name
     manifest_name = video_name + ".asset.json"
     token = secrets.token_hex(12)
     video_temp = f".{video_name}.{token}.part"
-    manifest_temp = f".{manifest_name}.{token}.part"
+    manifest_temp = f".{video_name}.mp4.asset.json.{token}.part"
+    journal_name = "." + video_name + ".txn.json"
+    journal_temp = "." + journal_name + "." + token + ".part"
+    journal_published = False
     video_fd = manifest_fd = None
     video_published = manifest_published = False
     try:
-        for name in (video_name, manifest_name):
+        _recover_publication(directory_fd, video_name)
+        for name in (video_name, manifest_name, journal_name):
             try:
                 os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
             except FileNotFoundError:
@@ -295,16 +378,29 @@ def download_verified_video(
         os.fsync(manifest_fd)
         os.close(manifest_fd)
         manifest_fd = None
-        # Publish the provenance commit record first. A crash before the
-        # media link can leave a sidecar-only orphan, which downstream gates
-        # reject; it can never expose an MP4 without its provenance record.
+        journal = {"schema_version": 1, "video_name": video_name, "manifest_name": manifest_name,
+                   "token": token, "video_temp": video_temp, "manifest_temp": manifest_temp,
+                   "video_sha256": digest.hexdigest(), "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest()}
+        journal_bytes = (json.dumps(journal, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
+        journal_fd = os.open(journal_temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=directory_fd)
+        try:
+            _write_all(journal_fd, journal_bytes)
+            os.fsync(journal_fd)
+        finally:
+            os.close(journal_fd)
+        os.link(journal_temp, journal_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+        journal_published = True
+        os.unlink(journal_temp, dir_fd=directory_fd)
+        os.fsync(directory_fd)
         os.link(manifest_temp, manifest_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
         manifest_published = True
         os.fsync(directory_fd)
         os.link(video_temp, video_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
         video_published = True
+        os.fsync(directory_fd)
         os.unlink(video_temp, dir_fd=directory_fd)
         os.unlink(manifest_temp, dir_fd=directory_fd)
+        os.unlink(journal_name, dir_fd=directory_fd)
         os.fsync(directory_fd)
         return {"path": str(destination), "manifest_path": str(destination.parent / manifest_name),
                 "size_bytes": total, "sha256": digest.hexdigest(), "media": probe,
@@ -313,10 +409,14 @@ def download_verified_video(
         if manifest_published and not video_published:
             try:
                 os.unlink(manifest_name, dir_fd=directory_fd)
-                os.fsync(directory_fd)
             except OSError:
                 pass
-        for name in (video_temp, manifest_temp):
+        if journal_published:
+            try:
+                os.unlink(journal_name, dir_fd=directory_fd)
+            except OSError:
+                pass
+        for name in (video_temp, manifest_temp, journal_temp):
             try:
                 os.unlink(name, dir_fd=directory_fd)
             except FileNotFoundError:
