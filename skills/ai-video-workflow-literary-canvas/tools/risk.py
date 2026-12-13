@@ -18,6 +18,9 @@ DEFAULT_RULES_PATH = SKILL_DIR / "config" / "risk-rules.default.json"
 CATEGORIES = {"sensitive", "prohibited_generation", "visual_breakdown"}
 SEVERITIES = {"low", "medium", "high"}
 MATCH_TYPES = {"exact", "phrase", "regex"}
+# Every string in a shot is scanned, whatever the field is called, so a
+# prompt cannot hide in an unknown/renamed field.  SCAN_FIELDS is kept as
+# documentation of the originally named fields.
 SCAN_FIELDS = (
     "dialogue",
     "narration",
@@ -30,6 +33,7 @@ SCAN_FIELDS = (
     "keyframe_description",
     "candidate",
 )
+_SKIP_SCAN_KEYS = {"storyboard_order"}
 
 
 def load_default_rules() -> list[dict[str, Any]]:
@@ -48,49 +52,6 @@ def _validate_regex(pattern: str) -> re.Pattern[str]:
     if re.search(r"\([^)]*(?:\+|\*|\{\d+,\d*\})[^)]*\)\s*(?:\+|\*|\{\d+,\d*\})", pattern):
         raise ValueError("risk regex nested quantifiers are not allowed")
     return re.compile(pattern, re.IGNORECASE)
-
-
-def _normalise_match_text(value: str) -> str:
-    value = unicodedata.normalize("NFKC", value)
-    value = "".join(
-        char for char in value if unicodedata.category(char) != "Cf"
-    )
-    return value.casefold()
-
-
-def _normalise_with_spans(value: str) -> tuple[str, list[tuple[int, int]]]:
-    """Normalize literal-match text while retaining offsets into the source."""
-    units: list[tuple[str, int, int]] = []
-    index = 0
-    while index < len(value):
-        char = value[index]
-        if unicodedata.category(char) == "Cf":
-            index += 1
-            continue
-        start = index
-        cluster = [char]
-        index += 1
-        while index < len(value):
-            next_char = value[index]
-            category = unicodedata.category(next_char)
-            current_hangul = 0x1100 <= ord(cluster[-1]) <= 0x11FF
-            next_hangul = 0x1100 <= ord(next_char) <= 0x11FF
-            if category == "Cf":
-                index += 1
-                continue
-            if unicodedata.combining(next_char) or (current_hangul and next_hangul):
-                cluster.append(next_char)
-                index += 1
-                continue
-            break
-        units.append(("".join(cluster), start, index))
-    normalized_parts = []
-    spans: list[tuple[int, int]] = []
-    for cluster, start, end in units:
-        normalized = _normalise_match_text(cluster)
-        normalized_parts.append(normalized)
-        spans.extend([(start, end)] * len(normalized))
-    return "".join(normalized_parts), spans
 
 
 def _normalise_rule(rule: dict[str, Any], *, source: str) -> dict[str, Any]:
@@ -115,14 +76,8 @@ def _normalise_rule(rule: dict[str, Any], *, source: str) -> dict[str, Any]:
         raise ValueError(f"risk rule {rule['rule_id']} has unknown severity {rule['severity']!r}")
     if rule["match_type"] not in MATCH_TYPES:
         raise ValueError(f"risk rule {rule['rule_id']} has unknown match_type {rule['match_type']!r}")
-    if (
-        not str(rule["pattern"]).strip()
-        or (
-            rule["match_type"] != "regex"
-            and not _normalise_match_text(str(rule["pattern"])).strip()
-        )
-    ):
-        raise ValueError(f"risk rule {rule['rule_id']} has an empty normalized pattern")
+    if not str(rule["pattern"]).strip():
+        raise ValueError(f"risk rule {rule['rule_id']} has an empty pattern")
     normalised = deepcopy(rule)
     normalised["source"] = source
     if normalised["match_type"] == "regex":
@@ -134,8 +89,11 @@ def resolve_rules(cfg: dict[str, Any] | None = None) -> tuple[list[dict[str, Any
     cfg = cfg or {}
     risk_cfg = cfg.get("risk") or {}
     rules: list[dict[str, Any]] = []
-    if risk_cfg.get("use_default_rules", True):
-        rules.extend(_normalise_rule(rule, source="default") for rule in load_default_rules())
+    if not risk_cfg.get("use_default_rules", True):
+        raise ValueError(
+            "risk.use_default_rules=false is not allowed: default sensitive/"
+            "prohibited/visual-breakdown rules must stay enabled (fail closed)")
+    rules.extend(_normalise_rule(rule, source="default") for rule in load_default_rules())
 
     # Baseline compatibility: {"risk_terms": {"sensitive": ["term"]}}.
     for category, terms in (cfg.get("risk_terms") or {}).items():
@@ -165,6 +123,14 @@ def resolve_rules(cfg: dict[str, Any] | None = None) -> tuple[list[dict[str, Any
 
     disabled = set(risk_cfg.get("disabled_rule_ids") or [])
     unknown_disabled = sorted(disabled - {rule["rule_id"] for rule in rules})
+    protected_disabled = sorted(
+        rule["rule_id"] for rule in rules
+        if rule["rule_id"] in disabled and rule["source"] == "default"
+        and rule["severity"] in ("high", "medium"))
+    if protected_disabled:
+        raise ValueError(
+            "default medium/high-severity risk rules cannot be disabled: "
+            + ", ".join(protected_disabled))
     rules = [rule for rule in rules if rule["rule_id"] not in disabled]
     ids = [rule["rule_id"] for rule in rules]
     duplicates = sorted({rule_id for rule_id in ids if ids.count(rule_id) > 1})
@@ -193,28 +159,71 @@ def _iter_strings(value: Any, path: str) -> Iterable[tuple[str, str]]:
             yield from _iter_strings(item, f"{path}[{index}]")
 
 
-def _matches(rule: dict[str, Any], text: str) -> list[tuple[str, int, int]]:
+def _normalised_with_map(text: str, *, strip_separators: bool):
+    """NFKC + casefold, dropping format chars (zero-width etc.).
+
+    With strip_separators, whitespace/punctuation/symbols are also dropped
+    so "未 成·年 裸露" cannot evade a phrase rule.  Returns the normalised
+    string plus, for each normalised character, its index in the original.
+    """
+    chars: list[str] = []
+    index_map: list[int] = []
+    for i, ch in enumerate(text):
+        for folded in unicodedata.normalize("NFKC", ch).casefold():
+            category = unicodedata.category(folded)
+            if category == "Cf":  # zero-width joiner/space, BOM, soft hyphen...
+                continue
+            if strip_separators and category[0] in ("Z", "P", "S"):
+                continue
+            chars.append(folded)
+            index_map.append(i)
+    return "".join(chars), index_map
+
+
+def _matches(rule: dict[str, Any], text: str) -> list[tuple[int, int, str]]:
+    """Return (start, end, matched_text) spans in the *original* text."""
     pattern = str(rule["pattern"])
     if rule["match_type"] == "regex":
-        return [
-            (match.group(0), match.start(), match.end())
-            for match in rule["_compiled"].finditer(text)
-        ]
-    normalized_text, spans = _normalise_with_spans(text)
-    normalized_pattern = _normalise_match_text(pattern)
-    expression = (
-        rf"(?<!\w){re.escape(normalized_pattern)}(?!\w)"
-        if rule["match_type"] == "exact"
-        else re.escape(normalized_pattern)
-    )
-    results = []
-    for match in re.finditer(expression, normalized_text):
-        if not spans or match.start() >= len(spans) or match.end() < 1:
-            continue
-        source_start = spans[match.start()][0]
-        source_end = spans[match.end() - 1][1]
-        results.append((text[source_start:source_end], source_start, source_end))
-    return results
+        # Try both the lightly-normalised text and a separator-stripped
+        # form, so "血 浆 喷 溅" cannot evade a regex rule either.
+        spans: list[tuple[int, int, str]] = []
+        seen: set[tuple[int, int]] = set()
+        for strip in (False, True):
+            norm, index_map = _normalised_with_map(text, strip_separators=strip)
+            for match in rule["_compiled"].finditer(norm):
+                if match.start() == match.end():
+                    continue
+                start = index_map[match.start()]
+                end = index_map[match.end() - 1] + 1
+                if (start, end) in seen:
+                    continue
+                seen.add((start, end))
+                spans.append((start, end, text[start:end]))
+        return spans
+    norm, index_map = _normalised_with_map(text, strip_separators=True)
+    needle, _ = _normalised_with_map(pattern, strip_separators=True)
+    if not needle:
+        return []
+    spans = []
+    pos = 0
+    while True:
+        found = norm.find(needle, pos)
+        if found < 0:
+            break
+        end_norm = found + len(needle)
+        if rule["match_type"] == "exact":
+            before = norm[found - 1] if found > 0 else ""
+            after = norm[end_norm] if end_norm < len(norm) else ""
+            latin_edge = needle[0].isascii() and needle[0].isalnum()
+            if latin_edge and (before.isalnum() and before.isascii()
+                               or after.isalnum() and after.isascii()):
+                pos = found + 1
+                continue
+        start = index_map[found]
+        end = index_map[end_norm - 1] + 1
+        spans.append((start, end, text[start:end]))
+        pos = end_norm
+    return spans
 
 
 def _allowlist_decision(
@@ -226,14 +235,23 @@ def _allowlist_decision(
     matched_text: str,
 ) -> tuple[bool, str | None]:
     for entry in allowlist:
-        if entry.get("rule_id") != rule["rule_id"]:
+        if not isinstance(entry, dict) or entry.get("rule_id") != rule["rule_id"]:
             continue
-        if entry.get("node_id") not in (None, node_id):
+        # Allowlist entries must be scoped to one node, one field, and the
+        # exact matched text; a global entry would silently release every
+        # future occurrence of the rule.
+        if not entry.get("node_id") or not entry.get("field_path") \
+                or not (entry.get("matched_text") or entry.get("term")):
+            return False, ("allowlist entry must specify node_id, field_path "
+                           "and matched_text (global allowlist is not allowed)")
+        if entry.get("node_id") != node_id:
             continue
-        if entry.get("field_path") not in (None, field_path):
+        if entry.get("field_path") != field_path:
             continue
         expected = entry.get("matched_text") or entry.get("term")
-        if expected is not None and _normalise_match_text(str(expected)) != _normalise_match_text(matched_text):
+        norm_expected, _ = _normalised_with_map(str(expected), strip_separators=True)
+        norm_matched, _ = _normalised_with_map(matched_text, strip_separators=True)
+        if norm_expected != norm_matched:
             continue
         reason = str(entry.get("reason") or "").strip()
         if not reason:
@@ -249,21 +267,22 @@ def scan_shot(
     cfg: dict[str, Any] | None = None,
     *,
     affected_node_ids: list[str] | None = None,
+    resolved_rules: tuple[list[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     cfg = cfg or {}
-    rules, meta = resolve_rules(cfg)
+    rules, meta = resolved_rules if resolved_rules is not None else resolve_rules(cfg)
     allowlist = list((cfg.get("risk") or {}).get("allowlist") or [])
     node_id = str(shot.get("shot_id") or "unknown-shot")
     hits: list[dict[str, Any]] = []
     suppressed: list[dict[str, Any]] = []
 
-    for field in SCAN_FIELDS:
-        if field not in shot:
+    for field in sorted(shot, key=str):
+        if field in _SKIP_SCAN_KEYS:
             continue
         for field_path, text in _iter_strings(shot[field], field):
             field_hits: list[dict[str, Any]] = []
             for rule in rules:
-                for matched, match_start, match_end in _matches(rule, text):
+                for match_start, match_end, matched in _matches(rule, text):
                     allowed, reason = _allowlist_decision(
                         allowlist,
                         rule=rule,
@@ -299,7 +318,13 @@ def scan_shot(
             if not field_hits:
                 continue
             rewritten = text
+            applied_spans: list[tuple[int, int]] = []
             for hit in sorted(field_hits, key=lambda item: item["match_start"], reverse=True):
+                span = (hit["match_start"], hit["match_end"])
+                if any(span[0] < end and span[1] > start
+                       for start, end in applied_spans):
+                    continue  # overlapping hit: one replacement per span
+                applied_spans.append(span)
                 rewritten = (
                     rewritten[: hit["match_start"]]
                     + str(hit["replacement"])
