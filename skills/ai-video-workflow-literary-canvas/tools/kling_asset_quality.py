@@ -143,7 +143,7 @@ def _probe(fd: int, ffprobe: str) -> dict:
     os.lseek(fd, 0, os.SEEK_SET)
     result = _run([
         ffprobe, "-v", "error", "-show_entries",
-        "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,sample_rate,channels",
+        "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,duration_ts,time_base,nb_frames,sample_rate,channels",
         "-of", "json", f"/dev/fd/{fd}",
     ], fd, 45)
     try:
@@ -156,19 +156,36 @@ def _probe(fd: int, ffprobe: str) -> dict:
         audio = [s for s in streams if s.get("codec_type") == "audio"]
         if video is None:
             raise ValueError("video stream missing")
-        duration = float(fmt.get("duration") or video.get("duration") or 0)
-        video_duration = float(video.get("duration") or duration)
+        # Never substitute container duration for a missing video-stream duration:
+        # a longer audio stream can otherwise hide a truncated video track.
+        raw_video_duration = video.get("duration")
+        if raw_video_duration not in (None, "", "N/A"):
+            video_duration = float(raw_video_duration)
+        else:
+            duration_ts = video.get("duration_ts")
+            time_base = video.get("time_base")
+            if duration_ts in (None, "", "N/A") or time_base in (None, "", "N/A"):
+                raise ValueError("video stream duration is unavailable")
+            video_duration = float(Fraction(str(duration_ts)) * Fraction(str(time_base)))
+        raw_container_duration = fmt.get("duration")
+        duration = (float(raw_container_duration)
+                    if raw_container_duration not in (None, "", "N/A")
+                    else video_duration)
         width, height = int(video.get("width") or 0), int(video.get("height") or 0)
-        fps = _rate(video.get("avg_frame_rate")) or _rate(video.get("r_frame_rate"))
+        # avg_frame_rate is the measured average cadence; r_frame_rate is only
+        # the stream's base/nominal rate and can misrepresent variable-frame-rate media.
+        avg_fps = _rate(video.get("avg_frame_rate"))
+        nominal_fps = _rate(video.get("r_frame_rate"))
         if (not math.isfinite(duration) or duration <= 0
                 or not math.isfinite(video_duration) or video_duration <= 0
-                or width <= 0 or height <= 0 or fps is None):
-            raise ValueError("invalid duration, dimensions, or frame rate")
+                or width <= 0 or height <= 0 or avg_fps is None):
+            raise ValueError("invalid duration, dimensions, or average frame rate")
         return {
             "format_name": fmt.get("format_name"),
             "duration_seconds": duration,
             "video_duration_seconds": video_duration,
-            "width": width, "height": height, "fps": fps,
+            "width": width, "height": height, "fps": avg_fps,
+            "avg_frame_rate": avg_fps, "nominal_frame_rate": nominal_fps,
             "video_codec": video.get("codec_name"),
             "audio_streams": len(audio),
             "audio_codecs": [s.get("codec_name") for s in audio],
