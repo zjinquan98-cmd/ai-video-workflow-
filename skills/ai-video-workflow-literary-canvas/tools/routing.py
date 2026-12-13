@@ -317,7 +317,17 @@ def resolve_route(config, capability, unavailable_models=()):
         raise ValueError(f"unknown capability: {capability}")
     if isinstance(unavailable_models, (str, bytes)):
         raise ValueError("unavailable_models must be a collection of model names")
-    unavailable = set(unavailable_models)
+    try:
+        unavailable_values = list(unavailable_models)
+    except TypeError as exc:
+        raise ValueError(
+            "unavailable_models must be a collection of model names"
+        ) from exc
+    if any(not isinstance(model, str) for model in unavailable_values):
+        raise ValueError(
+            "unavailable_models must contain only model-name strings"
+        )
+    unavailable = set(unavailable_values)
     if route["primary_model"] not in unavailable:
         return {"capability": capability, "model": route["primary_model"],
                 "mode": "primary", "provider": route.get("provider"),
