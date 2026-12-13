@@ -242,6 +242,14 @@ class Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     ENGINE.validate_model_routing(invalid)
 
+    def test_model_routing_rejects_unhashable_capability_values(self):
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        routing["routes"][0]["capability"] = ["character_anchors"]
+        with self.assertRaisesRegex(ValueError, "unique non-empty string capabilities"):
+            ENGINE.validate_model_routing(routing)
+
     def test_model_routing_rejects_invalid_execution_defaults(self):
         routing = json.loads(
             (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
