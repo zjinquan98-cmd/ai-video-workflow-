@@ -102,7 +102,7 @@ def _load_manifest(directory_fd: int, name: str) -> dict:
                              parse_constant=_reject_json_constant)
     except AssetQualityError:
         raise
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
         raise AssetQualityError("asset provenance sidecar is missing, symlinked, or invalid JSON") from exc
     finally:
         if fd is not None:
