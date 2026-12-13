@@ -1,0 +1,108 @@
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    path = SKILL_DIR / "tools" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"literary_canvas_security_test_{name}", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load {name} from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SECURITY = load("security")
+ROUTING = load("routing")
+CONFIG = json.loads(
+    (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+)
+
+
+class SecurityContractTests(unittest.TestCase):
+    def test_main_routing_contract_passes_strict_validation(self):
+        self.assertTrue(SECURITY.validate_model_routing(CONFIG, ROUTING.EXPECTED))
+
+    def test_unknown_top_level_route_and_nested_keys_are_rejected(self):
+        mutations = []
+        top = json.loads(json.dumps(CONFIG))
+        top["provider_submission_enabled"] = True
+        mutations.append(top)
+        route = json.loads(json.dumps(CONFIG))
+        route["routes"][0]["provider_submit"] = True
+        mutations.append(route)
+        defaults = json.loads(json.dumps(CONFIG))
+        defaults["routes"][0]["defaults"]["execute"] = True
+        mutations.append(defaults)
+        adapter = json.loads(json.dumps(CONFIG))
+        adapter["evolution"]["adapter"]["endpoint"] = "https://example.invalid"
+        mutations.append(adapter)
+        for value in mutations:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    SECURITY.validate_model_routing(value, ROUTING.EXPECTED)
+
+    def test_provider_submission_and_verification_cannot_be_enabled(self):
+        for mutate in (
+            lambda value: value["provider_verification"].__setitem__("live_connection", True),
+            lambda value: value["provider_verification"].__setitem__("prices", "VERIFIED"),
+            lambda value: value["evolution"]["adapter"].__setitem__("submit_enabled", True),
+        ):
+            value = json.loads(json.dumps(CONFIG))
+            mutate(value)
+            with self.assertRaises(ValueError):
+                SECURITY.validate_model_routing(value, ROUTING.EXPECTED)
+
+    def test_fallback_cannot_invent_models_or_remove_human_handoff(self):
+        invented = json.loads(json.dumps(CONFIG))
+        invented["routes"][0]["fallback"][0]["model"] = "unlisted-model"
+        with self.assertRaises(ValueError):
+            SECURITY.validate_model_routing(invented, ROUTING.EXPECTED)
+        no_handoff = json.loads(json.dumps(CONFIG))
+        no_handoff["routes"][0]["fallback"].pop()
+        with self.assertRaises(ValueError):
+            SECURITY.validate_model_routing(no_handoff, ROUTING.EXPECTED)
+
+    def test_execution_defaults_are_locked(self):
+        invalid_n = json.loads(json.dumps(CONFIG))
+        invalid_n["routes"][4]["defaults"]["n"] = True
+        with self.assertRaises(ValueError):
+            SECURITY.validate_model_routing(invalid_n, ROUTING.EXPECTED)
+        invalid_duration = json.loads(json.dumps(CONFIG))
+        invalid_duration["routes"][5]["defaults"]["duration_seconds"] = float("inf")
+        with self.assertRaises(ValueError):
+            SECURITY.validate_model_routing(invalid_duration, ROUTING.EXPECTED)
+
+    def test_source_validation_rejects_duplicate_ids_and_bad_history_lineage(self):
+        duplicate = {"shots": [
+            {"shot_id": "same", "storyboard_order": 1},
+            {"shot_id": "same", "storyboard_order": 2},
+        ]}
+        with self.assertRaisesRegex(ValueError, "duplicate shot_id"):
+            SECURITY.validate_source(duplicate)
+        broken_history = {"shots": [{
+            "shot_id": "s", "storyboard_order": 1,
+            "history_versions": [{"version_id": "v2", "parent_version_id": "missing"}],
+        }]}
+        with self.assertRaisesRegex(ValueError, "earlier history version"):
+            SECURITY.validate_source(broken_history)
+
+    def test_config_rejects_nonfinite_timing_and_invisible_empty_risk_terms(self):
+        for value in (True, float("nan"), float("inf"), -1):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    SECURITY.validate_config({
+                        "dialogue_timing": {"characters_per_minute": value}
+                    })
+        for term in ("", "   ", "\u200b", "\ufeff"):
+            with self.subTest(term=term):
+                with self.assertRaises(ValueError):
+                    SECURITY.validate_config({"risk_terms": {"sensitive": [term]}})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
