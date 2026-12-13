@@ -156,14 +156,17 @@ def _probe(fd: int, ffprobe: str) -> dict:
         if video is None:
             raise ValueError("video stream missing")
         duration = float(fmt.get("duration") or video.get("duration") or 0)
+        video_duration = float(video.get("duration") or duration)
         width, height = int(video.get("width") or 0), int(video.get("height") or 0)
         fps = _rate(video.get("avg_frame_rate")) or _rate(video.get("r_frame_rate"))
-        if (not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0
-                or fps is None):
+        if (not math.isfinite(duration) or duration <= 0
+                or not math.isfinite(video_duration) or video_duration <= 0
+                or width <= 0 or height <= 0 or fps is None):
             raise ValueError("invalid duration, dimensions, or frame rate")
         return {
             "format_name": fmt.get("format_name"),
             "duration_seconds": duration,
+            "video_duration_seconds": video_duration,
             "width": width, "height": height, "fps": fps,
             "video_codec": video.get("codec_name"),
             "audio_streams": len(audio),
@@ -345,9 +348,10 @@ def evaluate_asset(
             max_silence_seconds if media["audio_streams"] else None,
             "Longest detected silence is within the configured limit.")
         audio_durations = media["audio_duration_seconds"]
-        audio_deltas = [abs(value - media["duration_seconds"])
+        video_duration = media["video_duration_seconds"]
+        audio_deltas = [abs(value - video_duration)
                         for value in audio_durations if value is not None]
-        sync_tolerance = max(0.5, media["duration_seconds"] * 0.02)
+        sync_tolerance = max(0.5, video_duration * 0.02)
         sync_pass = (media["audio_streams"] == 0 or
                      (len(audio_deltas) == media["audio_streams"]
                       and all(delta <= sync_tolerance for delta in audio_deltas)))
