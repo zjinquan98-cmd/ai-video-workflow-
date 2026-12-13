@@ -118,7 +118,9 @@ class AssetQualityCliTests(unittest.TestCase):
         return ledger_mock, validator_mock
 
     def test_quality_cli_is_offline_and_returns_pass(self):
-        expected = {"status": "PASS", "failed_checks": [], "findings": []}
+        expected = {"status": "PASS", "sha256": "c" * 64, "failed_checks": [],
+                    "findings": [{"status": "PASS"}], "media_path": "/tmp/clip.mp4",
+                    "manifest_path": "/tmp/clip.mp4.asset.json", "provenance": {}}
         output = io.StringIO()
         ledger, validator = self._ledger_patches()
         self._request_patch()
@@ -145,7 +147,7 @@ class AssetQualityCliTests(unittest.TestCase):
         ledger.return_value.update.assert_called_once()
         self.assertEqual(ledger.return_value.update.call_args.kwargs["quality_status"], "PASS")
         self.assertEqual(ledger.return_value.update.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
-        ledger.assert_called_once()
+        self.assertEqual(ledger.call_count, 2)
         validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
 
     def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
@@ -154,7 +156,9 @@ class AssetQualityCliTests(unittest.TestCase):
         self._request_patch()
         self._report_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
-                          return_value={"status": "FAIL", "failed_checks": ["black_frames"]}) as evaluate, \
+                          return_value={"status": "FAIL", "sha256": "c" * 64,
+                                        "failed_checks": ["black_frames"],
+                                        "findings": [{"status": "FAIL"}]}) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
             result = CLI.main([
@@ -178,6 +182,7 @@ class AssetQualityCliTests(unittest.TestCase):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
             ])
         self.assertEqual(result, 2)
         self.assertIn("digest", output.getvalue())
