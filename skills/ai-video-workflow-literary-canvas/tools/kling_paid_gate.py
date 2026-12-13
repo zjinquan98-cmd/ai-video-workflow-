@@ -846,8 +846,9 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
     return poll_task(key, transport=transport, ledger=ledger)
 
 
-def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
-    if entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
+def validate_ledger_entry(key: str, entry: dict[str, Any]) -> dict[str, Any]:
+    """Validate provider/model and immutable approval identity before local use."""
+    if not isinstance(entry, dict) or entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
         raise KlingGateError("Kling ledger entry provider/model mismatch")
     _validate_plan_hash(entry.get("plan_hash"))
     expected_key = _canonical_hash({
@@ -861,8 +862,14 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         "account_attestation_timestamp": entry.get("account_attestation_timestamp"),
         "approval_hash": entry.get("approval_hash"),
     })
-    if entry.get("idempotency_key") != expected_key or entry.get("external_task_id") != expected_key:
+    if (key != expected_key or entry.get("idempotency_key") != expected_key
+            or entry.get("external_task_id") != expected_key):
         raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
+    return entry
+
+
+def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    validate_ledger_entry(entry.get("idempotency_key"), entry)
     if queue.get("plan_hash") != entry.get("plan_hash"):
         raise KlingGateError("Kling ledger plan hash does not match queue")
     if entry.get("status") not in PROVIDER_TASK_STATES or not entry.get("job_id"):
