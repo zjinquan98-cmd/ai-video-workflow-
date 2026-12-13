@@ -40,6 +40,7 @@ CONFIRMATION_PHRASE = "确认提交Kling 4.0"
 MAX_ATTESTATION_AGE_SECONDS = 900
 MAX_IMAGE_BYTES = 30 * 1024 * 1024
 MAX_LEDGER_BYTES = 16 * 1024 * 1024
+PROVIDER_TASK_STATES = {"submitted", "processing", "succeeded", "failed"}
 PERIOD_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
@@ -95,6 +96,16 @@ def _canonical_hash(value: Any) -> str:
 
 def _period_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def _valid_period(value: str) -> bool:
+    if not isinstance(value, str) or not PERIOD_RE.fullmatch(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m")
+        return True
+    except ValueError:
+        return False
 
 
 def _parse_fresh_timestamp(value: str) -> datetime:
