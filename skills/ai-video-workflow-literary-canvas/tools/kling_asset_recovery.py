@@ -106,9 +106,7 @@ class _PinnedHTTPSHandler(HTTPSHandler):
         def pinned_connection(host, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, **kwargs):
             return _PinnedHTTPSConnection(host, addresses, timeout=timeout, **kwargs)
 
-        return self.do_open(
-            pinned_connection, req, context=self._context,
-            check_hostname=self._check_hostname)
+        return self.do_open(pinned_connection, req, context=self._context)
 
 
 class _SafeRedirectHandler(HTTPRedirectHandler):
