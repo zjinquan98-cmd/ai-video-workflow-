@@ -55,6 +55,50 @@ def clean_scan(*args, **kwargs):
 
 
 class QualityGateTests(unittest.TestCase):
+    def test_probe_uses_video_stream_timing_not_longer_container_duration(self):
+        payload = {
+            "format": {"format_name": "mov,mp4", "duration": "12.0"},
+            "streams": [{
+                "codec_type": "video", "codec_name": "h264",
+                "width": 1920, "height": 1080, "duration": "N/A",
+                "duration_ts": 240000, "time_base": "1/24000",
+                "avg_frame_rate": "24000/1001", "r_frame_rate": "24/1",
+            }, {
+                "codec_type": "audio", "codec_name": "aac", "duration": "12.0",
+                "sample_rate": "48000", "channels": 2,
+            }],
+        }
+        fd = os.open(os.devnull, os.O_RDONLY)
+        try:
+            completed = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+            with patch.object(QUALITY, "_run", return_value=completed):
+                result = QUALITY._probe(fd, "ffprobe")
+        finally:
+            os.close(fd)
+        self.assertEqual(result["duration_seconds"], 12.0)
+        self.assertEqual(result["video_duration_seconds"], 10.0)
+        self.assertAlmostEqual(result["avg_frame_rate"], 24000 / 1001)
+        self.assertEqual(result["nominal_frame_rate"], 24.0)
+        self.assertEqual(result["fps"], 24000 / 1001)
+
+    def test_probe_fails_closed_when_video_stream_duration_is_unavailable(self):
+        payload = {
+            "format": {"format_name": "mov,mp4", "duration": "12.0"},
+            "streams": [{
+                "codec_type": "video", "codec_name": "h264",
+                "width": 1920, "height": 1080, "duration": "N/A",
+                "avg_frame_rate": "24/1", "r_frame_rate": "24/1",
+            }],
+        }
+        fd = os.open(os.devnull, os.O_RDONLY)
+        try:
+            completed = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+            with patch.object(QUALITY, "_run", return_value=completed):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "invalid media metadata"):
+                    QUALITY._probe(fd, "ffprobe")
+        finally:
+            os.close(fd)
+
     def test_ffmpeg_detector_parser_accepts_spaces_after_timestamp_labels(self):
         parsed = QUALITY._parse_intervals(
             "[blackdetect @ 0x1] black_start:0 black_end:0.25 black_duration:0.25\\n"
