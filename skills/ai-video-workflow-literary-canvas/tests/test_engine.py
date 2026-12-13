@@ -259,6 +259,16 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "defaults.mode must be planning_only or disabled"):
             ENGINE.validate_model_routing(routing)
 
+    def test_model_routing_rejects_unverified_evolution_stage_changes(self):
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        routing["evolution"]["stage_4"] = "automated_call_enabled"
+        with self.assertRaisesRegex(
+            ValueError, "evolution.stage_4 must remain automated_call_after_verification"
+        ):
+            ENGINE.validate_model_routing(routing)
+
     def test_model_routing_rejects_invalid_execution_defaults(self):
         routing = json.loads(
             (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
