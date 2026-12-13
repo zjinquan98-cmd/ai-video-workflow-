@@ -357,6 +357,8 @@ class Ledger:
     def _write(self, dir_fd: int, data: dict[str, Any]) -> None:
         payload = json.dumps(data, ensure_ascii=False, sort_keys=True,
                              separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(payload) > MAX_LEDGER_BYTES:
+            raise KlingGateError("Kling ledger would exceed 16 MiB")
         temp = ".kling-ledger-" + secrets.token_hex(12) + ".tmp"
         fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
         try:
@@ -440,7 +442,8 @@ class KlingAPITransport:
             finally:
                 time.sleep(1.05)
         data = response.get("data")
-        if not isinstance(data, dict) or not isinstance(data.get("resource_pack_subscribe_infos"), list):
+        if (not isinstance(data, dict) or data.get("code", 0) != 0
+                or not isinstance(data.get("resource_pack_subscribe_infos"), list)):
             raise KlingGateError("Kling account preflight returned no resource-pack inventory")
         eligible = []
         for pack in data["resource_pack_subscribe_infos"]:
@@ -451,7 +454,9 @@ class KlingAPITransport:
                 remaining = Decimal(str(pack.get("remaining_quantity", "0")))
             except InvalidOperation:
                 continue
-            if pack.get("status") == "online" and "Kling 4.0" in models and remaining >= estimated_units:
+            if (remaining.is_finite() and remaining >= 0
+                    and pack.get("status") == "online"
+                    and "Kling 4.0" in models and remaining >= estimated_units):
                 eligible.append({"resource_pack_id": pack.get("resource_pack_id"),
                                  "remaining_quantity": str(remaining),
                                  "resource_pack_name": pack.get("resource_pack_name")})
@@ -469,6 +474,9 @@ class KlingAPITransport:
             path = Path(request["first_frame_path"])
             if path.is_symlink() or not path.is_file():
                 raise KlingGateError("first frame changed or is no longer a regular file")
+            size = path.stat().st_size
+            if size <= 0 or size > MAX_IMAGE_BYTES:
+                raise KlingGateError("first frame changed or exceeds the 30 MiB limit")
             raw = path.read_bytes()
             if hashlib.sha256(raw).hexdigest() != request["first_frame_sha256"]:
                 raise KlingGateError("first frame content changed after approval")
