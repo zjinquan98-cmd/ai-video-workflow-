@@ -81,7 +81,7 @@ def _validate_fallback(route, errors):
                                     "verification", "note", "trigger"}
         if unknown_step:
             errors.append(
-                f"{capability}: fallback step unknown fields {sorted(unknown_step)}")
+                f"{capability}: fallback step unknown fields {sorted(map(str, unknown_step))}")
         mode = step.get("mode")
         if not isinstance(mode, str) or mode not in FALLBACK_MODES:
             errors.append(f"{capability}: unknown fallback mode {mode!r}")
@@ -166,7 +166,7 @@ def validate_routing(config: Any) -> dict[str, Any]:
         seen.add(capability)
         unknown = set(route) - ROUTE_FIELDS
         if unknown:
-            errors.append(f"{capability}: unknown fields {sorted(unknown)}")
+            errors.append(f"{capability}: unknown fields {sorted(map(str, unknown))}")
         missing = [f for f in REQUIRED_ROUTE_FIELDS if f not in route]
         if missing:
             errors.append(f"{capability}: missing fields {sorted(missing)}")
@@ -208,7 +208,7 @@ def validate_routing(config: Any) -> dict[str, Any]:
             if secret_keys:
                 errors.append(
                     f"{capability}: defaults must not contain secret fields "
-                    f"{sorted(secret_keys)}")
+                    f"{sorted(map(str, secret_keys))}")
         for field in ("failure_handling", "human_handoff", "config_name"):
             if not isinstance(route.get(field), str) or not route[field].strip():
                 errors.append(f"{capability}: {field} must be a non-empty string")
