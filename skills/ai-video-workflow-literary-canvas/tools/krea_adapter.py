@@ -298,12 +298,15 @@ class Ledger:
 def _check_credits(estimated_credits, credits_cap) -> None:
     for name, value in (("estimated_credits", estimated_credits),
                         ("credits_cap", credits_cap)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise PermissionError(
+                f"{name} must be a finite, representable non-negative number; "
+                "submission requires a user-approved credits cap")
         try:
             finite = math.isfinite(value)
-        except (OverflowError, ValueError):
+        except (OverflowError, TypeError, ValueError):
             finite = False
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not finite or value < 0:
+        if not finite or value < 0:
             raise PermissionError(
                 f"{name} must be a finite, representable non-negative number; "
                 "submission requires a user-approved credits cap")
