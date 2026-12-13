@@ -172,30 +172,44 @@ class CliPreparationTests(unittest.TestCase):
 
 
 class AssetDownloadCliTests(unittest.TestCase):
+    @staticmethod
+    def _entry(status):
+        timestamp = datetime.now(timezone.utc).isoformat()
+        fields = {
+            "plan_hash": "a" * 64, "shot_id": "S1",
+            "request_digest": "b" * 64, "model_id": GATE.MODEL_ID,
+            "estimated_units": "15.00", "budget_period": datetime.now(timezone.utc).strftime("%Y-%m"),
+            "plan_budget_cap_units": "100", "account_budget_cap_units": "200",
+            "account_units_attested": "200", "account_attestation_timestamp": timestamp,
+            "approval_hash": "c" * 64,
+        }
+        key = GATE._canonical_hash(fields)
+        return {
+            **fields, "provider": GATE.PROVIDER, "idempotency_key": key,
+            "external_task_id": key, "model_id": GATE.MODEL_ID,
+            "status": status, "job_id": "provider-job-1",
+            "video_url": "https://cdn.example/clip.mp4",
+            "actual_duration": "10", "usage": {"output_duration": 10},
+            "billing": [{"amount": "15"}],
+        }
+
     def test_download_requires_succeeded_task_and_never_constructs_api_transport(self):
+        entry = self._entry("processing")
         class LedgerStub:
-            def __init__(self, entry):
-                self.entry = entry
             def get(self, key):
-                return self.entry
+                return entry
 
         error = io.StringIO()
-        with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub({"status": "processing"})), \
+        with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub()), \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
              redirect_stderr(error):
-            result = CLI.main(["download", "--idempotency-key", "a" * 64,
+            result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
                                "--output", "/tmp/not-used.mp4"])
         self.assertEqual(result, 2)
         self.assertIn("requires a succeeded task", error.getvalue())
 
     def test_download_uses_recorded_succeeded_url_and_emits_verification(self):
-        entry = {
-            "status": "succeeded", "job_id": "provider-job-1",
-            "external_task_id": "external-1", "video_url": "https://cdn.example/clip.mp4",
-            "plan_hash": "a" * 64, "shot_id": "S1", "request_digest": "b" * 64,
-            "approval_hash": "c" * 64, "actual_duration": "10",
-            "usage": {"output_duration": 10}, "billing": [{"amount": "15"}],
-        }
+        entry = self._entry("succeeded")
         class LedgerStub:
             def get(self, key):
                 self.key = key
@@ -208,10 +222,10 @@ class AssetDownloadCliTests(unittest.TestCase):
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
              patch.object(CLI.ASSET, "download_verified_video", return_value=expected) as download, \
              redirect_stdout(output):
-            result = CLI.main(["download", "--idempotency-key", "a" * 64,
+            result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
                                "--output", "/tmp/clip.mp4"])
         self.assertEqual(result, 0)
-        self.assertEqual(ledger.key, "a" * 64)
+        self.assertEqual(ledger.key, entry["idempotency_key"])
         download.assert_called_once()
         args, kwargs = download.call_args
         self.assertEqual(args[0], entry["video_url"])
@@ -219,6 +233,21 @@ class AssetDownloadCliTests(unittest.TestCase):
         self.assertEqual(kwargs["provenance"]["billing"], entry["billing"])
         self.assertIn("DOWNLOADED_VERIFIED", output.getvalue())
 
+    def test_download_rejects_tampered_approval_identity(self):
+        entry = self._entry("succeeded")
+        entry["plan_hash"] = "e" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            class LedgerStub:
+                def get(self, key):
+                    return entry
+            error = io.StringIO()
+            with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub()), \
+                 patch.object(CLI.ASSET, "download_verified_video", side_effect=AssertionError("must not download")), \
+                 redirect_stderr(error):
+                result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
+                                   "--output", str(Path(tmp) / "clip.mp4")])
+            self.assertEqual(result, 2)
+            self.assertIn("idempotency evidence", error.getvalue())
 
 class PricingTests(unittest.TestCase):
     def test_official_tariff_estimates_for_text_or_first_frame_input(self):
