@@ -211,6 +211,51 @@ class Tests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 dispatch(r, phrase, r["plan_hash"])
 
+    def test_model_routing_rejects_unknown_schema_keys(self):
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        mutations = []
+
+        top_level = json.loads(json.dumps(routing))
+        top_level["provider_submission_enabled"] = True
+        mutations.append((top_level, "model routing config has invalid keys"))
+
+        route_level = json.loads(json.dumps(routing))
+        route_level["routes"][0]["provider_submit"] = True
+        mutations.append((route_level, "routes[0] has invalid keys"))
+
+        defaults_level = json.loads(json.dumps(routing))
+        defaults_level["routes"][0]["defaults"]["execute"] = True
+        mutations.append((defaults_level, "routes[0].defaults has invalid keys"))
+
+        fallback_level = json.loads(json.dumps(routing))
+        fallback_level["routes"][-1]["fallback"]["provider_id"] = "unverified"
+        mutations.append((fallback_level, "routes[5].fallback has invalid keys"))
+
+        adapter_level = json.loads(json.dumps(routing))
+        adapter_level["evolution"]["adapter"]["endpoint"] = "https://example.invalid"
+        mutations.append((adapter_level, "evolution.adapter has invalid keys"))
+
+        for invalid, message in mutations:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    ENGINE.validate_model_routing(invalid)
+
+    def test_model_routing_rejects_invalid_execution_defaults(self):
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        invalid_count = json.loads(json.dumps(routing))
+        invalid_count["routes"][4]["defaults"]["n"] = True
+        with self.assertRaisesRegex(ValueError, "defaults.n must be a positive integer"):
+            ENGINE.validate_model_routing(invalid_count)
+
+        invalid_duration = json.loads(json.dumps(routing))
+        invalid_duration["routes"][5]["defaults"]["duration_seconds"] = 0
+        with self.assertRaisesRegex(ValueError, "defaults.duration_seconds must be positive"):
+            ENGINE.validate_model_routing(invalid_duration)
+
     def test_phase_b_binds_and_revalidates_model_routing_snapshot(self):
         source = {"shots": [{"shot_id": "s", "storyboard_order": 1}]}
         routing = json.loads(
