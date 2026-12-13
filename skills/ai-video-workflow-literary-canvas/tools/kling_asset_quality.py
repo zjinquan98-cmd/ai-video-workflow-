@@ -1,0 +1,238 @@
+"""Offline quality gate for recovered Kling video assets.
+
+This module never contacts a provider. It verifies the downloaded file against
+its SHA-256 provenance sidecar, inspects the same pinned file descriptor with
+ffprobe/ffmpeg, and returns explicit PASS/FAIL findings.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+from fractions import Fraction
+from pathlib import Path
+
+from kling_asset_recovery import AssetRecoveryError
+
+_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+_BLACK_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
+_FREEZE_RE = re.compile(r"freeze_start:([0-9.]+)\s+freeze_duration:([0-9.]+)\s+freeze_end:([0-9.]+)")
+_SILENCE_RE = re.compile(r"silence_start:([0-9.]+)")
+_SILENCE_END_RE = re.compile(r"silence_end:([0-9.]+)\s+\|\s+silence_duration:([0-9.]+)")
+
+
+class AssetQualityError(RuntimeError):
+    pass
+
+
+def _run(command: list[str], fd: int, timeout: float) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(command, check=True, capture_output=True, text=True,
+                              timeout=timeout, pass_fds=(fd,))
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise AssetQualityError(f"media quality tool failed: {type(exc).__name__}") from exc
+
+
+def _rate(value: str | None) -> float | None:
+    if not value or value in {"0/0", "N/A"}:
+        return None
+    try:
+        result = float(Fraction(value))
+    except (ValueError, ZeroDivisionError, TypeError):
+        return None
+    return result if math.isfinite(result) and result > 0 else None
+
+
+def _load_manifest(path: Path) -> dict:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise AssetQualityError("asset provenance sidecar is missing or invalid JSON") from exc
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise AssetQualityError("unsupported asset provenance schema")
+    if payload.get("provider") != "kling" or payload.get("model_id") != "kling-4.0":
+        raise AssetQualityError("asset provenance provider/model mismatch")
+    if not isinstance(payload.get("provenance"), dict):
+        raise AssetQualityError("asset provenance identity is missing")
+    if not _HASH_RE.fullmatch(str(payload.get("sha256", ""))):
+        raise AssetQualityError("asset provenance SHA-256 is invalid")
+    return payload
+
+
+def _hash_fd(fd: int) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    total = 0
+    os.lseek(fd, 0, os.SEEK_SET)
+    while True:
+        chunk = os.read(fd, 1024 * 1024)
+        if not chunk:
+            break
+        digest.update(chunk)
+        total += len(chunk)
+    os.lseek(fd, 0, os.SEEK_SET)
+    return digest.hexdigest(), total
+
+
+def _probe(fd: int, ffprobe: str) -> dict:
+    if not os.path.exists("/dev/fd"):
+        raise AssetQualityError("quality verification requires /dev/fd support")
+    result = _run([
+        ffprobe, "-v", "error", "-show_entries",
+        "format=format_name,duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,sample_rate,channels",
+        "-of", "json", f"/dev/fd/{fd}",
+    ], fd, 45)
+    try:
+        payload = json.loads(result.stdout)
+        fmt = payload["format"]
+        streams = payload["streams"]
+        if not isinstance(fmt, dict) or not isinstance(streams, list):
+            raise ValueError("invalid ffprobe schema")
+        video = next((s for s in streams if s.get("codec_type") == "video"), None)
+        audio = [s for s in streams if s.get("codec_type") == "audio"]
+        if video is None:
+            raise ValueError("video stream missing")
+        duration = float(fmt.get("duration") or video.get("duration") or 0)
+        width, height = int(video.get("width") or 0), int(video.get("height") or 0)
+        fps = _rate(video.get("avg_frame_rate")) or _rate(video.get("r_frame_rate"))
+        if (not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0
+                or fps is None):
+            raise ValueError("invalid duration, dimensions, or frame rate")
+        return {
+            "format_name": fmt.get("format_name"),
+            "duration_seconds": duration,
+            "width": width, "height": height, "fps": fps,
+            "video_codec": video.get("codec_name"),
+            "audio_streams": len(audio),
+            "audio_codecs": [s.get("codec_name") for s in audio],
+            "audio_channels": [s.get("channels") for s in audio],
+            "sample_rates": [s.get("sample_rate") for s in audio],
+        }
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise AssetQualityError("ffprobe returned invalid media metadata") from exc
+
+
+def _parse_intervals(stderr: str) -> dict:
+    black = [{"start": float(a), "end": float(b), "duration": float(c)}
+             for a, b, c in _BLACK_RE.findall(stderr)]
+    freezes = [{"start": float(a), "duration": float(b), "end": float(c)}
+               for a, b, c in _FREEZE_RE.findall(stderr)]
+    silence_starts = [float(x) for x in _SILENCE_RE.findall(stderr)]
+    silences = [{"start": start, "end": float(end), "duration": float(duration)}
+                for start, end, duration in _SILENCE_END_RE.findall(stderr)]
+    for start in silence_starts[len(silences):]:
+        silences.append({"start": start, "end": None, "duration": None})
+    return {"black_intervals": black, "freeze_intervals": freezes,
+            "silence_intervals": silences}
+
+
+def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool) -> dict:
+    if not os.path.exists("/dev/fd"):
+        raise AssetQualityError("content scan requires /dev/fd support")
+    vf = "blackdetect=d=0.10:pix_th=0.10,freezedetect=n=-50dB:d=0.50"
+    command = [ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-i",
+               f"/dev/fd/{fd}", "-vf", vf]
+    if has_audio:
+        command += ["-af", "silencedetect=n=-50dB:d=0.50"]
+    command += ["-f", "null", "-"]
+    result = _run(command, fd, 180)
+    return _parse_intervals(result.stderr)
+
+
+def evaluate_asset(
+    media_path: Path,
+    *,
+    manifest_path: Path | None = None,
+    expected_duration: float | None = None,
+    expected_width: int | None = None,
+    expected_height: int | None = None,
+    expected_fps: float | None = None,
+    audio_policy: str = "any",
+    max_black_seconds: float = 1.0,
+    max_freeze_seconds: float = 1.5,
+    max_silence_seconds: float = 2.0,
+    ffprobe: str = "ffprobe",
+    ffmpeg: str = "ffmpeg",
+) -> dict:
+    """Run deterministic media checks and return a machine-readable verdict."""
+    if audio_policy not in {"any", "required", "forbidden"}:
+        raise AssetQualityError("audio_policy must be any, required, or forbidden")
+    thresholds = (max_black_seconds, max_freeze_seconds, max_silence_seconds)
+    if any(not math.isfinite(float(x)) or float(x) < 0 for x in thresholds):
+        raise AssetQualityError("quality thresholds must be finite and non-negative")
+    media_path = Path(media_path)
+    manifest_path = Path(manifest_path) if manifest_path else Path(str(media_path) + ".asset.json")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
+        raise AssetQualityError("secure quality verification requires POSIX O_NOFOLLOW")
+    try:
+        fd = os.open(media_path, flags)
+    except OSError as exc:
+        raise AssetQualityError("media file cannot be opened without following symlinks") from exc
+    try:
+        before = os.fstat(fd)
+        if not os.path.isfile(media_path) or before.st_size <= 0:
+            raise AssetQualityError("media file is empty or not a regular file")
+        manifest = _load_manifest(manifest_path)
+        digest, size = _hash_fd(fd)
+        if digest != manifest["sha256"] or size != manifest.get("size_bytes"):
+            raise AssetQualityError("media bytes do not match the provenance sidecar")
+        media = _probe(fd, ffprobe)
+        if media["format_name"] is None or not any(
+            item in {"mp4", "mov"} for item in str(media["format_name"]).lower().split(",")
+        ):
+            raise AssetQualityError("media container is not MP4/MOV")
+        if audio_policy == "required" and media["audio_streams"] < 1:
+            raise AssetQualityError("audio is required but no audio stream exists")
+        if audio_policy == "forbidden" and media["audio_streams"] > 0:
+            raise AssetQualityError("audio is forbidden but an audio stream exists")
+        scan = _run_content_scan(fd, ffmpeg, media["audio_streams"] > 0)
+        after = os.fstat(fd)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns
+        ):
+            raise AssetQualityError("media file changed during quality verification")
+        findings = []
+        def add(code: str, passed: bool, observed, expected, message: str):
+            findings.append({"code": code, "status": "PASS" if passed else "FAIL",
+                             "observed": observed, "expected": expected, "message": message})
+        add("sha256", digest == manifest["sha256"], digest, manifest["sha256"],
+            "Media bytes match the provenance sidecar.")
+        add("duration", expected_duration is None or abs(media["duration_seconds"] - float(expected_duration))
+            <= max(0.5, float(expected_duration) * 0.02), media["duration_seconds"], expected_duration,
+            "Duration matches the planned duration within 0.5 seconds or 2%.")
+        add("resolution", (expected_width is None or media["width"] == expected_width)
+            and (expected_height is None or media["height"] == expected_height),
+            [media["width"], media["height"]], [expected_width, expected_height],
+            "Resolution matches the requested output dimensions.")
+        add("fps", expected_fps is None or abs(media["fps"] - float(expected_fps)) <= 0.05,
+            media["fps"], expected_fps, "Frame rate matches the requested frame rate.")
+        max_black = max((x["duration"] for x in scan["black_intervals"]), default=0.0)
+        max_freeze = max((x["duration"] for x in scan["freeze_intervals"]), default=0.0)
+        max_silence = max((x["duration"] or 0.0 for x in scan["silence_intervals"]), default=0.0)
+        add("black_frames", max_black <= max_black_seconds, max_black, max_black_seconds,
+            "Longest detected black interval is within the configured limit.")
+        add("frozen_frames", max_freeze <= max_freeze_seconds, max_freeze, max_freeze_seconds,
+            "Longest detected frozen interval is within the configured limit.")
+        add("audio_silence", media["audio_streams"] == 0 or max_silence <= max_silence_seconds,
+            max_silence if media["audio_streams"] else None,
+            max_silence_seconds if media["audio_streams"] else None,
+            "Longest detected silence is within the configured limit.")
+        failed = [item for item in findings if item["status"] == "FAIL"]
+        return {
+            "schema_version": 1,
+            "status": "FAIL" if failed else "PASS",
+            "media_path": str(media_path),
+            "manifest_path": str(manifest_path),
+            "sha256": digest,
+            "size_bytes": size,
+            "media": media,
+            "scan": scan,
+            "audio_policy": audio_policy,
+            "findings": findings,
+            "failed_checks": [item["code"] for item in failed],
+        }
+    finally:
+        os.close(fd)
