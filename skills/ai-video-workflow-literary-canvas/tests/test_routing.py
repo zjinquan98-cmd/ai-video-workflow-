@@ -125,6 +125,24 @@ class RoutingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ROUTING.resolve_route(self.config, "video", invalid)
 
+    def test_helper_validator_matches_authoritative_schema(self):
+        mutations = (
+            lambda cfg: cfg["provider_verification"].pop("account_permissions"),
+            lambda cfg: cfg["routes"][0]["fallback"][0].pop("trigger"),
+            lambda cfg: cfg["routes"][0]["defaults"].__setitem__("unexpected", True),
+            lambda cfg: cfg["routes"][0]["input"].append(cfg["routes"][0]["input"][0]),
+            lambda cfg: cfg["evolution"]["adapter"].pop("contract"),
+        )
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                broken = deepcopy(self.config)
+                mutate(broken)
+                result = ROUTING.validate_routing(broken)
+                self.assertEqual(result["status"], "FAIL", result)
+                self.assertTrue(result["errors"])
+                with self.assertRaises(ValueError):
+                    ROUTING.resolve_route(broken, "video")
+
     def test_engine_audit_routing_and_dispatch_gate(self):
         report = ENGINE.audit(valid_source(), {"project_id": "p"})
         self.assertEqual(
