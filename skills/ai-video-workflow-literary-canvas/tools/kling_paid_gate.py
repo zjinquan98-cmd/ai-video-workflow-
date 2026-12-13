@@ -584,9 +584,19 @@ class KlingAPITransport:
                      and item.get("external_id") == external_task_id), None)
         if task is None:
             return None
-        return {"job_id": task.get("id"), "external_task_id": external_task_id,
-                "status": str(task.get("status") or "unknown"),
-                "result": {"message": task.get("message", "")}}
+        outputs = task.get("outputs") if isinstance(task.get("outputs"), list) else []
+        video = next((item for item in outputs if isinstance(item, dict)
+                      and item.get("type") == "video"), {})
+        return {
+            "job_id": task.get("id"), "external_task_id": external_task_id,
+            "status": str(task.get("status") or "unknown").lower(),
+            "video_url": video.get("url"),
+            "watermark_url": video.get("watermark_url"),
+            "duration": video.get("duration"),
+            "usage": task.get("usage", {}),
+            "billing": task.get("billing", []),
+            "error": task.get("message"),
+        }
 
 
 def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
@@ -748,6 +758,36 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
                          external_task_id=external_task_id)
 
 
+def poll_task(key: str, *, transport, ledger: Ledger | None = None) -> dict[str, Any]:
+    """Read provider state and billing for an existing task; never submits."""
+    ledger = ledger or Ledger()
+    entry = ledger.get(key)
+    if not entry:
+        raise KlingGateError("unknown Kling idempotency key")
+    result = transport.get_job(entry["external_task_id"])
+    if (result is None or not result.get("job_id")
+            or result.get("external_task_id") != entry["external_task_id"]):
+        raise PermissionError("Kling has not returned a matching external_task_id; retain ledger state and resolve manually")
+    if entry.get("job_id") and str(result["job_id"]) != str(entry["job_id"]):
+        raise KlingGateError("Kling task ID changed for the same external_task_id")
+    provider_status = str(result.get("status") or "unknown").lower()
+    if provider_status not in PROVIDER_TASK_STATES:
+        ledger.update(key, status="unknown",
+                      error="provider returned an unrecognized task status",
+                      last_polled_at_utc=datetime.now(timezone.utc).isoformat())
+        raise PermissionError("Kling returned an unrecognized task status; retain blocked state")
+    return ledger.update(
+        key, status=provider_status, job_id=str(result["job_id"]),
+        video_url=result.get("video_url"),
+        watermark_url=result.get("watermark_url"),
+        actual_duration=result.get("duration"),
+        usage=result.get("usage", {}),
+        billing=result.get("billing", []),
+        provider_error=result.get("error"),
+        last_polled_at_utc=datetime.now(timezone.utc).isoformat(),
+    )
+
+
 def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> dict[str, Any]:
     ledger = ledger or Ledger()
     entry = ledger.get(key)
@@ -755,16 +795,7 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
         raise KlingGateError("unknown Kling idempotency key")
     if entry.get("status") not in {"unknown", "submitting"}:
         return entry
-    result = transport.get_job(entry["external_task_id"])
-    if (result is None or not result.get("job_id")
-            or result.get("external_task_id") != entry["external_task_id"]):
-        raise PermissionError("Kling has not returned a matching external_task_id; keep blocked and resolve manually")
-    provider_status = str(result.get("status") or "unknown").lower()
-    if provider_status not in PROVIDER_TASK_STATES:
-        provider_status = "unknown"
-    return ledger.update(key, status=provider_status,
-                         job_id=str(result["job_id"]),
-                         reconciled_at_utc=datetime.now(timezone.utc).isoformat())
+    return poll_task(key, transport=transport, ledger=ledger)
 
 
 def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
