@@ -78,12 +78,14 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py dow
 # frame rate, audio-stream policy, audio/video stream-duration alignment, black intervals, frozen frames, and audio silence.
 # Exit 0 = PASS, 3 = media-quality FAIL, 2 = invalid input/tooling/security error.
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py quality \
+  --idempotency-key IDEMPOTENCY_KEY \
   --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
   --expected-duration 10 --expected-width 1920 --expected-height 1080 \
   --expected-fps 24 --audio-policy required
 
-# The quality command is local/offline. It does not read KLING_API_KEY,
-# query account endpoints, poll tasks, or submit paid generation jobs.
+# The quality command validates the sidecar against the protected succeeded-task ledger.
+# It is local/offline: it does not read KLING_API_KEY, query account endpoints,
+# poll tasks, or submit paid generation jobs.
 
 Automated quality findings are technical gates, not a substitute for human
 visual review. Black/freeze/silence thresholds are configurable because
