@@ -72,6 +72,15 @@ class Tests(unittest.TestCase):
         self.assertIn("history_versions", n)
         self.assertEqual(n["status"], "pending_confirm")
 
+    def test_visual_prompt_must_be_a_string(self):
+        for value in ([], {}, 7, True):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "visual_prompt must be a string"):
+                    audit({"shots": [{
+                        "shot_id": "s", "storyboard_order": 1,
+                        "visual_prompt": value,
+                    }]}, CFG)
+
     def test_duplicate_shot_ids_are_rejected(self):
         src = {"shots": [
             {"shot_id": "same", "storyboard_order": 1},

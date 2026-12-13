@@ -223,6 +223,8 @@ def _validate_source(source):
         seen_orders.add(order)
         if not isinstance(shot.get("dialogue", ""), str):
             raise ValueError(f"{label}.dialogue must be a string")
+        if not isinstance(shot.get("visual_prompt", ""), str):
+            raise ValueError(f"{label}.visual_prompt must be a string")
         candidate = shot.get("candidate", {})
         if not isinstance(candidate, dict):
             raise ValueError(f"{label}.candidate must be an object")
