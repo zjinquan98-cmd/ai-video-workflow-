@@ -269,7 +269,8 @@ class SubmitGateTests(unittest.TestCase):
                 KREA.Ledger(final_link)
 
     def test_refresh_and_write_back(self):
-        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
+        report, transport = _report(), FakeTransport()
+        ledger = self._new_ledger(report["plan_hash"])
         entry = self._submit(report, transport, ledger=ledger)
         refreshed = KREA.refresh_job(
             ledger, entry["idempotency_key"], transport)
