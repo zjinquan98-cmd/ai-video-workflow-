@@ -243,12 +243,21 @@ class Ledger:
                 self.dir_fd = _secure_open_directory(self.ledger.path.parent, True)
                 name = self.ledger.path.name + ".lock"
                 flags = os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-                self.lock_fd = os.open(name, flags, 0o600, dir_fd=self.dir_fd)
-                info = os.fstat(self.lock_fd)
-                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                    raise KlingGateError("ledger lock must be a private regular file owned by the current user")
-                fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
-                return self
+                try:
+                    self.lock_fd = os.open(name, flags, 0o600, dir_fd=self.dir_fd)
+                    info = os.fstat(self.lock_fd)
+                    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                        raise KlingGateError("ledger lock must be a private regular file owned by the current user")
+                    fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
+                    return self
+                except Exception:
+                    if self.lock_fd is not None:
+                        os.close(self.lock_fd)
+                        self.lock_fd = None
+                    if self.dir_fd is not None:
+                        os.close(self.dir_fd)
+                        self.dir_fd = None
+                    raise
             def __exit__(self, exc_type, exc, tb):
                 if self.lock_fd is not None:
                     fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
@@ -308,8 +317,14 @@ class Ledger:
             os.fsync(fd)
         finally:
             os.close(fd)
-        os.rename(temp, self.path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
-        os.fsync(dir_fd)
+        try:
+            os.rename(temp, self.path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            os.fsync(dir_fd)
+        finally:
+            try:
+                os.unlink(temp, dir_fd=dir_fd)
+            except FileNotFoundError:
+                pass
 
     def reserve(self, key: str, entry: dict[str, Any], *,
                 plan_budget_cap_units: Decimal,
@@ -552,7 +567,8 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
     if entry.get("status") not in {"unknown", "submitting"}:
         return entry
     result = transport.get_job(entry["external_task_id"])
-    if result is None or not result.get("job_id"):
+    if (result is None or not result.get("job_id")
+            or result.get("external_task_id") != entry["external_task_id"]):
         raise PermissionError("Kling has not returned a matching external_task_id; keep blocked and resolve manually")
     return ledger.update(key, status=str(result.get("status") or "submitted"),
                          job_id=str(result["job_id"]),
@@ -562,6 +578,15 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
 def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
         raise KlingGateError("Kling ledger entry provider/model mismatch")
+    _validate_plan_hash(entry.get("plan_hash"))
+    expected_key = _canonical_hash({
+        "plan_hash": entry["plan_hash"], "shot_id": entry.get("shot_id"),
+        "request_digest": entry.get("request_digest"), "model_id": MODEL_ID,
+    })
+    if entry.get("idempotency_key") != expected_key or entry.get("external_task_id") != expected_key:
+        raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
+    if queue.get("plan_hash") != entry.get("plan_hash"):
+        raise KlingGateError("Kling ledger plan hash does not match queue")
     if entry.get("status") in {"submitting", "unknown"} or not entry.get("job_id"):
         raise KlingGateError("cannot write back an unresolved Kling task")
     updated = deepcopy(queue)
