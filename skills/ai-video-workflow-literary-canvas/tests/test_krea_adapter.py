@@ -53,8 +53,8 @@ class FakeTransport:
             "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=(-5 if self.expired else 5))).isoformat(),
         }
 
-    def submit(self, request, *, quote_id):
-        self.calls.append((deepcopy(request), quote_id))
+    def submit(self, request, *, quote_id, idempotency_key):
+        self.calls.append((deepcopy(request), quote_id, idempotency_key))
         if self.fail:
             raise RuntimeError("connection dropped")
         return {"job_id": "job-1", "status": "submitted",
@@ -92,8 +92,8 @@ def _cross_process_submit(report, ledger_root, barrier, results):
                 "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
             }
 
-        def submit(self, _request, *, quote_id):
-            results.put(("provider_call", quote_id))
+        def submit(self, _request, *, quote_id, idempotency_key):
+            results.put(("provider_call", quote_id, idempotency_key))
             return {"job_id": "process-job", "status": "submitted", "result": {}}
 
     try:
@@ -204,6 +204,7 @@ class SubmitGateTests(unittest.TestCase):
         self.assertEqual(first["job_id"], "job-1")
         self.assertFalse(first["idempotent_replay"])
         self.assertEqual(transport.calls[0][1], "quote-1")
+        self.assertEqual(transport.calls[0][2], first["idempotency_key"])
         second = self._submit(report, transport, ledger=ledger)
         self.assertTrue(second["idempotent_replay"])
         self.assertEqual(len(transport.calls), 1)
