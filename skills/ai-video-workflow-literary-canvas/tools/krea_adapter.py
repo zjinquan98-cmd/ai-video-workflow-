@@ -69,6 +69,7 @@ ROUTING = _load_sibling("routing")
 CLI = _load_sibling("cli")
 
 PROVIDER = "krea"
+PROVIDER_CONFIRMATION_PHRASE = "确认提交Krea"
 CATALOG_VERIFIED_AT = "2026-12-13"
 
 # model_id -> catalog facts from get_model_schema (2026-12-13).
@@ -274,6 +275,18 @@ def idempotency_key(plan_hash: str, shot_id: str, request: dict) -> str:
     material = "|".join([plan_hash, str(shot_id), request["model_id"],
                          request["request_digest"]])
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+def provider_approval_digest(plan_hash: str, shot_id: str, request: dict,
+                             estimated_credits, credits_cap) -> str:
+    """Hash the exact paid-generation request and the user's budget ceiling."""
+    return VALIDATE.digest({
+        "provider": PROVIDER,
+        "plan_hash": plan_hash,
+        "shot_id": shot_id,
+        "request": request,
+        "estimated_credits": estimated_credits,
+        "credits_cap": credits_cap,
+    })
 
 
 class Ledger:
@@ -540,6 +553,36 @@ def _validate_route_binding(report: dict[str, Any], request: dict[str, Any]) -> 
         )
 
 
+def _validate_prompt_binding(report: dict[str, Any], shot_id: str,
+                             request: dict[str, Any]) -> None:
+    source = ((report.get("audit_inputs") or {}).get("source") or {})
+    shots = source.get("shots")
+    if not isinstance(shots, list):
+        raise PermissionError("audited source has no shot list for prompt binding")
+    shot = next((item for item in shots
+                 if isinstance(item, dict) and item.get("shot_id") == shot_id), None)
+    if shot is None:
+        raise PermissionError("provider prompt shot is absent from audited source")
+    candidate = shot.get("candidate")
+    fields = (
+        "prompt", "visual_prompt", "video_prompt", "image_prompt",
+        "keyframe_description", "character_anchor_prompt", "character_prompt",
+    )
+    approved_prompts = {
+        value for value in (
+            [shot.get(field) for field in fields]
+            + ([candidate.get(field) for field in fields]
+               if isinstance(candidate, dict) else [])
+        )
+        if isinstance(value, str) and value.strip()
+    }
+    if request["input"]["prompt"] not in approved_prompts:
+        raise PermissionError(
+            "provider prompt is not an exact prompt in the audited shot candidate; "
+            "revise and re-audit before submission"
+        )
+
+
 def _preflight_quote(transport, request, credits_cap, estimated_credits):
     preflight = getattr(transport, "preflight", None)
     if not callable(preflight):
@@ -579,21 +622,33 @@ def _preflight_quote(transport, request, credits_cap, estimated_credits):
 
 
 def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
+           provider_confirmation: str, provider_approval_hash: str,
            shot_id: str, request: dict[str, Any], transport,
            estimated_credits, credits_cap,
            ledger: Ledger | None = None) -> dict[str, Any]:
     """Submit one route-bound job after a verified provider preflight.
 
-    A persistent cross-process ledger reservation is written before transport
-    submission. The provider transport must bind the quote_id to the submit
-    operation. Unknown outcomes are never blindly retried.
+    The Phase B confirmation is not sufficient to authorize paid work:
+    a separate exact provider confirmation and a digest of the complete
+    request/budget are required. A persistent cross-process ledger reservation
+    is written before transport submission. The provider transport must bind
+    the quote_id to the submit operation. Unknown outcomes are never retried.
     """
+    if provider_confirmation != PROVIDER_CONFIRMATION_PHRASE:
+        raise PermissionError("separate exact Krea provider confirmation required")
+    _check_credits(estimated_credits, credits_cap)
+    expected_approval = provider_approval_digest(
+        plan_hash, shot_id, request, estimated_credits, credits_cap
+    )
+    if provider_approval_hash != expected_approval:
+        raise PermissionError("provider approval digest does not match request and budget")
     model_entry = _validate_request_binding(request)
     if request.get("provider") != PROVIDER:
         raise ValueError("request provider must be Krea")
     if model_entry.get("capability") != request.get("capability"):
         raise ValueError("request capability does not match catalog model")
     _validate_route_binding(report, request)
+    _validate_prompt_binding(report, shot_id, request)
 
     current_routing = CLI.read(ROUTING.DEFAULT_ROUTING_PATH)
     queue = ENGINE.dispatch(
