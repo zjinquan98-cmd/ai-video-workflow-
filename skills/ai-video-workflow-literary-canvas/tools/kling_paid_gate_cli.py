@@ -187,8 +187,10 @@ def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, in
         if digest != report.get("sha256") or size != report.get("size_bytes"):
             raise GATE.KlingGateError("media bytes changed after technical quality approval")
         manifest = ASSET_QUALITY._load_manifest(directory_fd, manifest_path.name)
-        recorded_media = manifest.get("media", {})
-        reported_media = report.get("media", {})
+        recorded_media = manifest.get("media")
+        reported_media = report.get("media")
+        if not isinstance(recorded_media, dict) or not isinstance(reported_media, dict):
+            raise GATE.KlingGateError("quality report or sidecar has invalid media metadata")
         if (manifest.get("sha256") != digest or manifest.get("file_name") != media_name
                 or manifest.get("provenance") != report.get("provenance")
                 or any(recorded_media.get(key) != reported_media.get(key)
@@ -424,7 +426,10 @@ def main(argv=None) -> int:
                 quality_failed_checks=result["failed_checks"],
                 human_review_status="PENDING",
                 human_review_sha256=None,
+                human_reviewer=None,
+                human_reviewed_at_utc=None,
                 delivery_status="NOT_ACCEPTED",
+                delivery_accepted_at_utc=None,
             )
             result["quality_report_path"] = os.path.abspath(args.report)
             result["quality_report_sha256"] = report_hash
