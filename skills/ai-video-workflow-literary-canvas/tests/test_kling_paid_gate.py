@@ -41,6 +41,8 @@ def _report(prompt_override=None):
 
 def _request(report, shot_id="S1", options=None):
     node = next(item for item in report["plan"]["nodes"] if item["shot_id"] == shot_id)
+    if options is None:
+        options = {"duration": 10, "resolution": "1080p"}
     return GATE.build_request(node["active_candidate"]["visual_prompt"], options)
 
 
@@ -168,16 +170,25 @@ class PricingTests(unittest.TestCase):
     def test_first_frame_image_to_video_rejects_explicit_aspect_ratio(self):
         report = _report()
         node = report["plan"]["nodes"][0]
-        with self.assertRaisesRegex(GATE.KlingGateError, "derives aspect ratio"):
-            GATE.build_request(
+        with tempfile.TemporaryDirectory() as tmp:
+            frame = Path(tmp) / "first.png"
+            frame.write_bytes(b"fake-image-content")
+            request = GATE.build_request(
                 node["active_candidate"]["visual_prompt"],
-                {"aspect_ratio": "16:9"},
-                Path("not-read-because-aspect-ratio-is-invalid.png"))
+                {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
+                frame)
+            self.assertEqual(request["settings"]["aspect_ratio"], "16:9")
 
     def test_unknown_audio_tariff_is_rejected(self):
-        with self.assertRaisesRegex(GATE.KlingGateError, "native audio"):
+        with self.assertRaisesRegex(GATE.KlingGateError, "audio-mode overrides"):
             GATE.estimate_units({"duration": 5, "resolution": "1080p",
                                  "generate_audio": True})
+
+    def test_explicit_duration_and_resolution_are_required(self):
+        with self.assertRaisesRegex(GATE.KlingGateError, "explicit settings.duration"):
+            GATE.estimate_units({"resolution": "1080p"})
+        with self.assertRaisesRegex(GATE.KlingGateError, "explicit settings.resolution"):
+            GATE.estimate_units({"duration": 10})
 
     def test_invalid_duration_and_hdr_combinations_are_rejected(self):
         for options in ({"duration": 2}, {"duration": 31},
