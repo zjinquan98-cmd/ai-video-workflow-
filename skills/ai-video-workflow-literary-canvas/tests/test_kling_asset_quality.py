@@ -98,6 +98,18 @@ class QualityGateTests(unittest.TestCase):
             self.assertEqual(set(result["failed_checks"]),
                              {"black_frames", "frozen_frames", "audio_silence"})
 
+    def test_sidecar_provenance_must_match_protected_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            with patch.object(QUALITY, "_probe") as probe:
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "protected Kling ledger"):
+                    QUALITY.evaluate_asset(
+                        media, expected_provenance={"job_id": "different-provider-task"}
+                    )
+                probe.assert_not_called()
+
     def test_hash_mismatch_blocks_analysis(self):
         with tempfile.TemporaryDirectory() as tmp:
             media = Path(tmp) / "shot.mp4"
