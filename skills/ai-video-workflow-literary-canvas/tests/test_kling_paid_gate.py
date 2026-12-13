@@ -69,6 +69,10 @@ class FakeTransport:
         self.results = results
         self.preflight_calls = 0
         self.submit_calls = []
+        self.job_status = "processing"
+        self.video_url = None
+        self.usage = {}
+        self.billing = []
 
     def preflight(self, estimated_units):
         self.preflight_calls += 1
@@ -89,8 +93,10 @@ class FakeTransport:
                 "status": "submitted", "request_id": "request-1"}
 
     def get_job(self, external_task_id):
-        return {"job_id": "kling-job-recovered",
-                "external_task_id": external_task_id, "status": "processing"}
+        return {"job_id": "kling-job-1",
+                "external_task_id": external_task_id, "status": self.job_status,
+                "video_url": self.video_url, "usage": self.usage,
+                "billing": self.billing}
 
 
 def _process_submit(report, request, approval, ledger_path, barrier, results):
@@ -342,6 +348,24 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(recovered["status"], "processing")
             replay = self._submit(report, request, transport, ledger)
             self.assertTrue(replay["idempotent_replay"])
+            self.assertEqual(len(transport.submit_calls), 1)
+
+    def test_poll_task_records_terminal_status_video_url_and_billing(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            transport.job_status = "succeeded"
+            transport.video_url = "https://media.example/kling-output.mp4"
+            transport.usage = {"output_duration": 10}
+            transport.billing = [{"unit": "credit", "quantity": 15}]
+            polled = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(polled["status"], "succeeded")
+            self.assertEqual(polled["video_url"], transport.video_url)
+            self.assertEqual(polled["billing"], transport.billing)
             self.assertEqual(len(transport.submit_calls), 1)
 
     def test_plan_and_account_period_caps_are_aggregate(self):
