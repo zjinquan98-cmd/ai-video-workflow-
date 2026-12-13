@@ -221,6 +221,7 @@ def audit(source: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str
                     "display_name": route["display_name"],
                     "primary_model": route["primary_model"],
                     "fallback": route["fallback"],
+                    "provider": route.get("provider"),
                     "provider_model_id": route["provider_model_id"],
                     "verification": route["verification"],
                 }

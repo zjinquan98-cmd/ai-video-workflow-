@@ -11,7 +11,9 @@
 - config/style-registry.default.json：默认风格 Skill 注册表（literary-realism / warm-memory / cold-present）
 - tools/style.py：风格注册、四层挂载优先级、来源追溯、受保护字段递归拦截、冲突降级
 - tools/canvas.py：分组树/折叠、版本迁移、锚点校验、状态机、顺序与队列一致性
-- tools/routing.py：模型路由校验、降级链解析、未验证状态门禁
+- tools/routing.py：模型路由校验、降级链解析、目录核实绑定门禁
+- tools/krea_adapter.py：Krea 适配器（目录核实映射、提交门禁、幂等账本、未知先查 job、结果回写；transport 注入，密钥不落盘）
+- tests/test_krea_adapter.py：适配器目录/门禁/幂等测试（fake transport，零生成零 credits）
 - tools/engine.py：阶段 A 审计编排、SHA-256 方案哈希、本地队列
 - tools/continuity_adapter.py：只读调用原版 ContinuityEngine，完整覆盖门禁和结构化错误证据
 - tools/risk.py：默认/项目风险规则、嵌套字段扫描、allowlist、针对节点改写草稿
@@ -51,7 +53,7 @@ python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --outpu
 python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash <审计输出的SHA256>
 ~~~
 
-阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
+阶段 B 只写 runs/literary-canvas/local-queue.json。真实提交是独立步骤：经 tools/krea_adapter.py，须审计 PASS、无 flagged_hold、精确确认绑定 plan_hash、用户批准 credits 上限，transport 由调用方注入已授权的 Krea 连接器。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
 
 ## 原版冻结验证
 
@@ -65,11 +67,11 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 4. 风险治理：默认敏感、拒生、崩坏规则非空且结构化；扫描嵌套字段；先给针对节点的改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒；高风险不可 allowlist 放行。
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；配置校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；Krea 四类模型 ID/schema 目录核实（CATALOG_VERIFIED，非 LIVE_TESTED），GPT-6/Gemini 4 Neon 未接通保持 UNVERIFIED，HappyWan 视频模型用途不匹配已标注；配置拒绝编造 ID 与自称 LIVE_TESTED/live/submit。
 
 ## 硬化说明（2026-12-13）
 
-dispatch 会用 plan 内嵌的脱敏 source/config 重跑审计并比对哈希，伪造或改过的 plan 即使重算哈希也不能派发；硬化前的旧 audit.json 不能 dispatch，须重跑阶段 A。风险扫描覆盖镜头全部字符串字段与解析后风格文本，零宽/空格/标点分隔不能规避；默认中高危规则不可禁用，allowlist 必须限定 node+field+matched_text。路由在本地版不能自称 VERIFIED/live/provider ID。CLI 拒绝符号链接与无关文件覆写，同 plan_hash 重复 dispatch 幂等返回。
+dispatch 会用 plan 内嵌的脱敏 source/config 重跑审计并比对哈希，伪造或改过的 plan 即使重算哈希也不能派发；硬化前的旧 audit.json 不能 dispatch，须重跑阶段 A。风险扫描覆盖镜头全部字符串字段与解析后风格文本，零宽/空格/标点分隔不能规避；默认中高危规则不可禁用，allowlist 必须限定 node+field+matched_text。路由不能自称 LIVE_TESTED/live/submit，provider ID 必须与目录核实映射一致。CLI 拒绝符号链接与无关文件覆写，同 plan_hash 重复 dispatch 幂等返回。
 
 ## 故障排查
 
@@ -80,4 +82,4 @@ dispatch 会用 plan 内嵌的脱敏 source/config 重跑审计并比对哈希�
 
 ## 外部验证边界
 
-当前版本不触发真实生图、生视频或付费模型调用。模型供应商真实 ID、账号权限、价格、配额、API 可用性和实时互操作均未验证。原版完整回归测试与合成压力测试不等同于真实生成视频的视觉验收。
+默认不触发真实生图、生视频或付费模型调用；真实提交须经适配器门禁并获用户批准 credits 上限。Krea 模型 ID/schema 已目录核实，账号权限、credits 价格、配额与真实生成结果仍未验证。原版完整回归测试与合成压力测试不等同于真实生成视频的视觉验收。

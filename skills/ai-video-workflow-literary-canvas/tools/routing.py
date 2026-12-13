@@ -1,8 +1,11 @@
 """Model routing contracts, degradation chains, and config validation.
 
-Display names and version variants are locked verbatim.  Real provider
-model IDs are UNVERIFIED and must stay null until verified out of band;
-a route that claims live availability without verification is invalid.
+Display names and version variants are locked verbatim.  Krea model IDs
+below were verified against the connected Krea catalog (list_models +
+get_model_schema, 2026-12-13, read-only): that is CATALOG_VERIFIED, not
+LIVE_TESTED.  A config may not self-claim LIVE_TESTED, live connection,
+or submit enablement; text routes without a connected provider stay
+UNVERIFIED with null provider IDs.
 """
 from __future__ import annotations
 
@@ -52,9 +55,32 @@ EXPECTED = {
 ROUTE_FIELDS = {
     "capability", "config_name", "display_name", "primary_model", "variants",
     "optional_upgrade", "fallback", "input", "output", "defaults",
-    "failure_handling", "human_handoff", "provider_model_id", "verification",
+    "failure_handling", "human_handoff", "provider", "provider_model_id",
+    "provider_note", "verification",
 }
-REQUIRED_ROUTE_FIELDS = ROUTE_FIELDS - {"optional_upgrade"}
+REQUIRED_ROUTE_FIELDS = ROUTE_FIELDS - {"optional_upgrade", "provider_note"}
+
+# Exact provider bindings verified in the connected Krea catalog
+# 2026-12-13.  Any other provider/model_id pairing is invalid: the
+# config cannot invent IDs or upgrade its own verification level.
+EXPECTED_PROVIDER = {
+    "character_anchors": ("krea", "google/nano-banana-3", "CATALOG_VERIFIED"),
+    "scene_mood": (None, None, "UNVERIFIED"),
+    "shot_breakdown": (None, None, "UNVERIFIED"),
+    "prompt_style": ("krea", "alibaba/happywan", "CATALOG_VERIFIED"),
+    "keyframes": ("krea", "openai/gpt-image-2.5-flare", "CATALOG_VERIFIED"),
+    "video": ("krea", "bytedance/seedance-2-5", "CATALOG_VERIFIED"),
+}
+EXPECTED_FALLBACK_PROVIDER = {
+    "gemini-nano-banana-2.1": ("krea", "google/nano-banana-2.1",
+                               "CATALOG_VERIFIED"),
+    "HappyWan Prime": ("krea", "alibaba/happywan-prime", "CATALOG_VERIFIED"),
+    "GPT-Image-2.5 Flare 快版": ("krea", "openai/gpt-image-2.5-flare",
+                                 "CATALOG_VERIFIED"),
+    "GPT-Image-2.5 Sunburst seedance5.5精修版": (
+        "krea", "openai/gpt-image-2.5-sunburst", "CATALOG_VERIFIED"),
+    "Seedance 2.0": ("krea", "bytedance/seedance-2", "CATALOG_VERIFIED"),
+}
 FALLBACK_MODES = {"variant_degrade", "model_degrade", "manual_handoff",
                   "pause_for_confirmation"}
 EVOLUTION_LEVELS = (
@@ -77,8 +103,9 @@ def _validate_fallback(route, errors):
         if not isinstance(step, dict):
             errors.append(f"{capability}: fallback step must be an object")
             continue
-        unknown_step = set(step) - {"mode", "model", "provider_model_id",
-                                    "verification", "note", "trigger"}
+        unknown_step = set(step) - {"mode", "model", "provider",
+                                    "provider_model_id", "verification",
+                                    "note", "trigger"}
         if unknown_step:
             errors.append(
                 f"{capability}: fallback step unknown fields {sorted(unknown_step)}")
@@ -87,13 +114,15 @@ def _validate_fallback(route, errors):
         if step.get("mode") in ("variant_degrade", "model_degrade") \
                 and not step.get("model"):
             errors.append(f"{capability}: degrade step missing model")
-        if step.get("provider_model_id") is not None:
-            errors.append(
-                f"{capability}: fallback step provider_model_id must stay "
-                "null in the local-only version")
-        if step.get("verification") not in (None, "UNVERIFIED"):
-            errors.append(
-                f"{capability}: fallback step verification must stay UNVERIFIED")
+        expected_step = EXPECTED_FALLBACK_PROVIDER.get(step.get("model"))
+        if step.get("mode") in ("variant_degrade", "model_degrade"):
+            want = expected_step or (None, None, "UNVERIFIED")
+            got = (step.get("provider"), step.get("provider_model_id"),
+                   step.get("verification"))
+            if got != want:
+                errors.append(
+                    f"{capability}: fallback step {step.get('model')} provider "
+                    f"binding must be exactly {want}, got {got}")
     if fallback[-1].get("mode") not in ("manual_handoff", "pause_for_confirmation"):
         errors.append(
             f"{capability}: fallback chain must end in manual handoff or pause"
@@ -129,15 +158,18 @@ def validate_routing(config: Any) -> dict[str, Any]:
     if config.get("output_root") != "runs/literary-canvas/":
         errors.append("output_root must be runs/literary-canvas/")
     verification = config.get("provider_verification") or {}
-    # This version is local-only and has no provider adapter, so a config
-    # cannot self-certify verification: any VERIFIED / live / submit claim
-    # is invalid until a verified adapter exists out of band.
+    # Catalog verification is recorded, but a config cannot self-certify
+    # live connection or a successful live test.
     if verification.get("live_connection"):
-        errors.append("live_connection cannot be claimed in the local-only "
-                      "version (provider access is UNVERIFIED)")
-    if verification.get("provider_model_ids") not in (None, "UNVERIFIED"):
-        errors.append("provider_model_ids must stay UNVERIFIED in the "
-                      "local-only version")
+        errors.append("live_connection cannot be self-claimed; submission "
+                      "goes through the gated adapter only")
+    if verification.get("live_tested"):
+        errors.append("live_tested cannot be self-claimed in config; it "
+                      "requires a recorded approved live test job")
+    if verification.get("provider_model_ids") not in (
+            None, "UNVERIFIED", "CATALOG_VERIFIED"):
+        errors.append("provider_model_ids must be UNVERIFIED or "
+                      "CATALOG_VERIFIED")
 
     routes = config.get("routes")
     if not isinstance(routes, list) or not routes:
@@ -171,14 +203,13 @@ def validate_routing(config: Any) -> dict[str, Any]:
         if "optional_upgrade" in expected and \
                 route.get("optional_upgrade") != expected["optional_upgrade"]:
             errors.append(f"{capability}: optional_upgrade changed")
-        if route.get("provider_model_id") is not None:
+        want = EXPECTED_PROVIDER[capability]
+        got = (route.get("provider"), route.get("provider_model_id"),
+               route.get("verification"))
+        if got != want:
             errors.append(
-                f"{capability}: provider_model_id must stay null in the "
-                "local-only version (UNVERIFIED)")
-        if route.get("verification") != "UNVERIFIED":
-            errors.append(
-                f"{capability}: verification must stay UNVERIFIED in the "
-                "local-only version; VERIFIED cannot be self-claimed")
+                f"{capability}: provider binding must be exactly {want}, "
+                f"got {got} (no invented IDs, no self-claimed LIVE_TESTED)")
         for field in ("input", "output"):
             if not isinstance(route.get(field), list) or not route[field]:
                 errors.append(f"{capability}: {field} contract must be a non-empty list")
@@ -211,8 +242,11 @@ def validate_routing(config: Any) -> dict[str, Any]:
             errors.append(f"evolution level {level.get('level')} missing gate")
     adapter = evolution.get("adapter") or {}
     if adapter.get("submit_enabled"):
-        errors.append("adapter submit_enabled is not allowed in the "
-                      "local-only version (no provider adapter)")
+        errors.append("adapter submit_enabled must stay false in config; "
+                      "submission is enabled per-call by the gated adapter "
+                      "after confirmation and a credits cap")
+    if adapter.get("live_tested"):
+        errors.append("adapter live_tested cannot be self-claimed in config")
 
     return {
         "status": "FAIL" if errors else "PASS",
@@ -236,17 +270,19 @@ def resolve_route(config, capability, unavailable_models=()):
     unavailable = set(unavailable_models)
     if route["primary_model"] not in unavailable:
         return {"capability": capability, "model": route["primary_model"],
-                "mode": "primary", "provider_model_id": route["provider_model_id"],
+                "mode": "primary", "provider": route.get("provider"),
+                "provider_model_id": route["provider_model_id"],
                 "verification": route["verification"]}
     for step in route["fallback"]:
         if step["mode"] in ("manual_handoff", "pause_for_confirmation"):
             return {"capability": capability, "model": None,
-                    "mode": step["mode"], "provider_model_id": None,
+                    "mode": step["mode"], "provider": None,
+                    "provider_model_id": None,
                     "verification": "UNVERIFIED",
                     "human_handoff": route["human_handoff"]}
         if step["model"] not in unavailable:
             return {"capability": capability, "model": step["model"],
-                    "mode": step["mode"],
+                    "mode": step["mode"], "provider": step.get("provider"),
                     "provider_model_id": step.get("provider_model_id"),
                     "verification": step.get("verification", "UNVERIFIED")}
     raise AssertionError("fallback chain must end in manual handoff")

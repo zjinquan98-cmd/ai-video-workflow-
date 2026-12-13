@@ -34,8 +34,10 @@ class RoutingTests(unittest.TestCase):
         for expected in ROUTING.EXPECTED.values():
             self.assertIn(expected["display_name"], text)
         for route in self.config["routes"]:
-            self.assertIsNone(route["provider_model_id"])
-            self.assertEqual(route["verification"], "UNVERIFIED")
+            want = ROUTING.EXPECTED_PROVIDER[route["capability"]]
+            self.assertEqual(
+                (route["provider"], route["provider_model_id"],
+                 route["verification"]), want)
             self.assertTrue(route["fallback"])
             self.assertEqual(route["fallback"][-1]["mode"], "manual_handoff")
 
