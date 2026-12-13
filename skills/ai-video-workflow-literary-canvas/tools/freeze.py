@@ -28,7 +28,7 @@ def verify(repo,manifest):
  for name in (tracked|untracked)-set(expected):
   if not (name in ALLOWED_EXACT or any(name.startswith(x) for x in ALLOWED)): unexpected+=1
  status=run(repo,"status","--porcelain","--untracked-files=all").splitlines()
- dirty=[x for x in status if x[3:] and not any(x[3:].startswith(a) for a in ALLOWED)]
+ dirty=[x for x in status if x[3:] and x[3:] not in ALLOWED_EXACT and not any(x[3:].startswith(a) for a in ALLOWED)]
  return {"original_commit":ORIGINAL_COMMIT,"checked":checked,"modified":modified,"deleted":deleted,"unexpected_added":unexpected,"original_paths_git_clean":not dirty,"original_dirty_status":dirty,"git_status":status,"passed":checked==len(expected) and modified==deleted==unexpected==0 and not dirty}
 def main():
  p=argparse.ArgumentParser(); p.add_argument("--repo",default="."); p.add_argument("--output",default="runs/literary-canvas/freeze-manifest.json"); p.add_argument("--verify",action="store_true"); a=p.parse_args()

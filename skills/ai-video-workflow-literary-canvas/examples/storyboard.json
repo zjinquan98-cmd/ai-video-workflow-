@@ -17,7 +17,18 @@
       "candidate": {
         "visual_prompt": "走廊尽头的门保持关闭。"
       },
-      "history_versions": []
+      "history_versions": [],
+      "anchor_refs": [
+        {
+          "anchor_id": "CHAR-001",
+          "delta": "unchanged"
+        },
+        {
+          "anchor_id": "SCENE-001",
+          "delta": "unchanged"
+        }
+      ],
+      "active_version_id": "v1"
     },
     {
       "shot_id": "EP001-S01-SH02",
@@ -34,7 +45,22 @@
       "candidate": {
         "visual_prompt": "手指停在门把手前。"
       },
-      "history_versions": []
+      "history_versions": [],
+      "anchor_refs": [
+        {
+          "anchor_id": "CHAR-001",
+          "delta": "unchanged"
+        },
+        {
+          "anchor_id": "CHAR-002",
+          "delta": "unchanged"
+        },
+        {
+          "anchor_id": "SCENE-001",
+          "delta": "unchanged"
+        }
+      ],
+      "active_version_id": "v1"
     }
   ],
   "continuity_sequence": {
@@ -308,5 +334,32 @@
         }
       }
     ]
-  }
+  },
+  "style_mounts": {
+    "episode": "literary-realism"
+  },
+  "scene_styles": {
+    "SC-001": "cold-present"
+  },
+  "focus_shot_group_id": "SG-001",
+  "anchors": [
+    {
+      "anchor_id": "CHAR-001",
+      "type": "character",
+      "episode_id": "EP-001",
+      "shared": true
+    },
+    {
+      "anchor_id": "CHAR-002",
+      "type": "character",
+      "episode_id": "EP-001",
+      "shared": true
+    },
+    {
+      "anchor_id": "SCENE-001",
+      "type": "scene",
+      "episode_id": "EP-001",
+      "shared": true
+    }
+  ]
 }

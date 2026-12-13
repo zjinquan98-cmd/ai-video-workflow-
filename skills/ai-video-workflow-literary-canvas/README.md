@@ -8,6 +8,10 @@
 - config/model-routing.json：六类模型路由、版本变体、备选/降级、输入输出契约、默认值和自动化演进接口
 - config/project.default.json：项目风格、120–140 字/分钟语速、停顿、起幅/落幅、情绪反应、环境留白和风险配置
 - config/risk-rules.default.json：敏感、拒生、崩坏三类默认结构化风险规则
+- config/style-registry.default.json：默认风格 Skill 注册表（literary-realism / warm-memory / cold-present）
+- tools/style.py：风格注册、四层挂载优先级、来源追溯、受保护字段递归拦截、冲突降级
+- tools/canvas.py：分组树/折叠、版本迁移、锚点校验、状态机、顺序与队列一致性
+- tools/routing.py：模型路由校验、降级链解析、未验证状态门禁
 - tools/engine.py：阶段 A 审计编排、SHA-256 方案哈希、本地队列
 - tools/continuity_adapter.py：只读调用原版 ContinuityEngine，完整覆盖门禁和结构化错误证据
 - tools/risk.py：默认/项目风险规则、嵌套字段扫描、allowlist、针对节点改写草稿
@@ -17,6 +21,7 @@
 - examples/storyboard.json：可运行的双镜头样例
 - tests/test_engine.py：引擎、时间、风险与确认测试
 - tests/test_stage1.py：第 1 段原版硬校验负例、风险和时长专项测试
+- tests/test_style.py / test_canvas.py / test_routing.py：第 2 段风格、画布、路由专项测试
 - tests/fixtures.py：完整原版 continuity_sequence 测试夹具
 - tests/test_acceptance.py：ISO-01 至 ISO-08、R-01 至 R-06 验收测试
 - .agents/skills/ai-video-workflow-literary-canvas/SKILL.md：与本文件逐字节一致的 discovery 镜像
@@ -46,13 +51,13 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 
 ## 模块设计
 
-1. 风格挂载：项目默认风格 + 单集覆盖；禁止覆盖轴线、机位、镜头、人物和道具硬约束。
+1. 风格挂载：注册表 + 项目/单集/场景/镜头组/镜头五层优先级，同层内联覆盖优先于挂载；逐字段来源追溯；受保护字段及别名递归拦截；时长冲突与禁用表达降级并记录。
 2. 台词时长：对白与旁白分开计算，默认 130 字/分钟且规划范围 120–140；标点只计停顿不重复计字；无台词镜头按动作、视线、情绪和环境节奏计算。
-3. 无限画布治理数据：集/场/镜头组字段分组；active_candidate / history_versions 分离；稳定锚点 ID；按 storyboard_order 排序；状态仅四种。
+3. 无限画布治理：集/场/镜头组分组树、焦点组默认展开、approved 一键折叠；版本迁移不丢旧版；锚点唯一/孤儿/循环/跨集校验；四状态守卫流转；顺序缺号/重复/跨组冲突报告；队列与节点一致性校验。
 4. 风险治理：默认敏感、拒生、崩坏规则非空且结构化；扫描嵌套字段；先给针对节点的改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒；高风险不可 allowlist 放行。
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；配置校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
 
 ## 外部验证边界
 
