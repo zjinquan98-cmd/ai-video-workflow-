@@ -451,6 +451,22 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(malformed, {})
 
+    def test_canvas_active_candidate_parent_must_reference_history(self):
+        source = {"shots": [{
+            "shot_id": "s", "storyboard_order": 1,
+            "candidate": {"version_id": "v2", "parent_version_id": "v1"},
+            "history_versions": [{"version_id": "v1"}],
+        }]}
+        audit(source, {})
+        broken = json.loads(json.dumps(source))
+        broken["shots"][0]["candidate"]["parent_version_id"] = "missing"
+        with self.assertRaisesRegex(ValueError, "candidate.parent_version_id must reference"):
+            audit(broken, {})
+        no_version = json.loads(json.dumps(source))
+        no_version["shots"][0]["candidate"].pop("version_id")
+        with self.assertRaisesRegex(ValueError, "requires a non-empty candidate version_id"):
+            audit(no_version, {})
+
     def test_canvas_candidates_and_history_are_copied_into_the_audit(self):
         source = {"shots": [{
             "shot_id": "s", "storyboard_order": 1,

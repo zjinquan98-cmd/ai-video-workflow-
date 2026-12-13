@@ -258,6 +258,24 @@ def _validate_source(source):
                     raise ValueError(
                         f"{version_label}.parent_version_id must reference an earlier history version"
                     )
+        candidate_parent = candidate.get("parent_version_id")
+        if candidate_parent is not None:
+            if (
+                not isinstance(candidate_parent, str)
+                or not candidate_parent.strip()
+                or candidate_version is None
+            ):
+                raise ValueError(
+                    f"{label}.candidate.parent_version_id requires a non-empty candidate version_id"
+                )
+            history_ids = {
+                item.get("version_id") for item in history
+                if isinstance(item, dict) and isinstance(item.get("version_id"), str)
+            }
+            if candidate_parent not in history_ids:
+                raise ValueError(
+                    f"{label}.candidate.parent_version_id must reference a history version"
+                )
         for key in ("character_anchor_ids",):
             values = shot.get(key, [])
             if not isinstance(values, list) or any(
