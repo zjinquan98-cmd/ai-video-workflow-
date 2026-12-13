@@ -2,6 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+import sys
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 
@@ -16,8 +17,12 @@ def load(name):
     return module
 
 
+sys.path.insert(0, str(SKILL_DIR / "tests"))
+from fixtures import valid_source  # noqa: E402
+
 SECURITY = load("security")
 ROUTING = load("routing")
+ENGINE = load("engine")
 CONFIG = json.loads(
     (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
 )
@@ -90,6 +95,36 @@ class SecurityContractTests(unittest.TestCase):
         }]}
         with self.assertRaisesRegex(ValueError, "earlier history version"):
             SECURITY.validate_source(broken_history)
+
+    def test_phase_b_recomputes_audit_and_binds_current_routing(self):
+        report = ENGINE.audit(valid_source(), {"project_id": "p"}, CONFIG)
+        self.assertEqual(report["model_routing_hash"], ENGINE.digest(CONFIG))
+        self.assertEqual(report["audit_inputs"]["routing"], CONFIG)
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=CONFIG,
+        )
+        self.assertFalse(queue["provider_submission_enabled"])
+        self.assertFalse(any(job["provider_submission"] for job in queue["jobs"]))
+        self.assertEqual(queue["audit_report_hash"], ENGINE.digest(report))
+        self.assertEqual(queue["model_routing_hash"], ENGINE.digest(CONFIG))
+
+        changed_routing = json.loads(json.dumps(CONFIG))
+        changed_routing["routes"][0]["primary_model"] = "Unreviewed model"
+        with self.assertRaisesRegex(ValueError, "model routing config changed"):
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=changed_routing,
+            )
+
+        forged = json.loads(json.dumps(report))
+        forged["plan"]["nodes"][0]["active_candidate"] = {"prompt": "forged"}
+        forged["plan_hash"] = ENGINE.digest(forged["plan"])
+        with self.assertRaisesRegex(ValueError, "recomputed Phase A"):
+            ENGINE.dispatch(
+                forged, "确认执行阶段B", forged["plan_hash"],
+                current_routing=CONFIG,
+            )
 
     def test_config_rejects_nonfinite_timing_and_invisible_empty_risk_terms(self):
         for value in (True, float("nan"), float("inf"), -1):
