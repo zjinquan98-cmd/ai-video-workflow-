@@ -260,6 +260,27 @@ class Acceptance(unittest.TestCase):
         self.assertTrue(result["plan"]["risk_review"]["draft_created_before_notice"])
         self.assertEqual(result["plan"]["nodes"][0]["status"], "flagged_hold")
 
+    def test_risk_screen_is_configured_literal_matching_not_a_safety_classifier(self):
+        source = {"shots": [{
+            "shot_id": "s", "storyboard_order": 1,
+            "dialogue": "内容没有命中已配置词表",
+        }]}
+        config = {"risk_terms": {
+            "sensitive": [], "prohibited_generation": [], "visual_breakdown": [],
+        }}
+        report = audit(source, config)
+        self.assertEqual(report["risk_notice"], [])
+        self.assertEqual(report["plan"]["nodes"][0]["status"], "pending_confirm")
+        self.assertEqual(report["audit_inputs"]["config"], config)
+
+        configured = json.loads(json.dumps(config))
+        configured["risk_terms"]["sensitive"] = ["命中词"]
+        flagged = audit({
+            "shots": [{"shot_id": "s", "storyboard_order": 1, "dialogue": "前缀命中词后缀"}]
+        }, configured)
+        self.assertEqual(flagged["plan"]["nodes"][0]["status"], "flagged_hold")
+        self.assertEqual(flagged["risk_notice"][0]["hits"][0]["term"], "命中词")
+
     def test_r_06_model_names(self):
         text = (SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8")
         for name in (
