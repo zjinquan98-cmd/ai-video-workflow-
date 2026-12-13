@@ -81,7 +81,7 @@ def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
 class AssetQualityCliTests(unittest.TestCase):
     def setUp(self):
         report = _report()
-        self.request = _request(report)
+        self.request = _request(report, options={"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"})
         self.request_record = {"request": self.request}
         self.entry = {
             "idempotency_key": "a" * 64, "status": "succeeded",
@@ -130,7 +130,7 @@ class AssetQualityCliTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue())["status"], "PASS")
         self.assertEqual(evaluate.call_args.kwargs["expected_duration"], 10)
         self.assertEqual(evaluate.call_args.kwargs["expected_resolution"], "1080p")
-        self.assertIsNone(evaluate.call_args.kwargs["expected_aspect_ratio"])
+        self.assertEqual(evaluate.call_args.kwargs["expected_aspect_ratio"], "16:9")
         self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
         self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
         self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
@@ -166,6 +166,21 @@ class AssetQualityCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("digest", output.getvalue())
+
+    def test_quality_cli_rejects_manual_duration_conflicting_with_approved_request(self):
+        self._ledger_patches()
+        self._request_patch()
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("conflicting duration must not scan")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--expected-duration", "8",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("conflicts with the approved", output.getvalue())
 
     def test_quality_cli_rejects_unfinished_task_before_scanning(self):
         entry = dict(self.entry, status="processing")
