@@ -188,6 +188,47 @@ class DownloadTests(unittest.TestCase):
             self.assertTrue(Path(recovered["manifest_path"]).is_file())
             self.assertFalse((Path(tmp) / ".shot.mp4.txn.json").exists())
 
+    def test_failed_sidecar_rollback_retains_journal_for_next_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            original_link = ASSET.os.link
+            original_unlink = ASSET.os.unlink
+            link_calls = 0
+
+            def fail_video_link(*args, **kwargs):
+                nonlocal link_calls
+                link_calls += 1
+                if link_calls == 3:
+                    raise OSError("simulated video link failure")
+                return original_link(*args, **kwargs)
+
+            def fail_sidecar_rollback(name, *args, **kwargs):
+                if name == "shot.mp4.asset.json":
+                    raise PermissionError("simulated sidecar rollback failure")
+                return original_unlink(name, *args, **kwargs)
+
+            with (
+                patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())),
+                patch.object(ASSET.subprocess, "run", side_effect=_valid_probe),
+                patch.object(ASSET.os, "link", side_effect=fail_video_link),
+                patch.object(ASSET.os, "unlink", side_effect=fail_sidecar_rollback),
+            ):
+                with self.assertRaisesRegex(OSError, "video link failure"):
+                    ASSET.download_verified_video("https://cdn.example/video.mp4", destination, provenance={})
+            journal = Path(tmp) / ".shot.mp4.txn.json"
+            sidecar = Path(str(destination) + ".asset.json")
+            self.assertTrue(journal.is_file())
+            self.assertTrue(sidecar.is_file())
+            self.assertFalse(destination.exists())
+
+            with (
+                patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse(b"retry-after-rollback"))),
+                patch.object(ASSET.subprocess, "run", side_effect=_valid_probe),
+            ):
+                ASSET.download_verified_video("https://cdn.example/video.mp4", destination, provenance={})
+            self.assertEqual(destination.read_bytes(), b"retry-after-rollback")
+            self.assertFalse(journal.exists())
+
     def test_recovery_preserves_complete_hash_matched_pair(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
