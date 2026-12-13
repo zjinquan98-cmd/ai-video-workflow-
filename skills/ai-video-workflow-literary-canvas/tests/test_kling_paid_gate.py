@@ -254,13 +254,28 @@ class ApprovalTests(unittest.TestCase):
                 report["plan_hash"], "S1", request, 100, 200,
                 "2099-01", 200, datetime.now(timezone.utc).isoformat())
 
-    def test_account_budget_cap_cannot_exceed_attested_balance(self):
+    def test_plan_budget_cap_cannot_exceed_attested_balance(self):
         report = _report()
         request = _request(report)
         with tempfile.TemporaryDirectory() as tmp:
             transport = FakeTransport()
-            kwargs = _approval(report, request, account_cap=500, balance=100)
-            with self.assertRaisesRegex(PermissionError, "cannot exceed"):
+            kwargs = _approval(report, request, plan_cap=150,
+                               account_cap=500, balance=100)
+            with self.assertRaisesRegex(PermissionError, "plan budget cap cannot exceed"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S1",
+                            request=request, transport=transport,
+                            ledger=GATE.Ledger(Path(tmp) / "kling.json"), **kwargs)
+            self.assertEqual(transport.preflight_calls, 0)
+
+    def test_plan_budget_cap_cannot_exceed_monthly_cap(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            transport = FakeTransport()
+            kwargs = _approval(report, request, plan_cap=100,
+                               account_cap=50, balance=200)
+            with self.assertRaisesRegex(PermissionError, "monthly account budget cap"):
                 GATE.submit(report, phase_b_phrase="确认执行阶段B",
                             plan_hash=report["plan_hash"], shot_id="S1",
                             request=request, transport=transport,
