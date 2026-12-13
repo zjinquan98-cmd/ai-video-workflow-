@@ -1,6 +1,9 @@
 """Krea adapter: catalog mapping, gates, idempotency (fake transport)."""
 import importlib.util
 import unittest
+import tempfile
+import threading
+from datetime import datetime, timedelta, timezone
 from copy import deepcopy
 from pathlib import Path
 
@@ -28,12 +31,28 @@ CFG = {"project_id": "p"}
 
 
 class FakeTransport:
-    def __init__(self, fail=False):
+    def __init__(self, fail=False, barrier=None, authorized=True, price_verified=True):
         self.calls = []
         self.fail = fail
+        self.barrier = barrier
+        self.authorized = authorized
+        self.price_verified = price_verified
 
-    def submit(self, request):
-        self.calls.append(deepcopy(request))
+    def preflight(self, request):
+        if self.barrier is not None:
+            self.barrier.wait(timeout=10)
+        return {
+            "provider": "krea",
+            "model_id": request["model_id"],
+            "authorized": self.authorized,
+            "price_verified": self.price_verified,
+            "quote_id": "quote-1",
+            "quoted_credits": 10,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+        }
+
+    def submit(self, request, *, quote_id):
+        self.calls.append((deepcopy(request), quote_id))
         if self.fail:
             raise RuntimeError("connection dropped")
         return {"job_id": "job-1", "status": "submitted",
@@ -111,16 +130,21 @@ class CatalogTests(unittest.TestCase):
 
 
 class SubmitGateTests(unittest.TestCase):
+    def _new_ledger(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return KREA.Ledger(Path(directory.name) / "ledger.json")
+
     def _submit(self, report, transport, **overrides):
         kwargs = dict(phrase="确认执行阶段B", plan_hash=report["plan_hash"],
                       shot_id="S1", request=_request(), transport=transport,
                       estimated_credits=10, credits_cap=20,
-                      ledger=KREA.Ledger())
+                      ledger=self._new_ledger())
         kwargs.update(overrides)
         return KREA.submit(report, **kwargs)
 
     def test_happy_path_and_idempotent_replay(self):
-        report, transport, ledger = _report(), FakeTransport(), KREA.Ledger()
+        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
         first = self._submit(report, transport, ledger=ledger)
         self.assertEqual(first["job_id"], "job-1")
         self.assertFalse(first["idempotent_replay"])
@@ -143,7 +167,7 @@ class SubmitGateTests(unittest.TestCase):
         self.assertEqual(transport.calls, [])
 
     def test_unknown_outcome_blocks_resubmit_until_resolved(self):
-        report, ledger = _report(), KREA.Ledger()
+        report, ledger = _report(), self._new_ledger()
         failing = FakeTransport(fail=True)
         with self.assertRaises(PermissionError):
             self._submit(report, failing, ledger=ledger)
@@ -155,8 +179,86 @@ class SubmitGateTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             KREA.refresh_job(ledger, key, FakeTransport())
 
+    def test_tampered_model_metadata_is_rejected_before_preflight(self):
+        request = _request()
+        request["model_id"] = "bytedance/seedance-2-5"
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "metadata does not match"):
+            self._submit(_report(), transport, request=request)
+        self.assertEqual(transport.calls, [])
+
+    def test_unrouted_catalog_model_is_rejected(self):
+        request = KREA.build_request(
+            "bytedance/seedance-2-5-flash", "video prompt",
+            {"duration": 5, "aspect_ratio": "16:9", "resolution": "720p"})
+        transport = FakeTransport()
+        with self.assertRaisesRegex(PermissionError, "not approved"):
+            self._submit(_report(), transport, request=request)
+        self.assertEqual(transport.calls, [])
+
+    def test_provider_preflight_must_verify_account_and_price(self):
+        for transport in (FakeTransport(authorized=False),
+                          FakeTransport(price_verified=False)):
+            with self.subTest(transport=transport):
+                with self.assertRaisesRegex(PermissionError, "not verified"):
+                    self._submit(_report(), transport)
+                self.assertEqual(transport.calls, [])
+
+    def test_provider_preflight_quote_must_fit_cap_and_estimate(self):
+        transport = FakeTransport()
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, estimated_credits=5)
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, credits_cap=5)
+        self.assertEqual(transport.calls, [])
+
+    def test_plan_credits_cap_is_aggregate_across_shots(self):
+        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
+        self._submit(report, transport, ledger=ledger, shot_id="S1", credits_cap=15)
+        with self.assertRaisesRegex(PermissionError, "aggregate plan credits"):
+            self._submit(report, transport, ledger=ledger, shot_id="S2", credits_cap=15)
+        self.assertEqual(len(transport.calls), 1)
+
+    def test_two_ledger_instances_cannot_submit_same_key_concurrently(self):
+        report = _report()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ledger.json"
+            ledgers = (KREA.Ledger(path), KREA.Ledger(path))
+            barrier = threading.Barrier(2)
+            transport = FakeTransport(barrier=barrier)
+            outcomes = []
+            def run(ledger):
+                try:
+                    outcomes.append(self._submit(report, transport, ledger=ledger))
+                except PermissionError as exc:
+                    outcomes.append(str(exc))
+            threads = [threading.Thread(target=run, args=(ledger,)) for ledger in ledgers]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=15)
+            self.assertTrue(all(not thread.is_alive() for thread in threads))
+            self.assertEqual(len(transport.calls), 1)
+            self.assertEqual(len(outcomes), 2)
+
+    def test_ledger_rejects_symlinked_parent_and_final_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real_parent = root / "real"
+            real_parent.mkdir()
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(real_parent, target_is_directory=True)
+            with self.assertRaises(OSError):
+                KREA.Ledger(parent_link / "ledger.json")
+            target = real_parent / "target.json"
+            target.write_text('{"kind":"literary-canvas-krea-ledger","entries":{}}', encoding="utf-8")
+            final_link = real_parent / "ledger.json"
+            final_link.symlink_to(target)
+            with self.assertRaises(OSError):
+                KREA.Ledger(final_link)
+
     def test_refresh_and_write_back(self):
-        report, transport, ledger = _report(), FakeTransport(), KREA.Ledger()
+        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
         entry = self._submit(report, transport, ledger=ledger)
         refreshed = KREA.refresh_job(
             ledger, entry["idempotency_key"], transport)
