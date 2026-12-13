@@ -52,6 +52,8 @@ See `config/model-routing.json` for structured contracts and explicit UNVERIFIED
 
 All relative CLI paths are resolved against the repository root, not the process's incidental current directory.
 
+On POSIX platforms with `dir_fd` and `O_NOFOLLOW` support, CLI output files are written through a held directory descriptor using a temporary file, `fsync`, and atomic rename. Symlinked parent directories are rejected and a final symlink is replaced as a directory entry rather than followed. Unsupported platforms fail closed instead of falling back to an unprotected write.
+
 Phase A, from any working directory:
 
 ```bash
