@@ -136,6 +136,44 @@ class Acceptance(unittest.TestCase):
             self.assertTrue((output_dir / "audit.md").is_file())
 
 
+    def test_cli_phase_b_preserves_existing_symlink_queue_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output_dir = root / "audit"
+            target = root / "protected.json"
+            queue_path = root / "queue.json"
+            base = [sys.executable, str(SKILL_DIR / "tools" / "cli.py")]
+            audit_result = subprocess.run(
+                base + [
+                    "audit", "--input",
+                    "skills/ai-video-workflow-literary-canvas/examples/storyboard.json",
+                    "--output-dir", str(output_dir),
+                ],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(audit_result.returncode, 0, msg=audit_result.stderr)
+            report = json.loads((output_dir / "audit.json").read_text(encoding="utf-8"))
+            target.write_text('{"preserve": true}', encoding="utf-8")
+            try:
+                queue_path.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+            result = subprocess.run(
+                base + [
+                    "dispatch", "--audit", str(output_dir / "audit.json"),
+                    "--confirmation", "确认执行阶段B",
+                    "--plan-hash", report["plan_hash"],
+                    "--output", str(queue_path),
+                ],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(queue_path.is_symlink())
+            self.assertEqual(
+                target.read_text(encoding="utf-8"),
+                '{"preserve": true}',
+            )
+
     def test_cli_phase_b_refuses_to_overwrite_an_existing_queue(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
