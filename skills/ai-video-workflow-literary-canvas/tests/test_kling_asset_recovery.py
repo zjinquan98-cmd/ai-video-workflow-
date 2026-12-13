@@ -143,6 +143,35 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(oct(destination.stat().st_mode & 0o777), "0o600")
             self.assertEqual(oct(Path(result["manifest_path"]).stat().st_mode & 0o777), "0o600")
 
+    def test_process_crash_between_publication_links_never_exposes_video_without_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            original_link = ASSET.os.link
+            calls = 0
+
+            def crash_after_first_link(*args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise SystemExit("simulated abrupt process termination")
+                return original_link(*args, **kwargs)
+
+            with patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse())), \\
+                 patch.object(ASSET.subprocess, "run", side_effect=_valid_probe), \\
+                 patch.object(ASSET.os, "link", side_effect=crash_after_first_link):
+                with self.assertRaisesRegex(SystemExit, "simulated abrupt"):
+                    ASSET.download_verified_video(
+                        "https://cdn.example/video.mp4", destination,
+                        provenance={"plan_hash": "a" * 64, "shot_id": "S001"},
+                    )
+
+            sidecar = Path(str(destination) + ".asset.json")
+            self.assertFalse(destination.exists())
+            self.assertTrue(sidecar.is_file())
+            record = json.loads(sidecar.read_text())
+            self.assertEqual(record["file_name"], destination.name)
+            self.assertEqual(record["sha256"], __import__("hashlib").sha256(b"fake-mp4").hexdigest())
+
     def test_rejects_existing_video_or_sidecar_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "shot.mp4"
