@@ -7,8 +7,11 @@ confirmation phrases and the exact approval digest from the prepare step.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
+import os
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -105,6 +108,98 @@ def _validate_quality_request(path: str, entry: dict) -> dict:
     return settings
 
 
+def _validate_human_review(record: dict, report: dict, entry: dict,
+                           confirmation: str) -> dict:
+    required_fields = {
+        "schema_version", "reviewer", "reviewed_at_utc", "media_sha256",
+        "job_id", "external_task_id", "plan_hash", "shot_id", "approval_hash",
+        "checks", "not_applicable_reasons", "notes",
+    }
+    if not isinstance(record, dict) or set(record) != required_fields:
+        raise GATE.KlingGateError("human review record does not match the exact release schema")
+    if type(record.get("schema_version")) is not int or record["schema_version"] != 1:
+        raise GATE.KlingGateError("unsupported human review record schema")
+    reviewer = record.get("reviewer")
+    if not isinstance(reviewer, str) or not reviewer.strip() or len(reviewer) > 200:
+        raise GATE.KlingGateError("human reviewer identity is required")
+    try:
+        reviewed_at = datetime.fromisoformat(str(record.get("reviewed_at_utc")).replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise GATE.KlingGateError("human review timestamp must be ISO-8601") from exc
+    if reviewed_at.tzinfo is None or reviewed_at > datetime.now(timezone.utc):
+        raise GATE.KlingGateError("human review timestamp must include a timezone and cannot be in the future")
+    expected_identity = {
+        "media_sha256": report.get("sha256"),
+        "job_id": entry.get("job_id"),
+        "external_task_id": entry.get("external_task_id"),
+        "plan_hash": entry.get("plan_hash"),
+        "shot_id": entry.get("shot_id"),
+        "approval_hash": entry.get("approval_hash"),
+    }
+    mismatches = [key for key, value in expected_identity.items() if record.get(key) != value]
+    if mismatches:
+        raise GATE.KlingGateError("human review is not bound to this succeeded Kling asset: " + ", ".join(mismatches))
+    categories = {
+        "subject_identity", "composition_framing", "motion_continuity",
+        "story_meaning", "visual_artifacts", "audio_quality", "lip_sync",
+    }
+    checks = record.get("checks")
+    reasons = record.get("not_applicable_reasons")
+    if not isinstance(checks, dict) or set(checks) != categories:
+        raise GATE.KlingGateError("human review must assess every required visual/audio category")
+    if not isinstance(reasons, dict) or set(reasons) != {
+        key for key, value in checks.items() if value == "NOT_APPLICABLE"
+    }:
+        raise GATE.KlingGateError("every NOT_APPLICABLE review item requires exactly one reason")
+    if any(value not in {"PASS", "NOT_APPLICABLE"} for value in checks.values()):
+        raise GATE.KlingGateError("human review contains a failed, pending, or unknown category")
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 1000
+           for value in reasons.values()):
+        raise GATE.KlingGateError("NOT_APPLICABLE reasons must be non-empty and at most 1000 characters")
+    notes = record.get("notes")
+    if not isinstance(notes, str) or not notes.strip() or len(notes) > 5000:
+        raise GATE.KlingGateError("human review notes are required and limited to 5000 characters")
+    if confirmation != "确认人工审片通过并允许交付":
+        raise PermissionError("exact human-review release confirmation is required")
+    return {"reviewer": reviewer.strip(), "reviewed_at_utc": reviewed_at.astimezone(timezone.utc).isoformat(),
+            "checks": checks, "notes": notes}
+
+
+def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, int]:
+    media_path = Path(os.path.abspath(os.fspath(report.get("media_path", ""))))
+    manifest_path = Path(os.path.abspath(os.fspath(report.get("manifest_path", ""))))
+    if not media_path.name or manifest_path.parent != media_path.parent:
+        raise GATE.KlingGateError("quality report media and sidecar paths are invalid or not co-located")
+    directory_fd, media_name = ASSET_QUALITY._open_parent_directory(media_path)
+    try:
+        fd = os.open(media_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                     dir_fd=directory_fd)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size <= 0:
+            raise GATE.KlingGateError("quality-approved media is no longer a regular non-empty file")
+        digest, size = ASSET_QUALITY._hash_fd(fd)
+        if digest != report.get("sha256") or size != report.get("size_bytes"):
+            raise GATE.KlingGateError("media bytes changed after technical quality approval")
+        manifest = ASSET_QUALITY._load_manifest(directory_fd, manifest_path.name)
+        if (manifest.get("sha256") != digest or manifest.get("file_name") != media_name
+                or manifest.get("provenance") != report.get("provenance")):
+            raise GATE.KlingGateError("asset sidecar changed after technical quality approval")
+        provenance = manifest.get("provenance", {})
+        expected = {
+            "job_id": entry.get("job_id"), "external_task_id": entry.get("external_task_id"),
+            "plan_hash": entry.get("plan_hash"), "shot_id": entry.get("shot_id"),
+            "request_digest": entry.get("request_digest"), "approval_hash": entry.get("approval_hash"),
+            "actual_duration": entry.get("actual_duration"), "usage": entry.get("usage", {}),
+            "billing": entry.get("billing", []),
+        }
+        if any(provenance.get(key) != value for key, value in expected.items()):
+            raise GATE.KlingGateError("asset sidecar no longer matches the protected succeeded-task ledger")
+        return directory_fd, fd
+    except Exception:
+        os.close(directory_fd)
+        raise
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -151,6 +246,8 @@ def main(argv=None) -> int:
     quality.add_argument("--idempotency-key", required=True,
                          help="protected ledger identity for the succeeded Kling task")
     quality.add_argument("--input", required=True, help="local recovered MP4 file")
+    quality.add_argument("--report", required=True,
+                         help="new JSON report path; create-only and hashed into the protected ledger")
     quality.add_argument("--request", required=True,
                          help="complete prepared request JSON emitted before the paid approval")
     quality.add_argument("--manifest", help="provenance sidecar; defaults to INPUT.asset.json")
@@ -164,6 +261,13 @@ def main(argv=None) -> int:
     quality.add_argument("--max-silence-seconds", type=float, default=2.0)
     quality.add_argument("--ffprobe", default="ffprobe")
     quality.add_argument("--ffmpeg", default="ffmpeg")
+
+    release = sub.add_parser("release", help="require technical PASS plus explicit human visual review")
+    release.add_argument("--idempotency-key", required=True)
+    release.add_argument("--quality-report", required=True)
+    release.add_argument("--review-record", required=True)
+    release.add_argument("--confirmation", required=True,
+                         help="exact phrase: 确认人工审片通过并允许交付")
 
     args = parser.parse_args(argv)
     try:
@@ -287,8 +391,78 @@ def main(argv=None) -> int:
                 max_freeze_seconds=args.max_freeze_seconds,
                 max_silence_seconds=args.max_silence_seconds,
                 ffprobe=args.ffprobe, ffmpeg=args.ffmpeg)
+            result["approved_settings"] = approved_settings
+            result["quality_policy"] = {
+                "expected_width": args.expected_width, "expected_height": args.expected_height,
+                "expected_fps": args.expected_fps, "audio_policy": args.audio_policy,
+                "max_black_seconds": args.max_black_seconds,
+                "max_freeze_seconds": args.max_freeze_seconds,
+                "max_silence_seconds": args.max_silence_seconds,
+            }
+            report_text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\\n"
+            GATE.CLI.write_text_secure(args.report, report_text, replace=False)
+            report_hash = hashlib.sha256(report_text.encode("utf-8")).hexdigest()
+            GATE.Ledger().update(
+                args.idempotency_key,
+                quality_status=result["status"],
+                quality_report_path=os.path.abspath(args.report),
+                quality_report_sha256=report_hash,
+                quality_media_sha256=result["sha256"],
+                quality_checked_at_utc=datetime.now(timezone.utc).isoformat(),
+                quality_failed_checks=result["failed_checks"],
+                human_review_status="PENDING",
+                human_review_sha256=None,
+                delivery_status="NOT_ACCEPTED",
+            )
+            result["quality_report_path"] = os.path.abspath(args.report)
+            result["quality_report_sha256"] = report_hash
             _write(result)
             return 0 if result["status"] == "PASS" else 3
+
+        if args.command == "release":
+            entry = GATE.Ledger().get(args.idempotency_key)
+            if not entry:
+                raise GATE.KlingGateError("unknown Kling idempotency key")
+            GATE.validate_ledger_entry(args.idempotency_key, entry)
+            if (entry.get("status") != "succeeded" or entry.get("quality_status") != "PASS"
+                    or entry.get("delivery_status") == "ACCEPTED_FOR_DELIVERY"):
+                raise GATE.KlingGateError("release requires a succeeded task with a current technical quality PASS and no prior release")
+            report_text = GATE.CLI.read_text_secure(Path(args.quality_report))
+            report_hash = hashlib.sha256(report_text.encode("utf-8")).hexdigest()
+            if report_hash != entry.get("quality_report_sha256"):
+                raise GATE.KlingGateError("quality report bytes do not match the protected ledger evidence")
+            report = GATE.VALIDATE.strict_loads(report_text)
+            if (not isinstance(report, dict) or report.get("status") != "PASS"
+                    or report.get("failed_checks") != [] or not isinstance(report.get("findings"), list)
+                    or not report["findings"] or any(item.get("status") != "PASS" for item in report["findings"])):
+                raise GATE.KlingGateError("quality report is not a complete technical PASS")
+            if report.get("sha256") != entry.get("quality_media_sha256"):
+                raise GATE.KlingGateError("quality report media hash does not match the protected ledger")
+            directory_fd, media_fd = _open_verified_asset_for_release(report, entry)
+            os.close(media_fd)
+            os.close(directory_fd)
+            review_text = GATE.CLI.read_text_secure(Path(args.review_record))
+            review = GATE.VALIDATE.strict_loads(review_text)
+            validated_review = _validate_human_review(review, report, entry, args.confirmation)
+            review_hash = hashlib.sha256(review_text.encode("utf-8")).hexdigest()
+            released_at = datetime.now(timezone.utc).isoformat()
+            updated = GATE.Ledger().update(
+                args.idempotency_key,
+                human_review_status="PASS",
+                human_review_sha256=review_hash,
+                human_reviewer=validated_review["reviewer"],
+                human_reviewed_at_utc=validated_review["reviewed_at_utc"],
+                delivery_status="ACCEPTED_FOR_DELIVERY",
+                delivery_accepted_at_utc=released_at,
+            )
+            _write({"status": "ACCEPTED_FOR_DELIVERY", "idempotency_key": args.idempotency_key,
+                    "job_id": updated.get("job_id"), "shot_id": updated.get("shot_id"),
+                    "media_sha256": report["sha256"], "quality_report_sha256": report_hash,
+                    "human_review_sha256": review_hash, "reviewer": validated_review["reviewer"],
+                    "reviewed_at_utc": validated_review["reviewed_at_utc"],
+                    "accepted_at_utc": released_at,
+                    "warning": "This is a local technical and human-review acceptance record; it does not upload or publish the video."})
+            return 0
 
         transport = GATE.KlingAPITransport()
         if args.command == "status":
