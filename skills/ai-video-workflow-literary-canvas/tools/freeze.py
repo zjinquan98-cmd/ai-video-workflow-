@@ -15,10 +15,12 @@ from pathlib import Path
 ORIGINAL_COMMIT = "21953b70a26c57596e32c225f4042f9758269b19"
 ALLOWED = (
     "skills/ai-video-workflow-literary-canvas/",
-    ".agents/skills/ai-video-workflow-literary-canvas/",
     "runs/literary-canvas/",
 )
-ALLOWED_EXACT = (".github/workflows/literary-canvas-ci.yml",)
+ALLOWED_EXACT = (
+    ".github/workflows/literary-canvas-ci.yml",
+    ".agents/skills/ai-video-workflow-literary-canvas/SKILL.md",
+)
 
 
 def _load_secure_io():
