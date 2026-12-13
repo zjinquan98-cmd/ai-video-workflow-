@@ -13,7 +13,10 @@ are queried by that identifier and are never automatically resubmitted.
 from __future__ import annotations
 
 import base64
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX host
+    fcntl = None
 import hashlib
 import importlib.util
 import json
