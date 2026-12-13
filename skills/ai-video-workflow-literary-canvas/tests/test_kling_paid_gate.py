@@ -32,8 +32,11 @@ GATE = _load("kling_paid_gate")
 CLI = _load("kling_paid_gate_cli")
 
 
-def _report(project_id="p"):
-    return ENGINE.audit(valid_source(), {"project_id": project_id})
+def _report(prompt_override=None):
+    source = valid_source()
+    if prompt_override is not None:
+        source["shots"][0]["candidate"]["visual_prompt"] = prompt_override
+    return ENGINE.audit(source, {"project_id": "p"})
 
 
 def _request(report, shot_id="S1", options=None):
@@ -359,8 +362,8 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(len(transport.submit_calls), 1)
 
     def test_attested_balance_reservation_spans_multiple_plans(self):
-        report_one = _report("project-one")
-        report_two = _report("project-two")
+        report_one = _report()
+        report_two = _report("人物改为站在窗边。")
         self.assertNotEqual(report_one["plan_hash"], report_two["plan_hash"])
         request_one = _request(report_one, "S1")
         request_two = _request(report_two, "S1")
