@@ -173,11 +173,11 @@ class PricingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             frame = Path(tmp) / "first.png"
             frame.write_bytes(b"fake-image-content")
-            request = GATE.build_request(
-                node["active_candidate"]["visual_prompt"],
-                {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
-                frame)
-            self.assertEqual(request["settings"]["aspect_ratio"], "16:9")
+            with self.assertRaisesRegex(GATE.KlingGateError, "inherits aspect ratio"):
+                GATE.build_request(
+                    node["active_candidate"]["visual_prompt"],
+                    {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
+                    frame)
 
     def test_unknown_audio_tariff_is_rejected(self):
         with self.assertRaisesRegex(GATE.KlingGateError, "audio-mode overrides"):
@@ -508,7 +508,7 @@ class OfficialTransportContractTests(unittest.TestCase):
         self.assertEqual(body["options"]["external_task_id"], external_id)
         self.assertEqual(result["job_id"], "provider-task-1")
 
-    def test_first_frame_uses_official_kling_4_omni_endpoint(self):
+    def test_first_frame_uses_official_kling_4_image_endpoint(self):
         report = _report()
         node = report["plan"]["nodes"][0]
         with tempfile.TemporaryDirectory() as tmp:
@@ -519,16 +519,16 @@ class OfficialTransportContractTests(unittest.TestCase):
                 {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
                 frame)
             transport = self._transport()
-            response = {"code": 0, "request_id": "req-omni",
-                        "data": {"id": "provider-task-omni", "status": "submitted"}}
+            response = {"code": 0, "request_id": "req-image",
+                        "data": {"id": "provider-task-image", "status": "submitted"}}
             with patch.object(GATE.ADAPTER, "_request", return_value=response) as call:
                 result = transport.submit(request, external_task_id="c" * 64)
             method, url, config, body = call.call_args.args
             self.assertEqual(method, "POST")
-            self.assertTrue(url.endswith("/omni-video/kling-4.0"))
+            self.assertTrue(url.endswith("/image-to-video/kling-4.0"))
             self.assertEqual(body["contents"][1]["type"], "first_frame")
-            self.assertEqual(body["settings"]["aspect_ratio"], "16:9")
-            self.assertEqual(result["job_id"], "provider-task-omni")
+            self.assertNotIn("aspect_ratio", body["settings"])
+            self.assertEqual(result["job_id"], "provider-task-image")
 
     def test_external_task_id_query_recovers_provider_task(self):
         transport = self._transport()
