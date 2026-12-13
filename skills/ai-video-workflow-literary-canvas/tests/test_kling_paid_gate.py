@@ -1,0 +1,333 @@
+"""Kling 4.0 paid gate: pricing, approval, reconciliation and durable locking."""
+import importlib.util
+import multiprocessing
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+try:
+    from tests.fixtures import valid_source
+except ImportError:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from fixtures import valid_source
+
+
+def _load(name):
+    path = SKILL_DIR / "tools" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"lc_test_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ENGINE = _load("engine")
+GATE = _load("kling_paid_gate")
+
+
+def _report():
+    return ENGINE.audit(valid_source(), {"project_id": "p"})
+
+
+def _request(report, shot_id="S1", options=None):
+    node = next(item for item in report["plan"]["nodes"] if item["shot_id"] == shot_id)
+    return GATE.build_request(node["active_candidate"]["visual_prompt"], options)
+
+
+def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
+              balance=200, timestamp=None):
+    timestamp = timestamp or datetime.now(timezone.utc).isoformat()
+    period = datetime.now(timezone.utc).strftime("%Y-%m")
+    digest = GATE.approval_digest(
+        report["plan_hash"], shot_id, request, plan_cap, account_cap,
+        period, balance, timestamp)
+    return {
+        "provider_confirmation": GATE.CONFIRMATION_PHRASE,
+        "approval_hash": digest,
+        "plan_budget_cap_units": plan_cap,
+        "account_budget_cap_units": account_cap,
+        "budget_period": period,
+        "account_units_attested": balance,
+        "account_attestation_timestamp": timestamp,
+    }
+
+
+class FakeTransport:
+    def __init__(self, fail_submit=False, barrier=None, results=None):
+        self.fail_submit = fail_submit
+        self.barrier = barrier
+        self.results = results
+        self.preflight_calls = 0
+        self.submit_calls = []
+
+    def preflight(self, estimated_units):
+        self.preflight_calls += 1
+        if self.barrier:
+            self.barrier.wait(timeout=15)
+        return {"status": "PASS", "source": "test fixture",
+                "remaining_quantity_is_delayed": True,
+                "eligible_packages": [{"resource_pack_id": "pack-1",
+                                       "remaining_quantity": "500"}]}
+
+    def submit(self, request, *, external_task_id):
+        self.submit_calls.append((request["request_digest"], external_task_id))
+        if self.results is not None:
+            self.results.put(("provider_call", external_task_id))
+        if self.fail_submit:
+            raise TimeoutError("connection dropped after request may have reached provider")
+        return {"job_id": "kling-job-1", "external_task_id": external_task_id,
+                "status": "submitted", "request_id": "request-1"}
+
+    def get_job(self, external_task_id):
+        return {"job_id": "kling-job-recovered",
+                "external_task_id": external_task_id, "status": "processing"}
+
+
+def _process_submit(report, request, approval, ledger_path, barrier, results):
+    ledger = GATE.Ledger(Path(ledger_path))
+    transport = FakeTransport(barrier=barrier, results=results)
+    try:
+        GATE.submit(
+            report, phase_b_phrase="确认执行阶段B",
+            plan_hash=report["plan_hash"], shot_id="S1",
+            request=request, transport=transport, ledger=ledger,
+            **approval)
+        results.put(("result", "submitted"))
+    except Exception as exc:
+        results.put(("error", type(exc).__name__, str(exc)))
+
+
+class PricingTests(unittest.TestCase):
+    def test_official_tariff_estimates_for_text_or_first_frame_input(self):
+        self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "720p"}), 10)
+        self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "1080p"}), 15)
+        self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "4k"}), 35)
+        self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "1080p",
+                                             "dynamic_range": "hdr"}), 18)
+        self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "4k",
+                                             "dynamic_range": "hdr"}), 40)
+
+    def test_unknown_audio_tariff_is_rejected(self):
+        with self.assertRaisesRegex(GATE.KlingGateError, "native audio"):
+            GATE.estimate_units({"duration": 5, "resolution": "1080p",
+                                 "generate_audio": True})
+
+    def test_invalid_duration_and_hdr_combinations_are_rejected(self):
+        for options in ({"duration": 2}, {"duration": 31},
+                        {"resolution": "720p", "dynamic_range": "hdr"}):
+            with self.subTest(options=options), self.assertRaises(GATE.KlingGateError):
+                GATE.estimate_units(options)
+
+
+class ApprovalTests(unittest.TestCase):
+    def _submit(self, report, request, transport, ledger, **overrides):
+        kwargs = _approval(report, request)
+        kwargs.update(overrides)
+        return GATE.submit(
+            report, phase_b_phrase="确认执行阶段B",
+            plan_hash=report["plan_hash"], shot_id="S1",
+            request=request, transport=transport, ledger=ledger, **kwargs)
+
+    def test_exact_dual_confirmation_and_prompt_binding(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            kwargs = _approval(report, request)
+            kwargs["provider_confirmation"] = "确认"
+            with self.assertRaisesRegex(PermissionError, "separate exact"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S1",
+                            request=request, transport=transport, ledger=ledger, **kwargs)
+            self.assertEqual(transport.preflight_calls, 0)
+
+            altered = GATE.build_request("not the audited storyboard prompt")
+            with self.assertRaisesRegex(PermissionError, "exactly match"):
+                self._submit(report, altered, transport, ledger)
+            self.assertEqual(transport.preflight_calls, 0)
+
+    def test_phase_a_phrase_plan_hash_and_approval_hash_are_mandatory(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            kwargs = _approval(report, request)
+            kwargs["approval_hash"] = "0" * 64
+            with self.assertRaisesRegex(PermissionError, "approval digest"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S1",
+                            request=request, transport=transport, ledger=ledger, **kwargs)
+            with self.assertRaisesRegex(GATE.KlingGateError, "plan_hash"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash="bad", shot_id="S1",
+                            request=request, transport=transport, ledger=ledger,
+                            **_approval(report, request))
+
+    def test_fresh_balance_attestation_and_budget_caps_are_required(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            stale = "2020-01-01T00:00:00+00:00"
+            kwargs = _approval(report, request, timestamp=stale)
+            kwargs["approval_hash"] = GATE.approval_digest(
+                report["plan_hash"], "S1", request, 100, 200,
+                kwargs["budget_period"], 200, stale)
+            with self.assertRaisesRegex(GATE.KlingGateError, "15 minutes"):
+                self._submit(report, request, transport, ledger, **kwargs)
+            kwargs = _approval(report, request, plan_cap=1)
+            with self.assertRaisesRegex(PermissionError, "approved cap"):
+                self._submit(report, request, transport, ledger, **kwargs)
+            self.assertEqual(transport.preflight_calls, 0)
+
+    def test_request_tampering_is_detected(self):
+        report = _report()
+        request = _request(report)
+        request["settings"]["resolution"] = "4k"
+        with tempfile.TemporaryDirectory() as tmp:
+            transport = FakeTransport()
+            with self.assertRaisesRegex(GATE.KlingGateError, "request digest"):
+                self._submit(report, request, transport,
+                             GATE.Ledger(Path(tmp) / "kling.json"))
+            self.assertEqual(transport.submit_calls, [])
+
+    def test_preflight_failure_never_submits(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            class Denied(FakeTransport):
+                def preflight(self, estimated_units):
+                    return {"status": "FAIL"}
+            transport = Denied()
+            with self.assertRaisesRegex(PermissionError, "preflight"):
+                self._submit(report, request, transport,
+                             GATE.Ledger(Path(tmp) / "kling.json"))
+            self.assertEqual(transport.submit_calls, [])
+
+    def test_success_persists_external_id_and_replay_does_not_submit_again(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            first = self._submit(report, request, transport, ledger)
+            second = self._submit(report, request, transport, ledger)
+            self.assertEqual(first["job_id"], "kling-job-1")
+            self.assertEqual(first["external_task_id"], first["idempotency_key"])
+            self.assertTrue(second["idempotent_replay"])
+            self.assertEqual(len(transport.submit_calls), 1)
+
+    def test_unknown_submit_outcome_is_reconciled_not_retried(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport(fail_submit=True)
+            with self.assertRaisesRegex(PermissionError, "outcome is unknown"):
+                self._submit(report, request, transport, ledger)
+            key = GATE._canonical_hash({
+                "plan_hash": report["plan_hash"], "shot_id": "S1",
+                "request_digest": request["request_digest"],
+                "model_id": GATE.MODEL_ID})
+            entry = ledger.get(key)
+            self.assertEqual(entry["status"], "unknown")
+            recovered = GATE.reconcile_unknown(key, transport=transport, ledger=ledger)
+            self.assertEqual(recovered["job_id"], "kling-job-recovered")
+            self.assertEqual(recovered["status"], "processing")
+            with self.assertRaisesRegex(PermissionError, "unresolved"):
+                self._submit(report, request, transport, ledger)
+            self.assertEqual(len(transport.submit_calls), 1)
+
+    def test_plan_and_account_period_caps_are_aggregate(self):
+        report = _report()
+        first = _request(report, "S1", {"duration": 10, "resolution": "1080p"})
+        second = _request(report, "S2", {"duration": 10, "resolution": "1080p"})
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            approval1 = _approval(report, first, "S1", plan_cap=20, account_cap=100)
+            GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                        plan_hash=report["plan_hash"], shot_id="S1",
+                        request=first, transport=transport, ledger=ledger, **approval1)
+            approval2 = _approval(report, second, "S2", plan_cap=20, account_cap=100)
+            with self.assertRaisesRegex(PermissionError, "plan budget cap"):
+                GATE.submit(report, phase_b_phrase="确认执行阶段B",
+                            plan_hash=report["plan_hash"], shot_id="S2",
+                            request=second, transport=transport, ledger=ledger, **approval2)
+            self.assertEqual(len(transport.submit_calls), 1)
+
+    def test_write_back_requires_matching_plan_and_idempotency_evidence(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            entry = self._submit(report, request, FakeTransport(), ledger)
+            queue = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"],
+                                    current_routing=report["audit_inputs"]["routing"])
+            written = GATE.write_back(queue, entry)
+            self.assertTrue(written["jobs"][0]["provider_submission"])
+            tampered = dict(entry, external_task_id="wrong")
+            with self.assertRaisesRegex(GATE.KlingGateError, "idempotency evidence"):
+                GATE.write_back(queue, tampered)
+            other_plan = dict(queue, plan_hash="f" * 64)
+            with self.assertRaisesRegex(GATE.KlingGateError, "plan hash"):
+                GATE.write_back(other_plan, entry)
+
+
+class LedgerSecurityTests(unittest.TestCase):
+    def test_ledger_rejects_symlinked_file_and_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "target.json"
+            target.write_text('{"schema":"kling-paid-ledger/1","entries":[]}')
+            link = root / "ledger.json"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            with self.assertRaises(OSError):
+                GATE.Ledger(link).get("x")
+            real_parent = root / "real"
+            real_parent.mkdir()
+            parent_link = root / "linked"
+            parent_link.symlink_to(real_parent, target_is_directory=True)
+            with self.assertRaises(OSError):
+                GATE.Ledger(parent_link / "ledger.json").get("x")
+
+    def test_two_processes_cannot_reserve_or_submit_same_key_twice(self):
+        try:
+            context = multiprocessing.get_context("fork")
+        except ValueError:
+            self.skipTest("fork multiprocessing is unavailable")
+        report = _report()
+        request = _request(report)
+        approval = _approval(report, request)
+        with tempfile.TemporaryDirectory() as tmp:
+            barrier = context.Barrier(2)
+            results = context.Queue()
+            path = str(Path(tmp) / "ledger.json")
+            processes = [
+                context.Process(target=_process_submit,
+                                args=(report, request, approval, path, barrier, results))
+                for _ in range(2)
+            ]
+            for process in processes:
+                process.start()
+            for process in processes:
+                process.join(timeout=25)
+            self.assertTrue(all(not process.is_alive() for process in processes))
+            self.assertTrue(all(process.exitcode == 0 for process in processes))
+            outcomes = [results.get(timeout=5) for _ in range(3)]
+            self.assertEqual(sum(item[0] == "provider_call" for item in outcomes), 1)
+            self.assertEqual(sum(item[0] == "result" for item in outcomes), 1)
+            self.assertEqual(sum(item[0] == "error" for item in outcomes), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
