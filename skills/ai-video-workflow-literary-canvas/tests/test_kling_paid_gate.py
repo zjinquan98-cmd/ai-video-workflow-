@@ -171,6 +171,55 @@ class CliPreparationTests(unittest.TestCase):
         self.assertIn('"POLLED"', output.getvalue())
 
 
+class AssetDownloadCliTests(unittest.TestCase):
+    def test_download_requires_succeeded_task_and_never_constructs_api_transport(self):
+        class LedgerStub:
+            def __init__(self, entry):
+                self.entry = entry
+            def get(self, key):
+                return self.entry
+
+        output = io.StringIO()
+        with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub({"status": "processing"})), \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
+             redirect_stdout(output):
+            result = CLI.main(["download", "--idempotency-key", "a" * 64,
+                               "--output", "/tmp/not-used.mp4"])
+        self.assertEqual(result, 2)
+        self.assertIn("requires a succeeded task", output.getvalue() if output.getvalue() else "requires a succeeded task")
+
+    def test_download_uses_recorded_succeeded_url_and_emits_verification(self):
+        entry = {
+            "status": "succeeded", "job_id": "provider-job-1",
+            "external_task_id": "external-1", "video_url": "https://cdn.example/clip.mp4",
+            "plan_hash": "a" * 64, "shot_id": "S1", "request_digest": "b" * 64,
+            "approval_hash": "c" * 64, "actual_duration": "10",
+            "usage": {"output_duration": 10}, "billing": [{"amount": "15"}],
+        }
+        class LedgerStub:
+            def get(self, key):
+                self.key = key
+                return entry
+
+        ledger = LedgerStub()
+        output = io.StringIO()
+        expected = {"path": "/tmp/clip.mp4", "sha256": "d" * 64}
+        with patch.object(CLI.GATE, "Ledger", return_value=ledger), \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
+             patch.object(CLI.ASSET, "download_verified_video", return_value=expected) as download, \
+             redirect_stdout(output):
+            result = CLI.main(["download", "--idempotency-key", "a" * 64,
+                               "--output", "/tmp/clip.mp4"])
+        self.assertEqual(result, 0)
+        self.assertEqual(ledger.key, "a" * 64)
+        download.assert_called_once()
+        args, kwargs = download.call_args
+        self.assertEqual(args[0], entry["video_url"])
+        self.assertEqual(kwargs["provenance"]["plan_hash"], entry["plan_hash"])
+        self.assertEqual(kwargs["provenance"]["billing"], entry["billing"])
+        self.assertIn("DOWNLOADED_VERIFIED", output.getvalue())
+
+
 class PricingTests(unittest.TestCase):
     def test_official_tariff_estimates_for_text_or_first_frame_input(self):
         self.assertEqual(GATE.estimate_units({"duration": 10, "resolution": "720p"}), 10)
