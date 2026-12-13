@@ -292,7 +292,7 @@ class Ledger:
             fd = os.open(self.path.name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
                          dir_fd=dir_fd)
         except FileNotFoundError:
-            return {"schema": "kling-paid-ledger/1", "entries": []}
+            return {"schema": "kling-paid-ledger/2", "entries": []}
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -311,7 +311,7 @@ class Ledger:
                               parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
         finally:
             os.close(fd)
-        if not isinstance(data, dict) or data.get("schema") != "kling-paid-ledger/1" or not isinstance(data.get("entries"), list):
+        if not isinstance(data, dict) or data.get("schema") != "kling-paid-ledger/2" or not isinstance(data.get("entries"), list):
             raise KlingGateError("unsupported or malformed Kling ledger")
         seen = set()
         for entry in data["entries"]:
@@ -347,6 +347,13 @@ class Ledger:
                 raise KlingGateError("Kling ledger estimated units are invalid")
             if not _valid_period(entry.get("budget_period")):
                 raise KlingGateError("Kling ledger budget period is invalid")
+            created_at = entry.get("created_at_utc")
+            try:
+                created = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise KlingGateError("Kling ledger creation timestamp is invalid") from exc
+            if created.tzinfo is None:
+                raise KlingGateError("Kling ledger creation timestamp must include a timezone")
         return data
 
     @staticmethod
@@ -385,7 +392,9 @@ class Ledger:
     def reserve(self, key: str, entry: dict[str, Any], *,
                 plan_budget_cap_units: Decimal,
                 account_budget_cap_units: Decimal,
-                budget_period: str) -> dict[str, Any]:
+                budget_period: str,
+                account_units_attested: Decimal,
+                account_attestation_timestamp: str) -> dict[str, Any]:
         with self._locked() as lock:
             data = self._read(lock.dir_fd)
             for existing in data["entries"]:
@@ -404,6 +413,15 @@ class Ledger:
                                  if item.get("plan_hash") == entry["plan_hash"]), Decimal("0"))
             account_reserved = sum((Decimal(item["estimated_units"]) for item in data["entries"]
                                     if item.get("budget_period") == budget_period), Decimal("0"))
+            attested_at = _parse_fresh_timestamp(account_attestation_timestamp)
+            reserved_since_attestation = Decimal("0")
+            for item in data["entries"]:
+                created_at = datetime.fromisoformat(
+                    item["created_at_utc"].replace("Z", "+00:00"))
+                if created_at.astimezone(timezone.utc) >= attested_at:
+                    reserved_since_attestation += Decimal(item["estimated_units"])
+            if reserved_since_attestation + estimate > account_units_attested:
+                raise PermissionError("aggregate Kling submissions since the balance attestation exceed the attested available units")
             if plan_reserved + estimate > plan_budget_cap_units:
                 raise PermissionError("aggregate Kling plan budget cap would be exceeded")
             if account_reserved + estimate > account_budget_cap_units:
@@ -656,7 +674,9 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
     }
     reserved = ledger.reserve(
         key, entry, plan_budget_cap_units=plan_cap,
-        account_budget_cap_units=account_cap, budget_period=budget_period)
+        account_budget_cap_units=account_cap, budget_period=budget_period,
+        account_units_attested=attested_units,
+        account_attestation_timestamp=account_attestation_timestamp)
     if reserved.get("status") != "submitting":
         return {**reserved, "idempotent_replay": True}
     try:
