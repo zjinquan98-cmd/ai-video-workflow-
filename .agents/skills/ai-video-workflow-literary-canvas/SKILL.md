@@ -54,6 +54,8 @@ All relative CLI paths are resolved against the repository root, not the process
 
 On POSIX platforms with `dir_fd` and `O_NOFOLLOW` support, CLI JSON inputs are opened through held directory descriptors. Symlinked parent directories and final symlink targets are rejected, and non-regular files are refused. Strict JSON parsing also rejects duplicate object keys and non-standard numeric constants. Unsupported platforms fail closed rather than using an unprotected read.
 
+Phase B queue creation is exclusive: it atomically creates the destination without replacing an existing queue. If the requested queue path already exists, dispatch fails and preserves the existing file. Phase A audit artifacts may still be atomically refreshed.
+
 On POSIX platforms with `dir_fd` and `O_NOFOLLOW` support, CLI output files are written through a held directory descriptor using a temporary file, `fsync`, and atomic rename. Symlinked parent directories are rejected and a final symlink is replaced as a directory entry rather than followed. Unsupported platforms fail closed instead of falling back to an unprotected write.
 
 The freeze-manifest verifier also uses no-follow directory-descriptor reads, rejects paths outside the repository and symlink/non-regular-file targets, and writes a newly generated manifest through the same secure atomic writer. Duplicate JSON keys and non-standard numeric constants are rejected.

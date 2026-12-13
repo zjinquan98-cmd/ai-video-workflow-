@@ -35,6 +35,7 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 ~~~
 
 阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
+阶段 B 队列采用原子独占创建；目标文件已存在时拒绝覆盖并保留旧队列。阶段 A 审计产物仍允许安全原子更新。
 
 ## 原版冻结验证
 
