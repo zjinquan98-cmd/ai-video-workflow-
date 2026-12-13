@@ -105,12 +105,9 @@ class RoutingTests(unittest.TestCase):
             report["plan"]["model_routing"]["validation"]["status"], "PASS")
         bad = deepcopy(self.config)
         bad["routes"][0]["fallback"] = []
-        report = ENGINE.audit(
-            valid_source(), {"project_id": "p", "model_routing": bad})
-        self.assertEqual(
-            report["plan"]["model_routing"]["validation"]["status"], "FAIL")
-        with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        with self.assertRaises(ValueError):
+            ENGINE.audit(
+                valid_source(), {"project_id": "p", "model_routing": bad})
 
 
 if __name__ == "__main__":
