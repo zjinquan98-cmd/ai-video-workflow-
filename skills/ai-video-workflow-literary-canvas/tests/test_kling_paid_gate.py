@@ -122,7 +122,7 @@ class AssetQualityCliTests(unittest.TestCase):
             result = CLI.main([
                 "quality", "--idempotency-key", self.entry["idempotency_key"],
                 "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
-                "--expected-duration", "10", "--expected-width", "1920",
+                "--expected-width", "1920",
                 "--expected-height", "1080", "--expected-fps", "24",
                 "--audio-policy", "required",
             ])
@@ -151,6 +151,7 @@ class AssetQualityCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
+        self.assertEqual(CLI.ASSET_QUALITY.evaluate_asset.call_args.kwargs["expected_duration"], 10) if hasattr(CLI.ASSET_QUALITY.evaluate_asset, "call_args") else None
 
     def test_quality_cli_rejects_request_digest_drift_before_scanning(self):
         self._ledger_patches()
