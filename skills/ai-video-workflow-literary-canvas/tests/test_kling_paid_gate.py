@@ -124,7 +124,7 @@ class AssetQualityCliTests(unittest.TestCase):
         output = io.StringIO()
         ledger, validator = self._ledger_patches()
         self._request_patch()
-        self._report_patch()
+        report_writer = self._report_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
@@ -147,6 +147,10 @@ class AssetQualityCliTests(unittest.TestCase):
         ledger.return_value.update.assert_called_once()
         self.assertEqual(ledger.return_value.update.call_args.kwargs["quality_status"], "PASS")
         self.assertEqual(ledger.return_value.update.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
+        self.assertEqual(ledger.return_value.update.call_args.kwargs["human_review_status"], "PENDING")
+        self.assertIsNone(ledger.return_value.update.call_args.kwargs["human_reviewer"])
+        self.assertEqual(report_writer.call_args.kwargs["replace"], False)
+        self.assertEqual(report_writer.call_args.args[0], "/tmp/quality-report.json")
         self.assertEqual(ledger.call_count, 2)
         validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
 
