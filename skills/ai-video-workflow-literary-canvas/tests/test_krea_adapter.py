@@ -220,7 +220,8 @@ class SubmitGateTests(unittest.TestCase):
         self.assertEqual(transport.calls, [])
 
     def test_plan_credits_cap_is_aggregate_across_shots(self):
-        report, transport, ledger = _report(), FakeTransport(), self._new_ledger()
+        report, transport = _report(), FakeTransport()
+        ledger = self._new_ledger(report["plan_hash"])
         self._submit(report, transport, ledger=ledger, shot_id="S1", credits_cap=15)
         with self.assertRaisesRegex(PermissionError, "aggregate plan credits"):
             self._submit(report, transport, ledger=ledger, shot_id="S2", credits_cap=15)
