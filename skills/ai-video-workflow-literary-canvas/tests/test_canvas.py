@@ -158,7 +158,10 @@ class CanvasTests(unittest.TestCase):
         report = ENGINE.audit(source, {"project_id": "p"})
         self.assertEqual(report["plan"]["canvas"]["status"], "FAIL")
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=report["audit_inputs"]["routing"],
+            )
 
 
 if __name__ == "__main__":
