@@ -383,6 +383,70 @@ class SecurityContractTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), '{"do_not_overwrite":true}')
             self.assertTrue(output_path.is_symlink())
 
+    def test_phase_b_rejects_routing_parent_symlink_swap_during_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            routing_parent = root / "routing-parent"
+            replacement_parent = root / "replacement-parent"
+            routing_parent.mkdir()
+            replacement_parent.mkdir()
+            routing_path = routing_parent / "routing.json"
+            routing_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+            (replacement_parent / "routing.json").write_text(
+                json.dumps(CONFIG), encoding="utf-8"
+            )
+            audit_path = root / "audit.json"
+            output_path = root / "queue.json"
+            report = ENGINE.audit(valid_source(), {"project_id": "p"}, CONFIG)
+            audit_path.write_text(json.dumps(report), encoding="utf-8")
+            original = CLI.ENGINE.dispatch
+
+            def swap_parent_after_dispatch(*args, **kwargs):
+                result = original(*args, **kwargs)
+                routing_parent.rename(root / "routing-parent-original")
+                routing_parent.symlink_to(replacement_parent, target_is_directory=True)
+                return result
+
+            from unittest.mock import patch
+            with patch.object(CLI.ENGINE, "dispatch", side_effect=swap_parent_after_dispatch):
+                with self.assertRaises(OSError):
+                    CLI.dispatch_to_local_queue(
+                        audit_path, "确认执行阶段B", report["plan_hash"],
+                        routing_path, output_path,
+                    )
+            self.assertFalse(output_path.exists())
+
+    def test_phase_b_rejects_queue_parent_symlink_swap_during_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            routing_path = root / "routing.json"
+            routing_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+            audit_path = root / "audit.json"
+            report = ENGINE.audit(valid_source(), {"project_id": "p"}, CONFIG)
+            audit_path.write_text(json.dumps(report), encoding="utf-8")
+            output_parent = root / "queue-parent"
+            outside_parent = root / "outside-parent"
+            output_parent.mkdir()
+            outside_parent.mkdir()
+            output_path = output_parent / "queue.json"
+            original = CLI.ENGINE.dispatch
+
+            def swap_output_parent_after_dispatch(*args, **kwargs):
+                result = original(*args, **kwargs)
+                output_parent.rename(root / "queue-parent-original")
+                output_parent.symlink_to(outside_parent, target_is_directory=True)
+                return result
+
+            from unittest.mock import patch
+            with patch.object(CLI.ENGINE, "dispatch", side_effect=swap_output_parent_after_dispatch):
+                with self.assertRaises(OSError):
+                    CLI.dispatch_to_local_queue(
+                        audit_path, "确认执行阶段B", report["plan_hash"],
+                        routing_path, output_path,
+                    )
+            self.assertFalse((outside_parent / "queue.json").exists())
+            self.assertTrue(output_path.parent.is_symlink())
+
     def test_phase_b_refuses_existing_queue_with_different_content(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
