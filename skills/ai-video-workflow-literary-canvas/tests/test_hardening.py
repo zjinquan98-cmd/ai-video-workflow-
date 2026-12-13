@@ -101,7 +101,7 @@ class ConfirmationGateHardening(unittest.TestCase):
     def test_dispatch_is_deterministic_and_local(self):
         report = audit_with()
         queue1 = dispatch(report, "确认执行阶段B", report["plan_hash"])
-        queue2 = ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        queue2 = dispatch(report, "确认执行阶段B", report["plan_hash"])
         self.assertEqual(queue1, queue2)
         self.assertTrue(all(j["provider_submission"] is False
                             for j in queue1["jobs"]))
