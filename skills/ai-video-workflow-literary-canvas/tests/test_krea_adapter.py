@@ -272,8 +272,12 @@ class SubmitGateTests(unittest.TestCase):
         report, transport = _report(), FakeTransport()
         ledger = self._new_ledger(report["plan_hash"])
         self._submit(report, transport, ledger=ledger, shot_id="S1", credits_cap=15)
+        shot_two_request = KREA.build_request(
+            "google/nano-banana-3", "人物仍站在门边。",
+            {"aspect_ratio": "3:4", "resolution": "1K"})
         with self.assertRaisesRegex(PermissionError, "share one credits cap"):
-            self._submit(report, transport, ledger=ledger, shot_id="S2", credits_cap=20)
+            self._submit(report, transport, ledger=ledger, shot_id="S2",
+                         request=shot_two_request, credits_cap=20)
         self.assertEqual(len(transport.calls), 1)
 
     def test_current_routing_symlink_is_rejected_before_preflight(self):
@@ -291,8 +295,12 @@ class SubmitGateTests(unittest.TestCase):
         report, transport = _report(), FakeTransport()
         ledger = self._new_ledger(report["plan_hash"])
         self._submit(report, transport, ledger=ledger, shot_id="S1", credits_cap=15)
+        shot_two_request = KREA.build_request(
+            "google/nano-banana-3", "人物仍站在门边。",
+            {"aspect_ratio": "3:4", "resolution": "1K"})
         with self.assertRaisesRegex(PermissionError, "aggregate plan credits"):
-            self._submit(report, transport, ledger=ledger, shot_id="S2", credits_cap=15)
+            self._submit(report, transport, ledger=ledger, shot_id="S2",
+                         request=shot_two_request, credits_cap=15)
         self.assertEqual(len(transport.calls), 1)
 
     def test_two_ledger_instances_cannot_submit_same_key_concurrently(self):
