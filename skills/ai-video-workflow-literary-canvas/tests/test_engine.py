@@ -251,6 +251,14 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unique non-empty string capabilities"):
             ENGINE.validate_model_routing(routing)
 
+    def test_model_routing_rejects_unhashable_mode_values(self):
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        routing["routes"][0]["defaults"]["mode"] = ["planning_only"]
+        with self.assertRaisesRegex(ValueError, "defaults.mode must be planning_only or disabled"):
+            ENGINE.validate_model_routing(routing)
+
     def test_model_routing_rejects_invalid_execution_defaults(self):
         routing = json.loads(
             (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
