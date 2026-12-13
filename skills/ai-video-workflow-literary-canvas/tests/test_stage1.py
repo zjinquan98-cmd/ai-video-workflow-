@@ -105,7 +105,10 @@ class ContinuityAdapterTests(unittest.TestCase):
         report = ENGINE.audit(mutated(mutate), CFG)
         self.assertIn("LC-CONT-INCOMPLETE", codes(report))
         with self.assertRaises(PermissionError):
-            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=report["audit_inputs"]["routing"],
+            )
 
 
 class RiskTests(unittest.TestCase):
