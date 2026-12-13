@@ -179,7 +179,7 @@ class PricingTests(unittest.TestCase):
                     {"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"},
                     frame)
 
-    def test_unknown_audio_tariff_is_rejected(self):
+    def test_audio_mode_overrides_are_rejected(self):
         with self.assertRaisesRegex(GATE.KlingGateError, "audio-mode overrides"):
             GATE.estimate_units({"duration": 5, "resolution": "1080p",
                                  "generate_audio": True})
