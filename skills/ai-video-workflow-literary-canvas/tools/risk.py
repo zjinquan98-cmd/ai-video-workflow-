@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Iterable
@@ -49,6 +50,49 @@ def _validate_regex(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE)
 
 
+def _normalise_match_text(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value)
+    value = "".join(
+        char for char in value if unicodedata.category(char) != "Cf"
+    )
+    return value.casefold()
+
+
+def _normalise_with_spans(value: str) -> tuple[str, list[tuple[int, int]]]:
+    """Normalize literal-match text while retaining offsets into the source."""
+    units: list[tuple[str, int, int]] = []
+    index = 0
+    while index < len(value):
+        char = value[index]
+        if unicodedata.category(char) == "Cf":
+            index += 1
+            continue
+        start = index
+        cluster = [char]
+        index += 1
+        while index < len(value):
+            next_char = value[index]
+            category = unicodedata.category(next_char)
+            current_hangul = 0x1100 <= ord(cluster[-1]) <= 0x11FF
+            next_hangul = 0x1100 <= ord(next_char) <= 0x11FF
+            if category == "Cf":
+                index += 1
+                continue
+            if unicodedata.combining(next_char) or (current_hangul and next_hangul):
+                cluster.append(next_char)
+                index += 1
+                continue
+            break
+        units.append(("".join(cluster), start, index))
+    normalized_parts = []
+    spans: list[tuple[int, int]] = []
+    for cluster, start, end in units:
+        normalized = _normalise_match_text(cluster)
+        normalized_parts.append(normalized)
+        spans.extend([(start, end)] * len(normalized))
+    return "".join(normalized_parts), spans
+
+
 def _normalise_rule(rule: dict[str, Any], *, source: str) -> dict[str, Any]:
     required = {
         "rule_id",
@@ -71,8 +115,14 @@ def _normalise_rule(rule: dict[str, Any], *, source: str) -> dict[str, Any]:
         raise ValueError(f"risk rule {rule['rule_id']} has unknown severity {rule['severity']!r}")
     if rule["match_type"] not in MATCH_TYPES:
         raise ValueError(f"risk rule {rule['rule_id']} has unknown match_type {rule['match_type']!r}")
-    if not str(rule["pattern"]).strip():
-        raise ValueError(f"risk rule {rule['rule_id']} has an empty pattern")
+    if (
+        not str(rule["pattern"]).strip()
+        or (
+            rule["match_type"] != "regex"
+            and not _normalise_match_text(str(rule["pattern"])).strip()
+        )
+    ):
+        raise ValueError(f"risk rule {rule['rule_id']} has an empty normalized pattern")
     normalised = deepcopy(rule)
     normalised["source"] = source
     if normalised["match_type"] == "regex":
@@ -143,13 +193,28 @@ def _iter_strings(value: Any, path: str) -> Iterable[tuple[str, str]]:
             yield from _iter_strings(item, f"{path}[{index}]")
 
 
-def _matches(rule: dict[str, Any], text: str) -> list[re.Match[str]]:
+def _matches(rule: dict[str, Any], text: str) -> list[tuple[str, int, int]]:
     pattern = str(rule["pattern"])
     if rule["match_type"] == "regex":
-        return list(rule["_compiled"].finditer(text))
-    if rule["match_type"] == "exact":
-        return list(re.finditer(rf"(?<!\w){re.escape(pattern)}(?!\w)", text, re.IGNORECASE))
-    return list(re.finditer(re.escape(pattern), text, re.IGNORECASE))
+        return [
+            (match.group(0), match.start(), match.end())
+            for match in rule["_compiled"].finditer(text)
+        ]
+    normalized_text, spans = _normalise_with_spans(text)
+    normalized_pattern = _normalise_match_text(pattern)
+    expression = (
+        rf"(?<!\w){re.escape(normalized_pattern)}(?!\w)"
+        if rule["match_type"] == "exact"
+        else re.escape(normalized_pattern)
+    )
+    results = []
+    for match in re.finditer(expression, normalized_text):
+        if not spans or match.start() >= len(spans) or match.end() < 1:
+            continue
+        source_start = spans[match.start()][0]
+        source_end = spans[match.end() - 1][1]
+        results.append((text[source_start:source_end], source_start, source_end))
+    return results
 
 
 def _allowlist_decision(
@@ -168,7 +233,7 @@ def _allowlist_decision(
         if entry.get("field_path") not in (None, field_path):
             continue
         expected = entry.get("matched_text") or entry.get("term")
-        if expected is not None and str(expected).casefold() != matched_text.casefold():
+        if expected is not None and _normalise_match_text(str(expected)) != _normalise_match_text(matched_text):
             continue
         reason = str(entry.get("reason") or "").strip()
         if not reason:
@@ -198,8 +263,7 @@ def scan_shot(
         for field_path, text in _iter_strings(shot[field], field):
             field_hits: list[dict[str, Any]] = []
             for rule in rules:
-                for match in _matches(rule, text):
-                    matched = match.group(0)
+                for matched, match_start, match_end in _matches(rule, text):
                     allowed, reason = _allowlist_decision(
                         allowlist,
                         rule=rule,
@@ -217,8 +281,8 @@ def scan_shot(
                         "node_id": node_id,
                         "field_path": field_path,
                         "matched_text": matched,
-                        "match_start": match.start(),
-                        "match_end": match.end(),
+                        "match_start": match_start,
+                        "match_end": match_end,
                         "original_text": text,
                         "rewrite_strategy": rule["rewrite_strategy"],
                         "replacement": rule["replacement"],
