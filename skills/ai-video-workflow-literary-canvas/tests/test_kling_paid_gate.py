@@ -671,6 +671,58 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(polled["billing"], transport.billing)
             self.assertEqual(len(transport.submit_calls), 1)
 
+    def test_poll_never_regresses_processing_when_provider_replica_is_stale(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="processing")
+            transport.job_status = "submitted"
+            polled = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(polled["status"], "processing")
+            self.assertEqual(ledger.get(submitted["idempotency_key"])["status"], "processing")
+
+    def test_poll_treats_terminal_status_as_immutable(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="succeeded",
+                          video_url="https://media.example/final.mp4")
+            class MustNotPoll:
+                def get_job(self, external_task_id):
+                    raise AssertionError("terminal tasks must not be polled again")
+            result = GATE.poll_task(
+                submitted["idempotency_key"], transport=MustNotPoll(), ledger=ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+
+    def test_late_submit_response_cannot_overwrite_reconciled_success(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            class ReconciledDuringPost(FakeTransport):
+                def submit(self, request, *, external_task_id):
+                    self.submit_calls.append((request["request_digest"], external_task_id))
+                    key = external_task_id
+                    ledger.update(
+                        key, status="succeeded", job_id="kling-job-1",
+                        video_url="https://media.example/final.mp4",
+                        usage={"output_duration": 10}, billing=[{"amount": "15"}])
+                    return {"job_id": "kling-job-1", "external_task_id": external_task_id,
+                            "status": "submitted", "request_id": "late-post-response"}
+            transport = ReconciledDuringPost()
+            result = self._submit(report, request, transport, ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(ledger.get(result["idempotency_key"])["status"], "succeeded")
+
     def test_plan_and_account_period_caps_are_aggregate(self):
         report = _report()
         first = _request(report, "S1", {"duration": 10, "resolution": "1080p"})
