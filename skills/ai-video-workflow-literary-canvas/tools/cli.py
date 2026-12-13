@@ -201,7 +201,7 @@ def main():
         routing_path = SKILL_DIR / "config" / "model-routing.json"
         routing = read(routing_path)
         ENGINE.validate_model_routing(routing)
-        report = ENGINE.audit(read(args.input), read(args.config))
+        report = ENGINE.audit(read(args.input), read(args.config), routing)
         output_dir = resolve_path(args.output_dir)
         write_text_secure(
             output_dir / "audit.json",
@@ -215,8 +215,12 @@ def main():
             "dispatch": False,
         }, ensure_ascii=False))
     else:
+        routing_path = SKILL_DIR / "config" / "model-routing.json"
+        routing = read(routing_path)
+        ENGINE.validate_model_routing(routing)
         queue = ENGINE.dispatch(
-            read(args.audit), args.confirmation, args.plan_hash
+            read(args.audit), args.confirmation, args.plan_hash,
+            current_routing=routing,
         )
         output = resolve_path(args.output)
         write_text_secure(

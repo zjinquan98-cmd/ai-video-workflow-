@@ -34,7 +34,7 @@ python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --outpu
 python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash <审计输出的SHA256>
 ~~~
 
-阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
+阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。阶段 A 会把经验证的模型路由配置及其 SHA-256 摘要写入审计快照；阶段 B 重新读取当前路由配置并要求与快照一致，配置发生变化必须重新执行阶段 A。
 阶段 B 队列采用原子独占创建；目标文件已存在时拒绝覆盖并保留旧队列。阶段 A 审计产物仍允许安全原子更新。
 
 ## 原版冻结验证
@@ -47,7 +47,7 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 2. 台词时长：先计算字符数和停顿，再计算朗读时长，最后叠加起幅、落幅、情绪反应和环境留白。
 3. 无限画布治理数据：集/场/镜头组字段分组；active_candidate / history_versions 分离；稳定锚点 ID；按 storyboard_order 排序；状态仅四种。
 4. 风险治理：敏感词、拒生词、崩坏词分组配置；dialogue 与 visual_prompt 必须是字符串；风险筛查仅检查当前 active_candidate，history_versions 作为溯源保留、不参与当前派发筛查；active_candidate 若声明 parent_version_id，必须引用现存历史版本；恢复历史版本后必须重新执行阶段 A；字面匹配前进行 Unicode NFKC 兼容归一化、移除不可见格式控制字符并执行大小写折叠，归一化后为空或纯空白的风险词会被拒绝；先给改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒。
-5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
+5. 确认门禁：阶段 A 只读审计并绑定模型路由快照及 SHA-256；阶段 B 精确确认 + 方案 SHA-256 + 当前路由配置一致性校验；队列本地化。
 6. 模型路由：指定名称逐字保留；CLI 阶段 A 启动时校验六类能力、唯一性、输入输出字段、无重复的模型变体与输入/输出字段、按能力锁定的规划/禁用状态、仅视频可用的降级路由与仅关键帧可用的可选升级；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
 
 ## 外部验证边界

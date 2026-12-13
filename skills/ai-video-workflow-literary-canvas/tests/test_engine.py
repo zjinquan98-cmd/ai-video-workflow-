@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -209,6 +210,36 @@ class Tests(unittest.TestCase):
         for phrase in ("好的", "确认", "继续"):
             with self.assertRaises(PermissionError):
                 dispatch(r, phrase, r["plan_hash"])
+
+    def test_phase_b_binds_and_revalidates_model_routing_snapshot(self):
+        source = {"shots": [{"shot_id": "s", "storyboard_order": 1}]}
+        routing = json.loads(
+            (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
+        )
+        report = ENGINE.audit(source, {}, routing)
+        self.assertEqual(report["model_routing_hash"], ENGINE.digest(routing))
+        self.assertEqual(report["audit_inputs"]["routing"], routing)
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=routing,
+        )
+        self.assertFalse(queue["provider_submission_enabled"])
+        changed = json.loads(json.dumps(routing))
+        changed["routes"][0]["primary_model"] = "Unreviewed model"
+        with self.assertRaisesRegex(ValueError, "model routing config changed"):
+            ENGINE.dispatch(
+                report, "确认执行阶段B", report["plan_hash"],
+                current_routing=changed,
+            )
+        with self.assertRaisesRegex(ValueError, "current model routing config is required"):
+            ENGINE.dispatch(report, "确认执行阶段B", report["plan_hash"])
+        forged_snapshot = json.loads(json.dumps(report))
+        forged_snapshot["audit_inputs"]["routing"]["routes"][0]["primary_model"] = "Forged"
+        with self.assertRaisesRegex(ValueError, "model routing hash"):
+            ENGINE.dispatch(
+                forged_snapshot, "确认执行阶段B", forged_snapshot["plan_hash"],
+                current_routing=routing,
+            )
 
     def test_exact_confirmation(self):
         r = audit(SRC, CFG)

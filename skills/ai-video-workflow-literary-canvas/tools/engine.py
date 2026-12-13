@@ -338,9 +338,11 @@ def _normalize_risk_text(value):
     return normalized.casefold()
 
 
-def audit(source, cfg):
+def audit(source, cfg, routing=None):
     _validate_source(source)
     _validate_config(cfg)
+    if routing is not None:
+        validate_model_routing(routing)
     style = merge_style(cfg.get("style_profile"), source.get("episode_style", {}))
     timing = cfg.get("dialogue_timing", {})
     shots = sorted(source["shots"], key=lambda item: item["storyboard_order"])
@@ -424,29 +426,46 @@ def audit(source, cfg):
         "risk_notice": risks,
         # Preserve the exact audit inputs so Phase B can independently
         # recompute the report instead of trusting a caller-supplied plan.
+        "model_routing_hash": digest(routing) if routing is not None else None,
         "audit_inputs": {
             "source": deepcopy(source),
             "config": deepcopy(cfg),
+            "routing": deepcopy(routing),
         },
     }
 
 
-def dispatch(report, phrase, plan_hash):
+def dispatch(report, phrase, plan_hash, *, current_routing=None):
     if (
         not isinstance(report, dict)
         or report.get("phase") != "A"
         or report.get("dispatch_performed") is not False
         or not isinstance(report.get("plan"), dict)
         or not isinstance(report.get("audit_inputs"), dict)
-        or set(report["audit_inputs"]) != {"source", "config"}
+        or set(report["audit_inputs"]) != {"source", "config", "routing"}
     ):
         raise ValueError("invalid Phase A audit report or missing audit inputs")
     # A hash only proves that a plan has not changed since hashing; it does
     # not prove that the plan was produced by the audit rules. Re-run Phase A
     # from the embedded inputs and require an exact canonical report match.
+    routing_snapshot = report["audit_inputs"]["routing"]
+    if routing_snapshot is not None:
+        validate_model_routing(routing_snapshot)
+        if current_routing is None:
+            raise ValueError("current model routing config is required for Phase B")
+        validate_model_routing(current_routing)
+        if digest(current_routing) != digest(routing_snapshot):
+            raise ValueError("model routing config changed after Phase A; rerun audit")
+    elif current_routing is not None:
+        raise ValueError("unexpected current model routing config for an unbound audit")
+    if report.get("model_routing_hash") != (
+        digest(routing_snapshot) if routing_snapshot is not None else None
+    ):
+        raise ValueError("model routing hash does not match the embedded snapshot")
     verified = audit(
         report["audit_inputs"]["source"],
         report["audit_inputs"]["config"],
+        routing_snapshot,
     )
     if digest(verified) != digest(report):
         raise ValueError("audit report does not match recomputed Phase A result")

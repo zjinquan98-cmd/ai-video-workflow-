@@ -608,7 +608,7 @@ class Acceptance(unittest.TestCase):
     def test_phase_b_recomputes_audit_inputs_and_rejects_forged_reports(self):
         source = {"shots": [{"shot_id": "s", "storyboard_order": 1}]}
         report = audit(source, {})
-        self.assertEqual(report["audit_inputs"], {"source": source, "config": {}})
+        self.assertEqual(report["audit_inputs"], {"source": source, "config": {}, "routing": None})
 
         missing_inputs = json.loads(json.dumps(report))
         del missing_inputs["audit_inputs"]
