@@ -18,12 +18,18 @@
 - tools/timing.py：对白/旁白分离计时、无台词镜头计时、逐字拼接拆镜建议
 - tools/cli.py：阶段 A / B CLI
 - tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
-- examples/storyboard.json：可运行的双镜头样例
+- examples/storyboard.json：正常双镜头样例（阶段 A 审计通过、可派发本地队列）
+- examples/risk-hit.json：风险命中样例（节点 flagged_hold，派发被拒）
+- examples/silent-shot.json：无台词镜头样例（动作/视线/情绪/环境计时）
+- examples/hard-validation-failure.json：原版轴线硬校验失败样例（派发被拒）
+- examples/style-conflict.json：风格冲突样例（语速键与禁用表达降级并记录）
+- examples/state-transition.json：节点状态流转样例（由 test_stage3.py 实际执行）
 - tests/test_engine.py：引擎、时间、风险与确认测试
 - tests/test_stage1.py：第 1 段原版硬校验负例、风险和时长专项测试
 - tests/test_style.py / test_canvas.py / test_routing.py：第 2 段风格、画布、路由专项测试
 - tests/fixtures.py：完整原版 continuity_sequence 测试夹具
 - tests/test_acceptance.py：ISO-01 至 ISO-08、R-01 至 R-06 验收测试
+- tests/test_stage3.py：第 3 段行为/负例验收（冻结防篡改、确认门禁、样例执行、CLI 往返）
 - .agents/skills/ai-video-workflow-literary-canvas/SKILL.md：与本文件逐字节一致的 discovery 镜像
 - .github/workflows/literary-canvas-ci.yml：独立分支 CI；执行新 Skill 测试、冻结校验、原版回归和压力测试
 
@@ -47,7 +53,7 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 
 ## 原版冻结验证
 
-首次运行 freeze.py 会对冻结提交的每个原始文件生成 SHA-256 与字节数清单；之后的运行逐项验证并报告 checked、modified、deleted、unexpected_added、原版路径 Git 状态。独立 CI 将清单与阶段 A 样例报告作为构建产物上传。
+freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单；验证时始终从冻结提交对象重新计算清单并与所给清单交叉核对，篡改清单不能自证通过。报告 checked、modified、deleted、unexpected_added、清单 SHA-256、原版路径 Git 状态；符号链接替换原版文件计为 modified，重命名按旧/新路径展开。CI 用 --regenerate 从冻结提交重生成清单后验证，产物只含清单、阶段 A 样例与本地队列，不含密钥或缓存。
 
 ## 模块设计
 
@@ -58,6 +64,13 @@ python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit ru
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
 6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；配置校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+
+## 故障排查
+
+- 测试报缺 jsonschema：原版 ContinuityEngine 依赖仓库 requirements-dev.txt，先在仓库根目录执行 `python -m pip install -r requirements-dev.txt`（CI 同样如此），不要改原版依赖文件。
+- 审计报 continuity FAIL 且代码为 LC-CONT-PROJECT：输入的 project_id 与配置不一致；样例使用 literary-canvas-demo，自定义项目须让配置与 continuity_sequence 的 project_id 一致。
+- dispatch 被拒：依次检查确认短语是否精确（好的/确认/继续无效）、plan-hash 是否为最新审计输出、是否存在 flagged_hold/retry_needed 节点或硬校验失败；改写后必须重新审计，旧哈希失效。
+- freeze.py 验证失败：看 modified/deleted/unexpected_added 路径清单；清单本身被改会报 manifest_matches_frozen_commit=false，用 --regenerate 从冻结提交重生成，不要手改清单。
 
 ## 外部验证边界
 

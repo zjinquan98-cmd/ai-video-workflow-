@@ -64,4 +64,13 @@ Tests, from the repository root:
 python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
 ```
 
+Stage 3 acceptance is behaviour-based: `tests/test_stage3.py` exercises the
+confirmation gate (exact phrase + plan SHA-256, ambiguous phrases rejected,
+`flagged_hold`/hard-validation failures block dispatch), freeze-manifest
+tamper resistance (verification recomputes from the frozen commit object),
+routing degradation without invented models, and the shipped examples
+(normal, risk-hit, silent-shot, hard-validation-failure, style-conflict,
+state-transition). Phase B remains a local queue only; provider/model IDs,
+account access, pricing, and refusal rules stay UNVERIFIED.
+
 The mirrored file at `.agents/skills/ai-video-workflow-literary-canvas/SKILL.md` must remain byte-identical to this file.
