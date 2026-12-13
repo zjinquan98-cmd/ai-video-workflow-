@@ -64,6 +64,32 @@ Tests, from the repository root:
 python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
 ```
 
+Hardening (2026-12-13 adversarial audit): dispatch re-runs the Phase A
+audit from the plan's embedded, secret-redacted source/config payload and
+requires an identical hash, so a forged or edited plan cannot certify
+itself even with a recomputed hash; pre-hardening audit files cannot
+dispatch. Risk scanning covers every string field in a shot plus the
+resolved style profile, with NFKC/casefold normalisation that strips
+zero-width format characters and separators, so spaced/punctuated
+spellings cannot evade phrase or regex rules. Default medium/high rules
+cannot be disabled or dropped; allowlist entries must be scoped to one
+node, field, and matched text, and high severity can never be
+allowlisted. Style protected-field checks normalise full-width,
+zero-width, and separator spellings and reject `__proto__`/`constructor`/
+`prototype` keys; registered style Skill IDs cannot be overridden.
+Canvas guarded fields (status, shot_id, order) cannot be changed via
+modify_node, transition evidence must be literal `true`, and queue jobs
+must keep `provider_submission=false` / `LOCAL_QUEUE_ONLY`. Routing
+cannot self-claim VERIFIED, live connection, provider IDs, or adapter
+submit in this local-only version, and degradation may only target listed
+models. Inputs are strictly validated (types, bounds, depth, duplicate
+JSON keys, NaN/Infinity rejected); plan hashing is canonical (NFC, key
+order, 1 vs 1.0, -0.0); secrets are redacted from plans and logs; CLI
+writes are atomic, refuse symlinks and unrelated-file overwrites, are
+idempotent per plan_hash, and use exit codes 0/2/3. Plan schema is 1.3
+with input/config/rules/routing trace digests; older input schemas
+1.0-1.2 are accepted and migrated in the plan record.
+
 Stage 3 acceptance is behaviour-based: `tests/test_stage3.py` exercises the
 confirmation gate (exact phrase + plan SHA-256, ambiguous phrases rejected,
 `flagged_hold`/hard-validation failures block dispatch), freeze-manifest

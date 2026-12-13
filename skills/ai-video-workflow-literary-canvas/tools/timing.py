@@ -50,25 +50,45 @@ _TOKEN_RE = re.compile(r"[A-Za-z]+|[0-9]+(?:[.,][0-9]+)?")
 _SPLIT_RE = re.compile(r".*?(?:……|\.\.\.|——|[。！？!?；;：:，,、—]|\n+|$)", re.S)
 
 
+def _finite_number(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite (NaN/Infinity not allowed)")
+    return number
+
+
+def _seconds(value: Any, name: str, *, maximum: float = 3600.0) -> float:
+    number = _finite_number(value, name)
+    if number < 0 or number > maximum:
+        raise ValueError(f"{name} must be between 0 and {maximum:g} seconds")
+    return number
+
+
 def _rate(cfg: dict[str, Any]) -> tuple[float, list[str]]:
     warnings: list[str] = []
-    try:
-        requested = float(cfg.get("characters_per_minute", DEFAULT_RATE))
-    except (TypeError, ValueError):
-        requested = DEFAULT_RATE
-        warnings.append("characters_per_minute was not numeric; default 130 used")
+    requested = _finite_number(
+        cfg.get("characters_per_minute", DEFAULT_RATE), "characters_per_minute")
     if requested <= 0:
         warnings.append("characters_per_minute must be positive; default 130 used")
         return DEFAULT_RATE, warnings
     if MIN_RATE <= requested <= MAX_RATE:
         return requested, warnings
     reason = str(cfg.get("rate_override_reason") or "").strip()
-    if reason:
+    if reason and 30.0 <= requested <= 600.0:
         warnings.append(
             f"characters_per_minute={requested:g} is outside 120-140; "
             f"project override accepted with reason: {reason}"
         )
         return requested, warnings
+    if reason:
+        warnings.append(
+            f"characters_per_minute={requested:g} override is outside the "
+            "sane 30-600 range and was rejected")
     clamped = min(MAX_RATE, max(MIN_RATE, requested))
     warnings.append(
         f"characters_per_minute={requested:g} is outside 120-140 and has no "
@@ -118,7 +138,7 @@ def _pause_points(text: str, cfg: dict[str, Any]) -> list[dict[str, Any]]:
                     "after_character": end,
                     "token": token,
                     "kind": kind,
-                    "seconds": round(float(cfg.get(key, 0) or 0), 3),
+                    "seconds": round(_seconds(cfg.get(key, 0) or 0, key, maximum=60.0), 3),
                 }
             )
     return sorted(points, key=lambda item: item["after_character"])
@@ -126,7 +146,12 @@ def _pause_points(text: str, cfg: dict[str, Any]) -> list[dict[str, Any]]:
 
 def speech_time(text: str | None, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     cfg = cfg or {}
-    text = text or ""
+    if text is None:
+        text = ""
+    if not isinstance(text, str):
+        raise ValueError("dialogue/narration text must be a string")
+    if len(text) > 50_000:
+        raise ValueError("dialogue/narration text exceeds 50000 characters")
     rate, warnings = _rate(cfg)
     counts = count_spoken_units(text)
     pauses = _pause_points(text, cfg)
@@ -173,7 +198,7 @@ def split_speech(
     """Split speech without changing a character when segments are rejoined."""
     if not text:
         return []
-    if max_speech_seconds <= 0:
+    if not math.isfinite(max_speech_seconds) or max_speech_seconds <= 0:
         max_speech_seconds = 1.0
     pieces: list[str] = []
     for chunk in _chunks_preserving_text(text):
@@ -232,27 +257,28 @@ def silent_shot_time(shot: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any
     if action_scale not in action_seconds_map:
         warnings.append(f"unknown action_scale {action_scale!r}; medium used")
         action_scale = "medium"
-    action_seconds = float(
-        shot.get("action_seconds", cfg.get(f"action_{action_scale}_seconds", action_seconds_map[action_scale]))
-    )
+    action_seconds = _seconds(
+        shot.get("action_seconds", cfg.get(f"action_{action_scale}_seconds", action_seconds_map[action_scale])),
+        "action_seconds", maximum=600.0)
     gaze_shifts = shot.get("gaze_shift_count")
     if gaze_shifts is None:
-        degrees = float(shot.get("gaze_shift_degrees", 0) or 0)
+        degrees = _finite_number(shot.get("gaze_shift_degrees", 0) or 0,
+                                 "gaze_shift_degrees")
         gaze_seconds = min(1.2, abs(degrees) / 90.0 * 0.6)
         gaze_detail = {"gaze_shift_degrees": degrees}
     else:
-        gaze_seconds = min(1.4, max(0, int(gaze_shifts)) * 0.35)
-        gaze_detail = {"gaze_shift_count": int(gaze_shifts)}
-    emotional_pause = float(
-        shot.get("emotional_pause_seconds", cfg.get("silent_emotional_pause_seconds", 0.7)) or 0
-    )
-    environment = float(
-        shot.get(
-            "environmental_rhythm_seconds",
-            cfg.get("environmental_silence_seconds", 0.5),
-        )
-        or 0
-    )
+        if isinstance(gaze_shifts, bool) or not isinstance(gaze_shifts, int) \
+                or not 0 <= gaze_shifts <= 1000:
+            raise ValueError("gaze_shift_count must be an integer 0..1000")
+        gaze_seconds = min(1.4, gaze_shifts * 0.35)
+        gaze_detail = {"gaze_shift_count": gaze_shifts}
+    emotional_pause = _seconds(
+        shot.get("emotional_pause_seconds", cfg.get("silent_emotional_pause_seconds", 0.7)) or 0,
+        "emotional_pause_seconds", maximum=600.0)
+    environment = _seconds(
+        shot.get("environmental_rhythm_seconds",
+                 cfg.get("environmental_silence_seconds", 0.5)) or 0,
+        "environmental_rhythm_seconds", maximum=600.0)
     total = action_seconds + gaze_seconds + emotional_pause + environment
     return {
         "action_scale": action_scale,
@@ -271,7 +297,8 @@ def shot_timing(shot: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict
     dialogue = speech_time(shot.get("dialogue", ""), cfg)
     narration = speech_time(shot.get("narration", ""), cfg)
     handles = {
-        key: round(float(shot.get(key, cfg.get(key, 0)) or 0), 3)
+        key: round(_seconds(shot.get(key, cfg.get(key, 0)) or 0, key,
+                            maximum=600.0), 3)
         for key in (
             "head_handle_seconds",
             "tail_handle_seconds",
@@ -288,7 +315,11 @@ def shot_timing(shot: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict
         performance_seconds = silent["silent_action_seconds"]
         basis = "silent_action_gaze_emotion_environment"
     total = handles["head_handle_seconds"] + handles["tail_handle_seconds"] + performance_seconds
-    max_shot = float(shot.get("max_shot_seconds", cfg.get("max_shot_seconds", 10)) or 10)
+    max_shot = _seconds(shot.get("max_shot_seconds",
+                                 cfg.get("max_shot_seconds", 10)) or 10,
+                        "max_shot_seconds", maximum=3600.0)
+    if max_shot <= 0:
+        raise ValueError("max_shot_seconds must be positive")
     split_required = total > max_shot
     available_speech = max(
         1.0,

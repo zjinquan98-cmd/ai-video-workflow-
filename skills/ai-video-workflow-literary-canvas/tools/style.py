@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -24,13 +25,13 @@ LAYERS = ("project", "episode", "scene", "shot_group", "shot")
 # Canonical protected field -> alias spellings (compared after
 # normalisation: lower-case, separators removed).
 _PROTECTED_ALIASES = {
-    "axis": ("axis", "axis_line", "axisline", "action_axis", "180_line"),
-    "camera": ("camera", "camera_id", "camera_position", "camera_angle"),
-    "camera_path": ("camera_path", "camera_movement", "camera_move", "dolly_path"),
-    "lens": ("lens", "focal_length", "focal_length_mm", "lens_mm"),
+    "axis": ("axis", "axis_line", "axisline", "action_axis", "180_line", "180_degree", "180_degree_rule", "axis_side"),
+    "camera": ("camera", "camera_id", "camera_position", "camera_angle", "cam", "cam_position", "shot_size", "framing"),
+    "camera_path": ("camera_path", "camera_movement", "camera_move", "dolly_path", "camera_motion", "tracking_path"),
+    "lens": ("lens", "focal_length", "focal_length_mm", "lens_mm", "focal"),
     "screen_direction": ("screen_direction", "screen_dir", "travel_direction"),
     "eyeline": ("eyeline", "eye_line", "gaze_direction", "look_direction"),
-    "blocking": ("blocking", "staging", "actor_blocking", "movement_route"),
+    "blocking": ("blocking", "staging", "actor_blocking", "movement_route", "actor_position", "character_position"),
     "character_identity": (
         "character_id", "character_identity", "identity", "identity_ref",
         "face", "appearance_revision",
@@ -63,8 +64,16 @@ PROFILE_FIELDS = (
 )
 
 
+_DANGEROUS_KEYS = {"__proto__", "constructor", "prototype"}
+
+
 def _norm(key: Any) -> str:
-    return re.sub(r"[\s_\-]+", "", str(key).strip().lower())
+    # NFKC folds full-width spellings; format chars (zero-width) and every
+    # separator (space, _, -, ., /, :) are removed so "camera.position",
+    # "cam\u200bera" and "ｃａｍｅｒａ" all normalise to "camera".
+    folded = unicodedata.normalize("NFKC", str(key)).casefold()
+    return "".join(ch for ch in folded
+                   if ch.isalnum() and unicodedata.category(ch) != "Cf")
 
 
 _PROTECTED_BY_NORM = {
@@ -82,6 +91,9 @@ def find_protected(value: Any, path: str = "") -> list[dict[str, str]]:
     if isinstance(value, dict):
         for key, item in value.items():
             child = f"{path}.{key}" if path else str(key)
+            if str(key).strip().casefold() in _DANGEROUS_KEYS:
+                hits.append({"field_path": child, "key": str(key),
+                             "canonical": "dangerous_key"})
             canonical = _PROTECTED_BY_NORM.get(_norm(key))
             if canonical:
                 hits.append(
@@ -141,6 +153,10 @@ def build_registry(cfg: dict[str, Any] | None = None,
         registry.update(load_default_registry())
     for extra in (registry_cfg.get("skills") or []) + (source.get("style_skills") or []):
         skill = validate_style_skill(extra)
+        if skill["id"] in registry:
+            raise ValueError(
+                f"style skill id {skill['id']!r} is already registered; "
+                "overriding a registered/default style skill is not allowed")
         registry[skill["id"]] = skill
     return registry
 
@@ -154,6 +170,8 @@ def _mount_spec(value: Any) -> tuple[str | None, dict[str, Any]]:
     if isinstance(value, dict):
         skill_id = value.get("skill_id") or value.get("style_skill_id")
         overrides = value.get("overrides") or value.get("style_overrides") or {}
+        if not isinstance(overrides, dict):
+            raise ValueError("style mount overrides must be an object")
         if skill_id:
             return str(skill_id), dict(overrides)
         return None, dict(value)
@@ -253,6 +271,8 @@ def resolve_style(cfg=None, source=None, shot=None, timing=None):
                 "version": skill["version"], "scope": skill["scope"],
             })
             forbidden.extend((str(e), skill_id) for e in skill["forbidden_expressions"])
+        if legacy.get(layer) is not None and not isinstance(legacy.get(layer), dict):
+            raise ValueError(f"{layer} style profile must be an object")
         inline = dict(legacy.get(layer) or {})
         inline.update(overrides)
         if inline:
@@ -273,7 +293,9 @@ def resolve_style(cfg=None, source=None, shot=None, timing=None):
                 leaf = value[parts[-1]]
             except (KeyError, TypeError):
                 continue
-            if isinstance(leaf, str) and expression in leaf:
+            if isinstance(leaf, str) and (
+                    expression in leaf
+                    or _norm(expression) in _norm(leaf) and _norm(expression)):
                 conflicts.append({
                     "type": "forbidden_expression_downgrade",
                     "field_path": path,
@@ -281,7 +303,10 @@ def resolve_style(cfg=None, source=None, shot=None, timing=None):
                     "skill_id": owner,
                     "resolution": "expression removed from resolved style",
                 })
-                value[parts[-1]] = leaf.replace(expression, "").strip(" ，,;；")
+                cleaned = leaf.replace(expression, "")
+                if cleaned == leaf:
+                    cleaned = "[removed forbidden expression]"
+                value[parts[-1]] = cleaned.strip(" ，,;；")
 
     if timing is not None:
         # Timing is authoritative; surface it for traceability only.

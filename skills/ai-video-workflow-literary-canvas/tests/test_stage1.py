@@ -124,11 +124,15 @@ class RiskTests(unittest.TestCase):
         cfg["risk"]["allowlist"] = [
             {
                 "rule_id": "LC-RISK-VIS-004",
+                "node_id": "S1",
+                "field_path": "visual_prompt",
                 "matched_text": "物体穿模",
                 "reason": "项目术语表已确认该处为后期检查标签",
             },
             {
                 "rule_id": "LC-RISK-SEN-001",
+                "node_id": "S2",
+                "field_path": "visual_prompt",
                 "matched_text": "未成年裸露",
                 "reason": "attempted override",
             },
