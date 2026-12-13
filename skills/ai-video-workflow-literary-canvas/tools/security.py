@@ -313,7 +313,7 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
             if not isinstance(step, dict):
                 raise ValueError(f"{step_label} must be an object")
             mode = step.get("mode")
-            if mode not in FALLBACK_MODES:
+            if not isinstance(mode, str) or mode not in FALLBACK_MODES:
                 raise ValueError(f"{step_label}.mode is invalid")
             if mode in {"manual_handoff", "pause_for_confirmation"}:
                 _exact_keys(
@@ -354,7 +354,9 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
     ] != list(expected_levels):
         raise ValueError("evolution levels must preserve all four gated stages")
     if len(levels) != 4 or any(
-        not isinstance(item.get("gate"), str) or not item["gate"].strip()
+        not isinstance(item, dict)
+        or not isinstance(item.get("gate"), str)
+        or not item["gate"].strip()
         for item in levels
     ):
         raise ValueError("each evolution level requires a non-empty gate")
