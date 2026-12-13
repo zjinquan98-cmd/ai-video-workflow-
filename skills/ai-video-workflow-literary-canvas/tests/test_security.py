@@ -1,6 +1,8 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 import sys
 
@@ -23,6 +25,7 @@ from fixtures import valid_source  # noqa: E402
 SECURITY = load("security")
 ROUTING = load("routing")
 ENGINE = load("engine")
+CLI = load("cli")
 CONFIG = json.loads(
     (SKILL_DIR / "config" / "model-routing.json").read_text(encoding="utf-8")
 )
@@ -95,6 +98,58 @@ class SecurityContractTests(unittest.TestCase):
         }]}
         with self.assertRaisesRegex(ValueError, "earlier history version"):
             SECURITY.validate_source(broken_history)
+
+    def test_secure_json_reader_rejects_duplicate_keys_constants_symlinks_and_fifos(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "input.json"
+            data.write_text('{"value":1}', encoding="utf-8")
+            self.assertEqual(CLI.read(data), {"value": 1})
+
+            data.write_text('{"value":1,"value":2}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+                CLI.read(data)
+            data.write_text('{"value":NaN}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non-standard JSON numeric constant"):
+                CLI.read(data)
+
+            target = root / "target.json"
+            target.write_text('{"safe":true}', encoding="utf-8")
+            link = root / "link.json"
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                CLI.read_text_secure(link)
+
+            parent = root / "parent"
+            parent.symlink_to(root, target_is_directory=True)
+            with self.assertRaises(OSError):
+                CLI.read_text_secure(parent / "target.json")
+
+            fifo = root / "input.fifo"
+            os.mkfifo(fifo)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                CLI.read_text_secure(fifo)
+
+    def test_secure_atomic_writer_never_follows_symlink_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.txt"
+            target.write_text("original", encoding="utf-8")
+            link = root / "result.txt"
+            link.symlink_to(target)
+            CLI.write_text_secure(link, "replacement")
+            self.assertEqual(target.read_text(encoding="utf-8"), "original")
+            self.assertEqual(link.read_text(encoding="utf-8"), "replacement")
+            with self.assertRaises(FileExistsError):
+                CLI.write_text_secure(link, "must-not-overwrite", replace=False)
+            self.assertEqual(link.read_text(encoding="utf-8"), "replacement")
+
+            parent = root / "linked-parent"
+            real_parent = root / "real-parent"
+            real_parent.mkdir()
+            parent.symlink_to(real_parent, target_is_directory=True)
+            with self.assertRaises(OSError):
+                CLI.write_text_secure(parent / "new.txt", "blocked")
 
     def test_phase_b_recomputes_audit_and_binds_current_routing(self):
         report = ENGINE.audit(valid_source(), {"project_id": "p"}, CONFIG)
