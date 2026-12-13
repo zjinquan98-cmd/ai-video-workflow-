@@ -308,9 +308,7 @@ class SubmitGateTests(unittest.TestCase):
         import json as _json
         queue = ENGINE.dispatch(
             report, "确认执行阶段B", report["plan_hash"],
-            current_routing=_json.loads(
-                KREA.ROUTING.DEFAULT_ROUTING_PATH.read_text(
-                    encoding="utf-8")))
+            current_routing=KREA.CLI.read(KREA.ROUTING.DEFAULT_ROUTING_PATH))
         updated = KREA.write_back(queue, refreshed)
         job = next(j for j in updated["jobs"] if j["shot_id"] == "S1")
         self.assertTrue(job["provider_submission"])
