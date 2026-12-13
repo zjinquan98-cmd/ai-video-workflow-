@@ -2,7 +2,7 @@
 import importlib.util
 import unittest
 import tempfile
-import threading
+import multiprocessing
 from datetime import datetime, timedelta, timezone
 from copy import deepcopy
 from unittest.mock import patch
@@ -73,6 +73,41 @@ def _request():
     return KREA.build_request(
         "google/nano-banana-3", "人物站在门边。",
         {"aspect_ratio": "3:4", "resolution": "1K"})
+
+
+def _cross_process_submit(report, ledger_root, barrier, results):
+    KREA.LEDGER_ROOT = Path(ledger_root)
+    request = _request()
+    estimated, cap, shot_id = 10, 20, "S1"
+    approval_hash = KREA.provider_approval_digest(
+        report["plan_hash"], shot_id, request, estimated, cap)
+
+    class ProcessTransport:
+        def preflight(self, _request):
+            barrier.wait(timeout=15)
+            return {
+                "provider": "krea", "model_id": request["model_id"],
+                "authorized": True, "price_verified": True,
+                "quote_id": "process-quote", "quoted_credits": 10,
+                "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            }
+
+        def submit(self, _request, *, quote_id):
+            results.put(("provider_call", quote_id))
+            return {"job_id": "process-job", "status": "submitted", "result": {}}
+
+    try:
+        KREA.submit(
+            report, phrase="确认执行阶段B", plan_hash=report["plan_hash"],
+            provider_confirmation=KREA.PROVIDER_CONFIRMATION_PHRASE,
+            provider_approval_hash=approval_hash,
+            shot_id=shot_id, request=request, transport=ProcessTransport(),
+            estimated_credits=estimated, credits_cap=cap,
+            ledger=KREA.Ledger(KREA.ledger_path_for_plan(report["plan_hash"])),
+        )
+        results.put(("result", "submitted"))
+    except Exception as exc:
+        results.put(("error", type(exc).__name__, str(exc)))
 
 
 class CatalogTests(unittest.TestCase):
@@ -303,30 +338,33 @@ class SubmitGateTests(unittest.TestCase):
                          request=shot_two_request, credits_cap=15)
         self.assertEqual(len(transport.calls), 1)
 
-    def test_two_ledger_instances_cannot_submit_same_key_concurrently(self):
+    def test_two_processes_cannot_submit_same_key_concurrently(self):
         report = _report()
         with tempfile.TemporaryDirectory() as directory:
-            patcher = patch.object(KREA, "LEDGER_ROOT", Path(directory) / "ledger-root")
+            ledger_root = Path(directory) / "ledger-root"
+            patcher = patch.object(KREA, "LEDGER_ROOT", ledger_root)
             patcher.start()
             self.addCleanup(patcher.stop)
-            path = KREA.ledger_path_for_plan(report["plan_hash"])
-            ledgers = (KREA.Ledger(path), KREA.Ledger(path))
-            barrier = threading.Barrier(2)
-            transport = FakeTransport(barrier=barrier)
-            outcomes = []
-            def run(ledger):
-                try:
-                    outcomes.append(self._submit(report, transport, ledger=ledger))
-                except PermissionError as exc:
-                    outcomes.append(str(exc))
-            threads = [threading.Thread(target=run, args=(ledger,)) for ledger in ledgers]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join(timeout=15)
-            self.assertTrue(all(not thread.is_alive() for thread in threads))
-            self.assertEqual(len(transport.calls), 1)
-            self.assertEqual(len(outcomes), 2)
+            context = multiprocessing.get_context("fork")
+            barrier = context.Barrier(2)
+            results = context.Queue()
+            processes = [
+                context.Process(
+                    target=_cross_process_submit,
+                    args=(report, str(ledger_root), barrier, results),
+                )
+                for _ in range(2)
+            ]
+            for process in processes:
+                process.start()
+            for process in processes:
+                process.join(timeout=20)
+            self.assertTrue(all(not process.is_alive() for process in processes))
+            self.assertTrue(all(process.exitcode == 0 for process in processes))
+            outcomes = [results.get(timeout=5) for _ in range(3)]
+            self.assertEqual(sum(item[0] == "provider_call" for item in outcomes), 1)
+            self.assertEqual(sum(item[0] == "result" for item in outcomes), 1)
+            self.assertEqual(sum(item[0] == "error" for item in outcomes), 1)
 
     def test_ledger_rejects_symlinked_parent_and_final_path(self):
         with tempfile.TemporaryDirectory() as directory:
