@@ -633,7 +633,8 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
     a separate exact provider confirmation and a digest of the complete
     request/budget are required. A persistent cross-process ledger reservation
     is written before transport submission. The provider transport must bind
-    the quote_id to the submit operation. Unknown outcomes are never retried.
+    the quote_id and deterministic idempotency_key to the submit operation.
+    Unknown outcomes are never retried.
     """
     if provider_confirmation != PROVIDER_CONFIRMATION_PHRASE:
         raise PermissionError("separate exact Krea provider confirmation required")
@@ -710,7 +711,8 @@ def submit(report: dict[str, Any], *, phrase: str, plan_hash: str,
 
     try:
         response = transport.submit(
-            deepcopy(request), quote_id=quote["quote_id"]
+            deepcopy(request), quote_id=quote["quote_id"],
+            idempotency_key=key,
         )
     except Exception as exc:  # outcome unknown: job may have started
         entry["status"] = "unknown"
