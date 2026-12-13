@@ -34,8 +34,10 @@ class RoutingTests(unittest.TestCase):
         for expected in ROUTING.EXPECTED.values():
             self.assertIn(expected["display_name"], text)
         for route in self.config["routes"]:
-            self.assertIsNone(route["provider_model_id"])
-            self.assertEqual(route["verification"], "UNVERIFIED")
+            want = ROUTING.EXPECTED_PROVIDER[route["capability"]]
+            self.assertEqual(
+                (route["provider"], route["provider_model_id"],
+                 route["verification"]), want)
             self.assertTrue(route["fallback"])
             self.assertEqual(route["fallback"][-1]["mode"], "manual_handoff")
 
@@ -108,6 +110,11 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ENGINE.audit(
                 valid_source(), {"project_id": "p", "model_routing": bad})
+        report = ENGINE.audit(valid_source(), {"project_id": "p"})
+        queue = ENGINE.dispatch(
+            report, "确认执行阶段B", report["plan_hash"],
+            current_routing=self.config)
+        self.assertFalse(queue.get("provider_submission", False))
 
 
 if __name__ == "__main__":

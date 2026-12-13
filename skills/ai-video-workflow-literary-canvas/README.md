@@ -11,7 +11,8 @@
 - config/style-registry.default.json：默认风格 Skill 注册表（literary-realism / warm-memory / cold-present）
 - tools/style.py：风格注册、四层挂载优先级、来源追溯、受保护字段递归拦截、冲突降级
 - tools/canvas.py：分组树/折叠、版本迁移、锚点校验、状态机、顺序与队列一致性
-- tools/routing.py：模型路由校验、降级链解析、未验证状态门禁
+- tools/routing.py：模型路由校验、降级链解析、目录核实绑定门禁
+- tools/krea_adapter.py：门禁式 Krea 提交（幂等账本、credits 上限、未知先查 job、结果回写；transport 注入）
 - tools/engine.py：阶段 A 审计编排、原始输入/路由快照、报告重算、SHA-256 方案与队列溯源
 - tools/continuity_adapter.py：只读调用原版 ContinuityEngine，完整覆盖门禁和结构化错误证据
 - tools/risk.py：默认/项目风险规则、嵌套字段扫描、allowlist、针对节点改写草稿
@@ -51,7 +52,7 @@ python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --outpu
 python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash <审计输出的SHA256>
 ~~~
 
-阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；阶段 A 报告内嵌原始输入、配置和路由快照；阶段 B 必须重新验证当前路由配置，并从内嵌输入重算完整阶段 A 报告；任何内容变化都会使旧哈希失效。队列记录完整审计报告哈希和路由配置哈希。哈希只用于完整性比对，不是数字签名或身份认证；命中风险的 flagged_hold 节点必须改写并重新审计。
+阶段 B 只写 runs/literary-canvas/local-queue.json。真实提交是独立步骤：经 tools/krea_adapter.py，须审计 PASS、无 flagged_hold、精确确认绑定 plan_hash、用户批准 credits 上限，transport 由调用方注入已授权的 Krea 连接器。含糊确认不被接受；阶段 A 报告内嵌原始输入、配置和路由快照；阶段 B 必须重新验证当前路由配置，并从内嵌输入重算完整阶段 A 报告；任何内容变化都会使旧哈希失效。队列记录完整审计报告哈希和路由配置哈希。哈希只用于完整性比对，不是数字签名或身份认证；命中风险的 flagged_hold 节点必须改写并重新审计。
 
 ## 原版冻结验证
 
@@ -65,7 +66,8 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 4. 风险治理：默认敏感、拒生、崩坏规则非空且结构化；扫描嵌套字段；先给针对节点的改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒；高风险不可 allowlist 放行。
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；完整 schema 严格校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；Krea 四类模型 ID/schema 目录核实（CATALOG_VERIFIED，非 LIVE_TESTED），GPT-6/Gemini 4 Neon 未接通保持 UNVERIFIED，HappyWan 视频模型用途不匹配已标注；严格校验拒绝编造 ID 与自称 LIVE_TESTED/live/submit。
+7. Krea 适配器：transport 注入、密钥不落盘不进日志；提交门禁=审计 PASS+无 flagged_hold+精确确认绑定 plan_hash+用户批准 credits 上限；幂等账本防重复提交，未知结果先 get_job 禁止盲重试，结果回写队列。
 
 ## 故障排查
 
@@ -76,4 +78,4 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 
 ## 外部验证边界
 
-当前版本不触发真实生图、生视频或付费模型调用。模型供应商真实 ID、账号权限、价格、配额、API 可用性和实时互操作均未验证。原版完整回归测试与合成压力测试不等同于真实生成视频的视觉验收。
+默认不触发真实生图、生视频或付费模型调用；真实提交须经适配器门禁并获用户批准 credits 上限。Krea 模型 ID/schema 已目录核实，账号权限、credits 价格、配额与真实生成结果仍未验证。原版完整回归测试与合成压力测试不等同于真实生成视频的视觉验收。

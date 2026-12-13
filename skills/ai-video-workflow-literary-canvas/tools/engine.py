@@ -240,6 +240,7 @@ def audit(
                     "display_name": route["display_name"],
                     "primary_model": route["primary_model"],
                     "fallback": route["fallback"],
+                    "provider": route.get("provider"),
                     "provider_model_id": route["provider_model_id"],
                     "verification": route["verification"],
                 }

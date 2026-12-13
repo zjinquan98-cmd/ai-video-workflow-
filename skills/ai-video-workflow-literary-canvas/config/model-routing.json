@@ -3,10 +3,13 @@
   "environment_variable_prefix": "AVW_LC_",
   "output_root": "runs/literary-canvas/",
   "provider_verification": {
-    "provider_model_ids": "UNVERIFIED",
+    "provider_model_ids": "CATALOG_VERIFIED",
     "account_permissions": "UNVERIFIED",
     "prices": "UNVERIFIED",
-    "live_connection": false
+    "live_connection": false,
+    "live_tested": false,
+    "catalog_source": "Krea connector list_models + get_model_schema, 2026-12-13 read-only",
+    "note": "CATALOG_VERIFIED means the model ID and input schema exist in the connected Krea catalog. It does not prove account entitlement, price in credits, or a successful live generation; LIVE_TESTED requires a real approved test job."
   },
   "routes": [
     {
@@ -23,14 +26,16 @@
           "model": "gemini-nano-banana-2.1",
           "mode": "variant_degrade",
           "trigger": "Nano Banana 3 unavailable",
-          "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "provider_model_id": "google/nano-banana-2.1",
+          "verification": "CATALOG_VERIFIED",
+          "provider": "krea"
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -44,10 +49,11 @@
       "defaults": {
         "mode": "planning_only"
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
-      "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "provider_model_id": "google/nano-banana-3",
+      "verification": "CATALOG_VERIFIED",
+      "provider": "krea"
     },
     {
       "capability": "scene_mood",
@@ -65,20 +71,23 @@
           "mode": "variant_degrade",
           "trigger": "GPT-6 unavailable",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         },
         {
           "model": "GPT-6 Sol",
           "mode": "variant_degrade",
           "trigger": "GPT-6 unavailable",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -93,10 +102,12 @@
       "defaults": {
         "mode": "planning_only"
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
       "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "verification": "UNVERIFIED",
+      "provider": null,
+      "provider_note": "No connected provider. Official API IDs checked 2026-12-13: GPT-6 = gpt-6-astra/sol/luna (OpenAI API account + quota required); Gemini 4 Neon = gemini-4-neon (Gemini API paid tier required). Account entitlement UNVERIFIED; do not substitute another model."
     },
     {
       "capability": "shot_breakdown",
@@ -113,13 +124,15 @@
           "mode": "variant_degrade",
           "trigger": "Gemini 4 Neon unavailable",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -135,10 +148,12 @@
       "defaults": {
         "mode": "planning_only"
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
       "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "verification": "UNVERIFIED",
+      "provider": null,
+      "provider_note": "No connected provider. Official API IDs checked 2026-12-13: GPT-6 = gpt-6-astra/sol/luna (OpenAI API account + quota required); Gemini 4 Neon = gemini-4-neon (Gemini API paid tier required). Account entitlement UNVERIFIED; do not substitute another model."
     },
     {
       "capability": "prompt_style",
@@ -154,14 +169,16 @@
           "model": "HappyWan Prime",
           "mode": "variant_degrade",
           "trigger": "HappyWan unavailable",
-          "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "provider_model_id": "alibaba/happywan-prime",
+          "verification": "CATALOG_VERIFIED",
+          "provider": "krea"
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -175,10 +192,12 @@
       "defaults": {
         "mode": "planning_only"
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
-      "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "provider_model_id": "alibaba/happywan",
+      "verification": "CATALOG_VERIFIED",
+      "provider": "krea",
+      "provider_note": "HappyWan on Krea is a video generation model, not a text/style model: storyboard wording and style rules can only be embedded in the video prompt; it produces no prompt_text output. Purpose mismatch is recorded, not hidden."
     },
     {
       "capability": "keyframes",
@@ -195,21 +214,24 @@
           "model": "GPT-Image-2.5 Flare 快版",
           "mode": "variant_degrade",
           "trigger": "GPT Image 2.5 unavailable",
-          "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "provider_model_id": "openai/gpt-image-2.5-flare",
+          "verification": "CATALOG_VERIFIED",
+          "provider": "krea"
         },
         {
           "model": "GPT-Image-2.5 Sunburst seedance5.5精修版",
           "mode": "variant_degrade",
           "trigger": "GPT Image 2.5 unavailable",
-          "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "provider_model_id": "openai/gpt-image-2.5-sunburst",
+          "verification": "CATALOG_VERIFIED",
+          "provider": "krea"
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -226,10 +248,11 @@
         "mode": "disabled",
         "n": 1
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
-      "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "provider_model_id": "openai/gpt-image-2.5-flare",
+      "verification": "CATALOG_VERIFIED",
+      "provider": "krea"
     },
     {
       "capability": "video",
@@ -244,14 +267,16 @@
           "model": "Seedance 2.0",
           "mode": "model_degrade",
           "trigger": "Seedance 2.5 unavailable",
-          "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "provider_model_id": "bytedance/seedance-2",
+          "verification": "CATALOG_VERIFIED",
+          "provider": "krea"
         },
         {
           "mode": "manual_handoff",
           "trigger": "all listed variants unavailable or unverified",
           "provider_model_id": null,
-          "verification": "UNVERIFIED"
+          "verification": "UNVERIFIED",
+          "provider": null
         }
       ],
       "input": [
@@ -268,10 +293,11 @@
         "mode": "disabled",
         "duration_seconds": 5
       },
-      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit while UNVERIFIED",
+      "failure_handling": "record failure, walk fallback chain in order, never invent a model name, never submit without audit PASS, exact confirmation bound to plan_hash, and a user-approved credits cap",
       "human_handoff": "pause and hand the structured input/output contract to a human operator; resume only after explicit confirmation",
-      "provider_model_id": null,
-      "verification": "UNVERIFIED"
+      "provider_model_id": "bytedance/seedance-2-5",
+      "verification": "CATALOG_VERIFIED",
+      "provider": "krea"
     }
   ],
   "evolution": {
@@ -295,7 +321,11 @@
     ],
     "adapter": {
       "submit_enabled": false,
-      "contract": "typed input/output fields"
+      "provider": "krea",
+      "module": "tools/krea_adapter.py",
+      "contract": "typed input/output fields",
+      "gate": "audit PASS + no flagged_hold + exact confirmation phrase bound to plan_hash + user-approved credits cap; transport is injected, no credentials are read or stored by the adapter",
+      "live_tested": false
     }
   }
 }

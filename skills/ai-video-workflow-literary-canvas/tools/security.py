@@ -217,15 +217,24 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
     verification = config["provider_verification"]
     _exact_keys(
         verification,
-        {"provider_model_ids", "account_permissions", "prices", "live_connection"},
+        {"provider_model_ids", "account_permissions", "prices",
+         "live_connection", "live_tested", "catalog_source", "note"},
         set(),
         "provider_verification",
     )
-    for key in ("provider_model_ids", "account_permissions", "prices"):
+    # Krea IDs/schemas are catalog-verified (2026-12-13 read-only);
+    # account permissions and prices stay UNVERIFIED, and neither a
+    # live connection nor a live test may be self-claimed.
+    if verification["provider_model_ids"] != "CATALOG_VERIFIED":
+        raise ValueError("provider_model_ids must be CATALOG_VERIFIED")
+    for key in ("account_permissions", "prices"):
         if verification[key] != "UNVERIFIED":
             raise ValueError(f"{key} must remain UNVERIFIED")
     if verification["live_connection"] is not False:
         raise ValueError("live provider connection must remain disabled")
+    if verification["live_tested"] is not False:
+        raise ValueError("live_tested must remain false until a recorded "
+                         "approved live test job")
 
     routes = config["routes"]
     if not isinstance(routes, list):
@@ -244,11 +253,35 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
     required_route = {
         "capability", "config_name", "display_name", "primary_model", "variants",
         "fallback", "input", "output", "defaults", "failure_handling",
-        "human_handoff", "provider_model_id", "verification",
+        "human_handoff", "provider", "provider_model_id", "verification",
+    }
+    # Exact catalog-verified bindings; anything else is rejected.
+    expected_provider = {
+        "character_anchors": ("krea", "google/nano-banana-3",
+                              "CATALOG_VERIFIED"),
+        "scene_mood": (None, None, "UNVERIFIED"),
+        "shot_breakdown": (None, None, "UNVERIFIED"),
+        "prompt_style": ("krea", "alibaba/happywan", "CATALOG_VERIFIED"),
+        "keyframes": ("krea", "openai/gpt-image-2.5-flare",
+                      "CATALOG_VERIFIED"),
+        "video": ("krea", "bytedance/seedance-2-5", "CATALOG_VERIFIED"),
+    }
+    expected_fallback_provider = {
+        "gemini-nano-banana-2.1": ("krea", "google/nano-banana-2.1",
+                                   "CATALOG_VERIFIED"),
+        "HappyWan Prime": ("krea", "alibaba/happywan-prime",
+                           "CATALOG_VERIFIED"),
+        "GPT-Image-2.5 Flare 快版": ("krea", "openai/gpt-image-2.5-flare",
+                                     "CATALOG_VERIFIED"),
+        "GPT-Image-2.5 Sunburst seedance5.5精修版": (
+            "krea", "openai/gpt-image-2.5-sunburst", "CATALOG_VERIFIED"),
+        "Seedance 2.0": ("krea", "bytedance/seedance-2",
+                         "CATALOG_VERIFIED"),
     }
     for index, route in enumerate(routes):
         label = f"routes[{index}]"
-        _exact_keys(route, required_route, {"optional_upgrade"}, label)
+        _exact_keys(route, required_route,
+                    {"optional_upgrade", "provider_note"}, label)
         capability = route["capability"]
         locked = expected.get(capability)
         if locked is None:
@@ -274,10 +307,12 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
         for key in ("failure_handling", "human_handoff"):
             if not isinstance(route[key], str) or not route[key].strip():
                 raise ValueError(f"{label}.{key} must be a non-empty string")
-        if route["provider_model_id"] is not None:
-            raise ValueError(f"{label}.provider_model_id must remain unset")
-        if route["verification"] != "UNVERIFIED":
-            raise ValueError(f"{label}.verification must remain UNVERIFIED")
+        want = expected_provider[capability]
+        got = (route["provider"], route["provider_model_id"],
+               route["verification"])
+        if got != want:
+            raise ValueError(
+                f"{label} provider binding must be exactly {want}")
 
         defaults = route["defaults"]
         default_keys = {"mode"}
@@ -317,23 +352,29 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
                 raise ValueError(f"{step_label}.mode is invalid")
             if mode in {"manual_handoff", "pause_for_confirmation"}:
                 _exact_keys(
-                    step, {"mode", "trigger", "provider_model_id", "verification"},
+                    step, {"mode", "trigger", "provider",
+                           "provider_model_id", "verification"},
                     set(), step_label,
                 )
             else:
                 _exact_keys(
                     step,
-                    {"model", "mode", "trigger", "provider_model_id", "verification"},
+                    {"model", "mode", "trigger", "provider",
+                     "provider_model_id", "verification"},
                     set(), step_label,
                 )
                 if not isinstance(step["model"], str) or step["model"] not in allowed_variants:
                     raise ValueError(f"{step_label}.model is not a listed variant")
             if not isinstance(step.get("trigger"), str) or not step["trigger"].strip():
                 raise ValueError(f"{step_label}.trigger is required")
-            if step["provider_model_id"] is not None:
-                raise ValueError(f"{step_label}.provider_model_id must remain unset")
-            if step["verification"] != "UNVERIFIED":
-                raise ValueError(f"{step_label}.verification must remain UNVERIFIED")
+            want_step = expected_fallback_provider.get(
+                step.get("model"), (None, None, "UNVERIFIED"))
+            got_step = (step["provider"], step["provider_model_id"],
+                        step["verification"])
+            if got_step != want_step:
+                raise ValueError(
+                    f"{step_label} provider binding must be exactly "
+                    f"{want_step}")
         if fallback[-1]["mode"] not in {"manual_handoff", "pause_for_confirmation"}:
             raise ValueError(f"{label}.fallback must end in manual handoff")
         if capability == "video" and not any(
@@ -361,9 +402,16 @@ def validate_model_routing(config: Any, expected: dict[str, Any]) -> bool:
     ):
         raise ValueError("each evolution level requires a non-empty gate")
     adapter = evolution["adapter"]
-    _exact_keys(adapter, {"submit_enabled", "contract"}, set(), "evolution.adapter")
+    _exact_keys(adapter,
+                {"submit_enabled", "provider", "module", "contract",
+                 "gate", "live_tested"},
+                set(), "evolution.adapter")
     if adapter["submit_enabled"] is not False:
-        raise ValueError("provider adapter submission must remain disabled")
+        raise ValueError("provider adapter submission must remain disabled "
+                         "in config; per-call gating only")
+    if adapter["provider"] != "krea" or adapter["live_tested"] is not False:
+        raise ValueError("adapter must be the gated Krea adapter, "
+                         "not live-tested")
     if not isinstance(adapter["contract"], str) or not adapter["contract"].strip():
         raise ValueError("provider adapter contract description is required")
     return True

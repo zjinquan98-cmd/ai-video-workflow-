@@ -180,7 +180,12 @@ class Acceptance(unittest.TestCase):
     def test_iso_08_no_live_provider(self):
         config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
         self.assertFalse(config["provider_verification"]["live_connection"])
-        self.assertTrue(all(x["verification"] == "UNVERIFIED" for x in config["routes"]))
+        self.assertFalse(config["provider_verification"]["live_tested"])
+        # Krea routes are catalog-verified only; text routes stay
+        # UNVERIFIED.  Nothing may claim LIVE_TESTED.
+        self.assertTrue(all(x["verification"] in
+                            ("UNVERIFIED", "CATALOG_VERIFIED")
+                            for x in config["routes"]))
 
     def test_r_01_original_hard_rules(self):
         sys.path.insert(0, str(TEST_FILE.parent))
