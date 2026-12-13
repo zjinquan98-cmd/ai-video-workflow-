@@ -103,9 +103,9 @@ class AssetQualityCliTests(unittest.TestCase):
 
     def _report_patch(self):
         patcher = patch.object(CLI.GATE.CLI, "write_text_secure")
-        patcher.start()
+        mock_writer = patcher.start()
         self.addCleanup(patcher.stop)
-        return patcher
+        return mock_writer
 
     def _ledger_patches(self):
         ledger = patch.object(CLI.GATE, "Ledger")
