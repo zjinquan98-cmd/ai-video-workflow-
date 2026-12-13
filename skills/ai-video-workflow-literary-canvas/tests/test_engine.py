@@ -22,7 +22,11 @@ from fixtures import valid_source  # noqa: E402
 
 ENGINE = load_from_path("literary_canvas_test_engine", SKILL_DIR / "tools" / "engine.py")
 audit = ENGINE.audit
-dispatch = ENGINE.dispatch
+def dispatch(report, phrase, plan_hash):
+    return ENGINE.dispatch(
+        report, phrase, plan_hash,
+        current_routing=report["audit_inputs"]["routing"],
+    )
 merge_style = ENGINE.merge_style
 dialogue_time = ENGINE.dialogue_time
 
