@@ -152,7 +152,7 @@ class DownloadTests(unittest.TestCase):
             def crash_after_first_link(*args, **kwargs):
                 nonlocal calls
                 calls += 1
-                if calls == 2:
+                if calls == 3:
                     raise SystemExit("simulated abrupt process termination")
                 return original_link(*args, **kwargs)
 
@@ -173,6 +173,33 @@ class DownloadTests(unittest.TestCase):
             record = json.loads(sidecar.read_text())
             self.assertEqual(record["file_name"], destination.name)
             self.assertEqual(record["sha256"], __import__("hashlib").sha256(b"fake-mp4").hexdigest())
+            self.assertTrue((Path(tmp) / ".shot.mp4.txn.json").exists())
+
+            # Retry must verify and clean only the interrupted transaction.
+            with (
+                patch.object(ASSET, "build_opener", return_value=FakeOpener(FakeResponse(b"retry-video"))),
+                patch.object(ASSET.subprocess, "run", side_effect=_valid_probe),
+            ):
+                recovered = ASSET.download_verified_video(
+                    "https://cdn.example/video.mp4", destination,
+                    provenance={"plan_hash": "a" * 64, "shot_id": "S001"},
+                )
+            self.assertEqual(destination.read_bytes(), b"retry-video")
+            self.assertTrue(Path(recovered["manifest_path"]).is_file())
+            self.assertFalse((Path(tmp) / ".shot.mp4.txn.json").exists())
+
+    def test_rejects_malformed_publication_journal_without_deleting_unknown_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "shot.mp4"
+            journal = Path(tmp) / ".shot.mp4.txn.json"
+            journal.write_text('{"schema_version":1,"unexpected":true}')
+            journal.chmod(0o600)
+            with self.assertRaisesRegex(ASSET.AssetRecoveryError, "malformed|schema"):
+                ASSET.download_verified_video(
+                    "https://cdn.example/video.mp4", destination, provenance={}
+                )
+            self.assertTrue(journal.exists())
+            self.assertFalse(destination.exists())
 
     def test_rejects_existing_video_or_sidecar_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
