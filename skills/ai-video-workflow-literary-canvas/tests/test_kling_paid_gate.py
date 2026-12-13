@@ -39,8 +39,8 @@ def _png(width, height):
     def chunk(kind, data):
         return (struct.pack(">I", len(data)) + kind + data
                 + struct.pack(">I", binascii.crc32(kind + data) & 0xFFFFFFFF))
-    rows = b"".join(b"\\x00" + b"\\x00" * (width * 3) for _ in range(height))
-    return (b"\\x89PNG\\r\\n\\x1a\\n"
+    rows = b"".join(b"\x00" + b"\x00" * (width * 3) for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n"
             + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows))
             + chunk(b"IEND", b""))
