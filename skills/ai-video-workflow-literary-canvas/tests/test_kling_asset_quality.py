@@ -301,5 +301,63 @@ class RealMediaQualityIntegrationTests(unittest.TestCase):
             self.assertEqual(result["media"]["height"], 240)
 
 
+    def test_real_black_video_is_rejected_by_ffmpeg_blackdetect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "black-with-audio.mp4"
+            subprocess.run([
+                "ffmpeg", "-v", "error",
+                "-f", "lavfi", "-i", "color=c=black:s=320x240:r=24:d=2",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", "-y", str(media),
+            ], check=True, capture_output=True, timeout=45)
+            fd = os.open(media, os.O_RDONLY)
+            try:
+                real_metadata = QUALITY._probe(fd, "ffprobe")
+            finally:
+                os.close(fd)
+            write_manifest(media, media_meta=real_metadata)
+            result = QUALITY.evaluate_asset(
+                media, expected_duration=2, audio_policy="required",
+                max_black_seconds=0.25,
+            )
+            self.assertEqual(result["status"], "FAIL", result)
+            self.assertIn("black_frames", result["failed_checks"])
+            black = next(item for item in result["findings"] if item["code"] == "black_frames")
+            self.assertGreater(black["observed"], 1.0)
+
+    def test_real_frozen_video_and_silent_audio_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "freeze-and-silence.mp4"
+            subprocess.run([
+                "ffmpeg", "-v", "error",
+                "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=24:duration=1",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
+                "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=1",
+                "-vf", "tpad=stop_mode=clone:stop_duration=1",
+                "-filter_complex", "[1:a][2:a]concat=n=2:v=0:a=1[a]",
+                "-map", "0:v", "-map", "[a]",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", "-y", str(media),
+            ], check=True, capture_output=True, timeout=45)
+            fd = os.open(media, os.O_RDONLY)
+            try:
+                real_metadata = QUALITY._probe(fd, "ffprobe")
+            finally:
+                os.close(fd)
+            write_manifest(media, media_meta=real_metadata)
+            result = QUALITY.evaluate_asset(
+                media, expected_duration=2, audio_policy="required",
+                max_freeze_seconds=0.25, max_silence_seconds=0.25,
+            )
+            self.assertEqual(result["status"], "FAIL", result)
+            self.assertIn("frozen_frames", result["failed_checks"])
+            self.assertIn("audio_silence", result["failed_checks"])
+            freeze = next(item for item in result["findings"] if item["code"] == "frozen_frames")
+            silence = next(item for item in result["findings"] if item["code"] == "audio_silence")
+            self.assertGreater(freeze["observed"], 0.5)
+            self.assertGreater(silence["observed"], 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
