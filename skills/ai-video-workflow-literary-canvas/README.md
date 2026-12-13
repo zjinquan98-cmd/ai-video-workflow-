@@ -12,12 +12,13 @@
 - tools/style.py：风格注册、四层挂载优先级、来源追溯、受保护字段递归拦截、冲突降级
 - tools/canvas.py：分组树/折叠、版本迁移、锚点校验、状态机、顺序与队列一致性
 - tools/routing.py：模型路由校验、降级链解析、未验证状态门禁
-- tools/engine.py：阶段 A 审计编排、SHA-256 方案哈希、本地队列
+- tools/engine.py：阶段 A 审计编排、原始输入/路由快照、报告重算、SHA-256 方案与队列溯源
 - tools/continuity_adapter.py：只读调用原版 ContinuityEngine，完整覆盖门禁和结构化错误证据
 - tools/risk.py：默认/项目风险规则、嵌套字段扫描、allowlist、针对节点改写草稿
 - tools/timing.py：对白/旁白分离计时、无台词镜头计时、逐字拼接拆镜建议
-- tools/cli.py：阶段 A / B CLI
-- tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证
+- tools/security.py：输入、版本谱系、时长参数和完整模型路由 schema 的严格验证
+- tools/cli.py：阶段 A / B CLI；POSIX no-follow 安全读取、严格 JSON 解析和原子安全写入
+- tools/freeze.py：冻结原版文件 SHA-256 清单生成与验证；基于目录描述符安全读取
 - examples/storyboard.json：正常双镜头样例（阶段 A 审计通过、可派发本地队列）
 - examples/risk-hit.json：风险命中样例（节点 flagged_hold，派发被拒）
 - examples/silent-shot.json：无台词镜头样例（动作/视线/情绪/环境计时）
@@ -28,6 +29,7 @@
 - tests/test_stage1.py：第 1 段原版硬校验负例、风险和时长专项测试
 - tests/test_style.py / test_canvas.py / test_routing.py：第 2 段风格、画布、路由专项测试
 - tests/fixtures.py：完整原版 continuity_sequence 测试夹具
+- tests/test_security.py：路由 schema、输入谱系、Phase B 重算、符号链接/FIFO/重复 JSON 键/非有限数值和风险归一化负例
 - tests/test_acceptance.py：ISO-01 至 ISO-08、R-01 至 R-06 验收测试
 - tests/test_stage3.py：第 3 段行为/负例验收（冻结防篡改、确认门禁、样例执行、CLI 往返）
 - .agents/skills/ai-video-workflow-literary-canvas/SKILL.md：与本文件逐字节一致的 discovery 镜像
@@ -49,11 +51,11 @@ python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --outpu
 python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch --audit runs/literary-canvas/demo/audit.json --confirmation "确认执行阶段B" --plan-hash <审计输出的SHA256>
 ~~~
 
-阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；计划内容变化会使旧哈希失效；命中风险的 flagged_hold 节点必须改写并重新审计。
+阶段 B 只写 runs/literary-canvas/local-queue.json，不提交真实生图/生视频，也不调用付费模型。含糊确认不被接受；阶段 A 报告内嵌原始输入、配置和路由快照；阶段 B 必须重新验证当前路由配置，并从内嵌输入重算完整阶段 A 报告；任何内容变化都会使旧哈希失效。队列记录完整审计报告哈希和路由配置哈希。哈希只用于完整性比对，不是数字签名或身份认证；命中风险的 flagged_hold 节点必须改写并重新审计。
 
 ## 原版冻结验证
 
-freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单；验证时始终从冻结提交对象重新计算清单并与所给清单交叉核对，篡改清单不能自证通过。报告 checked、modified、deleted、unexpected_added、清单 SHA-256、原版路径 Git 状态；符号链接替换原版文件计为 modified，重命名按旧/新路径展开。CI 用 --regenerate 从冻结提交重生成清单后验证，产物只含清单、阶段 A 样例与本地队列，不含密钥或缓存。
+freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单；验证时始终从冻结提交对象重新计算清单并与所给清单交叉核对，篡改清单不能自证通过。文件读取使用 POSIX 目录描述符与 O_NOFOLLOW，拒绝符号链接、非普通文件和仓库外路径；清单写入通过安全原子写入。报告 checked、modified、deleted、unexpected_added、清单 SHA-256、原版路径 Git 状态；符号链接替换原版文件计为 modified，重命名按旧/新路径展开。CI 用 --regenerate 从冻结提交重生成清单后验证；CI 不自动执行阶段 B，不注入用户确认语句，也不生成或上传本地队列。
 
 ## 模块设计
 
@@ -63,7 +65,7 @@ freeze.py 对冻结提交的每个原始文件生成 SHA-256 与字节数清单�
 4. 风险治理：默认敏感、拒生、崩坏规则非空且结构化；扫描嵌套字段；先给针对节点的改写草稿、受影响节点、时间/风格影响和替代方案，再给风险提醒；高风险不可 allowlist 放行。
 7. 原版硬校验：只读调用冻结原版 ContinuityEngine；输入必须提供完整 continuity_sequence，缺失或部分覆盖 fail closed 并阻止派发。
 5. 确认门禁：阶段 A 只读审计；阶段 B 精确确认 + 方案 SHA-256；队列本地化。
-6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；配置校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
+6. 模型路由：指定名称逐字保留；每阶段降级链（非视频先指定变体、视频 Seedance 2.0、末端人工交接）；完整 schema 严格校验拒绝缺字段/未知字段/重复 capability/空 fallback/编造模型名/未验证冒充可用；provider/model ID、账号权限、权益和价格均 UNVERIFIED。
 
 ## 故障排查
 
