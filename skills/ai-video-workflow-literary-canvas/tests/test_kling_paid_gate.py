@@ -246,6 +246,14 @@ class ApprovalTests(unittest.TestCase):
                             ledger=GATE.Ledger(Path(tmp) / "kling.json"), **kwargs)
             self.assertEqual(transport.preflight_calls, 0)
 
+    def test_budget_period_cannot_be_changed_to_bypass_monthly_cap(self):
+        report = _report()
+        request = _request(report)
+        with self.assertRaisesRegex(GATE.KlingGateError, "current UTC"):
+            GATE.approval_digest(
+                report["plan_hash"], "S1", request, 100, 200,
+                "2099-01", 200, datetime.now(timezone.utc).isoformat())
+
     def test_account_budget_cap_cannot_exceed_attested_balance(self):
         report = _report()
         request = _request(report)
