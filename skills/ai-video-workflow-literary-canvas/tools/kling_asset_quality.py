@@ -212,7 +212,7 @@ def _run_content_scan(fd: int, ffmpeg: str, has_audio: bool, media_duration: flo
     if not os.path.exists("/dev/fd"):
         raise AssetQualityError("content scan requires /dev/fd support")
     vf = "blackdetect=d=0.10:pix_th=0.10,freezedetect=n=-50dB:d=0.50"
-    command = [ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-i",
+    command = [ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-xerror", "-i",
                f"/dev/fd/{fd}", "-vf", vf]
     if has_audio:
         command += ["-af", "silencedetect=n=-50dB:d=0.50"]
