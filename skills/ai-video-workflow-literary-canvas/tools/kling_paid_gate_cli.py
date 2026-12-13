@@ -151,7 +151,8 @@ def _validate_human_review(record: dict, report: dict, entry: dict,
         key for key, value in checks.items() if value == "NOT_APPLICABLE"
     }:
         raise GATE.KlingGateError("every NOT_APPLICABLE review item requires exactly one reason")
-    if any(value not in {"PASS", "NOT_APPLICABLE"} for value in checks.values()):
+    if any(not isinstance(value, str) or value not in {"PASS", "NOT_APPLICABLE"}
+           for value in checks.values()):
         raise GATE.KlingGateError("human review contains a failed, pending, or unknown category")
     if any(not isinstance(value, str) or not value.strip() or len(value) > 1000
            for value in reasons.values()):
@@ -166,8 +167,12 @@ def _validate_human_review(record: dict, report: dict, entry: dict,
 
 
 def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, int]:
-    media_path = Path(os.path.abspath(os.fspath(report.get("media_path", ""))))
-    manifest_path = Path(os.path.abspath(os.fspath(report.get("manifest_path", ""))))
+    media_value = report.get("media_path")
+    manifest_value = report.get("manifest_path")
+    if not isinstance(media_value, str) or not media_value or not isinstance(manifest_value, str) or not manifest_value:
+        raise GATE.KlingGateError("quality report media and sidecar paths must be non-empty strings")
+    media_path = Path(os.path.abspath(media_value))
+    manifest_path = Path(os.path.abspath(manifest_value))
     if not media_path.name or manifest_path.parent != media_path.parent:
         raise GATE.KlingGateError("quality report media and sidecar paths are invalid or not co-located")
     directory_fd, media_name = ASSET_QUALITY._open_parent_directory(media_path)
