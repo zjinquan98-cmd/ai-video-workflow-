@@ -2,8 +2,10 @@
 
 This module never calls the Kling API. It downloads only a URL already
 recorded by a successful paid-gate task, rejects unsafe redirects and
-non-public destinations, verifies the media with ffprobe, and atomically
-publishes a video plus a provenance sidecar without overwriting files.
+non-public destinations, verifies the media with ffprobe, and create-only
+publishes a video plus a provenance sidecar without overwriting files. A
+process crash between the two final hard links can leave a verified video
+without its sidecar; ordinary publication errors roll the video back.
 """
 from __future__ import annotations
 
