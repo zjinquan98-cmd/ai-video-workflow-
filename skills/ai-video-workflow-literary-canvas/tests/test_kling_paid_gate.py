@@ -80,15 +80,26 @@ def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
 
 class AssetQualityCliTests(unittest.TestCase):
     def setUp(self):
+        report = _report()
+        self.request = _request(report)
+        self.request_record = {"request": self.request}
         self.entry = {
             "idempotency_key": "a" * 64, "status": "succeeded",
             "provider": "kling", "model_id": "kling-4.0",
             "job_id": "provider-task-1", "external_task_id": "external-1",
-            "plan_hash": "b" * 64, "shot_id": "S001",
-            "request_digest": "c" * 64, "approval_hash": "d" * 64,
+            "plan_hash": report["plan_hash"], "shot_id": "S1",
+            "request_digest": self.request["request_digest"],
+            "estimated_units": self.request["estimated_units"],
+            "approval_hash": "d" * 64,
             "actual_duration": 10, "usage": {"seconds": 10},
             "billing": [{"units": 15}],
         }
+
+    def _request_patch(self):
+        patcher = patch.object(CLI, "_read_json", return_value=self.request_record)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return patcher
 
     def _ledger_patches(self):
         ledger = patch.object(CLI.GATE, "Ledger")
@@ -104,6 +115,7 @@ class AssetQualityCliTests(unittest.TestCase):
         expected = {"status": "PASS", "failed_checks": [], "findings": []}
         output = io.StringIO()
         ledger, validator = self._ledger_patches()
+        self._request_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
              redirect_stdout(output):
@@ -116,6 +128,9 @@ class AssetQualityCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 0)
         self.assertEqual(json.loads(output.getvalue())["status"], "PASS")
+        self.assertEqual(evaluate.call_args.kwargs["expected_duration"], 10)
+        self.assertEqual(evaluate.call_args.kwargs["expected_resolution"], "1080p")
+        self.assertIsNone(evaluate.call_args.kwargs["expected_aspect_ratio"])
         self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
         self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
         self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
@@ -125,6 +140,7 @@ class AssetQualityCliTests(unittest.TestCase):
     def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
         output = io.StringIO()
         self._ledger_patches()
+        self._request_patch()
         with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
                           return_value={"status": "FAIL", "failed_checks": ["black_frames"]}), \
              patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
@@ -135,6 +151,21 @@ class AssetQualityCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 3)
         self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
+
+    def test_quality_cli_rejects_request_digest_drift_before_scanning(self):
+        self._ledger_patches()
+        self._request_patch()
+        self.request_record["request"]["settings"]["resolution"] = "720p"
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("unapproved request must not be scanned")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("digest", output.getvalue())
 
     def test_quality_cli_rejects_unfinished_task_before_scanning(self):
         entry = dict(self.entry, status="processing")
