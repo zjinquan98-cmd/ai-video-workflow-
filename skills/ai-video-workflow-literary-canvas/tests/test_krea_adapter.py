@@ -371,6 +371,10 @@ class SubmitGateTests(unittest.TestCase):
         bad_digest["request_digest"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "idempotency key"):
             KREA.write_back(queue, bad_digest)
+        bad_approval = deepcopy(entry)
+        bad_approval["provider_approval_hash"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "paid-approval digest"):
+            KREA.write_back(queue, bad_approval)
 
     def test_submit_rejects_noncanonical_ledger_path(self):
         report = _report()
