@@ -47,6 +47,7 @@ def _load_sibling(name: str):
     return module
 
 
+VALIDATE = _load_sibling("validate")
 TIMING = _load_sibling("timing")
 RISK = _load_sibling("risk")
 CONTINUITY = _load_sibling("continuity_adapter")
@@ -69,10 +70,8 @@ promote_candidate = CANVAS.promote_candidate
 
 
 def digest(obj: Any) -> str:
-    raw = json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    """Canonical SHA-256: NFC text, stable keys and numeric representation."""
+    return VALIDATE.digest(obj)
 
 
 def merge_style(project, episode):
@@ -88,11 +87,17 @@ def audit(
     cfg: dict[str, Any] | None = None,
     routing: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    trace_input = VALIDATE.validate_source(source)
     if cfg is None:
         cfg = {}
+    source = VALIDATE.redact(deepcopy(source))
+    cfg = VALIDATE.validate_config(VALIDATE.redact(deepcopy(cfg)))
     SECURITY.validate_source(source)
     SECURITY.validate_config(cfg)
-    timing_cfg = cfg.get("dialogue_timing", {})
+    timing_cfg = cfg.get("dialogue_timing") or {}
+    if not isinstance(timing_cfg, dict):
+        raise ValueError("config.dialogue_timing must be an object")
+    resolved_rules = RISK.resolve_rules(cfg)
     shots = sorted(source.get("shots", []), key=lambda item: item["storyboard_order"])
     orders = [shot["storyboard_order"] for shot in shots]
     if len(orders) != len(set(orders)):
@@ -125,8 +130,21 @@ def audit(
             if item.get("scene_id", "SC-001") == shot.get("scene_id", "SC-001")
             or item.get("shot_group_id", "SG-001") == shot.get("shot_group_id", "SG-001")
         ] or [shot_id]
-        risk_result = RISK.scan_shot(shot, cfg, affected_node_ids=affected)
+        risk_result = RISK.scan_shot(
+            shot, cfg, affected_node_ids=affected, resolved_rules=resolved_rules
+        )
         style_result = STYLE.resolve_style(cfg, source, shot, timing=timing)
+        style_scan = RISK.scan_shot(
+            {"shot_id": shot_id, "style_profile_resolved": style_result["profile"]},
+            cfg, affected_node_ids=affected, resolved_rules=resolved_rules,
+        )
+        if style_scan["hits"]:
+            risk_result["hits"].extend(style_scan["hits"])
+            risk_result["suppressed_allowlist_hits"].extend(
+                style_scan["suppressed_allowlist_hits"]
+            )
+            if style_scan["status_recommendation"] == "flagged_hold":
+                risk_result["status_recommendation"] = "flagged_hold"
         status = risk_result["status_recommendation"]
         if status != "flagged_hold" and (
             continuity_global_failure or shot_id in continuity_failed_shots
@@ -141,9 +159,9 @@ def audit(
             "character_anchor_ids": shot.get("character_anchor_ids", []),
             "scene_anchor_id": shot.get("scene_anchor_id", "SCENE-001"),
             "keyframe_anchor_id": shot.get("keyframe_anchor_id", shot_id + "-KF-01"),
-            "active_candidate": deepcopy(shot.get("candidate", {})),
+            "active_candidate": VALIDATE.redact(deepcopy(shot.get("candidate", {}))),
             "active_version_id": shot.get("active_version_id", "v1"),
-            "history_versions": deepcopy(shot.get("history_versions", [])),
+            "history_versions": VALIDATE.redact(deepcopy(shot.get("history_versions", []))),
             "anchor_refs": deepcopy(shot.get("anchor_refs", [])),
             "group_path": CANVAS.group_path({
                 "episode_id": source.get("episode_id", "EP-001"),
@@ -151,7 +169,7 @@ def audit(
                 "shot_group_id": shot.get("shot_group_id", "SG-001"),
             }),
             "dialogue_timing": timing,
-            "style_profile": style_result["profile"],
+            "style_profile": VALIDATE.redact(style_result["profile"]),
             "style_provenance": style_result["provenance"],
             "style_mounts": style_result["mounts"],
             "style_conflicts": style_result["conflicts"],
@@ -206,7 +224,7 @@ def audit(
         focus_node_id=source.get("focus_node_id"),
     )
     plan = {
-        "schema_version": "1.2",
+        "schema_version": VALIDATE.PLAN_SCHEMA_VERSION,
         "namespace": NAMESPACE,
         "environment_variable_prefix": ENV_PREFIX,
         "output_root": OUTPUT_ROOT,
@@ -233,11 +251,19 @@ def audit(
         "risk_review": {
             "draft_created_before_notice": True,
             "matches": risks,
-            "rule_meta": (
-                RISK.resolve_rules(cfg)[1] if shots else {"rule_count": 0}
-            ),
+            "rule_meta": resolved_rules[1],
         },
         "dispatch": {"mode": "local_only", "provider_submission_enabled": False},
+        "trace": {
+            **trace_input,
+            "input_digest": digest(source),
+            "config_digest": digest(cfg),
+            "risk_rules_digest": digest([
+                {key: value for key, value in rule.items() if key != "_compiled"}
+                for rule in resolved_rules[0]
+            ]),
+            "routing_digest": digest(routing_config),
+        },
     }
     return {
         "phase": "A",
