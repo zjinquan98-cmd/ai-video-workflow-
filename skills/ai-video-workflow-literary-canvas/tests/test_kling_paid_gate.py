@@ -144,15 +144,40 @@ class AssetQualityCliTests(unittest.TestCase):
         self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
         self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
         self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
-        ledger.return_value.update.assert_called_once()
-        self.assertEqual(ledger.return_value.update.call_args.kwargs["quality_status"], "PASS")
-        self.assertEqual(ledger.return_value.update.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
-        self.assertEqual(ledger.return_value.update.call_args.kwargs["human_review_status"], "PENDING")
-        self.assertIsNone(ledger.return_value.update.call_args.kwargs["human_reviewer"])
+        ledger.return_value.update_if_matches.assert_called_once()
+        expected_state = ledger.return_value.update_if_matches.call_args.args[1]
+        self.assertEqual(expected_state["status"], "succeeded")
+        self.assertEqual(expected_state["request_digest"], self.entry["request_digest"])
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["quality_status"], "PASS")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PENDING")
+        self.assertIsNone(ledger.return_value.update_if_matches.call_args.kwargs["human_reviewer"])
         self.assertEqual(report_writer.call_args.kwargs["replace"], False)
         self.assertEqual(report_writer.call_args.args[0], "/tmp/quality-report.json")
         self.assertEqual(ledger.call_count, 2)
         validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
+
+    def test_quality_cli_rejects_stale_ledger_snapshot_after_media_scan(self):
+        ledger, _ = self._ledger_patches()
+        self._request_patch()
+        self._report_patch()
+        ledger.return_value.update_if_matches.side_effect = CLI.GATE.KlingGateError(
+            "Kling ledger changed during release validation: delivery_status"
+        )
+        output = io.StringIO()
+        expected = {"status": "PASS", "sha256": "c" * 64, "failed_checks": [],
+                    "findings": [{"status": "PASS"}], "media_path": "/tmp/clip.mp4",
+                    "manifest_path": "/tmp/clip.mp4.asset.json", "provenance": {}}
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected), \\
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("changed during release validation", output.getvalue())
+        ledger.return_value.update_if_matches.assert_called_once()
 
     def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
         output = io.StringIO()
