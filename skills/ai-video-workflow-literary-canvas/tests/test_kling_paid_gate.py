@@ -671,6 +671,25 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(polled["billing"], transport.billing)
             self.assertEqual(len(transport.submit_calls), 1)
 
+    def test_late_submit_timeout_returns_concurrently_reconciled_success(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            class ReconciledThenTimeout(FakeTransport):
+                def submit(self, request, *, external_task_id):
+                    self.submit_calls.append((request["request_digest"], external_task_id))
+                    ledger.update(
+                        external_task_id, status="succeeded", job_id="kling-job-1",
+                        video_url="https://media.example/final.mp4",
+                        usage={"output_duration": 10}, billing=[{"amount": "15"}])
+                    raise TimeoutError("response lost after reconciliation observed success")
+            transport = ReconciledThenTimeout()
+            result = self._submit(report, request, transport, ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(ledger.get(result["idempotency_key"])["status"], "succeeded")
+
     def test_poll_never_regresses_processing_when_provider_replica_is_stale(self):
         report = _report()
         request = _request(report)
