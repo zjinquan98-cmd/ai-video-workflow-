@@ -71,7 +71,7 @@ def read_text_secure(path):
 
         file_fd = os.open(
             path.name,
-            os.O_RDONLY | os.O_NOFOLLOW,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
             dir_fd=directory_fd,
         )
         try:

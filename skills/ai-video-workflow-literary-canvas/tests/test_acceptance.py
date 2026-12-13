@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -80,6 +81,18 @@ class Acceptance(unittest.TestCase):
             with self.assertRaises(OSError):
                 CLI.read(parent / "outside.json")
             self.assertEqual(json.loads(outside.read_text(encoding="utf-8")), {"safe": True})
+
+    def test_cli_and_freeze_readers_reject_fifo_without_blocking(self):
+        if not hasattr(os, "mkfifo") or not hasattr(os, "O_NONBLOCK"):
+            self.skipTest("POSIX FIFO support is unavailable")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fifo = root / "input.fifo"
+            os.mkfifo(fifo)
+            with self.assertRaises(ValueError):
+                CLI.read(fifo)
+            with self.assertRaises(ValueError):
+                FREEZE.secure_read_bytes(root, "input.fifo")
 
     def test_cli_secure_reader_accepts_regular_external_input(self):
         with tempfile.TemporaryDirectory() as temp:
