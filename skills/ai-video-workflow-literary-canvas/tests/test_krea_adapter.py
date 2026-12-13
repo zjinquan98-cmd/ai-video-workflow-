@@ -142,6 +142,39 @@ class SubmitGateTests(unittest.TestCase):
             self._submit(_report(), transport, credits_cap=None)
         self.assertEqual(transport.calls, [])
 
+    def test_request_metadata_must_match_exact_catalog_builder_output(self):
+        transport = FakeTransport()
+        request = _request()
+        request["display_model"] = "spoofed display model"
+        with self.assertRaisesRegex(ValueError, "exact catalog-validated"):
+            self._submit(_report(), transport, request=request)
+        self.assertEqual(transport.calls, [])
+
+    def test_non_object_request_is_rejected_before_transport(self):
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "request must be an object"):
+            self._submit(_report(), transport, request=[])
+        self.assertEqual(transport.calls, [])
+
+    def test_extremely_large_credit_values_fail_closed(self):
+        transport = FakeTransport()
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, estimated_credits=10 ** 10000)
+        with self.assertRaises(PermissionError):
+            self._submit(_report(), transport, credits_cap=10 ** 10000)
+        self.assertEqual(transport.calls, [])
+
+    def test_transport_interface_is_checked_before_ledger_or_submit(self):
+        class SubmitOnly:
+            def submit(self, request):
+                raise AssertionError("must not be called")
+
+        ledger = KREA.Ledger()
+        with self.assertRaisesRegex(ValueError, "submit and get_job"):
+            self._submit(_report(), SubmitOnly(), ledger=ledger)
+        self.assertEqual(ledger.entries, {})
+
+
     def test_unknown_outcome_blocks_resubmit_until_resolved(self):
         report, ledger = _report(), KREA.Ledger()
         failing = FakeTransport(fail=True)
