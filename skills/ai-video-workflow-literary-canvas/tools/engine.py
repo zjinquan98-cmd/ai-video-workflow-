@@ -117,7 +117,10 @@ def merge_style(project, episode):
         raise ValueError("project style_profile must be an object")
     if episode is not None and not isinstance(episode, dict):
         raise ValueError("episode_style must be an object")
-    bad = _protected_keys(episode or {})
+    bad = (
+        _protected_keys(project or {}, "project_style")
+        + _protected_keys(episode or {}, "episode_style")
+    )
     if bad:
         raise ValueError(
             "style cannot override continuity fields: " + ", ".join(sorted(bad))

@@ -90,6 +90,16 @@ class Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "continuity fields"):
                     merge_style({}, style)
 
+    def test_project_style_cannot_override_continuity_fields(self):
+        for style in (
+            {"camera": {"position": "new"}},
+            {"lighting": {"prop_state": "changed"}},
+            {"nested": [{"axis_line": "changed"}]},
+        ):
+            with self.subTest(style=style):
+                with self.assertRaisesRegex(ValueError, "continuity fields"):
+                    merge_style(style, {})
+
     def test_invalid_timing_values_are_rejected(self):
         for value in (-0.1, float("nan"), float("inf"), True):
             with self.subTest(value=value):

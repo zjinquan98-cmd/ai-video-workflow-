@@ -17,7 +17,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 
 ## Four capability groups
 
-1. **Project/episode style mounting:** resolve project style first, then episode-level aesthetic overrides. Protected continuity fields are rejected by the local hard check; the frozen original continuity and shot-logic checks remain the final guardrail.
+1. **Project/episode style mounting:** resolve project style first, then episode-level aesthetic overrides. Protected continuity fields in both project-level and episode-level styles are rejected by the local hard check; the frozen original continuity and shot-logic checks remain the final guardrail.
 2. **Dialogue-aware shot timing:** estimate dialogue character count and read duration first, including punctuation, breath, and emotional pauses. Then calculate total shot duration by adding head handle, tail handle, emotional reaction, and environmental silence. Do not compress these holds merely to fit spoken text.
 3. **Storyboard canvas governance:** group/collapse by episode, scene, and shot group; keep `active_candidate` separate from `history_versions`; use stable character, scene, and keyframe anchor IDs; align and sort nodes by `storyboard_order`. The only node states are `pending_confirm`, `flagged_hold`, `approved`, and `retry_needed`.
 4. **Risk pre-screening:** after drafting the storyboard, pre-screen configurable sensitive terms, prohibited-generation terms, and visual-breakdown terms. Create rewrite drafts, identify affected nodes, explain timing/style impact, and propose alternatives before presenting the risk notice. The order is **draft first, notify second, execute only after explicit confirmation**. A `flagged_hold` node cannot be dispatched.
