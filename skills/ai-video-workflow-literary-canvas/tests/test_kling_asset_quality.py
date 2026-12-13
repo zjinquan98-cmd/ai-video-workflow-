@@ -81,6 +81,25 @@ class QualityGateTests(unittest.TestCase):
         self.assertEqual(result["nominal_frame_rate"], 24.0)
         self.assertEqual(result["fps"], 24000 / 1001)
 
+    def test_probe_normalizes_invalid_time_base_without_traceback(self):
+        payload = {
+            "format": {"format_name": "mov,mp4", "duration": "12.0"},
+            "streams": [{
+                "codec_type": "video", "codec_name": "h264",
+                "width": 1920, "height": 1080, "duration": "N/A",
+                "duration_ts": 240000, "time_base": "1/0",
+                "avg_frame_rate": "24/1", "r_frame_rate": "24/1",
+            }],
+        }
+        fd = os.open(os.devnull, os.O_RDONLY)
+        try:
+            completed = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+            with patch.object(QUALITY, "_run", return_value=completed):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "invalid media metadata"):
+                    QUALITY._probe(fd, "ffprobe")
+        finally:
+            os.close(fd)
+
     def test_probe_fails_closed_when_video_stream_duration_is_unavailable(self):
         payload = {
             "format": {"format_name": "mov,mp4", "duration": "12.0"},
