@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import stat
+import struct
 import time
 from copy import deepcopy
 from datetime import datetime, timezone, timedelta
@@ -152,6 +153,43 @@ def estimate_units(options: dict[str, Any] | None = None) -> Decimal:
     if "audio" in settings:
         raise KlingGateError("audio-mode overrides are not supported by this paid gate")
     return (rates[resolution] * Decimal(duration)).quantize(Decimal("0.01"))
+
+
+def _validate_first_frame_image(raw: bytes) -> tuple[int, int]:
+    width = height = 0
+    if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n") and len(raw) >= 24 and raw[12:16] == b"IHDR":
+        width, height = struct.unpack(">II", raw[16:24])
+    elif raw.startswith(b"\\xff\\xd8"):
+        offset = 2
+        sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+        while offset + 4 <= len(raw):
+            if raw[offset] != 0xFF:
+                offset += 1
+                continue
+            while offset < len(raw) and raw[offset] == 0xFF:
+                offset += 1
+            if offset >= len(raw):
+                break
+            marker = raw[offset]
+            offset += 1
+            if marker in {0xD8, 0xD9} or 0xD0 <= marker <= 0xD7:
+                continue
+            if offset + 2 > len(raw):
+                break
+            segment_length = int.from_bytes(raw[offset:offset + 2], "big")
+            if segment_length < 2 or offset + segment_length > len(raw):
+                break
+            if marker in sof_markers and segment_length >= 7:
+                height = int.from_bytes(raw[offset + 3:offset + 5], "big")
+                width = int.from_bytes(raw[offset + 5:offset + 7], "big")
+                break
+            offset += segment_length
+    if width < 300 or height < 300:
+        raise KlingGateError("Kling 4.0 first-frame images must be PNG/JPEG and at least 300x300 pixels")
+    ratio = width / height
+    if ratio < 0.4 or ratio > 2.5:
+        raise KlingGateError("Kling 4.0 first-frame aspect ratio must be between 2:5 and 5:2")
+    return width, height
 
 
 def build_request(prompt: str, options: dict[str, Any] | None = None,
@@ -550,6 +588,7 @@ class KlingAPITransport:
             if size <= 0 or size > MAX_IMAGE_BYTES:
                 raise KlingGateError("first frame changed or exceeds the 30 MiB limit")
             raw = path.read_bytes()
+            _validate_first_frame_image(raw)
             if hashlib.sha256(raw).hexdigest() != request["first_frame_sha256"]:
                 raise KlingGateError("first frame content changed after approval")
             body = {"contents": [{"type": "prompt", "text": request["prompt"]},
