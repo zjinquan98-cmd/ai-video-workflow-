@@ -625,20 +625,21 @@ class KlingAPITransport:
             raise KlingGateError("Kling external task query returned an invalid result")
         task = next((item for item in items if isinstance(item, dict)
                      and item.get("external_id") == external_task_id), None)
-        if task is None:
+        if task is None or not isinstance(task.get("id"), str):
             return None
-        outputs = task.get("outputs") if isinstance(task.get("outputs"), list) else []
-        video = next((item for item in outputs if isinstance(item, dict)
-                      and item.get("type") == "video"), {})
+        # The external-ID lookup recovers the provider task ID; use the
+        # canonical task query for final outputs, usage and billing details.
+        detail = ADAPTER.query_video(task["id"], self.environ)
         return {
-            "job_id": task.get("id"), "external_task_id": external_task_id,
-            "status": str(task.get("status") or "unknown").lower(),
-            "video_url": video.get("url"),
-            "watermark_url": video.get("watermark_url"),
-            "duration": video.get("duration"),
-            "usage": task.get("usage", {}),
-            "billing": task.get("billing", []),
-            "error": task.get("message"),
+            "job_id": detail.get("provider_task_id"),
+            "external_task_id": external_task_id,
+            "status": str(detail.get("provider_status") or "unknown").lower(),
+            "video_url": detail.get("video_url"),
+            "watermark_url": detail.get("watermark_url"),
+            "duration": detail.get("duration"),
+            "usage": detail.get("usage", {}),
+            "billing": detail.get("billing", []),
+            "error": detail.get("error"),
         }
 
 
