@@ -77,6 +77,8 @@ def validate_model_routing(config):
             not isinstance(route["optional_upgrade"], str) or not route["optional_upgrade"].strip()
         ):
             raise ValueError(f"{label}.optional_upgrade must be a non-empty string")
+        if "optional_upgrade" in route and route["capability"] != "keyframes":
+            raise ValueError(f"{label}.optional_upgrade is only supported for keyframes")
         fallback = route.get("fallback")
         if fallback is not None and (
             not isinstance(fallback, dict)
@@ -85,6 +87,8 @@ def validate_model_routing(config):
             or fallback.get("mode") != "degrade"
         ):
             raise ValueError(f"{label}.fallback must be null or a degrade model")
+        if route["capability"] != "video" and fallback is not None:
+            raise ValueError(f"{label}.fallback is only supported for video")
     video = next(route for route in routes if route["capability"] == "video")
     if video["primary_model"] != "Seedance 2.5" or video.get("fallback") != {
         "model": "Seedance 2.0", "mode": "degrade"

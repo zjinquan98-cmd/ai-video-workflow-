@@ -370,6 +370,19 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(ValueError):
             ENGINE.validate_model_routing(duplicate)
 
+    def test_model_routing_limits_fallback_and_optional_upgrade_scope(self):
+        config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
+        non_video = json.loads(json.dumps(config))
+        route = next(item for item in non_video["routes"] if item["capability"] == "scene_mood")
+        route["fallback"] = {"model": "Unapproved fallback", "mode": "degrade"}
+        with self.assertRaisesRegex(ValueError, "fallback is only supported for video"):
+            ENGINE.validate_model_routing(non_video)
+        non_keyframe = json.loads(json.dumps(config))
+        route = next(item for item in non_keyframe["routes"] if item["capability"] == "video")
+        route["optional_upgrade"] = "Unapproved upgrade"
+        with self.assertRaisesRegex(ValueError, "optional_upgrade is only supported for keyframes"):
+            ENGINE.validate_model_routing(non_keyframe)
+
     def test_model_routing_enforces_planning_and_disabled_capability_modes(self):
         config = json.loads((SKILL_DIR / "config/model-routing.json").read_text(encoding="utf-8"))
         for capability, invalid_mode in (
