@@ -32,8 +32,8 @@ GATE = _load("kling_paid_gate")
 CLI = _load("kling_paid_gate_cli")
 
 
-def _report():
-    return ENGINE.audit(valid_source(), {"project_id": "p"})
+def _report(project_id="p"):
+    return ENGINE.audit(valid_source(), {"project_id": project_id})
 
 
 def _request(report, shot_id="S1", options=None):
@@ -356,6 +356,35 @@ class ApprovalTests(unittest.TestCase):
                 GATE.submit(report, phase_b_phrase="确认执行阶段B",
                             plan_hash=report["plan_hash"], shot_id="S2",
                             request=second, transport=transport, ledger=ledger, **approval2)
+            self.assertEqual(len(transport.submit_calls), 1)
+
+    def test_attested_balance_reservation_spans_multiple_plans(self):
+        report_one = _report("project-one")
+        report_two = _report("project-two")
+        self.assertNotEqual(report_one["plan_hash"], report_two["plan_hash"])
+        request_one = _request(report_one, "S1")
+        request_two = _request(report_two, "S1")
+        timestamp = datetime.now(timezone.utc).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            approval_one = _approval(
+                report_one, request_one, "S1", plan_cap=20,
+                account_cap=500, balance=20, timestamp=timestamp)
+            GATE.submit(
+                report_one, phase_b_phrase="确认执行阶段B",
+                plan_hash=report_one["plan_hash"], shot_id="S1",
+                request=request_one, transport=transport, ledger=ledger,
+                **approval_one)
+            approval_two = _approval(
+                report_two, request_two, "S1", plan_cap=20,
+                account_cap=500, balance=20, timestamp=timestamp)
+            with self.assertRaisesRegex(PermissionError, "since the balance attestation"):
+                GATE.submit(
+                    report_two, phase_b_phrase="确认执行阶段B",
+                    plan_hash=report_two["plan_hash"], shot_id="S1",
+                    request=request_two, transport=transport, ledger=ledger,
+                    **approval_two)
             self.assertEqual(len(transport.submit_calls), 1)
 
     def test_write_back_requires_matching_plan_and_idempotency_evidence(self):
