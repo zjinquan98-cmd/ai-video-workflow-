@@ -44,7 +44,11 @@ def fake_probe(*args, **kwargs):
         "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
         "duration_seconds": 10.0, "video_duration_seconds": 10.0,
         "width": 1920, "height": 1080,
-        "fps": 24.0, "video_codec": "h264", "audio_streams": 1,
+        "fps": 24.0, "avg_frame_rate": 24.0, "nominal_frame_rate": 24.0,
+        "frame_rate_mode": "CFR", "min_frame_interval_seconds": 1 / 24,
+        "max_frame_interval_seconds": 1 / 24, "median_frame_interval_seconds": 1 / 24,
+        "frame_interval_tolerance_seconds": 1 / 2400, "video_frame_count": 240,
+        "video_codec": "h264", "audio_streams": 1,
         "audio_codecs": ["aac"], "audio_channels": [2], "sample_rates": ["48000"],
         "audio_duration_seconds": [10.0],
     }
@@ -58,6 +62,11 @@ class QualityGateTests(unittest.TestCase):
     def test_probe_uses_video_stream_timing_not_longer_container_duration(self):
         payload = {
             "format": {"format_name": "mov,mp4", "duration": "12.0"},
+            "frames": [
+                {"media_type": "video", "best_effort_timestamp_time": "0.000000"},
+                {"media_type": "video", "best_effort_timestamp_time": "0.041708"},
+                {"media_type": "video", "best_effort_timestamp_time": "0.083417"},
+            ],
             "streams": [{
                 "codec_type": "video", "codec_name": "h264",
                 "width": 1920, "height": 1080, "duration": "N/A",
@@ -80,6 +89,44 @@ class QualityGateTests(unittest.TestCase):
         self.assertAlmostEqual(result["avg_frame_rate"], 24000 / 1001)
         self.assertEqual(result["nominal_frame_rate"], 24.0)
         self.assertEqual(result["fps"], 24000 / 1001)
+        self.assertEqual(result["frame_rate_mode"], "CFR")
+        self.assertEqual(result["video_frame_count"], 3)
+
+    def test_frame_rate_profile_classifies_constant_and_variable_timestamps(self):
+        cfr = [{"media_type": "video", "best_effort_timestamp_time": str(index / 24)}
+               for index in range(5)]
+        vfr_times = [0.0, 1 / 24, 2 / 24, 3 / 24 + 0.008, 4 / 24 + 0.008]
+        vfr = [{"media_type": "video", "best_effort_timestamp_time": str(value)}
+               for value in vfr_times]
+        self.assertEqual(QUALITY._frame_rate_profile(cfr)["frame_rate_mode"], "CFR")
+        profile = QUALITY._frame_rate_profile(vfr)
+        self.assertEqual(profile["frame_rate_mode"], "VFR")
+        self.assertGreater(profile["max_frame_interval_seconds"],
+                           profile["min_frame_interval_seconds"])
+
+    def test_frame_rate_profile_rejects_missing_or_non_monotonic_timestamps(self):
+        with self.assertRaisesRegex(QUALITY.AssetQualityError, "timestamp is missing"):
+            QUALITY._frame_rate_profile([
+                {"media_type": "video", "best_effort_timestamp_time": "0"},
+                {"media_type": "video", "best_effort_timestamp_time": "N/A"},
+            ])
+        with self.assertRaisesRegex(QUALITY.AssetQualityError, "strictly increasing"):
+            QUALITY._frame_rate_profile([
+                {"media_type": "video", "best_effort_timestamp_time": "0"},
+                {"media_type": "video", "best_effort_timestamp_time": "0"},
+            ])
+
+    def test_requested_fps_rejects_variable_frame_rate_even_when_average_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            variable = dict(fake_probe(), frame_rate_mode="VFR")
+            with patch.object(QUALITY, "_probe", return_value=variable), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=clean_scan):
+                result = QUALITY.evaluate_asset(media, expected_fps=24)
+            self.assertIn("frame_rate_mode", result["failed_checks"])
+            self.assertIn("fps", result["failed_checks"])
 
     def test_probe_normalizes_invalid_time_base_without_traceback(self):
         payload = {
