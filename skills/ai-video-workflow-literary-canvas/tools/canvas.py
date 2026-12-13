@@ -28,11 +28,12 @@ def transition(node: dict[str, Any], to_state: str,
     if to_state not in TRANSITIONS[current]:
         raise ValueError(f"illegal state transition: {current} -> {to_state}")
     if current == "flagged_hold" and to_state == "pending_confirm":
-        if not (evidence.get("rewrite_completed") and evidence.get("reaudit_passed")):
+        if not (evidence.get("rewrite_completed") is True
+                and evidence.get("reaudit_passed") is True):
             raise ValueError(
                 "flagged_hold may only leave after rewrite and re-audit"
             )
-    if current == "approved" and not evidence.get("modified"):
+    if current == "approved" and evidence.get("modified") is not True:
         raise ValueError("approved node may only change state after modification")
     updated = deepcopy(node)
     updated["status"] = to_state
@@ -41,7 +42,7 @@ def transition(node: dict[str, Any], to_state: str,
         updated["confirmation_invalidated"] = True
     history = list(updated.get("state_history") or [])
     history.append({"from": current, "to": to_state,
-                    "evidence": {k: bool(v) for k, v in evidence.items()}})
+                    "evidence": {k: v is True for k, v in evidence.items()}})
     updated["state_history"] = history
     return updated
 
@@ -49,6 +50,9 @@ def transition(node: dict[str, Any], to_state: str,
 def promote_candidate(node: dict[str, Any], new_candidate: Any,
                       version_id: str) -> dict[str, Any]:
     """Move active candidate to history; never overwrite/lose old versions."""
+    if not isinstance(version_id, str) or not version_id.strip() \
+            or len(version_id) > 128:
+        raise ValueError("candidate version_id must be a non-empty string")
     updated = deepcopy(node)
     history = list(updated.get("history_versions") or [])
     old_id = updated.get("active_version_id") or "v1"
@@ -68,8 +72,20 @@ def promote_candidate(node: dict[str, Any], new_candidate: Any,
     return updated
 
 
+_MODIFY_FORBIDDEN = {"status", "shot_id", "storyboard_order",
+                     "confirmation_hash", "state_history"}
+
+
 def modify_node(node: dict[str, Any], changes: dict[str, Any],
                 *, invalid: bool = False) -> dict[str, Any]:
+    if not isinstance(changes, dict):
+        raise ValueError("node changes must be an object")
+    forbidden = sorted(set(changes) & _MODIFY_FORBIDDEN)
+    if forbidden:
+        raise ValueError(
+            "modify_node cannot change guarded fields directly: "
+            + ", ".join(forbidden)
+            + " (use transition() with evidence for state changes)")
     updated = deepcopy(node)
     updated.update(deepcopy(changes))
     if node.get("status") == "approved":
@@ -110,6 +126,9 @@ def default_view_state(nodes, focus_group_id=None, focus_node_id=None):
         focus_group_id = str(focus.get("shot_group_id", "SG-001"))
     if not focus_group_id and ordered:
         focus_group_id = str(ordered[0].get("shot_group_id", "SG-001"))
+    if focus_group_id and ordered and focus_group_id not in {
+            str(n.get("shot_group_id", "SG-001")) for n in ordered}:
+        raise ValueError(f"unknown focus shot group: {focus_group_id}")
     expanded, collapsed = [], []
     seen = []
     for node in ordered:
@@ -163,9 +182,19 @@ def _anchor_definitions(source, nodes):
         definitions[anchor_id] = record
 
     for anchor in (source or {}).get("anchors") or []:
+        if not isinstance(anchor, dict):
+            issues.append({"code": "ANCHOR_INVALID",
+                           "message": "anchor definition must be an object"})
+            continue
+        depends = anchor.get("depends_on") or []
+        if not isinstance(depends, list) or any(
+                not isinstance(d, str) or not d for d in depends):
+            issues.append({"code": "ANCHOR_INVALID",
+                           "anchor_id": str(anchor.get("anchor_id")),
+                           "message": "anchor depends_on must be a list of ids"})
+            depends = []
         define(anchor.get("anchor_id"), anchor.get("type", "asset"),
-               anchor.get("episode_id"), anchor.get("shared"),
-               anchor.get("depends_on"))
+               anchor.get("episode_id"), anchor.get("shared"), depends)
     for node in nodes:
         episode = str(node.get("episode_id", "EP-001"))
         for anchor_id in node.get("character_anchor_ids") or []:
@@ -180,6 +209,13 @@ def validate_anchors(source, nodes):
     for node in nodes:
         episode = str(node.get("episode_id", "EP-001"))
         for ref in node.get("anchor_refs") or []:
+            if not isinstance(ref, dict) or not ref.get("anchor_id"):
+                issues.append({
+                    "code": "ANCHOR_INVALID_REFERENCE",
+                    "node_id": str(node["shot_id"]),
+                    "message": "anchor reference must be an object with anchor_id",
+                })
+                continue
             anchor_id = str(ref.get("anchor_id", ""))
             target = definitions.get(anchor_id)
             if target is None:
@@ -199,7 +235,7 @@ def validate_anchors(source, nodes):
     # Cycle detection over depends_on.
     visiting, done = set(), set()
 
-    def visit(anchor_id, trail):
+    def visit(anchor_id, trail, depth=0):
         if anchor_id in done:
             return
         if anchor_id in visiting:
@@ -207,6 +243,11 @@ def validate_anchors(source, nodes):
                 "code": "ANCHOR_CYCLE", "anchor_id": anchor_id,
                 "message": "anchor dependency cycle: " + " -> ".join(trail + [anchor_id]),
             })
+            return
+        if depth > 1000:
+            issues.append({"code": "ANCHOR_CHAIN_TOO_DEEP",
+                           "anchor_id": anchor_id,
+                           "message": "anchor dependency chain too deep"})
             return
         visiting.add(anchor_id)
         for dep in definitions.get(anchor_id, {}).get("depends_on", []):
@@ -216,7 +257,7 @@ def validate_anchors(source, nodes):
                     "message": f"anchor {anchor_id} depends on undefined anchor",
                 })
             else:
-                visit(dep, trail + [anchor_id])
+                visit(dep, trail + [anchor_id], depth + 1)
         visiting.discard(anchor_id)
         done.add(anchor_id)
 
@@ -236,7 +277,18 @@ def validate_order(nodes):
     if len(orders) != len(set(orders)):
         issues.append({"code": "ORDER_DUPLICATE", "message": "duplicate storyboard_order"})
     if orders:
-        missing = [o for o in range(min(orders), max(orders) + 1) if o not in set(orders)]
+        order_set = set(orders)
+        span = max(orders) - min(orders) + 1
+        if span > max(10000, len(orders) * 4):
+            issues.append({
+                "code": "ORDER_GAP", "missing_count": span - len(order_set),
+                "message": f"storyboard_order span {span} is implausibly "
+                           f"large for {len(orders)} nodes",
+            })
+            missing = []
+        else:
+            missing = [o for o in range(min(orders), max(orders) + 1)
+                       if o not in order_set]
         if missing:
             issues.append({
                 "code": "ORDER_GAP", "missing": missing,
@@ -295,8 +347,23 @@ def validate_queue(nodes, jobs):
             "code": "QUEUE_NODE_MISMATCH",
             "message": f"queue {job_ids} does not match nodes {node_ids}",
         })
+    if len(job_ids) != len(set(job_ids)):
+        issues.append({"code": "QUEUE_DUPLICATE_JOB",
+                       "message": "duplicate job shot_id in queue"})
     by_id = {str(n["shot_id"]): n for n in nodes}
     for job in jobs:
+        if job.get("provider_submission") is not False:
+            issues.append({
+                "code": "QUEUE_PROVIDER_SUBMISSION",
+                "node_id": str(job.get("shot_id")),
+                "message": "local queue jobs must keep provider_submission=false",
+            })
+        if job.get("execution") != "LOCAL_QUEUE_ONLY":
+            issues.append({
+                "code": "QUEUE_EXECUTION_MODE",
+                "node_id": str(job.get("shot_id")),
+                "message": "local queue jobs must be LOCAL_QUEUE_ONLY",
+            })
         node = by_id.get(str(job["shot_id"]))
         if node is None:
             continue
