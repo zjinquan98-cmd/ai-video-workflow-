@@ -107,6 +107,8 @@ def main(argv=None) -> int:
     download.add_argument("--ffprobe", default="ffprobe", help="ffprobe executable used for media validation")
 
     quality = sub.add_parser("quality", help="run offline media integrity and visual/audio quality checks")
+    quality.add_argument("--idempotency-key", required=True,
+                         help="protected ledger identity for the succeeded Kling task")
     quality.add_argument("--input", required=True, help="local recovered MP4 file")
     quality.add_argument("--manifest", help="provenance sidecar; defaults to INPUT.asset.json")
     quality.add_argument("--expected-duration", type=float)
@@ -206,11 +208,30 @@ def main(argv=None) -> int:
             return 0
 
         if args.command == "quality":
+            entry = GATE.Ledger().get(args.idempotency_key)
+            if not entry:
+                raise GATE.KlingGateError("unknown Kling idempotency key")
+            GATE.validate_ledger_entry(args.idempotency_key, entry)
+            if (entry.get("status") != "succeeded" or entry.get("provider") != "kling"
+                    or entry.get("model_id") != "kling-4.0" or not entry.get("job_id")):
+                raise GATE.KlingGateError("quality acceptance requires a succeeded Kling 4.0 ledger task")
+            expected_provenance = {
+                "job_id": entry.get("job_id"),
+                "external_task_id": entry.get("external_task_id"),
+                "plan_hash": entry.get("plan_hash"),
+                "shot_id": entry.get("shot_id"),
+                "request_digest": entry.get("request_digest"),
+                "approval_hash": entry.get("approval_hash"),
+                "actual_duration": entry.get("actual_duration"),
+                "usage": entry.get("usage", {}),
+                "billing": entry.get("billing", []),
+            }
             result = ASSET_QUALITY.evaluate_asset(
                 Path(args.input), manifest_path=Path(args.manifest) if args.manifest else None,
                 expected_duration=args.expected_duration,
                 expected_width=args.expected_width, expected_height=args.expected_height,
                 expected_fps=args.expected_fps, audio_policy=args.audio_policy,
+                expected_provenance=expected_provenance,
                 max_black_seconds=args.max_black_seconds,
                 max_freeze_seconds=args.max_freeze_seconds,
                 max_silence_seconds=args.max_silence_seconds,
