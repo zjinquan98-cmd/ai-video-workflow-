@@ -136,7 +136,7 @@ class SecurityContractTests(unittest.TestCase):
         result = RISK.scan_shot(
             {
                 "shot_id": "normalized",
-                "dialogue": "abc and 拒\\u200b生词",
+                "dialogue": "abc and 拒\u200b生词",
             },
             {
                 "risk": {"use_default_rules": False},
@@ -156,7 +156,7 @@ class SecurityContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "empty normalized pattern"):
             RISK.resolve_rules({
                 "risk": {"use_default_rules": False},
-                "risk_terms": {"sensitive": ["\\u200b"]},
+                "risk_terms": {"sensitive": ["\u200b"]},
             })
 
     def test_freeze_reader_rejects_path_escape_symlinks_and_nonregular_files(self):
