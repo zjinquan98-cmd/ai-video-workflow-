@@ -69,6 +69,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             "schema_version": 1, "reviewer": "human-reviewer",
             "reviewed_at_utc": datetime.now(timezone.utc).isoformat(),
             "media_sha256": self.report["sha256"],
+            "quality_report_sha256": self.entry["quality_report_sha256"],
             "job_id": self.entry["job_id"],
             "external_task_id": self.entry["external_task_id"],
             "plan_hash": self.entry["plan_hash"], "shot_id": self.entry["shot_id"],
@@ -215,6 +216,20 @@ class HumanReviewReleaseTests(unittest.TestCase):
             ])
         self.assertEqual(result, 2)
         self.assertIn("exactly one reason", output.getvalue())
+        ledger.return_value.update_if_matches.assert_not_called()
+
+    def test_release_rejects_review_bound_to_different_quality_report(self):
+        review = dict(self.review, quality_report_sha256="f" * 64)
+        ledger = self._patches(review_text=json.dumps(review))
+        output = io.StringIO()
+        with redirect_stderr(output):
+            result = CLI.main([
+                "release", "--idempotency-key", self.entry["idempotency_key"],
+                "--quality-report", "/tmp/quality-report.json",
+                "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("quality_report_sha256", output.getvalue())
         ledger.return_value.update_if_matches.assert_not_called()
 
     def test_release_rejects_tampered_quality_report(self):
