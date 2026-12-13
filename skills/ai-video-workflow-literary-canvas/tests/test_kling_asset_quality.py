@@ -154,6 +154,32 @@ class QualityGateTests(unittest.TestCase):
                 with self.assertRaisesRegex(QUALITY.AssetQualityError, "audio is forbidden"):
                     QUALITY.evaluate_asset(media, audio_policy="forbidden")
 
+    def test_sidecar_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            media = root / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            real_manifest = write_manifest(media)
+            link_manifest = root / "linked.asset.json"
+            link_manifest.symlink_to(real_manifest)
+            with patch.object(QUALITY, "_probe") as probe:
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "symlinked"):
+                    QUALITY.evaluate_asset(media, manifest_path=link_manifest)
+                probe.assert_not_called()
+
+    def test_media_mutation_during_scan_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "shot.mp4"
+            media.write_bytes(b"test-bytes")
+            write_manifest(media)
+            def mutate(*args, **kwargs):
+                media.write_bytes(b"changed-bytes")
+                return clean_scan()
+            with patch.object(QUALITY, "_probe", side_effect=fake_probe), \
+                 patch.object(QUALITY, "_run_content_scan", side_effect=mutate):
+                with self.assertRaisesRegex(QUALITY.AssetQualityError, "changed during"):
+                    QUALITY.evaluate_asset(media)
+
     def test_symlink_media_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
