@@ -47,7 +47,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - 分镜图/关键帧：GPT Image 2.5（GPT-Image-2.5 Flare 快版 / GPT-Image-2.5 Sunburst seedance5.5精修版；可选升级 GPT Image 2.6）
 - 视频生成与运镜：Seedance 2.5 主用，Seedance 2.0 备选/降级
 
-See `config/model-routing.json` for structured contracts and explicit UNVERIFIED provider status. The Phase A CLI validates the six required capabilities, unique route definitions, duplicate-free typed variant/input/output lists, capability-specific planning/disabled modes, video-only fallback, keyframe-only optional upgrades, and disabled provider-submission boundary before producing an audit.
+See `config/model-routing.json` for structured contracts and explicit UNVERIFIED provider status. The Phase A CLI validates the six required capabilities, unique route definitions, duplicate-free typed variant/input/output lists, capability-specific planning/disabled modes, video-only fallback, keyframe-only optional upgrades, and disabled provider-submission boundary before producing an audit. It applies a closed schema at every configuration object and rejects undeclared keys; capability identifiers must be non-empty strings, keyframe counts must be positive integers, and video durations must be finite positive numbers.
 
 ## CLI and acceptance
 
