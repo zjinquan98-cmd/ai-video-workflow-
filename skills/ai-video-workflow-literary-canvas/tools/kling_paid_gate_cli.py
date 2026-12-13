@@ -171,6 +171,7 @@ def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, in
     if not media_path.name or manifest_path.parent != media_path.parent:
         raise GATE.KlingGateError("quality report media and sidecar paths are invalid or not co-located")
     directory_fd, media_name = ASSET_QUALITY._open_parent_directory(media_path)
+    fd = None
     try:
         fd = os.open(media_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
                      dir_fd=directory_fd)
@@ -181,8 +182,12 @@ def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, in
         if digest != report.get("sha256") or size != report.get("size_bytes"):
             raise GATE.KlingGateError("media bytes changed after technical quality approval")
         manifest = ASSET_QUALITY._load_manifest(directory_fd, manifest_path.name)
+        recorded_media = manifest.get("media", {})
+        reported_media = report.get("media", {})
         if (manifest.get("sha256") != digest or manifest.get("file_name") != media_name
-                or manifest.get("provenance") != report.get("provenance")):
+                or manifest.get("provenance") != report.get("provenance")
+                or any(recorded_media.get(key) != reported_media.get(key)
+                       for key in ("format_name", "width", "height", "duration_seconds"))):
             raise GATE.KlingGateError("asset sidecar changed after technical quality approval")
         provenance = manifest.get("provenance", {})
         expected = {
@@ -196,6 +201,8 @@ def _open_verified_asset_for_release(report: dict, entry: dict) -> tuple[int, in
             raise GATE.KlingGateError("asset sidecar no longer matches the protected succeeded-task ledger")
         return directory_fd, fd
     except Exception:
+        if fd is not None:
+            os.close(fd)
         os.close(directory_fd)
         raise
 
@@ -434,7 +441,8 @@ def main(argv=None) -> int:
             report = GATE.VALIDATE.strict_loads(report_text)
             if (not isinstance(report, dict) or report.get("status") != "PASS"
                     or report.get("failed_checks") != [] or not isinstance(report.get("findings"), list)
-                    or not report["findings"] or any(item.get("status") != "PASS" for item in report["findings"])):
+                    or not report["findings"] or any(not isinstance(item, dict) or item.get("status") != "PASS"
+                                                     for item in report["findings"])):
                 raise GATE.KlingGateError("quality report is not a complete technical PASS")
             if report.get("sha256") != entry.get("quality_media_sha256"):
                 raise GATE.KlingGateError("quality report media hash does not match the protected ledger")
