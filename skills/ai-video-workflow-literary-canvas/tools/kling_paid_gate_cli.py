@@ -459,8 +459,15 @@ def main(argv=None) -> int:
             validated_review = _validate_human_review(review, report, entry, args.confirmation)
             review_hash = hashlib.sha256(review_text.encode("utf-8")).hexdigest()
             released_at = datetime.now(timezone.utc).isoformat()
-            updated = GATE.Ledger().update(
-                args.idempotency_key,
+            expected_ledger_state = {
+                "status": "succeeded",
+                "quality_status": "PASS",
+                "quality_report_sha256": report_hash,
+                "quality_media_sha256": report["sha256"],
+                "delivery_status": entry.get("delivery_status"),
+            }
+            updated = GATE.Ledger().update_if_matches(
+                args.idempotency_key, expected_ledger_state,
                 human_review_status="PASS",
                 human_review_sha256=review_hash,
                 human_reviewer=validated_review["reviewer"],
