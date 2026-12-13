@@ -3,10 +3,12 @@ import importlib.util
 import json
 import os
 import secrets
+import sys
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL_DIR.parents[1]
+MAX_INPUT_BYTES = 16 * 1024 * 1024
 
 
 def load_engine():
@@ -79,10 +81,16 @@ def read_text_secure(path):
             if not stat.S_ISREG(os.fstat(file_fd).st_mode):
                 raise ValueError("input target must be a regular file")
             chunks = []
+            total = 0
             while True:
                 chunk = os.read(file_fd, 1024 * 1024)
                 if not chunk:
                     break
+                total += len(chunk)
+                if total > MAX_INPUT_BYTES:
+                    raise ValueError(
+                        f"input file exceeds {MAX_INPUT_BYTES} bytes"
+                    )
                 chunks.append(chunk)
             return b"".join(chunks).decode("utf-8")
         finally:
@@ -192,7 +200,12 @@ def main():
 
     dispatch_parser = sub.add_parser("dispatch")
     dispatch_parser.add_argument("--audit", required=True)
-    dispatch_parser.add_argument("--confirmation", required=True)
+    confirmation = dispatch_parser.add_mutually_exclusive_group(required=True)
+    confirmation.add_argument("--confirmation")
+    confirmation.add_argument(
+        "--confirmation-stdin", action="store_true",
+        help="read the exact approval phrase from stdin instead of argv",
+    )
     dispatch_parser.add_argument("--plan-hash", required=True)
     dispatch_parser.add_argument("--output", default="runs/literary-canvas/local-queue.json")
 
@@ -218,22 +231,41 @@ def main():
         routing_path = SKILL_DIR / "config" / "model-routing.json"
         routing = read(routing_path)
         ENGINE.validate_model_routing(routing)
+        phrase = (
+            sys.stdin.readline().rstrip("\\r\\n")
+            if args.confirmation_stdin else args.confirmation
+        )
         queue = ENGINE.dispatch(
-            read(args.audit), args.confirmation, args.plan_hash,
+            read(args.audit), phrase, args.plan_hash,
             current_routing=routing,
         )
         output = resolve_path(args.output)
-        write_text_secure(
-            output,
-            json.dumps(queue, ensure_ascii=False, indent=2),
-            replace=False,
-        )
+        queue_text = json.dumps(queue, ensure_ascii=False, indent=2)
+        idempotent = False
+        try:
+            write_text_secure(output, queue_text, replace=False)
+        except FileExistsError:
+            existing = read(output)
+            if ENGINE.digest(existing) != ENGINE.digest(queue):
+                raise ValueError(
+                    "queue output already exists with different content; "
+                    "refusing to overwrite"
+                )
+            idempotent = True
         print(json.dumps({
             "queue": str(output),
             "jobs": len(queue["jobs"]),
             "provider_submission": False,
+            "idempotent": idempotent,
         }, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except PermissionError as exc:
+        print(f"Phase B refused: {exc}", file=sys.stderr)
+        raise SystemExit(3)
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        print(f"Input or I/O error: {exc}", file=sys.stderr)
+        raise SystemExit(2)
