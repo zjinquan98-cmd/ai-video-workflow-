@@ -1,5 +1,7 @@
 """Krea adapter: catalog mapping, gates, idempotency (fake transport)."""
 import importlib.util
+import os
+import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -108,6 +110,72 @@ class CatalogTests(unittest.TestCase):
         config = ROUTING.load_default_routing()
         config["routes"][0]["provider_model_id"] = "invented/id"
         self.assertEqual(ROUTING.validate_routing(config)["status"], "FAIL")
+
+
+class LedgerHardeningTests(unittest.TestCase):
+    def test_persistent_ledger_roundtrip_uses_private_atomic_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "private" / "ledger.json"
+            ledger = KREA.Ledger(path)
+            self.assertEqual(ledger.entries, {})
+            ledger.put("job-key", {"status": "submitted", "job_id": "job-1"})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            loaded = KREA.Ledger(path)
+            self.assertEqual(
+                loaded.entries["job-key"]["job_id"], "job-1"
+            )
+
+    def test_persistent_ledger_rejects_symlinked_file_and_parent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root / "outside"
+            outside.mkdir()
+            target = outside / "target.json"
+            target.write_text('{"kind":"ledger","entries":{}}', encoding="utf-8")
+
+            file_link = root / "ledger-link.json"
+            file_link.symlink_to(target)
+            with self.assertRaises(OSError):
+                KREA.Ledger(file_link)
+            self.assertEqual(
+                target.read_text(encoding="utf-8"),
+                '{"kind":"ledger","entries":{}}',
+            )
+
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(OSError):
+                KREA.Ledger(parent_link / "ledger.json")
+            self.assertFalse((outside / "ledger.json").exists())
+
+    def test_persistent_ledger_rejects_fifo_without_blocking(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fifo = Path(temp) / "ledger.fifo"
+            os.mkfifo(fifo)
+            with self.assertRaises(ValueError):
+                KREA.Ledger(fifo)
+
+    def test_persistent_ledger_rejects_untrusted_shared_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            shared = Path(temp) / "shared"
+            shared.mkdir()
+            shared.chmod(0o777)
+            with self.assertRaises(PermissionError):
+                KREA.Ledger(shared / "ledger.json")
+            self.assertEqual(list(shared.iterdir()), [])
+
+    def test_persistent_ledger_allows_sticky_shared_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sticky = Path(temp) / "sticky"
+            sticky.mkdir()
+            sticky.chmod(0o1777)
+            path = sticky / "ledger.json"
+            ledger = KREA.Ledger(path)
+            ledger.put("job-key", {"status": "submitted", "job_id": "job-2"})
+            self.assertEqual(
+                KREA.Ledger(path).entries["job-key"]["job_id"], "job-2"
+            )
+
 
 
 class SubmitGateTests(unittest.TestCase):
