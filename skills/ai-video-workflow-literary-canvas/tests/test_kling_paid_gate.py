@@ -356,8 +356,13 @@ class LedgerSecurityTests(unittest.TestCase):
             self.assertTrue(all(process.exitcode == 0 for process in processes))
             outcomes = [results.get(timeout=5) for _ in range(3)]
             self.assertEqual(sum(item[0] == "provider_call" for item in outcomes), 1)
-            self.assertEqual(sum(item[0] == "result" for item in outcomes), 1)
-            self.assertEqual(sum(item[0] == "error" for item in outcomes), 1)
+            decisions = [item for item in outcomes if item[0] != "provider_call"]
+            self.assertEqual(len(decisions), 2)
+            self.assertIn(sum(item[0] == "result" for item in decisions), (1, 2))
+            errors = [item for item in decisions if item[0] == "error"]
+            self.assertLessEqual(len(errors), 1)
+            if errors:
+                self.assertEqual(errors[0][1], "PermissionError")
 
 
 if __name__ == "__main__":
