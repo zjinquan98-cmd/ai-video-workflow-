@@ -288,6 +288,7 @@ def evaluate_asset(
             "manifest_path": str(manifest_path),
             "sha256": digest,
             "size_bytes": size,
+            "provenance": manifest["provenance"],
             "media": media,
             "scan": scan,
             "audio_policy": audio_policy,
