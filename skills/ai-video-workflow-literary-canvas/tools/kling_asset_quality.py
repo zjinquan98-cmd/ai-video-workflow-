@@ -55,7 +55,7 @@ def _rate(value: str | None) -> float | None:
         return None
     try:
         result = float(Fraction(value))
-    except (ValueError, ZeroDivisionError, TypeError):
+    except (ValueError, ZeroDivisionError, TypeError, OverflowError):
         return None
     return result if math.isfinite(result) and result > 0 else None
 
@@ -196,7 +196,8 @@ def _probe(fd: int, ffprobe: str) -> dict:
                 for s in audio
             ],
         }
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError,
+            json.JSONDecodeError) as exc:
         raise AssetQualityError("ffprobe returned invalid media metadata") from exc
 
 
