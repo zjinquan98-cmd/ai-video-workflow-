@@ -7,6 +7,7 @@ on:
       - feature/literary-canvas-muse-stage1
       - feature/literary-canvas-stage2
       - feature/literary-canvas-final
+      - feature/literary-canvas-chatgpt
     paths:
       - "skills/ai-video-workflow-literary-canvas/**"
       - ".agents/skills/ai-video-workflow-literary-canvas/**"
@@ -47,14 +48,6 @@ jobs:
         run: python skills/ai-video-workflow-literary-canvas/tools/freeze.py --repo . --output runs/literary-canvas/freeze-manifest.json --regenerate --verify
       - name: Generate Phase A sample audit JSON and Markdown
         run: python skills/ai-video-workflow-literary-canvas/tools/cli.py audit --input skills/ai-video-workflow-literary-canvas/examples/storyboard.json --output-dir runs/literary-canvas/sample-audit
-      - name: Generate local-only Phase B queue
-        run: |
-          PLAN_HASH=$(python -c 'import json; print(json.load(open("runs/literary-canvas/sample-audit/audit.json", encoding="utf-8"))["plan_hash"])')
-          python skills/ai-video-workflow-literary-canvas/tools/cli.py dispatch \
-            --audit runs/literary-canvas/sample-audit/audit.json \
-            --confirmation "确认执行阶段B" \
-            --plan-hash "$PLAN_HASH" \
-            --output runs/literary-canvas/local-queue.json
       - name: Run original unit regression suite
         run: python -m unittest discover -s tests/unit -v
       - name: Run original media integration suite
@@ -73,5 +66,4 @@ jobs:
             runs/literary-canvas/freeze-manifest.json
             runs/literary-canvas/sample-audit/audit.json
             runs/literary-canvas/sample-audit/audit.md
-            runs/literary-canvas/local-queue.json
           if-no-files-found: warn
