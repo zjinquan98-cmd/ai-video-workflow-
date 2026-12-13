@@ -151,6 +151,38 @@ class Acceptance(unittest.TestCase):
             self.assertFalse(queue["provider_submission_enabled"])
             self.assertTrue(all(job["execution"] == "LOCAL_QUEUE_ONLY" for job in queue["jobs"]))
 
+    def test_freeze_manifest_rejects_path_traversal_and_symlink_targets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root.parent / (root.name + "-outside.txt")
+            outside.write_text("outside", encoding="utf-8")
+            try:
+                with self.assertRaises(ValueError):
+                    FREEZE.secure_read_bytes(root, "../" + outside.name)
+                link = root / "linked.txt"
+                try:
+                    link.symlink_to(outside)
+                except (OSError, NotImplementedError):
+                    self.skipTest("symlink creation is unavailable")
+                with self.assertRaises(OSError):
+                    FREEZE.secure_read_bytes(root, "linked.txt")
+            finally:
+                outside.unlink(missing_ok=True)
+
+    def test_freeze_output_replaces_symlink_without_touching_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "outside.txt"
+            target.write_text("untouched", encoding="utf-8")
+            link = root / "manifest.json"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+            FREEZE.write_text_secure(link, '{"files": {}}')
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(target.read_text(encoding="utf-8"), "untouched")
+
     def test_iso_01_frozen_commit(self):
         self.assertEqual(FREEZE.ORIGINAL_COMMIT, "21953b70a26c57596e32c225f4042f9758269b19")
 
