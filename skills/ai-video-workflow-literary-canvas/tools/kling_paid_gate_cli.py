@@ -442,6 +442,8 @@ def main(argv=None) -> int:
                     "quality_status", "quality_report_path", "quality_report_sha256",
                     "quality_media_sha256", "quality_failed_checks", "quality_checked_at_utc",
                     "human_review_status", "human_review_sha256",
+                    "human_review_key_id", "human_review_signature_algorithm",
+                    "human_review_trust_store_sha256",
                     "human_reviewer", "human_reviewed_at_utc", "delivery_status",
                     "delivery_accepted_at_utc",
                 )
@@ -456,6 +458,9 @@ def main(argv=None) -> int:
                 quality_failed_checks=result["failed_checks"],
                 human_review_status="PENDING",
                 human_review_sha256=None,
+                human_review_key_id=None,
+                human_review_signature_algorithm=None,
+                human_review_trust_store_sha256=None,
                 human_reviewer=None,
                 human_reviewed_at_utc=None,
                 delivery_status="NOT_ACCEPTED",
@@ -504,8 +509,9 @@ def main(argv=None) -> int:
                         "actual_duration", "usage", "billing",
                         "quality_status", "quality_report_path", "quality_report_sha256",
                         "quality_media_sha256", "quality_failed_checks", "quality_checked_at_utc",
-                        "human_review_status", "human_review_sha256", "human_reviewer",
-                        "human_reviewed_at_utc", "delivery_status", "delivery_accepted_at_utc",
+                        "human_review_status", "human_review_sha256", "human_review_key_id",
+                        "human_review_signature_algorithm", "human_review_trust_store_sha256",
+                        "human_reviewer", "human_reviewed_at_utc", "delivery_status", "delivery_accepted_at_utc",
                     )
                 }
                 if (expected_ledger_state["status"] != "succeeded"
@@ -530,6 +536,9 @@ def main(argv=None) -> int:
                     args.idempotency_key, expected_ledger_state,
                     human_review_status="PASS",
                     human_review_sha256=review_hash,
+                    human_review_key_id=signature_result["key_id"],
+                    human_review_signature_algorithm=signature_result["algorithm"],
+                    human_review_trust_store_sha256=signature_result["trust_store_sha256"],
                     human_reviewer=validated_review["reviewer"],
                     human_reviewed_at_utc=validated_review["reviewed_at_utc"],
                     delivery_status="ACCEPTED_FOR_DELIVERY",
