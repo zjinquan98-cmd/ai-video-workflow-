@@ -141,6 +141,35 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py rel
 
 
 
+## Ed25519 reviewer identity trust-store operations
+
+The release verifier accepts only this exact trust-store shape (UTF-8 JSON; no duplicate object keys):
+
+```json
+{
+  "schema_version": 1,
+  "algorithm": "Ed25519",
+  "keys": [
+    {
+      "key_id": "reviewer-2026-01",
+      "reviewer": "reviewer-001",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\\n...\\n-----END PUBLIC KEY-----\\n",
+      "not_before_utc": "2026-01-01T00:00:00Z",
+      "not_after_utc": "2027-01-01T00:00:00Z",
+      "revoked_at_utc": null
+    }
+  ]
+}
+```
+
+- Enrollment is an administrative identity-proofing step outside this repository: verify the reviewer through an independent channel, receive their Ed25519 public key through that channel, assign a unique `key_id`, and publish the trust-store bytes and SHA-256 fingerprint through separately authenticated channels. A trust-store file cannot authenticate its own fingerprint.
+- Keep the private key only with the reviewer in an appropriately protected local/offline key store. Never put private keys in Git, issue/PR comments, CI variables, logs, or generated artifacts. The repository provides a signer, not key custody, identity proofing, hardware-backed storage, or a key-generation ceremony.
+- For routine rotation, enroll a new `key_id` and public key, publish the revised trust-store bytes, and distribute the new SHA-256 pin out-of-band before using the new key. Do not silently replace the public key under an existing `key_id`.
+- Current verifier policy is intentionally fail-closed: a key must be valid at verification time and must not have any `revoked_at_utc` value. Therefore an expired or revoked key cannot authorize a new release, and revocation also blocks release of records signed earlier by that key. This is not a historical signature-archive verifier; historical audit/revocation semantics are not yet implemented.
+- The signature proves that the private key corresponding to the pinned public key signed the canonical review payload. It does not, by itself, prove the operator's civil identity, that the review was performed honestly, or that the key was not shared. Those assurances depend on the external enrollment and key-custody process.
+- No production trust store, reviewer identity, or private key is supplied by this Skill. Until an operator completes independent enrollment and provisions the trust-store pin, signed reviews remain non-releasable.
+
+
 - Phase B writes a local queue. Provider submission is a separate gated step through the Krea adapter (confirmation + plan hash + credits cap + idempotency ledger; unknown outcomes are resolved via get_job, never blind-retried). Successful local queue creation is not evidence of real provider execution.
 - The Phase A report embeds the exact source, project config, and validated model-routing snapshot. Phase B requires the current routing config, rejects snapshot drift, and recomputes the entire Phase A report from those embedded inputs before accepting the plan hash.
 - The local queue records both the complete audit-report SHA-256 and model-routing SHA-256. These hashes detect content drift; they are not digital signatures and do not authenticate an author or approval source.
