@@ -276,6 +276,23 @@ class HumanReviewReleaseTests(unittest.TestCase):
         ledger.return_value.update_if_matches.assert_not_called()
 
 
+    def test_release_rejects_invalid_signature_before_ledger_acceptance(self):
+        ledger = self._patches()
+        output = io.StringIO()
+        with patch.object(CLI.REVIEW_SIGNATURE, "verify_review_signature",
+                          side_effect=CLI.REVIEW_SIGNATURE.ReviewSignatureError("Ed25519 signature verification failed")):
+            with redirect_stderr(output):
+                result = CLI.main([
+                    "release", "--idempotency-key", self.entry["idempotency_key"],
+                    "--quality-report", "/tmp/quality-report.json",
+                    "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                    "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
+                ])
+        self.assertEqual(result, 2)
+        self.assertIn("signature verification failed", output.getvalue())
+        ledger.return_value.update_if_matches.assert_not_called()
+
+
 
 class ReleaseNonRegularFileTests(unittest.TestCase):
     def test_release_rejects_fifo_media_without_blocking(self):
