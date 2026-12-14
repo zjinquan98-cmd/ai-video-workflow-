@@ -143,7 +143,7 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py rel
 
 ## Ed25519 reviewer identity trust-store operations
 
-The release verifier accepts only this exact trust-store shape (UTF-8 JSON; no duplicate object keys):
+The release verifier accepts only this exact trust-store shape (UTF-8 JSON; no duplicate object keys). It validates the schema of every registry entry and rejects duplicate `key_id` values anywhere in the registry, including entries unrelated to the current review:
 
 ```json
 {
