@@ -79,11 +79,12 @@ class ReviewSignatureTests(unittest.TestCase):
         signature = self.private.sign(canonical_review_bytes(self.record))
         self.record["signature"]["signature_base64"] = base64.b64encode(signature).decode("ascii")
 
-    def _verify(self, record=None, store=None, pin=None):
+    def _verify(self, record=None, store=None, pin="__default__"):
         raw = self.store_bytes if store is None else store
+        expected_pin = self.pin if pin == "__default__" else pin
         return verify_review_signature(
             self.record if record is None else record, raw,
-            self.pin if pin is None else pin, now=NOW,
+            expected_pin, now=NOW,
         )
 
     def test_valid_signature_and_pinned_trust_store_pass(self):
