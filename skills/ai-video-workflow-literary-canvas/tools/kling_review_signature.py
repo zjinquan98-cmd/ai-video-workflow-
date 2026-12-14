@@ -145,6 +145,11 @@ def verify_review_signature(
     not_after = _utc(key_record["not_after_utc"], "not_after_utc")
     if not_before >= not_after or instant < not_before or instant >= not_after:
         raise ReviewSignatureError("signing key is not currently within its validity period")
+    reviewed_at = _utc(record.get("reviewed_at_utc"), "reviewed_at_utc")
+    if reviewed_at > instant:
+        raise ReviewSignatureError("review timestamp cannot be in the future")
+    if reviewed_at < not_before or reviewed_at >= not_after:
+        raise ReviewSignatureError("review timestamp falls outside the signing key validity period")
     revoked = key_record["revoked_at_utc"]
     if revoked is not None:
         _utc(revoked, "revoked_at_utc")
