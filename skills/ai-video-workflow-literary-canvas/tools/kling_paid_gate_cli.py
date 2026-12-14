@@ -391,7 +391,7 @@ def main(argv=None) -> int:
             if not entry:
                 raise GATE.KlingGateError("unknown Kling idempotency key")
             GATE.validate_ledger_entry(args.idempotency_key, entry)
-            if (entry.get("status") != "succeeded" or entry.get("provider") != "kling"
+            if (entry.get("status") != "succeeded" or entry.get("provider") != GATE.PROVIDER
                     or entry.get("model_id") != "kling-4.0" or not entry.get("job_id")):
                 raise GATE.KlingGateError("quality acceptance requires a succeeded Kling 4.0 ledger task")
             approved_settings = _validate_quality_request(args.request, entry)
