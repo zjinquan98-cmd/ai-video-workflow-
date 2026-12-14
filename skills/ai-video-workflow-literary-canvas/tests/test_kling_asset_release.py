@@ -176,6 +176,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("changed during release validation", output.getvalue())
