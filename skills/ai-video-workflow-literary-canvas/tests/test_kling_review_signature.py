@@ -2,16 +2,20 @@
 import base64
 import hashlib
 import json
+import importlib.util
 import unittest
 from datetime import datetime, timezone
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from kling_review_signature import (
-    DOMAIN, REVIEW_FIELDS, ReviewSignatureError, canonical_review_bytes,
-    verify_review_signature,
-)
+MODULE_PATH = __import__("pathlib").Path(__file__).resolve().parents[1] / "tools" / "kling_review_signature.py"
+SPEC = importlib.util.spec_from_file_location("kling_review_signature_tested", MODULE_PATH)
+SIGNATURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SIGNATURE)
+ReviewSignatureError = SIGNATURE.ReviewSignatureError
+canonical_review_bytes = SIGNATURE.canonical_review_bytes
+verify_review_signature = SIGNATURE.verify_review_signature
 
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
