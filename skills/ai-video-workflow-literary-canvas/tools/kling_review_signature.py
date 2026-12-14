@@ -14,7 +14,7 @@ from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 
 DOMAIN = b"AI_VIDEO_WORKFLOW_HUMAN_REVIEW_V1\n"
@@ -59,6 +59,27 @@ def canonical_review_bytes(record: dict) -> bytes:
     except (TypeError, ValueError, UnicodeError) as exc:
         raise ReviewSignatureError("review record cannot be canonicalized") from exc
     return DOMAIN + encoded
+
+
+def sign_review_record(record: dict, private_key_pem: str, key_id: str) -> dict:
+    """Sign an unsigned exact-schema review using a caller-supplied local Ed25519 key."""
+    if not isinstance(record, dict) or set(record) != REVIEW_FIELDS:
+        raise ReviewSignatureError("unsigned review does not match the exact review schema")
+    if not isinstance(key_id, str) or not _KEY_ID.fullmatch(key_id):
+        raise ReviewSignatureError("invalid signing key_id")
+    if not isinstance(private_key_pem, str) or len(private_key_pem) > 16384:
+        raise ReviewSignatureError("private key PEM is invalid")
+    try:
+        private_key = serialization.load_pem_private_key(private_key_pem.encode("ascii"), password=None)
+    except (ValueError, TypeError, UnicodeError) as exc:
+        raise ReviewSignatureError("private key PEM cannot be loaded without a password") from exc
+    if not isinstance(private_key, Ed25519PrivateKey):
+        raise ReviewSignatureError("private key is not Ed25519")
+    signed = dict(record)
+    signed["signature"] = {"algorithm": "Ed25519", "key_id": key_id, "signature_base64": ""}
+    signature = private_key.sign(canonical_review_bytes(signed))
+    signed["signature"]["signature_base64"] = base64.b64encode(signature).decode("ascii")
+    return signed
 
 
 def verify_review_signature(
