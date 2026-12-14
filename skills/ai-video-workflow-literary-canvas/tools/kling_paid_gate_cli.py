@@ -59,6 +59,19 @@ def _load_asset_quality():
 ASSET_QUALITY = _load_asset_quality()
 
 
+def _load_review_signature():
+    path = SKILL_DIR / "tools" / "kling_review_signature.py"
+    spec = importlib.util.spec_from_file_location("literary_canvas_kling_review_signature", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load review signature verifier from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+REVIEW_SIGNATURE = _load_review_signature()
+
+
 def _read_json(path: str):
     return GATE.VALIDATE.strict_loads(GATE.CLI.read_text_secure(Path(path)))
 
@@ -113,7 +126,7 @@ def _validate_human_review(record: dict, report: dict, entry: dict,
     required_fields = {
         "schema_version", "reviewer", "reviewed_at_utc", "media_sha256", "quality_report_sha256",
         "job_id", "external_task_id", "plan_hash", "shot_id", "approval_hash",
-        "checks", "not_applicable_reasons", "notes",
+        "checks", "not_applicable_reasons", "notes", "signature",
     }
     if not isinstance(record, dict) or set(record) != required_fields:
         raise GATE.KlingGateError("human review record does not match the exact release schema")
@@ -283,6 +296,10 @@ def main(argv=None) -> int:
     release.add_argument("--review-record", required=True)
     release.add_argument("--confirmation", required=True,
                          help="exact phrase: 确认人工审片通过并允许交付")
+    release.add_argument("--trust-store", required=True,
+                         help="externally provisioned reviewer trust-store JSON; never commit private keys")
+    release.add_argument("--trust-store-sha256", required=True,
+                         help="out-of-band SHA-256 pin for the exact trust-store bytes")
 
     args = parser.parse_args(argv)
     try:
@@ -474,6 +491,10 @@ def main(argv=None) -> int:
                 review_text = GATE.CLI.read_text_secure(Path(args.review_record))
                 review = GATE.VALIDATE.strict_loads(review_text)
                 validated_review = _validate_human_review(review, report, entry, args.confirmation, report_hash)
+                trust_store_text = GATE.CLI.read_text_secure(Path(args.trust_store))
+                signature_result = REVIEW_SIGNATURE.verify_review_signature(
+                    review, trust_store_text.encode("utf-8"), args.trust_store_sha256)
+                validated_review["signature"] = signature_result
                 review_hash = hashlib.sha256(review_text.encode("utf-8")).hexdigest()
                 released_at = datetime.now(timezone.utc).isoformat()
                 expected_ledger_state = {
@@ -524,6 +545,7 @@ def main(argv=None) -> int:
                     "media_sha256": report["sha256"], "quality_report_sha256": report_hash,
                     "human_review_sha256": review_hash, "reviewer": validated_review["reviewer"],
                     "reviewed_at_utc": validated_review["reviewed_at_utc"],
+                    "signature_verification": signature_result,
                     "accepted_at_utc": released_at,
                     "warning": "This is a local technical and human-review acceptance record; it does not upload or publish the video."})
             return 0
