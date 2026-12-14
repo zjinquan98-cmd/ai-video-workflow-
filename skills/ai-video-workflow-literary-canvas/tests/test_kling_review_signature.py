@@ -93,6 +93,37 @@ class ReviewSignatureTests(unittest.TestCase):
             expected_pin, now=NOW,
         )
 
+
+    def test_review_timestamp_before_key_enrollment_fails(self):
+        altered = json.loads(json.dumps(self.record))
+        altered["reviewed_at_utc"] = "2025-12-31T23:59:59Z"
+        self._resign(altered)
+        with self.assertRaisesRegex(ReviewSignatureError, "outside the signing key validity"):
+            self._verify(record=altered)
+
+    def test_review_timestamp_at_key_expiry_fails(self):
+        altered = json.loads(json.dumps(self.record))
+        altered["reviewed_at_utc"] = "2027-01-01T00:00:00Z"
+        self._resign(altered)
+        with self.assertRaisesRegex(ReviewSignatureError, "outside the signing key validity"):
+            self._verify(record=altered)
+
+    def test_future_review_timestamp_fails(self):
+        altered = json.loads(json.dumps(self.record))
+        altered["reviewed_at_utc"] = "2026-12-14T12:00:01Z"
+        self._resign(altered)
+        with self.assertRaisesRegex(ReviewSignatureError, "cannot be in the future"):
+            self._verify(record=altered)
+
+    def _resign(self, record):
+        record["signature"] = {
+            "algorithm": "Ed25519",
+            "key_id": self.key["key_id"],
+            "signature_base64": "",
+        }
+        signature = self.private.sign(canonical_review_bytes(record))
+        record["signature"]["signature_base64"] = base64.b64encode(signature).decode("ascii")
+
     def test_local_signer_creates_verifiable_record(self):
         unsigned = {key: value for key, value in self.record.items() if key != "signature"}
         signed = sign_review_record(unsigned, self.private_pem, self.key["key_id"])
