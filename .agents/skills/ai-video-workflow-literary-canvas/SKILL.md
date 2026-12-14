@@ -111,17 +111,31 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py qua
 cp skills/ai-video-workflow-literary-canvas/examples/kling-human-review.template.json \
   runs/literary-canvas/quality/shot-S001-review.json
 # Edit the copied JSON: reviewer, timestamp, media SHA-256, exact quality-report file SHA-256, task/plan/shot/approval
-# identifiers, category verdicts, N/A reasons, and review notes.
+# identifiers, category verdicts, N/A reasons, and review notes. This is the unsigned review input.
 
+# Sign locally with the reviewer's private Ed25519 PEM, held outside the repository.
+# The signing tool reads the key securely, never prints or stores it, and creates a new output file.
+python skills/ai-video-workflow-literary-canvas/tools/sign_kling_review.py \
+  --review-record runs/literary-canvas/quality/shot-S001-review.json \
+  --private-key /secure/offline/reviewer-ed25519-private.pem \
+  --key-id REGISTERED_REVIEWER_KEY_ID \
+  --output runs/literary-canvas/quality/shot-S001-review.signed.json
+
+# TRUST_STORE_PATH and TRUST_STORE_SHA256 must be provisioned independently.
+# Obtain the lowercase SHA-256 fingerprint through a trusted out-of-band channel;
+# never accept a trust-store file's self-reported fingerprint as its own trust anchor.
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py release \
   --idempotency-key IDEMPOTENCY_KEY \
   --quality-report runs/literary-canvas/quality/shot-S001-quality.json \
-  --review-record runs/literary-canvas/quality/shot-S001-review.json \
+  --review-record runs/literary-canvas/quality/shot-S001-review.signed.json \
+  --trust-store TRUST_STORE_PATH \
+  --trust-store-sha256 TRUST_STORE_SHA256 \
   --confirmation "确认人工审片通过并允许交付"
 
-# release re-hashes the report and media, re-checks the sidecar against the
-# succeeded-task ledger, validates the human review binding, and persists
-# ACCEPTED_FOR_DELIVERY in the local ledger. It does not upload or publish.
+# release verifies the Ed25519 signature, registered reviewer binding, key validity/revocation,
+# and externally pinned trust-store bytes before persisting ACCEPTED_FOR_DELIVERY.
+# It re-hashes the report and media, re-checks the sidecar against the succeeded-task ledger,
+# and does not upload or publish. Technical PASS alone never sets ACCEPTED_FOR_DELIVERY.
 # Technical PASS alone never sets ACCEPTED_FOR_DELIVERY.
 ```
 
