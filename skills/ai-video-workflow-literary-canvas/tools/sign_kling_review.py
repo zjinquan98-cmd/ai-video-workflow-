@@ -71,6 +71,10 @@ def read_private_key_secure(path: str) -> str:
                 raise ValueError("private-key file must not have additional hard links")
             if metadata.st_size > MAX_PRIVATE_KEY_BYTES:
                 raise ValueError("private-key file exceeds the 16 KiB safety limit")
+            initial_identity = (
+                metadata.st_dev, metadata.st_ino, metadata.st_uid, metadata.st_mode,
+                metadata.st_nlink, metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns,
+            )
             chunks = []
             total = 0
             while True:
@@ -81,6 +85,14 @@ def read_private_key_secure(path: str) -> str:
                 if total > MAX_PRIVATE_KEY_BYTES:
                     raise ValueError("private-key file exceeds the 16 KiB safety limit")
                 chunks.append(chunk)
+            final_metadata = os.fstat(key_fd)
+            final_identity = (
+                final_metadata.st_dev, final_metadata.st_ino, final_metadata.st_uid,
+                final_metadata.st_mode, final_metadata.st_nlink, final_metadata.st_size,
+                final_metadata.st_mtime_ns, final_metadata.st_ctime_ns,
+            )
+            if final_identity != initial_identity or total != metadata.st_size:
+                raise ValueError("private-key file changed while it was being read")
             return b"".join(chunks).decode("ascii")
         finally:
             os.close(key_fd)
