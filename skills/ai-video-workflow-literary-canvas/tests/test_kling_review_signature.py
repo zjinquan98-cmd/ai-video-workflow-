@@ -101,11 +101,11 @@ class ReviewSignatureTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewSignatureError, "outside the signing key validity"):
             self._verify(record=altered)
 
-    def test_review_timestamp_at_key_expiry_fails(self):
+    def test_review_timestamp_without_timezone_fails(self):
         altered = json.loads(json.dumps(self.record))
-        altered["reviewed_at_utc"] = "2027-01-01T00:00:00Z"
+        altered["reviewed_at_utc"] = "2026-12-14T11:00:00"
         self._resign(altered)
-        with self.assertRaisesRegex(ReviewSignatureError, "outside the signing key validity"):
+        with self.assertRaisesRegex(ReviewSignatureError, "must include a timezone"):
             self._verify(record=altered)
 
     def test_future_review_timestamp_fails(self):
