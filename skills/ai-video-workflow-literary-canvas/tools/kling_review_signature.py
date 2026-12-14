@@ -157,7 +157,11 @@ def verify_review_signature(
     key_record = matches[0]
     if key_record["key_id"] != key_id or key_record["reviewer"] != record.get("reviewer"):
         raise ReviewSignatureError("signing key is not registered to the claimed reviewer")
-    instant = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    instant_source = datetime.now(timezone.utc) if now is None else now
+    if (not isinstance(instant_source, datetime) or instant_source.tzinfo is None
+            or instant_source.utcoffset() is None):
+        raise ReviewSignatureError("verification time must be a timezone-aware datetime")
+    instant = instant_source.astimezone(timezone.utc)
     not_before = _utc(key_record["not_before_utc"], "not_before_utc")
     not_after = _utc(key_record["not_after_utc"], "not_after_utc")
     if not_before >= not_after or instant < not_before or instant >= not_after:
