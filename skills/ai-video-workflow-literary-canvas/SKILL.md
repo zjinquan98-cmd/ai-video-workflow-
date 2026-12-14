@@ -114,7 +114,7 @@ cp skills/ai-video-workflow-literary-canvas/examples/kling-human-review.template
 # identifiers, category verdicts, N/A reasons, and review notes. This is the unsigned review input.
 
 # Sign locally with the reviewer's private Ed25519 PEM, held outside the repository.
-# The signing tool reads the key securely, never prints or stores it, and creates a new output file.
+# The signing tool requires the private key to be outside the repository, owned by the current user, a regular file with no group/other permission bits (normally `chmod 600`), and without additional hard links. It reads the key through dirfd/no-follow file access, caps it at 16 KiB, never prints or stores it, and creates a new output file with mode 0600. POSIX dirfd/no-follow support is required; unsupported hosts fail closed.
 python skills/ai-video-workflow-literary-canvas/tools/sign_kling_review.py \
   --review-record runs/literary-canvas/quality/shot-S001-review.json \
   --private-key /secure/offline/reviewer-ed25519-private.pem \
