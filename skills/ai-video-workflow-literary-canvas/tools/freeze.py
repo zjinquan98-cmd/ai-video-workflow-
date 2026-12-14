@@ -20,6 +20,7 @@ ALLOWED = (
 ALLOWED_EXACT = (
     ".github/workflows/literary-canvas-ci.yml",
     ".agents/skills/ai-video-workflow-literary-canvas/SKILL.md",
+    ".github/workflows/literary-canvas-media.yml",
 )
 
 

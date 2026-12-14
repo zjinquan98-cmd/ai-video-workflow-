@@ -36,7 +36,7 @@ This additive Skill preserves the frozen original workflow. It does not replace 
 - New Literary Canvas Kling execution must go only through `tools/kling_paid_gate.py`. It re-runs the Phase A/Phase B audit, requires the exact approved `active_candidate.visual_prompt`, and requires both the Phase B confirmation and a separate exact `确认提交Kling 4.0` confirmation bound to a paid-approval digest.
 - The tariff snapshot is dated 2026-12-13 and uses the official published no-video-input unit rates: Kling 4.0 720p 1.0 unit/s, 1080p 1.5 units/s, 4K 3.5 units/s; HDR adds 0.3 units/s at 1080p and 0.5 units/s at 4K. The estimate is in provider units, not USD. Both `settings.duration` and `settings.resolution` must be explicit; omitting duration lets Kling infer it from prompt text or default to 10 seconds, invalidating a precomputed estimate. The gate supports text-to-video and one still first frame only; video-reference billing, extra reference images, and multi-keyframe inputs are not supported. First-frame files must be PNG/JPEG, at most 30 MiB, at least 300×300 pixels, and have a 2:5–5:2 aspect ratio; the gate validates these constraints before submission. Text-only requests use `/text-to-video/kling-4.0`; keyframe-only requests with one first frame use the dedicated `/image-to-video/kling-4.0` endpoint. For that keyframe-only endpoint, output aspect ratio is inherited from the first frame and `settings.aspect_ratio` is rejected. The Omni endpoint is reserved for requests combining keyframes with other reference assets, which this gate does not currently support. The gate does not expose audio-mode overrides; the API default audio behavior remains in effect, and the published tariff has no separate audio line item. Sources: https://kling.ai/document-api/pricing/base/video; https://kling.ai/document-api/api/usage-guide/kling-4-0.
 - Before submission the gate queries `GET /account/costs` for an online resource package applicable to Kling 4.0. The provider documents that remaining-quantity statistics may be delayed by 12 hours, so this is only a coarse package preflight, not a real-time balance guarantee. A fresh (maximum 15-minute) user attestation of the eligible Kling 4.0 video resource package's displayed available units (not cash balance) is also required; the plan cap cannot exceed the attested balance or the monthly account cap. The ledger also sums all local reservations created since that balance-attestation timestamp across plans, so reusing one snapshot cannot reset the balance allowance. Accounts relying only on cash balance rather than an applicable video resource package are currently blocked (fail-closed); that balance path has not been integrated. No account balance or entitlement is inferred from the API key alone. Source: https://kling.ai/document-api/api/assets/account-usage.
-- The gate uses a private, dirfd/no-follow, cross-process locked account ledger. Live submit/status operations require POSIX dirfd, `O_NOFOLLOW`, and `flock` support (Linux/macOS/WSL2); native Windows fails closed. Plan and monthly account unit caps are reserved before submission. A deterministic `external_task_id` is sent and can be queried; the provider documents it as a unique account-scoped custom task ID, not as an idempotency guarantee. The local ledger prevents duplicate local submissions; unknown outcomes are reconciled by external ID and never blindly retried. The read-only `status` command polls existing tasks and records provider status, output URL, usage, and final billing evidence; it never submits or retries.
+- The gate uses a private, dirfd/no-follow, cross-process locked account ledger. Live submit/status/download operations require POSIX dirfd, `O_NOFOLLOW`, and `flock` support (Linux/macOS/WSL2); native Windows fails closed. Plan and monthly account unit caps are reserved before submission. A deterministic `external_task_id` is sent and can be queried; the provider documents it as a unique account-scoped custom task ID, not as an idempotency guarantee. The local ledger prevents duplicate local submissions; unknown outcomes are reconciled by external ID and never blindly retried. The read-only `status` command polls existing tasks and records provider status, output URL, usage, and final billing evidence; it never submits or retries. The separate `download` command requires a recorded `succeeded` task, sends no Kling API key to the media host, validates HTTPS redirects/public IP destinations, downloads with a 500 MiB cap, verifies MP4/MOV media using `ffprobe` through the already-open file descriptor, and create-only publishes the file plus a SHA-256/provenance sidecar. It rejects symlinked output directories and never overwrites an existing video or sidecar. Publication uses a per-output directory lock and a create-only, fsynced transaction journal. It links and directory-syncs the provenance sidecar before exposing the MP4. On the next download attempt, recovery validates the journal schema, ownership/mode, exact filenames, and SHA-256 values before cleaning only transaction-owned temporary files or a matching sidecar-only orphan; a complete matching pair is preserved. Malformed journals, symlinks, hash mismatches, and video-only states fail closed without deleting unknown files. This is crash-recoverable two-file publication, not a single atomic operation across both filenames. Ordinary publication errors attempt to roll back the sidecar if the video link cannot be completed; if rollback itself fails, the transaction journal is retained so the next download can validate and recover the orphan safely. Recovery opens candidate journal and asset files nonblocking before checking their type, so FIFO targets cannot stall it. The quality and release gates use the same nonblocking, no-follow open rule for media and provenance sidecars, rejecting FIFO substitutions instead of hanging. If a provider result URL expires, run read-only `status` again to refresh the task output URL, then retry the local download; never resubmit the generation task.
 - The offline `prepare` command needs no API key. Only explicit `submit` / `reconcile` / `status` commands construct the authenticated transport; they read `KLING_API_KEY` from the environment and require `KLING_VIDEO_MODEL=kling-4.0` (the optional API base URL defaults to the official endpoint). Never put the API key in audit, request, approval, or ledger files.
 - CI uses fake transports only. It does not read a real API key, query an account, submit a task, or spend units. The new gate is not globally enforced against legacy direct calls; that boundary is deliberate to preserve the frozen original workflow.
 - Operator sequence (the prepare command is offline; submit is the only command that can create a paid task):
@@ -66,8 +66,108 @@ python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py sub
 # Read-only status/billing poll; this never resubmits.
 python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py status \
   --idempotency-key EXTERNAL_TASK_ID_SHA256
+
+# After status records "succeeded", download and verify the result locally.
+# Kling result URLs are temporary (official documentation: 30-day retention).
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py download \
+  --idempotency-key EXTERNAL_TASK_ID_SHA256 \
+  --output runs/literary-canvas/kling-assets/shot-S001.mp4
+# Creates shot-S001.mp4 and shot-S001.mp4.asset.json; requires ffprobe.
+
+# Offline quality gate: validates SHA-256/provenance, actual duration, resolution,
+# frame rate, audio-stream policy, audio/video stream-duration alignment, black intervals, frozen frames, and audio silence.
+# Exit 0 = PASS, 3 = media-quality FAIL, 2 = invalid input/tooling/security error.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py quality \
+  --idempotency-key IDEMPOTENCY_KEY \
+  --input runs/literary-canvas/kling-assets/shot-S001.mp4 \
+  --request runs/literary-canvas/approved/shot-S001-request.json \
+  --report runs/literary-canvas/quality/shot-S001-quality.json \
+  --expected-width 1920 --expected-height 1080 \
+  --expected-fps 24 --audio-policy required
+
+# The request file is the complete JSON emitted by "prepare". The quality gate
+# verifies its canonical request digest against the protected succeeded-task
+# ledger, then derives expected duration, resolution tier and (when explicit)
+# aspect ratio from those approved settings. Explicit width/height/fps values
+# add stricter checks; they cannot override the approved request.
+# The probe classifies CFR/VFR from presentation-timestamp intervals;
+# avg_frame_rate is measured average cadence and r_frame_rate is nominal/base
+# metadata. If --expected-fps is supplied, VFR fails the exact-FPS check.
+# Video duration must come from the video stream or duration_ts × time_base;
+# container duration is never used as a substitute. Invalid/missing timing fails closed.
+# The content scanner currently accepts at most one audio stream because
+# every audio track must be analyzed; multi-track assets fail closed rather
+# than allowing an unchecked track. Open-ended silence uses audio-stream duration.
+#
+# The report is create-only, SHA-256-bound into the protected local ledger.
+# Exit 0 = technical PASS; exit 3 = media-quality FAIL; exit 2 = invalid
+# input/tooling/security error. A new report path is required for each run.
+# The command is offline: it does not read KLING_API_KEY, query account
+# endpoints, poll tasks, or submit paid generation jobs.
+
+# After a person watches the complete clip, fill the review template with
+# the report's media_sha256 and ledger identity values. Every review category
+# must PASS; NOT_APPLICABLE requires a reason.
+cp skills/ai-video-workflow-literary-canvas/examples/kling-human-review.template.json \
+  runs/literary-canvas/quality/shot-S001-review.json
+# Edit the copied JSON: reviewer, timestamp, media SHA-256, exact quality-report file SHA-256, task/plan/shot/approval
+# identifiers, category verdicts, N/A reasons, and review notes. This is the unsigned review input.
+
+# Sign locally with the reviewer's private Ed25519 PEM, held outside the repository.
+# The signing tool requires the private key to be outside the repository, owned by the current user, a regular file with no group/other permission bits (normally `chmod 600`), and without additional hard links. It reads the key through dirfd/no-follow file access, caps it at 16 KiB, never prints or stores it, and creates a new output file with mode 0600. POSIX dirfd/no-follow support is required; unsupported hosts fail closed.
+python skills/ai-video-workflow-literary-canvas/tools/sign_kling_review.py \
+  --review-record runs/literary-canvas/quality/shot-S001-review.json \
+  --private-key /secure/offline/reviewer-ed25519-private.pem \
+  --key-id REGISTERED_REVIEWER_KEY_ID \
+  --output runs/literary-canvas/quality/shot-S001-review.signed.json
+
+# TRUST_STORE_PATH and TRUST_STORE_SHA256 must be provisioned independently.
+# Obtain the lowercase SHA-256 fingerprint through a trusted out-of-band channel;
+# never accept a trust-store file's self-reported fingerprint as its own trust anchor.
+python skills/ai-video-workflow-literary-canvas/tools/kling_paid_gate_cli.py release \
+  --idempotency-key IDEMPOTENCY_KEY \
+  --quality-report runs/literary-canvas/quality/shot-S001-quality.json \
+  --review-record runs/literary-canvas/quality/shot-S001-review.signed.json \
+  --trust-store TRUST_STORE_PATH \
+  --trust-store-sha256 TRUST_STORE_SHA256 \
+  --confirmation "确认人工审片通过并允许交付"
+
+# release verifies the Ed25519 signature, registered reviewer binding, key validity/revocation,
+# and externally pinned trust-store bytes before persisting ACCEPTED_FOR_DELIVERY.
+# It re-hashes the report and media, re-checks the sidecar against the succeeded-task ledger,
+# and does not upload or publish. Technical PASS alone never sets ACCEPTED_FOR_DELIVERY.
+# Technical PASS alone never sets ACCEPTED_FOR_DELIVERY.
 ```
 
+
+
+## Ed25519 reviewer identity trust-store operations
+
+The release verifier accepts only this exact trust-store shape (UTF-8 JSON; no duplicate object keys). It validates the schema of every registry entry and rejects duplicate `key_id` values anywhere in the registry, including entries unrelated to the current review:
+
+```json
+{
+  "schema_version": 1,
+  "algorithm": "Ed25519",
+  "keys": [
+    {
+      "key_id": "reviewer-2026-01",
+      "reviewer": "reviewer-001",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\\n...\\n-----END PUBLIC KEY-----\\n",
+      "not_before_utc": "2026-01-01T00:00:00Z",
+      "not_after_utc": "2027-01-01T00:00:00Z",
+      "revoked_at_utc": null
+    }
+  ]
+}
+```
+
+- Enrollment is an administrative identity-proofing step outside this repository: verify the reviewer through an independent channel, receive their Ed25519 public key through that channel, assign a unique `key_id`, and publish the trust-store bytes and SHA-256 fingerprint through separately authenticated channels. A trust-store file cannot authenticate its own fingerprint.
+- Keep the private key only with the reviewer in an appropriately protected local/offline key store. Never put private keys in Git, issue/PR comments, CI variables, logs, or generated artifacts. The repository provides a signer, not key custody, identity proofing, hardware-backed storage, or a key-generation ceremony.
+- For routine rotation, enroll a new `key_id` and public key, publish the revised trust-store bytes, and distribute the new SHA-256 pin out-of-band before using the new key. Do not silently replace the public key under an existing `key_id`.
+- Current verifier policy is intentionally fail-closed: a key must be valid at verification time and must not have any `revoked_at_utc` value. The signed `reviewed_at_utc` must also be a timezone-aware timestamp that is not in the future and falls within that key's registered validity interval. Therefore an expired or revoked key cannot authorize a new release, and revocation also blocks release of records signed earlier by that key. The reviewer's timestamp is self-asserted inside the signed payload, not an independently trusted timestamp; this consistency check does not prove when the signature was actually created. This is not a historical signature-archive verifier; historical audit/revocation semantics are not yet implemented.
+- The signature proves that the private key corresponding to the pinned public key signed the canonical review payload. It does not, by itself, prove the operator's civil identity, that the review was performed honestly, or that the key was not shared. Those assurances depend on the external enrollment and key-custody process.
+- No production trust store, reviewer identity, or private key is supplied by this Skill. Until an operator completes independent enrollment and provisions the trust-store pin, signed reviews remain non-releasable.
 
 
 - Phase B writes a local queue. Provider submission is a separate gated step through the Krea adapter (confirmation + plan hash + credits cap + idempotency ledger; unknown outcomes are resolved via get_job, never blind-retried). Successful local queue creation is not evidence of real provider execution.

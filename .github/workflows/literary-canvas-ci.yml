@@ -44,6 +44,8 @@ jobs:
           printf 'PWD=%s\nGITHUB_WORKSPACE=%s\n' "$PWD" "$GITHUB_WORKSPACE"
       - name: Install original workflow test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Install Literary Canvas Ed25519 verification dependency
+        run: python -m pip install -r skills/ai-video-workflow-literary-canvas/requirements-signatures.txt
       - name: Run Literary Canvas isolated tests
         run: python -m unittest discover -s skills/ai-video-workflow-literary-canvas/tests -v
       - name: Generate and verify original SHA-256 freeze manifest

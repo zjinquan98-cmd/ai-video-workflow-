@@ -7,7 +7,7 @@ import json
 import struct
 import zlib
 import binascii
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, redirect_stderr
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -76,6 +76,178 @@ def _approval(report, request, shot_id="S1", plan_cap=100, account_cap=200,
         "account_units_attested": balance,
         "account_attestation_timestamp": timestamp,
     }
+
+
+class AssetQualityCliTests(unittest.TestCase):
+    def setUp(self):
+        report = _report()
+        self.request = _request(report, options={"duration": 10, "resolution": "1080p", "aspect_ratio": "16:9"})
+        self.request_record = {"request": self.request}
+        self.entry = {
+            "idempotency_key": "a" * 64, "status": "succeeded",
+            "provider": GATE.PROVIDER, "model_id": "kling-4.0",
+            "job_id": "provider-task-1", "external_task_id": "external-1",
+            "plan_hash": report["plan_hash"], "shot_id": "S1",
+            "request_digest": self.request["request_digest"],
+            "estimated_units": self.request["estimated_units"],
+            "approval_hash": "d" * 64,
+            "actual_duration": 10, "usage": {"seconds": 10},
+            "billing": [{"units": 15}],
+        }
+
+    def _request_patch(self):
+        patcher = patch.object(CLI, "_read_json", return_value=self.request_record)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return patcher
+
+    def _report_patch(self):
+        patcher = patch.object(CLI.GATE.CLI, "write_text_secure")
+        mock_writer = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mock_writer
+
+    def _ledger_patches(self):
+        ledger = patch.object(CLI.GATE, "Ledger")
+        validator = patch.object(CLI.GATE, "validate_ledger_entry")
+        ledger_mock = ledger.start()
+        validator_mock = validator.start()
+        ledger_mock.return_value.get.return_value = self.entry
+        self.addCleanup(ledger.stop)
+        self.addCleanup(validator.stop)
+        return ledger_mock, validator_mock
+
+    def test_quality_cli_is_offline_and_returns_pass(self):
+        expected = {"status": "PASS", "sha256": "c" * 64, "failed_checks": [],
+                    "findings": [{"status": "PASS"}], "media_path": "/tmp/clip.mp4",
+                    "manifest_path": "/tmp/clip.mp4.asset.json", "provenance": {}}
+        output = io.StringIO()
+        ledger, validator = self._ledger_patches()
+        self._request_patch()
+        report_writer = self._report_patch()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected) as evaluate, \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
+             redirect_stdout(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+                "--expected-width", "1920",
+                "--expected-height", "1080", "--expected-fps", "24",
+                "--audio-policy", "required",
+            ])
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue())["status"], "PASS")
+        self.assertEqual(evaluate.call_args.kwargs["expected_duration"], 10)
+        self.assertEqual(evaluate.call_args.kwargs["expected_resolution"], "1080p")
+        self.assertEqual(evaluate.call_args.kwargs["expected_aspect_ratio"], "16:9")
+        self.assertEqual(evaluate.call_args.kwargs["expected_width"], 1920)
+        self.assertEqual(evaluate.call_args.kwargs["audio_policy"], "required")
+        self.assertEqual(evaluate.call_args.kwargs["expected_provenance"]["job_id"], "provider-task-1")
+        ledger.return_value.update_if_matches.assert_called_once()
+        expected_state = ledger.return_value.update_if_matches.call_args.args[1]
+        self.assertEqual(expected_state["status"], "succeeded")
+        self.assertEqual(expected_state["request_digest"], self.entry["request_digest"])
+        self.assertIn("quality_report_path", expected_state)
+        self.assertIn("quality_failed_checks", expected_state)
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["quality_status"], "PASS")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"], "NOT_ACCEPTED")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PENDING")
+        self.assertIsNone(ledger.return_value.update_if_matches.call_args.kwargs["human_reviewer"])
+        self.assertEqual(report_writer.call_args.kwargs["replace"], False)
+        self.assertEqual(report_writer.call_args.args[0], "/tmp/quality-report.json")
+        self.assertEqual(ledger.call_count, 2)
+        validator.assert_called_once_with(self.entry["idempotency_key"], self.entry)
+
+    def test_quality_cli_rejects_stale_ledger_snapshot_after_media_scan(self):
+        ledger, _ = self._ledger_patches()
+        self._request_patch()
+        self._report_patch()
+        ledger.return_value.update_if_matches.side_effect = CLI.GATE.KlingGateError(
+            "Kling ledger changed during release validation: delivery_status"
+        )
+        output = io.StringIO()
+        expected = {"status": "PASS", "sha256": "c" * 64, "failed_checks": [],
+                    "findings": [{"status": "PASS"}], "media_path": "/tmp/clip.mp4",
+                    "manifest_path": "/tmp/clip.mp4.asset.json", "provenance": {}}
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset", return_value=expected), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("changed during release validation", output.getvalue())
+        ledger.return_value.update_if_matches.assert_called_once()
+
+    def test_quality_cli_returns_nonzero_for_failed_media_checks(self):
+        output = io.StringIO()
+        self._ledger_patches()
+        self._request_patch()
+        self._report_patch()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          return_value={"status": "FAIL", "sha256": "c" * 64,
+                                        "failed_checks": ["black_frames"],
+                                        "findings": [{"status": "FAIL"}]}) as evaluate, \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("quality must not contact provider")), \
+             redirect_stdout(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+            ])
+        self.assertEqual(result, 3)
+        self.assertEqual(json.loads(output.getvalue())["status"], "FAIL")
+        self.assertEqual(evaluate.call_args.kwargs["expected_duration"], 10)
+        self.assertEqual(evaluate.call_args.kwargs["expected_resolution"], "1080p")
+
+    def test_quality_cli_rejects_request_digest_drift_before_scanning(self):
+        self._ledger_patches()
+        self._request_patch()
+        self.request_record["request"]["settings"]["resolution"] = "720p"
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("unapproved request must not be scanned")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("digest", output.getvalue())
+
+    def test_quality_cli_rejects_manual_duration_conflicting_with_approved_request(self):
+        self._ledger_patches()
+        self._request_patch()
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("conflicting duration must not scan")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json", "--expected-duration", "8",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("conflicts with the approved", output.getvalue())
+
+    def test_quality_cli_rejects_unfinished_task_before_scanning(self):
+        entry = dict(self.entry, status="processing")
+        ledger, _ = self._ledger_patches()
+        ledger.return_value.get.return_value = entry
+        output = io.StringIO()
+        with patch.object(CLI.ASSET_QUALITY, "evaluate_asset",
+                          side_effect=AssertionError("unfinished task must not be scanned")), \
+             redirect_stderr(output):
+            result = CLI.main([
+                "quality", "--idempotency-key", self.entry["idempotency_key"],
+                "--input", "/tmp/clip.mp4", "--request", "/tmp/prepared-request.json",
+                "--report", "/tmp/quality-report.json",
+            ])
+        self.assertEqual(result, 2)
+        self.assertIn("succeeded Kling 4.0", output.getvalue())
 
 
 class FakeTransport:
@@ -170,6 +342,84 @@ class CliPreparationTests(unittest.TestCase):
         self.assertEqual(transport.submit_calls, [])
         self.assertIn('"POLLED"', output.getvalue())
 
+
+class AssetDownloadCliTests(unittest.TestCase):
+    @staticmethod
+    def _entry(status):
+        timestamp = datetime.now(timezone.utc).isoformat()
+        fields = {
+            "plan_hash": "a" * 64, "shot_id": "S1",
+            "request_digest": "b" * 64, "model_id": GATE.MODEL_ID,
+            "estimated_units": "15.00", "budget_period": datetime.now(timezone.utc).strftime("%Y-%m"),
+            "plan_budget_cap_units": "100", "account_budget_cap_units": "200",
+            "account_units_attested": "200", "account_attestation_timestamp": timestamp,
+            "approval_hash": "c" * 64,
+        }
+        key = GATE._canonical_hash(fields)
+        return {
+            **fields, "provider": GATE.PROVIDER, "idempotency_key": key,
+            "external_task_id": key, "model_id": GATE.MODEL_ID,
+            "status": status, "job_id": "provider-job-1",
+            "video_url": "https://cdn.example/clip.mp4",
+            "actual_duration": "10", "usage": {"output_duration": 10},
+            "billing": [{"amount": "15"}],
+        }
+
+    def test_download_requires_succeeded_task_and_never_constructs_api_transport(self):
+        entry = self._entry("processing")
+        class LedgerStub:
+            def get(self, key):
+                return entry
+
+        error = io.StringIO()
+        with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub()), \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
+             redirect_stderr(error):
+            result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
+                               "--output", "/tmp/not-used.mp4"])
+        self.assertEqual(result, 2)
+        self.assertIn("requires a succeeded task", error.getvalue())
+
+    def test_download_uses_recorded_succeeded_url_and_emits_verification(self):
+        entry = self._entry("succeeded")
+        class LedgerStub:
+            def get(self, key):
+                self.key = key
+                return entry
+
+        ledger = LedgerStub()
+        output = io.StringIO()
+        expected = {"path": "/tmp/clip.mp4", "sha256": "d" * 64}
+        with patch.object(CLI.GATE, "Ledger", return_value=ledger), \
+             patch.object(CLI.GATE, "KlingAPITransport", side_effect=AssertionError("download must not call API")), \
+             patch.object(CLI.ASSET, "download_verified_video", return_value=expected) as download, \
+             redirect_stdout(output):
+            result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
+                               "--output", "/tmp/clip.mp4"])
+        self.assertEqual(result, 0)
+        self.assertEqual(ledger.key, entry["idempotency_key"])
+        download.assert_called_once()
+        args, kwargs = download.call_args
+        self.assertEqual(args[0], entry["video_url"])
+        self.assertEqual(kwargs["provenance"]["plan_hash"], entry["plan_hash"])
+        self.assertEqual(kwargs["provenance"]["billing"], entry["billing"])
+        self.assertIn("DOWNLOADED_VERIFIED", output.getvalue())
+
+    def test_download_rejects_tampered_approval_identity(self):
+        entry = self._entry("succeeded")
+        entry["plan_hash"] = "e" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            class LedgerStub:
+                def get(self, key):
+                    return entry
+            error = io.StringIO()
+            with patch.object(CLI.GATE, "Ledger", return_value=LedgerStub()), \
+                 patch.object(CLI.ASSET, "download_verified_video", side_effect=AssertionError("must not download")), \
+                 redirect_stderr(error):
+                result = CLI.main(["download", "--idempotency-key", entry["idempotency_key"],
+                                   "--output", str(Path(tmp) / "clip.mp4")])
+            self.assertEqual(result, 2)
+            self.assertIn("idempotency evidence", error.getvalue())
 
 class PricingTests(unittest.TestCase):
     def test_official_tariff_estimates_for_text_or_first_frame_input(self):
@@ -421,6 +671,93 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(polled["billing"], transport.billing)
             self.assertEqual(len(transport.submit_calls), 1)
 
+    def test_late_submit_timeout_returns_concurrently_reconciled_success(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            class ReconciledThenTimeout(FakeTransport):
+                def submit(self, request, *, external_task_id):
+                    self.submit_calls.append((request["request_digest"], external_task_id))
+                    ledger.update(
+                        external_task_id, status="succeeded", job_id="kling-job-1",
+                        video_url="https://media.example/final.mp4",
+                        usage={"output_duration": 10}, billing=[{"amount": "15"}])
+                    raise TimeoutError("response lost after reconciliation observed success")
+            transport = ReconciledThenTimeout()
+            result = self._submit(report, request, transport, ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(ledger.get(result["idempotency_key"])["status"], "succeeded")
+
+    def test_poll_never_regresses_processing_when_provider_replica_is_stale(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="processing")
+            transport.job_status = "submitted"
+            polled = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(polled["status"], "processing")
+            self.assertEqual(ledger.get(submitted["idempotency_key"])["status"], "processing")
+
+    def test_poll_terminal_status_can_refresh_delayed_output_metadata(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="succeeded",
+                          video_url=None, billing=[])
+            transport.job_status = "succeeded"
+            transport.video_url = "https://media.example/final.mp4"
+            transport.billing = [{"amount": "15"}]
+            result = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(result["billing"], transport.billing)
+
+    def test_poll_cannot_regress_a_terminal_status_from_stale_provider_data(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            transport = FakeTransport()
+            submitted = self._submit(report, request, transport, ledger)
+            ledger.update(submitted["idempotency_key"], status="succeeded",
+                          video_url="https://media.example/final.mp4")
+            transport.job_status = "processing"
+            result = GATE.poll_task(
+                submitted["idempotency_key"], transport=transport, ledger=ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+
+    def test_late_submit_response_cannot_overwrite_reconciled_success(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "kling.json")
+            class ReconciledDuringPost(FakeTransport):
+                def submit(self, request, *, external_task_id):
+                    self.submit_calls.append((request["request_digest"], external_task_id))
+                    key = external_task_id
+                    ledger.update(
+                        key, status="succeeded", job_id="kling-job-1",
+                        video_url="https://media.example/final.mp4",
+                        usage={"output_duration": 10}, billing=[{"amount": "15"}])
+                    return {"job_id": "kling-job-1", "external_task_id": external_task_id,
+                            "status": "submitted", "request_id": "late-post-response"}
+            transport = ReconciledDuringPost()
+            result = self._submit(report, request, transport, ledger)
+            self.assertEqual(result["status"], "succeeded")
+            self.assertEqual(result["video_url"], "https://media.example/final.mp4")
+            self.assertEqual(ledger.get(result["idempotency_key"])["status"], "succeeded")
+
     def test_plan_and_account_period_caps_are_aggregate(self):
         report = _report()
         first = _request(report, "S1", {"duration": 10, "resolution": "1080p"})
@@ -615,6 +952,24 @@ class LedgerSecurityTests(unittest.TestCase):
             path.chmod(0o600)
             with self.assertRaisesRegex(GATE.KlingGateError, "idempotency evidence"):
                 ledger.get(data["entries"][0]["idempotency_key"])
+
+    def test_ledger_compare_and_update_rejects_stale_release_state(self):
+        report = _report()
+        request = _request(report)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = GATE.Ledger(Path(tmp) / "ledger.json")
+            submitted = GATE.submit(
+                report, phase_b_phrase="确认执行阶段B",
+                plan_hash=report["plan_hash"], shot_id="S1",
+                request=request, transport=FakeTransport(), ledger=ledger,
+                **_approval(report, request))
+            key = submitted["idempotency_key"]
+            ledger.update_if_matches(key, {"status": "submitted"},
+                                     quality_status="PASS", delivery_status="NOT_ACCEPTED")
+            with self.assertRaisesRegex(GATE.KlingGateError, "changed during release validation"):
+                ledger.update_if_matches(
+                    key, {"status": "submitted", "quality_status": "FAIL"},
+                    delivery_status="ACCEPTED_FOR_DELIVERY")
 
     def test_two_processes_cannot_reserve_or_submit_same_key_twice(self):
         try:

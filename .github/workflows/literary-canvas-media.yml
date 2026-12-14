@@ -1,0 +1,57 @@
+name: Literary Canvas Real Media Acceptance
+
+on:
+  push:
+    branches:
+      - feature/kling-asset-recovery
+    paths:
+      - "skills/ai-video-workflow-literary-canvas/**"
+      - ".agents/skills/ai-video-workflow-literary-canvas/**"
+      - ".github/workflows/literary-canvas-media.yml"
+  pull_request:
+    paths:
+      - "skills/ai-video-workflow-literary-canvas/**"
+      - ".agents/skills/ai-video-workflow-literary-canvas/**"
+      - ".github/workflows/literary-canvas-media.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  literary-canvas-real-media:
+    name: Run Literary Canvas real-media integrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg and FFprobe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          command -v ffmpeg
+          command -v ffprobe
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run real-media quality scanner tests
+        run: |
+          python -m unittest discover \
+            -s skills/ai-video-workflow-literary-canvas/tests \
+            -p 'test_kling_asset_quality.py' -v
+
+      - name: Run real-media asset recovery tests
+        run: |
+          python -m unittest discover \
+            -s skills/ai-video-workflow-literary-canvas/tests \
+            -p 'test_kling_asset_recovery_media.py' -v

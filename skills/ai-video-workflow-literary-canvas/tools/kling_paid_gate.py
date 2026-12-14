@@ -529,6 +529,25 @@ class Ledger:
                     return deepcopy(entry)
         raise KlingGateError("Kling ledger entry does not exist")
 
+    def update_if_matches(self, key: str, expected: dict[str, Any], **changes) -> dict[str, Any]:
+        """Atomically compare-and-update one ledger entry under the ledger lock."""
+        if not isinstance(expected, dict) or not expected:
+            raise KlingGateError("ledger compare-and-update requires expected fields")
+        with self._locked() as lock:
+            data = self._read(lock.dir_fd)
+            for entry in data["entries"]:
+                if entry.get("idempotency_key") == key:
+                    mismatches = [field for field, value in expected.items()
+                                  if entry.get(field) != value]
+                    if mismatches:
+                        raise KlingGateError(
+                            "Kling ledger changed during release validation: "
+                            + ", ".join(sorted(mismatches)))
+                    entry.update(deepcopy(changes))
+                    self._write(lock.dir_fd, data)
+                    return deepcopy(entry)
+        raise KlingGateError("Kling ledger entry does not exist")
+
     def get(self, key: str) -> dict[str, Any] | None:
         with self._locked() as lock:
             data = self._read(lock.dir_fd)
@@ -783,57 +802,115 @@ def submit(report: dict[str, Any], *, phase_b_phrase: str, plan_hash: str,
         account_attestation_timestamp=account_attestation_timestamp)
     if reserved.get("status") != "submitting":
         return {**reserved, "idempotent_replay": True}
+    reserved_state = {
+        "status": "submitting",
+        "external_task_id": external_task_id,
+        "request_digest": request["request_digest"],
+        "approval_hash": approval_hash,
+    }
+    def reconciled_advanced_state():
+        latest = ledger.get(key)
+        if (latest and latest.get("external_task_id") == external_task_id
+                and latest.get("status") in PROVIDER_TASK_STATES
+                and latest.get("job_id")):
+            return latest
+        return None
     try:
         response = transport.submit(deepcopy(request), external_task_id=external_task_id)
     except Exception as exc:
-        ledger.update(key, status="unknown",
-                      error=f"{type(exc).__name__}: {exc}",
-                      outcome_resolution="query external_task_id; no retry")
+        try:
+            ledger.update_if_matches(
+                key, reserved_state, status="unknown",
+                error=f"{type(exc).__name__}: {exc}",
+                outcome_resolution="query external_task_id; no retry")
+        except KlingGateError:
+            # A concurrent reconciliation may already have recorded a newer state.
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling submit outcome is unknown; reconcile by external_task_id, never retry") from exc
     if not isinstance(response, dict) or not response.get("job_id"):
-        ledger.update(key, status="unknown", error="provider response omitted task ID",
-                      outcome_resolution="query external_task_id; no retry")
+        try:
+            ledger.update_if_matches(
+                key, reserved_state, status="unknown",
+                error="provider response omitted task ID",
+                outcome_resolution="query external_task_id; no retry")
+        except KlingGateError:
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling response has no task ID; outcome unknown and retry blocked")
     provider_status = str(response.get("status") or "submitted").lower()
     if provider_status not in PROVIDER_TASK_STATES:
-        ledger.update(key, status="unknown", job_id=str(response["job_id"]),
-                      error="provider returned an unrecognized task status",
-                      outcome_resolution="query external_task_id; no retry")
+        try:
+            ledger.update_if_matches(
+                key, reserved_state, status="unknown",
+                job_id=str(response["job_id"]),
+                error="provider returned an unrecognized task status",
+                outcome_resolution="query external_task_id; no retry")
+        except KlingGateError:
+            latest = reconciled_advanced_state()
+            if latest is not None:
+                return latest
         raise PermissionError("Kling returned an unrecognized task status; outcome requires reconciliation")
-    return ledger.update(key, status=provider_status,
-                         job_id=str(response["job_id"]),
-                         provider_request_id=response.get("request_id"),
-                         external_task_id=external_task_id)
+    try:
+        return ledger.update_if_matches(
+            key, reserved_state, status=provider_status,
+            job_id=str(response["job_id"]),
+            provider_request_id=response.get("request_id"),
+            external_task_id=external_task_id)
+    except KlingGateError:
+        # A poll/reconciliation may have advanced the task while POST was in flight.
+        latest = ledger.get(key)
+        if latest and latest.get("external_task_id") == external_task_id:
+            return latest
+        raise
 
 
 def poll_task(key: str, *, transport, ledger: Ledger | None = None) -> dict[str, Any]:
-    """Read provider state and billing for an existing task; never submits."""
+    """Read provider state and billing for an existing task; never submits.
+
+    Hold the account ledger lock across the provider read and durable update.
+    This serializes concurrent pollers so an older response cannot overwrite a
+    newer response. Terminal provider states cannot change, but same-state polls may refresh delayed
+    output URLs and billing metadata. Status rank cannot move backwards if the
+    provider's read replica is briefly stale.
+    """
     ledger = ledger or Ledger()
-    entry = ledger.get(key)
-    if not entry:
-        raise KlingGateError("unknown Kling idempotency key")
-    result = transport.get_job(entry["external_task_id"])
-    if (result is None or not result.get("job_id")
-            or result.get("external_task_id") != entry["external_task_id"]):
-        raise PermissionError("Kling has not returned a matching external_task_id; retain ledger state and resolve manually")
-    if entry.get("job_id") and str(result["job_id"]) != str(entry["job_id"]):
-        raise KlingGateError("Kling task ID changed for the same external_task_id")
-    provider_status = str(result.get("status") or "unknown").lower()
-    if provider_status not in PROVIDER_TASK_STATES:
-        ledger.update(key, status="unknown",
-                      error="provider returned an unrecognized task status",
-                      last_polled_at_utc=datetime.now(timezone.utc).isoformat())
-        raise PermissionError("Kling returned an unrecognized task status; retain blocked state")
-    return ledger.update(
-        key, status=provider_status, job_id=str(result["job_id"]),
-        video_url=result.get("video_url"),
-        watermark_url=result.get("watermark_url"),
-        actual_duration=result.get("duration"),
-        usage=result.get("usage", {}),
-        billing=result.get("billing", []),
-        provider_error=result.get("error"),
-        last_polled_at_utc=datetime.now(timezone.utc).isoformat(),
-    )
+    with ledger._locked() as lock:
+        data = ledger._read(lock.dir_fd)
+        entry = next((item for item in data["entries"]
+                      if item.get("idempotency_key") == key), None)
+        if entry is None:
+            raise KlingGateError("unknown Kling idempotency key")
+        validate_ledger_entry(key, entry)
+        current_status = entry.get("status")
+        result = transport.get_job(entry["external_task_id"])
+        if (not isinstance(result, dict) or not result.get("job_id")
+                or result.get("external_task_id") != entry["external_task_id"]):
+            raise PermissionError("Kling has not returned a matching external_task_id; retain ledger state and resolve manually")
+        if entry.get("job_id") and str(result["job_id"]) != str(entry["job_id"]):
+            raise KlingGateError("Kling task ID changed for the same external_task_id")
+        provider_status = str(result.get("status") or "unknown").lower()
+        if provider_status not in PROVIDER_TASK_STATES:
+            raise PermissionError("Kling returned an unrecognized task status; retain blocked state")
+        rank = {"submitting": 0, "unknown": 0, "submitted": 1,
+                "processing": 2, "succeeded": 3, "failed": 3}
+        if (current_status in {"succeeded", "failed"} and provider_status != current_status
+                or rank[provider_status] < rank.get(current_status, 0)):
+            return deepcopy(entry)
+        entry.update(
+            status=provider_status, job_id=str(result["job_id"]),
+            video_url=result.get("video_url"),
+            watermark_url=result.get("watermark_url"),
+            actual_duration=result.get("duration"),
+            usage=result.get("usage", {}),
+            billing=result.get("billing", []),
+            provider_error=result.get("error"),
+            last_polled_at_utc=datetime.now(timezone.utc).isoformat(),
+        )
+        ledger._write(lock.dir_fd, data)
+        return deepcopy(entry)
 
 
 def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> dict[str, Any]:
@@ -846,8 +923,9 @@ def reconcile_unknown(key: str, *, transport, ledger: Ledger | None = None) -> d
     return poll_task(key, transport=transport, ledger=ledger)
 
 
-def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
-    if entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
+def validate_ledger_entry(key: str, entry: dict[str, Any]) -> dict[str, Any]:
+    """Validate provider/model and immutable approval identity before local use."""
+    if not isinstance(entry, dict) or entry.get("provider") != PROVIDER or entry.get("model_id") != MODEL_ID:
         raise KlingGateError("Kling ledger entry provider/model mismatch")
     _validate_plan_hash(entry.get("plan_hash"))
     expected_key = _canonical_hash({
@@ -861,8 +939,14 @@ def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         "account_attestation_timestamp": entry.get("account_attestation_timestamp"),
         "approval_hash": entry.get("approval_hash"),
     })
-    if entry.get("idempotency_key") != expected_key or entry.get("external_task_id") != expected_key:
+    if (key != expected_key or entry.get("idempotency_key") != expected_key
+            or entry.get("external_task_id") != expected_key):
         raise KlingGateError("Kling ledger idempotency evidence does not match its fields")
+    return entry
+
+
+def write_back(queue: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    validate_ledger_entry(entry.get("idempotency_key"), entry)
     if queue.get("plan_hash") != entry.get("plan_hash"):
         raise KlingGateError("Kling ledger plan hash does not match queue")
     if entry.get("status") not in PROVIDER_TASK_STATES or not entry.get("job_id"):
