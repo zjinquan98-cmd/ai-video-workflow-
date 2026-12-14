@@ -94,7 +94,7 @@ class ReviewSignatureTests(unittest.TestCase):
         )
 
     def test_local_signer_creates_verifiable_record(self):
-        unsigned = dict(self.record)
+        unsigned = {key: value for key, value in self.record.items() if key != "signature"}
         signed = sign_review_record(unsigned, self.private_pem, self.key["key_id"])
         verified = self._verify(record=signed)
         self.assertEqual(verified["status"], "VERIFIED")
