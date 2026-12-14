@@ -16,6 +16,7 @@ SPEC.loader.exec_module(SIGNATURE)
 ReviewSignatureError = SIGNATURE.ReviewSignatureError
 canonical_review_bytes = SIGNATURE.canonical_review_bytes
 verify_review_signature = SIGNATURE.verify_review_signature
+sign_review_record = SIGNATURE.sign_review_record
 
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
@@ -24,6 +25,11 @@ NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 class ReviewSignatureTests(unittest.TestCase):
     def setUp(self):
         self.private = Ed25519PrivateKey.generate()
+        self.private_pem = self.private.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode("ascii")
         public_pem = self.private.public_key().public_bytes(
             serialization.Encoding.PEM,
             serialization.PublicFormat.SubjectPublicKeyInfo,
@@ -86,6 +92,13 @@ class ReviewSignatureTests(unittest.TestCase):
             self.record if record is None else record, raw,
             expected_pin, now=NOW,
         )
+
+    def test_local_signer_creates_verifiable_record(self):
+        unsigned = dict(self.record)
+        signed = sign_review_record(unsigned, self.private_pem, self.key["key_id"])
+        verified = self._verify(record=signed)
+        self.assertEqual(verified["status"], "VERIFIED")
+        self.assertEqual(signed["signature"]["algorithm"], "Ed25519")
 
     def test_valid_signature_and_pinned_trust_store_pass(self):
         result = self._verify()
