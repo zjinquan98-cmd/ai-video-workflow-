@@ -21,5 +21,10 @@
   "not_applicable_reasons": {
     "lip_sync": "No visible speaking character or synchronized dialogue in this shot."
   },
-  "notes": "REPLACE_WITH_BRIEF_NOTES_FROM_FULL_CLIP_REVIEW"
+  "notes": "REPLACE_WITH_BRIEF_NOTES_FROM_FULL_CLIP_REVIEW",
+  "signature": {
+    "algorithm": "Ed25519",
+    "key_id": "REPLACE_WITH_REGISTERED_KEY_ID",
+    "signature_base64": "REPLACE_WITH_SIGNATURE_GENERATED_LOCALLY"
+  }
 }
