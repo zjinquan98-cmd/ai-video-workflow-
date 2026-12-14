@@ -182,6 +182,11 @@ class ReviewSignatureTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewSignatureError, "valid UTF-8 JSON"):
             self._verify(store=raw, pin=hashlib.sha256(raw).hexdigest())
 
+    def test_duplicate_trust_store_json_fields_fail(self):
+        raw = b'{"schema_version":1,"schema_version":1,"algorithm":"Ed25519","keys":[]}'
+        with self.assertRaisesRegex(ReviewSignatureError, "duplicate JSON key"):
+            self._verify(store=raw, pin=hashlib.sha256(raw).hexdigest())
+
     def test_missing_out_of_band_pin_fails(self):
         with self.assertRaisesRegex(ReviewSignatureError, "out-of-band"):
             self._verify(pin=None)
