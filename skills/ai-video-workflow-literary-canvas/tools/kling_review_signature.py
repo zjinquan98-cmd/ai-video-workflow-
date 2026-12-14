@@ -86,7 +86,8 @@ def verify_review_signature(
         raise ReviewSignatureError("unsupported trust-store schema version")
     if store["algorithm"] != "Ed25519" or not isinstance(store["keys"], list) or not store["keys"]:
         raise ReviewSignatureError("trust store must contain Ed25519 keys")
-    signature = record.get("signature") if isinstance(record, dict) else None
+    signed_bytes = canonical_review_bytes(record)
+    signature = record.get("signature")
     if not isinstance(signature, dict) or set(signature) != SIGNATURE_FIELDS:
         raise ReviewSignatureError("review signature metadata is missing or malformed")
     if signature["algorithm"] != "Ed25519":
@@ -134,7 +135,7 @@ def verify_review_signature(
     if len(raw_signature) != 64:
         raise ReviewSignatureError("Ed25519 signature must be exactly 64 bytes")
     try:
-        public_key.verify(raw_signature, canonical_review_bytes(record))
+        public_key.verify(raw_signature, signed_bytes)
     except InvalidSignature as exc:
         raise ReviewSignatureError("Ed25519 signature verification failed") from exc
     return {
