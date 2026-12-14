@@ -154,10 +154,15 @@ class HumanReviewReleaseTests(unittest.TestCase):
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["delivery_status"],
                          "ACCEPTED_FOR_DELIVERY")
         self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_status"], "PASS")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_key_id"], "test-key")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_signature_algorithm"], "Ed25519")
+        self.assertEqual(ledger.return_value.update_if_matches.call_args.kwargs["human_review_trust_store_sha256"], "f" * 64)
         expected_state = ledger.return_value.update_if_matches.call_args.args[1]
         for field in ("job_id", "external_task_id", "plan_hash", "shot_id",
                       "request_digest", "approval_hash", "quality_report_path",
                       "quality_failed_checks", "human_review_sha256",
+                      "human_review_key_id", "human_review_signature_algorithm",
+                      "human_review_trust_store_sha256",
                       "human_reviewer", "human_reviewed_at_utc",
                       "delivery_accepted_at_utc"):
             self.assertIn(field, expected_state)
