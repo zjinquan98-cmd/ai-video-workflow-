@@ -7,10 +7,85 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 import sys
 from pathlib import Path
 
 import kling_paid_gate_cli as PAID_GATE
+
+
+MAX_PRIVATE_KEY_BYTES = 16 * 1024
+
+
+def read_private_key_secure(path: str) -> str:
+    """Read a repo-external, owner-only regular key file without following any path symlink."""
+    candidate = Path(os.path.abspath(os.fspath(path)))
+    repository_root = Path(PAID_GATE.GATE.ROOT).absolute()
+    try:
+        candidate.relative_to(repository_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("private key must be stored outside the repository")
+
+    required = (
+        hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+    )
+    if not required:
+        raise OSError("private-key access requires POSIX dir_fd and no-follow support")
+    if not candidate.name or candidate.name in {".", ".."}:
+        raise ValueError("private-key path must name a file")
+
+    directory_fd = os.open(
+        candidate.anchor, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    )
+    try:
+        for component in candidate.parent.parts[1:]:
+            if component in {"", ".", ".."}:
+                raise ValueError("private-key path contains an invalid directory component")
+            next_fd = os.open(
+                component,
+                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                dir_fd=directory_fd,
+            )
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        key_fd = os.open(
+            candidate.name,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=directory_fd,
+        )
+        try:
+            metadata = os.fstat(key_fd)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError("private-key target must be a regular file")
+            if hasattr(os, "getuid") and metadata.st_uid != os.getuid():
+                raise ValueError("private-key file must be owned by the current user")
+            if metadata.st_mode & 0o077:
+                raise ValueError("private-key file permissions must not grant group or other access")
+            if metadata.st_nlink != 1:
+                raise ValueError("private-key file must not have additional hard links")
+            if metadata.st_size > MAX_PRIVATE_KEY_BYTES:
+                raise ValueError("private-key file exceeds the 16 KiB safety limit")
+            chunks = []
+            total = 0
+            while True:
+                chunk = os.read(key_fd, min(4096, MAX_PRIVATE_KEY_BYTES + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_PRIVATE_KEY_BYTES:
+                    raise ValueError("private-key file exceeds the 16 KiB safety limit")
+                chunks.append(chunk)
+            return b"".join(chunks).decode("ascii")
+        finally:
+            os.close(key_fd)
+    finally:
+        os.close(directory_fd)
 
 
 def main(argv=None) -> int:
@@ -23,7 +98,7 @@ def main(argv=None) -> int:
     try:
         review_text = PAID_GATE.GATE.CLI.read_text_secure(Path(args.review_record))
         review = PAID_GATE.GATE.VALIDATE.strict_loads(review_text)
-        private_key_pem = PAID_GATE.GATE.CLI.read_text_secure(Path(args.private_key))
+        private_key_pem = read_private_key_secure(args.private_key)
         signed = PAID_GATE.REVIEW_SIGNATURE.sign_review_record(
             review, private_key_pem, args.key_id)
         output = json.dumps(signed, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
