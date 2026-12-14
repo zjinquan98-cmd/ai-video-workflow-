@@ -209,6 +209,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("failed, pending, or unknown", output.getvalue())
@@ -224,6 +225,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("exactly one reason", output.getvalue())
@@ -238,6 +240,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("quality_report_sha256", output.getvalue())
@@ -251,6 +254,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("quality report bytes", output.getvalue())
@@ -265,6 +269,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("technical quality PASS", output.getvalue())
