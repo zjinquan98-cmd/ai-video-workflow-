@@ -108,6 +108,11 @@ class ReviewSignatureTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewSignatureError, "must include a timezone"):
             self._verify(record=altered)
 
+    def test_naive_verifier_clock_fails(self):
+        with self.assertRaisesRegex(ReviewSignatureError, "verification time must be a timezone-aware"):
+            verify_review_signature(self.record, self.store_bytes, self.pin,
+                                    now=datetime(2026, 12, 14, 12, 0))
+
     def test_future_review_timestamp_fails(self):
         altered = json.loads(json.dumps(self.record))
         altered["reviewed_at_utc"] = "2026-12-14T12:00:01Z"
