@@ -1,10 +1,10 @@
 """End-to-end tests for local Ed25519 review signing and private-key custody."""
-import base64
 import hashlib
 import importlib.util
 import json
 import os
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -146,6 +146,41 @@ class SignKlingReviewCliTests(unittest.TestCase):
         result = self._run(key_path=SKILL_DIR / "SKILL.md")
         self.assertEqual(result.returncode, 2)
         self.assertIn("outside the repository", result.stderr)
+        self.assertFalse(self.output_path.exists())
+
+
+    def test_owner_read_only_private_key_is_accepted(self):
+        self.key_path.chmod(0o400)
+        result = self._run()
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertTrue(self.output_path.exists())
+
+    def test_oversized_private_key_is_rejected(self):
+        self.key_path.write_bytes(b"A" * (16 * 1024 + 1))
+        self.key_path.chmod(0o600)
+        result = self._run()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("16 KiB", result.stderr)
+        self.assertFalse(self.output_path.exists())
+
+    def test_hard_linked_private_key_is_rejected(self):
+        alias = self.root / "private-key-hardlink.pem"
+        os.link(self.key_path, alias)
+        result = self._run(key_path=alias)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("hard links", result.stderr)
+        self.assertFalse(self.output_path.exists())
+
+    def test_symlinked_parent_directory_is_rejected(self):
+        real_dir = self.root / "real-key-dir"
+        real_dir.mkdir()
+        real_key = real_dir / "reviewer-private.pem"
+        shutil.copyfile(self.key_path, real_key)
+        real_key.chmod(0o600)
+        alias_dir = self.root / "key-dir-alias"
+        alias_dir.symlink_to(real_dir, target_is_directory=True)
+        result = self._run(key_path=alias_dir / real_key.name)
+        self.assertEqual(result.returncode, 2)
         self.assertFalse(self.output_path.exists())
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO is POSIX-only")
