@@ -77,6 +77,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
             "checks": {key: "PASS" for key in CATEGORIES},
             "not_applicable_reasons": {},
             "notes": "Reviewed the complete output against the shot plan.",
+            "signature": {"algorithm": "Ed25519", "key_id": "test-key", "signature_base64": "A" * 88},
         }
         self.review_text = json.dumps(self.review, ensure_ascii=False, sort_keys=True)
 
@@ -92,7 +93,8 @@ class HumanReviewReleaseTests(unittest.TestCase):
         validator = patch.object(CLI.GATE, "validate_ledger_entry")
         reader = patch.object(CLI.GATE.CLI, "read_text_secure",
                               side_effect=[report_text or self.report_text,
-                                           review_text or self.review_text])
+                                           review_text or self.review_text,
+                                           '{"schema_version":1,"algorithm":"Ed25519","keys":[]}'])
         pinned_fds = (os.open("/dev/null", os.O_RDONLY), os.open("/dev/null", os.O_RDONLY))
         self.pinned_fds = pinned_fds
         for descriptor in pinned_fds:
@@ -107,6 +109,10 @@ class HumanReviewReleaseTests(unittest.TestCase):
         })
         transport = patch.object(CLI.GATE, "KlingAPITransport",
                                  side_effect=AssertionError("release must never contact Kling"))
+        signature = patch.object(CLI.REVIEW_SIGNATURE, "verify_review_signature", return_value={
+            "status": "VERIFIED", "algorithm": "Ed25519", "key_id": "test-key",
+            "reviewer": "human-reviewer", "trust_store_sha256": "f" * 64,
+        })
         ledger_mock = ledger.start()
         validator.start()
         reader.start()
@@ -114,6 +120,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
         digest.start()
         manifest.start()
         transport.start()
+        signature.start()
         ledger_mock.return_value.get.return_value = entry or self.entry
         def update_while_asset_is_pinned(key, expected, **changes):
             for descriptor in pinned_fds:
@@ -127,6 +134,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
         self.addCleanup(digest.stop)
         self.addCleanup(manifest.stop)
         self.addCleanup(transport.stop)
+        self.addCleanup(signature.stop)
         return ledger_mock
 
     def test_release_requires_exact_human_confirmation_and_persists_acceptance(self):
@@ -137,6 +145,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", CONFIRMATION,
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 0)
         payload = json.loads(output.getvalue())
@@ -183,6 +192,7 @@ class HumanReviewReleaseTests(unittest.TestCase):
                 "release", "--idempotency-key", self.entry["idempotency_key"],
                 "--quality-report", "/tmp/quality-report.json",
                 "--review-record", "/tmp/review.json", "--confirmation", "looks good",
+                "--trust-store", "/tmp/reviewer-trust-store.json", "--trust-store-sha256", "f" * 64,
             ])
         self.assertEqual(result, 2)
         self.assertIn("exact human-review", output.getvalue())
