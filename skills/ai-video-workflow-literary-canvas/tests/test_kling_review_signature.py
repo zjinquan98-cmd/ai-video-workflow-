@@ -164,6 +164,20 @@ class ReviewSignatureTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewSignatureError, "duplicate"):
             self._verify(store=duplicate_store, pin=hashlib.sha256(duplicate_store).hexdigest())
 
+    def test_duplicate_unrelated_key_id_fails(self):
+        unrelated = dict(self.key, key_id="another-reviewer-key")
+        duplicate = dict(unrelated)
+        store = self._store([self.key, unrelated, duplicate])
+        with self.assertRaisesRegex(ReviewSignatureError, "duplicate key_id"):
+            self._verify(store=store, pin=hashlib.sha256(store).hexdigest())
+
+    def test_malformed_unrelated_key_record_fails(self):
+        unrelated = dict(self.key, key_id="another-reviewer-key")
+        unrelated["unexpected"] = "field"
+        store = self._store([self.key, unrelated])
+        with self.assertRaisesRegex(ReviewSignatureError, "exact schema"):
+            self._verify(store=store, pin=hashlib.sha256(store).hexdigest())
+
     def test_reviewer_key_binding_mismatch_fails(self):
         altered = json.loads(json.dumps(self.record))
         altered["reviewer"] = "someone-else"
