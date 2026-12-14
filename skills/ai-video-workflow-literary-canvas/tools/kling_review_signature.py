@@ -32,6 +32,15 @@ class ReviewSignatureError(ValueError):
     """A review signature or its trust evidence is invalid."""
 
 
+def _unique_json_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ReviewSignatureError("trust store contains a duplicate JSON key")
+        result[key] = value
+    return result
+
+
 def _utc(value: Any, field: str) -> datetime:
     if not isinstance(value, str):
         raise ReviewSignatureError(f"{field} must be an ISO-8601 timestamp")
@@ -94,18 +103,21 @@ def verify_review_signature(
         raise ReviewSignatureError("an out-of-band lowercase SHA-256 trust-store pin is required")
     if not isinstance(trust_store_bytes, bytes):
         raise ReviewSignatureError("trust store must be supplied as raw bytes")
+    if len(trust_store_bytes) > 1024 * 1024:
+        raise ReviewSignatureError("trust store exceeds the 1 MiB safety limit")
     actual_pin = hashlib.sha256(trust_store_bytes).hexdigest()
     if actual_pin != expected_trust_store_sha256:
         raise ReviewSignatureError("trust-store SHA-256 pin mismatch")
     try:
-        store = json.loads(trust_store_bytes.decode("utf-8"))
+        store = json.loads(trust_store_bytes.decode("utf-8"), object_pairs_hook=_unique_json_pairs)
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ReviewSignatureError("trust store is not valid UTF-8 JSON") from exc
     if not isinstance(store, dict) or set(store) != {"schema_version", "algorithm", "keys"}:
         raise ReviewSignatureError("trust store does not match the exact schema")
     if type(store["schema_version"]) is not int or store["schema_version"] != 1:
         raise ReviewSignatureError("unsupported trust-store schema version")
-    if store["algorithm"] != "Ed25519" or not isinstance(store["keys"], list) or not store["keys"]:
+    if (store["algorithm"] != "Ed25519" or not isinstance(store["keys"], list)
+            or not store["keys"] or len(store["keys"]) > 1000):
         raise ReviewSignatureError("trust store must contain Ed25519 keys")
     signed_bytes = canonical_review_bytes(record)
     signature = record.get("signature")
