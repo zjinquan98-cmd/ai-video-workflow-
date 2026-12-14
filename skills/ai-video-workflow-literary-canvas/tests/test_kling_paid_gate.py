@@ -85,7 +85,7 @@ class AssetQualityCliTests(unittest.TestCase):
         self.request_record = {"request": self.request}
         self.entry = {
             "idempotency_key": "a" * 64, "status": "succeeded",
-            "provider": "kling", "model_id": "kling-4.0",
+            "provider": GATE.PROVIDER, "model_id": "kling-4.0",
             "job_id": "provider-task-1", "external_task_id": "external-1",
             "plan_hash": report["plan_hash"], "shot_id": "S1",
             "request_digest": self.request["request_digest"],
