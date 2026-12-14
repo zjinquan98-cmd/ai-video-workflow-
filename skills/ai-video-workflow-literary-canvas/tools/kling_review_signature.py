@@ -119,6 +119,29 @@ def verify_review_signature(
     if (store["algorithm"] != "Ed25519" or not isinstance(store["keys"], list)
             or not store["keys"] or len(store["keys"]) > 1000):
         raise ReviewSignatureError("trust store must contain Ed25519 keys")
+    required_key_fields = {
+        "key_id", "reviewer", "public_key_pem", "not_before_utc",
+        "not_after_utc", "revoked_at_utc",
+    }
+    registered_key_ids = set()
+    for item in store["keys"]:
+        if not isinstance(item, dict) or set(item) != required_key_fields:
+            raise ReviewSignatureError("registered key does not match the exact schema")
+        registered_id = item.get("key_id")
+        if not isinstance(registered_id, str) or not _KEY_ID.fullmatch(registered_id):
+            raise ReviewSignatureError("registered key has an invalid key_id")
+        if registered_id in registered_key_ids:
+            raise ReviewSignatureError("trust store contains a duplicate key_id")
+        registered_key_ids.add(registered_id)
+        if not isinstance(item.get("reviewer"), str) or not item["reviewer"].strip():
+            raise ReviewSignatureError("registered key reviewer must be a non-empty string")
+        if not isinstance(item.get("public_key_pem"), str) or len(item["public_key_pem"]) > 8192:
+            raise ReviewSignatureError("registered public key PEM is invalid")
+        _utc(item.get("not_before_utc"), "not_before_utc")
+        _utc(item.get("not_after_utc"), "not_after_utc")
+        if item.get("revoked_at_utc") is not None:
+            _utc(item["revoked_at_utc"], "revoked_at_utc")
+
     signed_bytes = canonical_review_bytes(record)
     signature = record.get("signature")
     if not isinstance(signature, dict) or set(signature) != SIGNATURE_FIELDS:
@@ -132,12 +155,6 @@ def verify_review_signature(
     if len(matches) != 1:
         raise ReviewSignatureError("unknown or duplicate signing key_id")
     key_record = matches[0]
-    required_key_fields = {
-        "key_id", "reviewer", "public_key_pem", "not_before_utc",
-        "not_after_utc", "revoked_at_utc",
-    }
-    if set(key_record) != required_key_fields:
-        raise ReviewSignatureError("registered key does not match the exact schema")
     if key_record["key_id"] != key_id or key_record["reviewer"] != record.get("reviewer"):
         raise ReviewSignatureError("signing key is not registered to the claimed reviewer")
     instant = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
